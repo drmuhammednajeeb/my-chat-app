@@ -1896,11 +1896,18 @@ async function uploadAttachment(file,conversationId=state.active?.id,userId=stat
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
  const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
 }
+function isMessageComposerSnapshotCurrent(snapshot){
+ const input=$('messageInput');if(!input||state.active?.id!==snapshot.conversationId||input.value!==snapshot.draftValue||state.attachment!==snapshot.file||(state.replyTarget?.id||null)!==snapshot.replyTo)return false;
+ const currentEditId=state.editTarget?.id||null;if(currentEditId!==snapshot.editTargetId)return false;
+ const currentPrivateSource=state.privateReplyPending?.sourceMessageId||null;if(currentPrivateSource&&currentPrivateSource!==snapshot.privateReplySourceMessageId)return false;
+ return true;
+}
 async function sendMessage(){
  if(voiceRecorder.isActive()){toast('أرسل التسجيل أو ألغِه أولاً قبل إرسال رسالة أخرى');return}
  const activeConversation=state.active,draftValue=$('messageInput').value,content=draftValue.trim(),file=state.attachment,conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
  const activeRole=(activeConversation?.members||[]).find(m=>m.user_id===userId)?.role;if(activeConversation?.type==='channel'&&!['owner','admin'].includes(activeRole)){toast('النشر في هذه القناة مخصص للمشرفين');return}if(activeConversation?.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(activeRole)){toast('الإرسال متاح لمشرفي المجموعة فقط');return}
  if(!conversationId||!userId||(!content&&!file)||state.uploading)return;
+ const composerSnapshot={conversationId,draftValue,file,replyTo,editTargetId:editTarget?.id||null,privateReplySourceMessageId:privateContext?.sourceMessageId||null};
  const pendingKey=conversationId+':'+userId;
  let pendingSend=null;
  if(!editing){
@@ -1946,7 +1953,7 @@ async function sendMessage(){
  }
  try{
   // Clear only the exact draft that was sent, and only while its conversation remains active.
-  if(state.active?.id===conversationId&&$('messageInput').value===draftValue&&state.attachment===file&&(state.replyTarget?.id||null)===replyTo&&((!state.editTarget&&!editTarget)||state.editTarget?.id===editTarget?.id)&&(!state.privateReplyPending||state.privateReplyPending.sourceMessageId===privateContext?.sourceMessageId)){
+  if(isMessageComposerSnapshotCurrent(composerSnapshot)){
    $('messageInput').value='';state.attachment=null;state.voiceDuration=0;$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');state.replyTarget=null;state.editTarget=null;state.privateReplyPending=null;renderComposerContext();resizeComposer();publishTyping(false);
   }
   if(state.active?.id===conversationId){

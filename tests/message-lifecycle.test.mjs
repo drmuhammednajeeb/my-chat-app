@@ -644,6 +644,21 @@ test('older-history rendering is transactional and releases only its own loading
   assert.match(older, /state\.loadingOlderRequestId===requestId/);
   assert.match(older, /state\.loadingOlderMessages=false/);
 });
+
+test('message-send composer snapshot prevents clearing a newer draft or conversation', () => {
+  const guard = extractFunction('isMessageComposerSnapshotCurrent');
+  const input = { value: 'hello' }, file = null;
+  const state = { active: { id: 'c1' }, attachment: file, replyTarget: null, editTarget: null, privateReplyPending: null };
+  const check = vm.runInNewContext('(' + guard + ')', { state, $: id => id === 'messageInput' ? input : null });
+  const snapshot = { conversationId: 'c1', draftValue: 'hello', file, replyTo: null, editTargetId: null, privateReplySourceMessageId: null };
+  assert.equal(check(snapshot), true);
+  input.value = 'new draft'; assert.equal(check(snapshot), false); input.value = 'hello';
+  state.active = { id: 'c2' }; assert.equal(check(snapshot), false); state.active = { id: 'c1' };
+  state.replyTarget = { id: 'reply-new' }; assert.equal(check(snapshot), false); state.replyTarget = null;
+  state.editTarget = { id: 'edit-new' }; assert.equal(check(snapshot), false); state.editTarget = null;
+  state.privateReplyPending = { sourceMessageId: 'source-new' }; assert.equal(check(snapshot), false);
+});
+
 test('send attempts reuse a stable message ID and uploaded attachment on retry', () => {
   const send = extractFunction('sendMessage');
   assert.match(send, /pendingMessageSends/);
