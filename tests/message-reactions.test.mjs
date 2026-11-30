@@ -220,3 +220,32 @@ test('stale reaction load cannot mutate the newly active conversation', async ()
   assert.deepEqual([...state.reactions.keys()], ['m2']);
   assert.equal(state.reactions.get('m2')[0].user_id, 'u3');
 });
+
+
+test('duplicate rapid toggles for the same user and message are serialized by pending guard', async () => {
+  let resolveInsert;
+  const calls = [];
+  const client = {
+    from(table) {
+      assert.equal(table, 'message_reactions');
+      return {
+        insert(payload) {
+          calls.push({ kind: 'insert', payload });
+          return new Promise(resolve => { resolveInsert = resolve; });
+        },
+        delete() {
+          return { eq() { return this; }, then(resolve) { calls.push({ kind: 'delete' }); resolve({ error: null }); } };
+        }
+      };
+    }
+  };
+  const { state, api } = createHarness({ client });
+  const message = { id: 'm1', conversation_id: 'c1' };
+  const first = api.toggle(message, 'like');
+  assert.equal(await api.toggle(message, 'heart'), false);
+  assert.equal(calls.length, 1);
+  resolveInsert({ error: null });
+  assert.equal(await first, true);
+  assert.equal(state.reactions.get('m1')[0].reaction_type, 'like');
+  assert.equal(calls.length, 1);
+});
