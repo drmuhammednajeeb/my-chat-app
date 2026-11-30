@@ -92,8 +92,8 @@ test('insert and update events deduplicate rows and maintain unread count', () =
   h.controller.init();
   h.controller.subscribe();
   const channel = h.channels[0];
-  const insert = channel.handlers.find(item => item.event.event === 'INSERT').callback;
-  const update = channel.handlers.find(item => item.event.event === 'UPDATE').callback;
+  const insert = channel.handlers.find(item => item.filter.event === 'INSERT').callback;
+  const update = channel.handlers.find(item => item.filter.event === 'UPDATE').callback;
   const item = { id: 'n1', recipient_id: 'user-1', title: 'Hello', created_at: new Date().toISOString(), read_at: null };
   insert({ new: item });
   insert({ new: item });
