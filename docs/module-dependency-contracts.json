@@ -29,10 +29,13 @@
       "path": "modules/message-reactions.js",
       "loadOrder": 2,
       "dependsOn": [
-        "state",
-        "supabaseClient",
-        "toast"
-      ]
+        "deps.state",
+        "deps.supabaseClient",
+        "deps.document",
+        "deps.window",
+        "deps.toast"
+      ],
+      "dependencyMode": "injected"
     },
     {
       "path": "modules/voice-recorder.js",
