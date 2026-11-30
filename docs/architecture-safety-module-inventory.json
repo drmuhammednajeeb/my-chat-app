@@ -5,18 +5,28 @@
     "auth-error-messages.js",
     "auth-light.js",
     "backup-restore.js",
+    "conversation-search.js",
+    "diagnostics-controller.js",
     "message-loader.js",
     "message-reactions.js",
+    "password-strength.js",
+    "performance-analytics.js",
     "profile-status-and-conversation-images.js",
     "runtime-config.js",
-    "status-workspace.js",
-    "voice-recorder.js",
-    "password-strength.js",
     "signup-name-validation.js",
-    "conversation-search.js",
-    "performance-analytics.js"
+    "status-workspace.js",
+    "voice-recorder.js"
   ],
   "implicitGlobals": [
+    {
+      "module": "diagnostics-controller.js",
+      "globals": [
+        "state",
+        "document",
+        "window"
+      ],
+      "reason": "Controller is initialized through the inline facade and observes diagnostic UI state."
+    },
     {
       "module": "backup-restore.js",
       "globals": [
