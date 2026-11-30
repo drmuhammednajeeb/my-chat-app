@@ -21,7 +21,7 @@ function harness(){
  const state={diagnostics:{events:[],composerInteractions:[],lastHitTest:null},active:null,user:null,messages:[],messageIds:new Set(),realtimeStatus:'idle',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0};
  const sandbox={window,document,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
  vm.runInNewContext(source,sandbox);
- const controller=sandbox.BizmindDiagnosticsController.create({state,document,window,$:id=>els[id],performanceSummary:()=>({})});
+ const controller=sandbox.window.BizmindDiagnosticsController.create({state,document,window,$:id=>els[id],performanceSummary:()=>({})});
  return {controller,state,els,document,window};
 }
 test('event log is capped at 18 and diagnostic updates are hidden-panel guarded',()=>{
