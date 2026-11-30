@@ -55,7 +55,9 @@ test("shared runtime dependencies are declared as module contracts", () => {
     const source = read(item.path);
     for (const globalName of ["state", "supabaseClient", "toast"]) {
       if (new RegExp("\\b" + globalName + "\\b").test(source)) {
-        assert.ok(item.dependsOn.includes(globalName), item.path + " uses " + globalName + " without declaring it");
+        const dependencyName = item.dependencyMode === "injected" ? "deps." + globalName : globalName;
+        assert.ok(item.dependsOn.includes(dependencyName),
+          item.path + " uses " + globalName + " without declaring " + dependencyName);
       }
     }
   }
