@@ -222,17 +222,24 @@ test('server refresh never overwrites a newer realtime edit or deletion tombston
   assert.equal(merged.find(message => message.id === 'deleted').deleted_at, '2026-01-01T11:05:00Z');
 });
 
-test('message reconciliation retains explicitly loaded older history and excludes other conversations', () => {
+test('message reconciliation retains explicitly loaded older history and excludes unrelated or untracked rows', () => {
   const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
-  const fetched = Array.from({ length: 50 }, (_, index) => ({
+  // Keep the server window below 50 rows so only the explicit history marker
+  // can preserve the older row; the full-page retention path must not mask it.
+  const fetched = Array.from({ length: 49 }, (_, index) => ({
     id: 'page-' + index,
     conversation_id: 'conversation-1',
-    created_at: new Date(Date.UTC(2026, 0, 2, 0, 0, 49 - index)).toISOString()
+    created_at: new Date(Date.UTC(2026, 0, 2, 0, 0, 48 - index)).toISOString()
   }));
   const loadedHistory = {
     id: 'older-loaded',
     conversation_id: 'conversation-1',
     created_at: '2026-01-01T23:59:00Z'
+  };
+  const untrackedHistory = {
+    id: 'older-not-loaded',
+    conversation_id: 'conversation-1',
+    created_at: '2026-01-01T23:58:00Z'
   };
   const unrelated = {
     id: 'other-chat',
@@ -240,12 +247,13 @@ test('message reconciliation retains explicitly loaded older history and exclude
     created_at: '2026-01-03T00:00:00Z'
   };
   const merged = sandbox.BizmindMessageLoader.mergeWindow(
-    [loadedHistory, unrelated], fetched, 'conversation-1',
+    [loadedHistory, untrackedHistory, unrelated], fetched, 'conversation-1',
     '2026-01-02T00:00:00Z', null, compare, new Set(['older-loaded'])
   );
   assert.ok(merged.some(message => message.id === 'older-loaded'));
+  assert.equal(merged.some(message => message.id === 'older-not-loaded'), false);
   assert.equal(merged.some(message => message.id === 'other-chat'), false);
-  assert.equal(merged.length, 51);
+  assert.equal(merged.length, 50);
 });
 
 test('cleared-before boundary is strict and filters messages at or before the cutoff', () => {
