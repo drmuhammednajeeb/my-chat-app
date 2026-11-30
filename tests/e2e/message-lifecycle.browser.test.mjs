@@ -32,6 +32,7 @@ function extractFunction(name) {
   throw new Error('Unbalanced function body: ' + name);
 }
 
+const composerSnapshotSource = extractFunction('isMessageComposerSnapshotCurrent');
 const sendSource = extractFunction('sendMessage');
 const renderSource = extractFunction('renderMessage');
 const rollbackSource = extractFunction('rollbackCancelledOlderHistory');
@@ -47,7 +48,7 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment }) => {
+  await page.evaluate(({ source, text, attachment, composerSnapshotSource }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
@@ -99,17 +100,17 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     window.__runSend = new Function(
       'state', '$', 'toast', 'supabaseClient', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
-      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder',
-      'return (' + source + ');'
+      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'composerSnapshotSource',
+      composerSnapshotSource + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
       promise => promise, () => true,
       async file => { backend.uploadCalls += 1; return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
       async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
-      () => {}, console, testCrypto, { isActive: () => false }
+      () => {}, console, testCrypto, { isActive: () => false }, composerSnapshotSource
     );
-  }, { source: sendSource, text, attachment });
+  }, { source: sendSource, text, attachment, composerSnapshotSource });
   return page;
 }
 
