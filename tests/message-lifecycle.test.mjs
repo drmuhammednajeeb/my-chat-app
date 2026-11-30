@@ -535,11 +535,10 @@ test('receipt writes are serialized per conversation and delivery/read cursors a
   };
   const state = { user: { id: 'u1' }, active: { id: 'c1', members: [] }, messageLoadVersion: 3, memberReads: {}, conversations: [], messages: [] };
   const document = { querySelectorAll: () => [] };
-  const receipt = vm.runInNewContext('(' + extractFunction('markConversationReceipt') + ')', {
-    state, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console,
-    mergeConversationMemberReceipts: vm.runInNewContext('(' + extractFunction('mergeConversationMemberReceipts') + ')'),
-    latestReceiptTimestamp: vm.runInNewContext('(' + extractFunction('latestReceiptTimestamp') + ')')
-  });
+  const receiptContext = vm.createContext({ state, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
+  receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', receiptContext);
+  receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', receiptContext);
+  const receipt = vm.runInContext('(' + extractFunction('markConversationReceipt') + ')', receiptContext);
   const first = receipt('c1', false, 3);
   await new Promise(resolve => setImmediate(resolve));
   const second = receipt('c1', true, 3);
