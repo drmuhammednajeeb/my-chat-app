@@ -14,11 +14,11 @@
     "password-strength.js",
     "signup-name-validation.js",
     "conversation-search.js",
-    "performance-analytics.js"
+    "performance-analytics.js",\n    "diagnostics-controller.js"
   ],
   "implicitGlobals": [
     {
-      "module": "backup-restore.js",
+      "module": "diagnostics-controller.js",\n      "globals": ["state", "document", "window"],\n      "reason": "Controller is initialized through the inline facade and observes diagnostic UI state."\n    },\n    {\n      "module": "backup-restore.js",
       "globals": [
         "state",
         "supabaseClient",
