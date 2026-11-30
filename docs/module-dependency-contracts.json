@@ -1,16 +1,29 @@
 {
   "schemaVersion": 1,
   "policy": "classic-script-compatibility",
-  "description": "Explicit contracts for extracted browser modules. Dependencies are existing runtime globals, not ES module imports. Keep this registry synchronized with script order in index.html.",
+  "description": "Explicit contracts for extracted browser modules. Modules using injected dependencies declare dependencyMode=injected and deps.* inputs; other modules retain existing runtime-global contracts. Keep this registry synchronized with script order in index.html.",
   "modules": [
     {
       "path": "modules/message-loader.js",
       "loadOrder": 1,
       "dependsOn": [
-        "state",
-        "supabaseClient",
-        "toast"
-      ]
+        "deps.state",
+        "deps.$",
+        "deps.supabaseClient",
+        "deps.document",
+        "deps.performance",
+        "deps.compareMessagesChronologically",
+        "deps.renderMessage",
+        "deps.loadMessageReactions",
+        "deps.loadMessagePins",
+        "deps.loadPrivateReplyContexts",
+        "deps.markConversationReceipt",
+        "deps.updateNewMessagesIndicator",
+        "deps.diagLog",
+        "deps.recordPerf",
+        "deps.toast"
+      ],
+      "dependencyMode": "injected"
     },
     {
       "path": "modules/message-reactions.js",
