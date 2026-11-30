@@ -115,6 +115,16 @@
         "PerformanceObserver",
         "updateDiagnostics callback"
       ]
+    },
+    {
+      "path": "modules/diagnostics-controller.js",
+      "loadOrder": 16,
+      "dependsOn": [
+        "state",
+        "document",
+        "window",
+        "performanceSummary callback"
+      ]
     }
   ]
 }
