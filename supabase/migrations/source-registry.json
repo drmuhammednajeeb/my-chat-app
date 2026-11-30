@@ -1544,13 +1544,116 @@
       "version": "20261117083059",
       "name": "message_auto_cleanup_100h_storage",
       "status": "APPLIED_IN_PRODUCTION_SOURCE_RECOVERY_REQUIRED",
-      "note": "Source-recovery remains OPEN. The exact canonical filename was not found at the current branch head, the #148 merge commit, or the inspected PR refs. The production catalog confirms deployed cleanup queue/worker objects, but the later forward reconciliation 20261117130000 is not evidence of the original 083059 SQL body and must not be substituted or labeled byte-identical. Do not synthesize this migration from the later source without a complete object/ACL/trigger/cron/Vault provenance comparison."
+      "note": "The original 20261117083059 SQL body remains unrecovered. A read-only production catalog comparison now establishes semantic concordance with the later 20261117130000 candidate: 16/16 function bodies match after whitespace normalization; queue columns, constraints, indexes, RLS state, three triggers, official-channel flag, notification cascade, reply_to SET NULL contract, pg_net/Vault, active five-minute cron job, Vault secret names, and active Edge Function were inspected. The Vault token creation timestamp falls within the ledger version second, which is supporting chronology only. Do not relabel the later candidate as the original or claim byte identity; use it only as a reconstruction baseline pending independent review.",
+      "catalogConcordance": {
+        "classification": "SEMANTIC_CATALOG_CONCORDANCE_ONLY",
+        "candidateSource": "supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql",
+        "verifiedAt": "2026-11-30",
+        "readOnlyProductionInspection": true,
+        "functionBodies": {
+          "sourceCount": 16,
+          "productionCount": 16,
+          "equivalentAfterWhitespaceNormalization": 16
+        },
+        "queue": {
+          "table": "app_private.message_cleanup_queue",
+          "columnsMatched": [
+            "id bigint identity",
+            "item_kind text NOT NULL",
+            "message_id uuid NULL",
+            "storage_path text NULL",
+            "status text NOT NULL DEFAULT pending",
+            "attempts integer NOT NULL DEFAULT 0",
+            "locked_until timestamptz NULL",
+            "last_error text NULL",
+            "queued_at timestamptz NOT NULL DEFAULT now()",
+            "updated_at timestamptz NOT NULL DEFAULT now()"
+          ],
+          "constraints": [
+            "primary key id",
+            "item_kind message|orphan",
+            "status pending|processing|storage_deleted",
+            "attempts >= 0",
+            "message item shape",
+            "orphan item shape",
+            "message_id references chat_messages(id) ON DELETE CASCADE"
+          ],
+          "indexes": [
+            "message_cleanup_queue_claim_idx",
+            "message_cleanup_queue_message_uidx",
+            "message_cleanup_queue_pkey",
+            "message_cleanup_queue_storage_path_uidx"
+          ],
+          "rowLevelSecurityEnabled": true,
+          "rowLevelSecurityForced": false
+        },
+        "triggers": [
+          "public.chat_messages.prevent_message_update_while_cleanup_queued",
+          "public.conversations.guard_official_conversation_flag",
+          "public.message_pins.prevent_pin_while_cleanup_queued"
+        ],
+        "additionalCatalogEvidence": [
+          "public.conversations.is_official boolean NOT NULL DEFAULT false",
+          "public.user_notifications.message_id foreign key ON DELETE CASCADE",
+          "chat_messages.reply_to remains SET NULL; documented to preserve independently authored newer/pinned replies",
+          "pg_net and supabase_vault extensions are installed"
+        ],
+        "worker": {
+          "cronJob": "message-auto-cleanup-worker",
+          "schedule": "*/5 * * * *",
+          "active": true,
+          "vaultSecretNames": [
+            "message_cleanup_backend_key",
+            "message_cleanup_project_url",
+            "message_cleanup_token"
+          ],
+          "tokenCreatedAt": "2026-11-17T08:30:59.314627Z",
+          "edgeFunction": "message-auto-cleanup",
+          "edgeFunctionStatus": "ACTIVE",
+          "edgeFunctionVerifyJwt": false,
+          "secretValuesRead": false
+        },
+        "security": {
+          "appPrivateFunctionsSecurityDefiner": true,
+          "appPrivateFunctionsSearchPathEmpty": true,
+          "appPrivateFunctionsOwnerOnlyExecute": true,
+          "publicWorkerRpcExecute": "service_role only"
+        },
+        "limitation": "This is strong semantic agreement between current catalog state and the later 20261117130000 candidate. It does not recover the exact SQL statement order, comments, transaction text, or byte content of production ledger version 20261117083059."
+      }
     },
     {
       "version": "20261117103144",
       "name": "fix_conversation_image_extension_validation",
       "status": "APPLIED_IN_PRODUCTION_SOURCE_RECOVERY_REQUIRED",
-      "note": "Source-recovery remains OPEN. The exact canonical filename was not found at the current branch head or inspected PR refs. Current read-only production catalog inspection confirms the live image-path validator accepts .jpg/.png/.webp and rejects invalid suffixes; this proves current deployed behavior only, not the historical 103144 SQL body. The 20261113060002 forward reconciliation source is semantically corrective and remains productionApplied=false; it is not the original source or proof of byte identity."
+      "note": "The original 20261117103144 SQL body remains unrecovered. Read-only production catalog comparison confirms the three installed function bodies (validator, private implementation, public RPC wrapper) match the 20261113060002 forward candidate after whitespace normalization. The live trigger is attached to conversations.image_path; the stored regex accepts .jpg/.png/.webp (case-insensitive) and rejects .txt; public RPC is SECURITY INVOKER; private helper is SECURITY DEFINER with empty search_path and authenticated-only EXECUTE. This establishes current semantic catalog concordance, not historical byte identity. Do not add a duplicate production fix or relabel the forward source as the original.",
+      "catalogConcordance": {
+        "classification": "SEMANTIC_CATALOG_CONCORDANCE_ONLY",
+        "candidateSource": "supabase/migrations/20261113060002_fix_conversation_image_extension_validation.sql",
+        "verifiedAt": "2026-11-30",
+        "readOnlyProductionInspection": true,
+        "functionBodies": {
+          "sourceCount": 3,
+          "productionCount": 3,
+          "equivalentAfterWhitespaceNormalization": 3
+        },
+        "trigger": "public.conversations.conversations_validate_image_path BEFORE UPDATE OF image_path -> app_private.validate_conversation_image_path()",
+        "regexBehavior": {
+          "jpgAccepted": true,
+          "pngUppercaseAccepted": true,
+          "webpAccepted": true,
+          "txtRejected": true,
+          "pattern": "\\.(jpg|png|webp)$"
+        },
+        "security": {
+          "publicRpc": "public.set_conversation_image(uuid,text) SECURITY INVOKER; authenticated EXECUTE only",
+          "privateHelper": "app_private.set_conversation_image_impl(uuid,text) SECURITY DEFINER; empty search_path; authenticated EXECUTE only",
+          "triggerValidator": "app_private.validate_conversation_image_path() SECURITY DEFINER; owner-only EXECUTE",
+          "anonDenied": true,
+          "serviceRoleDenied": true
+        },
+        "limitation": "The current installed functions match the forward candidate semantically, but this does not recover the complete original SQL statement stream or prove that the historical 20261117103144 migration had byte-identical content."
+      }
     }
   ],
   "reviewRequiredProductionEntries": [
