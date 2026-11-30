@@ -14,9 +14,9 @@ function extractFunction(name) {
   let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
   for (let i = open; i < source.length; i += 1) {
     const char = source[i], next = source[i + 1];
-    if (lineComment) { if (char === '\\n') lineComment = false; continue; }
+    if (lineComment) { if (char === '\n') lineComment = false; continue; }
     if (blockComment) { if (char === '*' && next === '/') { blockComment = false; i += 1; } continue; }
-    if (quote) { if (escaped) { escaped = false; continue; } if (char === '\\\\') { escaped = true; continue; } if (char === quote) quote = null; continue; }
+    if (quote) { if (escaped) { escaped = false; continue; } if (char === '\\') { escaped = true; continue; } if (char === quote) quote = null; continue; }
     if (char === '/' && next === '/') { lineComment = true; i += 1; continue; }
     if (char === '/' && next === '*') { blockComment = true; i += 1; continue; }
     if (char === "'" || char === '"' || char === '`') { quote = char; continue; }
