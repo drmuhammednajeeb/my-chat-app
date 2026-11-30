@@ -203,3 +203,69 @@ test('overlapping loads serialize and roll back a superseded partial render befo
   assert.equal(h.state.messageIds.size, 2);
   assert.equal(h.state.isLoadingMessages, false);
 });
+
+
+test('server refresh never overwrites a newer realtime edit or deletion tombstone', () => {
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  const fetched = [
+    { id: 'edited', conversation_id: 'conversation-1', content: 'stale server body', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'deleted', conversation_id: 'conversation-1', content: 'old body', created_at: '2026-01-01T11:00:00Z' }
+  ];
+  const realtime = [
+    { ...fetched[0], content: 'new realtime body', updated_at: '2026-01-01T10:05:00Z' },
+    { ...fetched[1], content: null, deleted_at: '2026-01-01T11:05:00Z' }
+  ];
+  const merged = sandbox.BizmindMessageLoader.mergeWindow(
+    realtime, fetched, 'conversation-1', '2026-01-01T09:59:00Z', null, compare, new Set()
+  );
+  assert.equal(merged.find(message => message.id === 'edited').content, 'new realtime body');
+  assert.equal(merged.find(message => message.id === 'deleted').deleted_at, '2026-01-01T11:05:00Z');
+});
+
+test('message reconciliation retains explicitly loaded older history and excludes unrelated or untracked rows', () => {
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  // Keep the server window below 50 rows so only the explicit history marker
+  // can preserve the older row; the full-page retention path must not mask it.
+  const fetched = Array.from({ length: 49 }, (_, index) => ({
+    id: 'page-' + index,
+    conversation_id: 'conversation-1',
+    created_at: new Date(Date.UTC(2026, 0, 2, 0, 0, 48 - index)).toISOString()
+  }));
+  const loadedHistory = {
+    id: 'older-loaded',
+    conversation_id: 'conversation-1',
+    created_at: '2026-01-01T23:59:00Z'
+  };
+  const untrackedHistory = {
+    id: 'older-not-loaded',
+    conversation_id: 'conversation-1',
+    created_at: '2026-01-01T23:58:00Z'
+  };
+  const unrelated = {
+    id: 'other-chat',
+    conversation_id: 'conversation-2',
+    created_at: '2026-01-03T00:00:00Z'
+  };
+  const merged = sandbox.BizmindMessageLoader.mergeWindow(
+    [loadedHistory, untrackedHistory, unrelated], fetched, 'conversation-1',
+    '2026-01-02T00:00:00Z', null, compare, new Set(['older-loaded'])
+  );
+  assert.ok(merged.some(message => message.id === 'older-loaded'));
+  assert.equal(merged.some(message => message.id === 'older-not-loaded'), false);
+  assert.equal(merged.some(message => message.id === 'other-chat'), false);
+  assert.equal(merged.length, 50);
+});
+
+test('cleared-before boundary is strict and filters messages at or before the cutoff', () => {
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at);
+  const cutoff = '2026-01-02T00:00:00Z';
+  const rows = [
+    { id: 'before', conversation_id: 'conversation-1', created_at: '2026-01-01T23:59:59Z' },
+    { id: 'at-boundary', conversation_id: 'conversation-1', created_at: cutoff },
+    { id: 'after', conversation_id: 'conversation-1', created_at: '2026-01-02T00:00:01Z' }
+  ];
+  const merged = sandbox.BizmindMessageLoader.mergeWindow(
+    rows, rows, 'conversation-1', cutoff, cutoff, compare, new Set()
+  );
+  assert.deepEqual(merged.map(message => message.id), ['after']);
+});

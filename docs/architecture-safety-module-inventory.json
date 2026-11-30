@@ -38,14 +38,6 @@
       "reason": "Existing compatibility coupling; gradual facade migration planned."
     },
     {
-      "module": "message-loader.js",
-      "globals": [
-        "state",
-        "supabaseClient"
-      ],
-      "reason": "Message lifecycle module uses the shared application state and backend client."
-    },
-    {
       "module": "profile-status-and-conversation-images.js",
       "globals": [
         "state",

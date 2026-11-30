@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../index.html");
 const worker = read("../service-worker.js");
 const manifest = JSON.parse(read("../manifest.json"));
+const moduleContracts = JSON.parse(read("../docs/module-dependency-contracts.json"));
 
 function localAsset(value) {
   if (!value || /^(?:https?:|data:|#|mailto:|javascript:)/i.test(value)) return null;
@@ -70,6 +71,14 @@ test("extracted module inventory is explicitly classified before expanding modul
   ].sort();
   assert.deepEqual(inventory.modules.sort(), expected, "module inventory must be reviewed and updated intentionally");
   assert.ok(inventory.implicitGlobals.length > 0, "global-contract debt must be documented rather than hidden");
+  assert.equal(inventory.implicitGlobals.some(item => item.module === "message-loader.js"), false,
+    "message-loader dependencies are injected and must not be classified as implicit globals");
+  const messageLoaderContract = moduleContracts.modules.find(item => item.path === "modules/message-loader.js");
+  assert.equal(messageLoaderContract?.dependencyMode, "injected");
+  assert.ok(messageLoaderContract.dependsOn.includes("deps.supabaseClient"));
+  assert.ok(messageLoaderContract.dependsOn.includes("deps.renderMessage"));
+  assert.ok(messageLoaderContract.dependsOn.every(dependency => dependency.startsWith("deps.")),
+    "injected message-loader contract must not claim ambient application globals");
   for (const item of inventory.implicitGlobals) {
     assert.ok(item.module && item.globals.length && item.reason, "each global exception requires module, globals, and rationale");
   }
