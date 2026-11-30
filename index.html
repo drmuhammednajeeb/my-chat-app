@@ -997,11 +997,14 @@ async function openDirectConversation(profile,button){
   if(button){button.disabled=false;button.textContent='مراسلة'}
  }
 }
-async function loadDirectChatPreferences(){
- if(!state.user)return;
+async function loadDirectChatPreferences(requestId=null,expectedUserId=state.user?.id){
+ const userId=expectedUserId;
+ const isCurrent=()=>requestId===null||(state.conversationsLoadVersion===requestId&&state.user?.id===userId);
+ if(!userId||!isCurrent())return;
  const ids=state.conversations.map(c=>c.id);
- if(!ids.length){state.chatPrefs=new Map();return}
- const {data,error}=await supabaseClient.from('user_chat_preferences').select('conversation_id,theme,cleared_before,is_shortcut,is_archived').eq('user_id',state.user.id).in('conversation_id',ids);
+ if(!ids.length){if(isCurrent())state.chatPrefs=new Map();return}
+ const {data,error}=await supabaseClient.from('user_chat_preferences').select('conversation_id,theme,cleared_before,is_shortcut,is_archived').eq('user_id',userId).in('conversation_id',ids);
+ if(!isCurrent())return;
  if(error){console.warn('Chat preferences unavailable:',error.message);return}
  state.chatPrefs=new Map((data||[]).map(p=>[p.conversation_id,p]));
 }
@@ -2801,16 +2804,51 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 <script>
 
-async function loadWorkspaceData(){
- if(!state.user)return;const ids=state.conversations.map(c=>c.id);
- try{const [cl,lb,rl]=await Promise.all([supabaseClient.from('user_conversation_classifications').select('conversation_id,category,source').eq('user_id',state.user.id),supabaseClient.from('user_conversation_labels').select('id,name,color').eq('user_id',state.user.id),supabaseClient.from('user_classification_rules').select('id,name,conditions,action,priority').eq('user_id',state.user.id).eq('enabled',true).order('priority')]);
- if(cl.error)throw cl.error;if(lb.error)throw lb.error;if(rl.error)throw rl.error;state.workspaceClassifications=new Map((cl.data||[]).map(x=>[x.conversation_id,x]));state.workspaceLabels=lb.data||[];state.workspaceRules=rl.data||[];state.workspaceLabelItems=new Map();
- if(ids.length){const {data,error}=await supabaseClient.from('user_conversation_label_items').select('label_id,conversation_id').eq('user_id',state.user.id).in('conversation_id',ids);if(error)throw error;(data||[]).forEach(x=>{const set=state.workspaceLabelItems.get(x.conversation_id)||new Set();set.add(x.label_id);state.workspaceLabelItems.set(x.conversation_id,set)})}
- await runWorkspaceClassificationRules();renderWorkspaceInboxTabs();
- }catch(e){console.warn('Workspace load:',e?.message||e)}
+async function loadWorkspaceData(requestId=null,expectedUserId=state.user?.id){
+ const userId=expectedUserId,ids=state.conversations.map(c=>c.id);
+ const isCurrent=()=>!!userId&&(requestId===null||(state.conversationsLoadVersion===requestId&&state.user?.id===userId));
+ if(!isCurrent())return;
+ try{
+  const [cl,lb,rl]=await Promise.all([
+   supabaseClient.from('user_conversation_classifications').select('conversation_id,category,source').eq('user_id',userId),
+   supabaseClient.from('user_conversation_labels').select('id,name,color').eq('user_id',userId),
+   supabaseClient.from('user_classification_rules').select('id,name,conditions,action,priority').eq('user_id',userId).eq('enabled',true).order('priority')
+  ]);
+  if(!isCurrent())return;
+  if(cl.error)throw cl.error;if(lb.error)throw lb.error;if(rl.error)throw rl.error;
+  let labelItems=new Map();
+  if(ids.length){
+   const {data,error}=await supabaseClient.from('user_conversation_label_items').select('label_id,conversation_id').eq('user_id',userId).in('conversation_id',ids);
+   if(!isCurrent())return;
+   if(error)throw error;
+   (data||[]).forEach(x=>{const set=labelItems.get(x.conversation_id)||new Set();set.add(x.label_id);labelItems.set(x.conversation_id,set)});
+  }
+  if(!isCurrent())return;
+  state.workspaceClassifications=new Map((cl.data||[]).map(x=>[x.conversation_id,x]));
+  state.workspaceLabels=lb.data||[];
+  state.workspaceRules=rl.data||[];
+  state.workspaceLabelItems=labelItems;
+  await runWorkspaceClassificationRules(requestId,userId);
+  if(!isCurrent())return;
+  renderWorkspaceInboxTabs();
+ }catch(e){if(isCurrent())console.warn('Workspace load:',e?.message||e)}
 }
-async function runWorkspaceClassificationRules(){
- for(const c of state.conversations){const old=state.workspaceClassifications.get(c.id);if(old?.source==='manual')continue;const hay=(convName(c)+' '+convPreview(c)).toLowerCase();const r=state.workspaceRules.find(x=>{const k=String(x.conditions?.contains||'').trim().toLowerCase();return k&&hay.includes(k)&&['work','personal'].includes(x.action?.category)});if(!r||old?.category===r.action.category&&old?.source==='automatic')continue;const row={user_id:state.user.id,conversation_id:c.id,category:r.action.category,source:'automatic'};const {error}=await supabaseClient.from('user_conversation_classifications').upsert(row,{onConflict:'user_id,conversation_id'});if(!error)state.workspaceClassifications.set(c.id,row)}
+async function runWorkspaceClassificationRules(requestId=null,expectedUserId=state.user?.id){
+ const userId=expectedUserId;
+ const isCurrent=()=>!!userId&&(requestId===null||(state.conversationsLoadVersion===requestId&&state.user?.id===userId));
+ if(!isCurrent())return;
+ const conversations=state.conversations.slice();
+ for(const c of conversations){
+  if(!isCurrent())return;
+  const old=state.workspaceClassifications.get(c.id);if(old?.source==='manual')continue;
+  const hay=(convName(c)+' '+convPreview(c)).toLowerCase();
+  const rule=state.workspaceRules.find(x=>{const key=String(x.conditions?.contains||'').trim().toLowerCase();return key&&hay.includes(key)&&['work','personal'].includes(x.action?.category)});
+  if(!rule||(old?.category===rule.action.category&&old?.source==='automatic'))continue;
+  const row={user_id:userId,conversation_id:c.id,category:rule.action.category,source:'automatic'};
+  const {error}=await supabaseClient.from('user_conversation_classifications').upsert(row,{onConflict:'user_id,conversation_id'});
+  if(!isCurrent())return;
+  if(!error)state.workspaceClassifications.set(c.id,row);
+ }
 }
 function renderWorkspaceInboxTabs(){const nav=$('workspaceInboxTabs');if(!nav)return;nav.querySelectorAll('[data-workspace-label]').forEach(b=>b.remove());nav.querySelectorAll('[data-workspace-category]').forEach(b=>b.classList.toggle('active',b.dataset.workspaceCategory===state.workspaceCategory&&!state.workspaceActiveLabelId));state.workspaceLabels.forEach(label=>{const b=document.createElement('button');b.type='button';b.dataset.workspaceLabel=label.id;b.textContent='# '+label.name;b.classList.toggle('active',state.workspaceActiveLabelId===label.id);nav.append(b)})}
 async function setConversationCategory(id,category){if(category===null){const {error}=await supabaseClient.from('user_conversation_classifications').delete().eq('user_id',state.user.id).eq('conversation_id',id);if(error)return toast('تعذر إزالة التصنيف');state.workspaceClassifications.delete(id)}else{const row={user_id:state.user.id,conversation_id:id,category,source:'manual'};const {error}=await supabaseClient.from('user_conversation_classifications').upsert(row,{onConflict:'user_id,conversation_id'});if(error)return toast('تعذر حفظ التصنيف');state.workspaceClassifications.set(id,row)}renderWorkspaceCategoryButtons();renderConversations()}
