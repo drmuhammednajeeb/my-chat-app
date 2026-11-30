@@ -7,7 +7,7 @@
     "baseBranch": "main",
     "baseCommit": "f9d4d10950eb25f07174595fd4b81d1533f91db9",
     "workingBranch": "fix/production-migration-source-recovery-20261130",
-    "workingHead": "f9d4d10950eb25f07174595fd4b81d1533f91db9"
+    "workingHead": "2c24b50397c227a6cfa02f29d9454765e8316fda"
   },
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
