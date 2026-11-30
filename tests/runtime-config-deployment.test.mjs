@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildVercelOutput, resolveVercelDeploymentConfig } from "../scripts/build-vercel.mjs";
@@ -38,6 +39,35 @@ test("Vercel Production is blocked without explicit standby approval and exact c
   assert.throws(() => resolveVercelDeploymentConfig({ ...productionEnv, BIZMIND_VERCEL_STANDBY_APPROVED: "false" }), /owner approval/);
   assert.throws(() => resolveVercelDeploymentConfig({ ...productionEnv, BIZMIND_STANDBY_RELEASE_SHA: "b".repeat(40) }), /exact approved/);
   assert.equal(resolveVercelDeploymentConfig(productionEnv).target, "vercel-standby");
+});
+
+test("Vercel CLI ignore gate blocks Production without independent approval", () => {
+  const script = new URL("../scripts/ignore-vercel-deployment.mjs", import.meta.url);
+  const baseEnv = {
+    PATH: process.env.PATH || "",
+    VERCEL_ENV: "production",
+    VERCEL_GIT_COMMIT_SHA: productionSha,
+    BIZMIND_STANDBY_RELEASE_SHA: productionSha
+  };
+  const runGate = env => spawnSync(process.execPath, [script.pathname], {
+    encoding: "utf8",
+    env: { ...baseEnv, ...env }
+  });
+
+  const missingApproval = runGate({});
+  assert.equal(missingApproval.status, 0);
+  assert.match(missingApproval.stdout, /VERCEL_DEPLOYMENT_SKIPPED/);
+
+  const mismatchedApproval = runGate({
+    BIZMIND_VERCEL_STANDBY_APPROVED: "true",
+    BIZMIND_STANDBY_RELEASE_SHA: "b".repeat(40)
+  });
+  assert.equal(mismatchedApproval.status, 0);
+  assert.match(mismatchedApproval.stdout, /VERCEL_DEPLOYMENT_SKIPPED/);
+
+  const explicitApproval = runGate({ BIZMIND_VERCEL_STANDBY_APPROVED: "true" });
+  assert.equal(explicitApproval.status, 1);
+  assert.match(explicitApproval.stdout, /VERCEL_DEPLOYMENT_ALLOWED/);
 });
 
 test("Vercel development or unknown build contexts fail closed", () => {
