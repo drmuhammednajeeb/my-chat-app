@@ -81,5 +81,7 @@ test("Vercel ignore gate skips Preview without isolated credentials and standby 
     BIZMIND_NONPROD_SUPABASE_HOST: "isolated-preview-project.supabase.co"
   }), true);
   assert.equal(shouldBuildVercelDeployment({ ...productionEnv, BIZMIND_VERCEL_STANDBY_APPROVED: "false" }), false);
+  assert.equal(shouldBuildVercelDeployment({ ...productionEnv, BIZMIND_STANDBY_RELEASE_SHA: "b".repeat(40) }), false);
+  assert.equal(shouldBuildVercelDeployment({ ...productionEnv, BIZMIND_STANDBY_RELEASE_SHA: "" }), false);
   assert.equal(shouldBuildVercelDeployment(productionEnv), true);
 });
