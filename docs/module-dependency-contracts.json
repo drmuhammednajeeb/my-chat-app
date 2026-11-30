@@ -77,7 +77,7 @@
     },
     {
       "path": "modules/profile-status-and-conversation-images.js",
-      "loadOrder": 13,
+      "loadOrder": 14,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -86,7 +86,7 @@
     },
     {
       "path": "modules/status-workspace.js",
-      "loadOrder": 14,
+      "loadOrder": 15,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -97,7 +97,7 @@
     },
     {
       "path": "modules/backup-restore.js",
-      "loadOrder": 15,
+      "loadOrder": 16,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -118,7 +118,7 @@
     },
     {
       "path": "modules/diagnostics-controller.js",
-      "loadOrder": 16,
+      "loadOrder": 13,
       "dependsOn": [
         "state",
         "document",
