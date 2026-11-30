@@ -53,7 +53,7 @@ test("extracted modules do not silently introduce unmanaged ES module edges", ()
 test("shared runtime dependencies are declared as module contracts", () => {
   for (const item of contracts.modules) {
     const source = read(item.path);
-    for (const globalName of ["state", "supabaseClient", "toast"]) {
+    for (const globalName of ["state", "supabaseClient", "toast", "document", "window"]) {
       if (new RegExp("\\b" + globalName + "\\b").test(source)) {
         const dependencyName = item.dependencyMode === "injected" ? "deps." + globalName : globalName;
         assert.ok(item.dependsOn.includes(dependencyName),
