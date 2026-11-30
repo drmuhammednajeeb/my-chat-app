@@ -942,3 +942,16 @@ test('conversation previews use the RLS-safe latest-visible-message RPC', async 
   assert.doesNotMatch(load, /from\('chat_messages'\)\.select\('id,conversation_id,content,created_at,sender_id'\)/);
 });
 
+
+test('message realtime revisions reject stale events and accept newer edits or tombstones', () => {
+  const revisionSource = extractFunction('isMessageRevisionNewer');
+  const check = vm.runInNewContext('(' + revisionSource + ')');
+  const original = { id: 'm1', created_at: '2026-12-01T10:00:00Z', edited_at: '2026-12-01T10:01:00Z', content: 'newer' };
+  const stale = { id: 'm1', created_at: '2026-12-01T10:00:00Z', edited_at: '2026-12-01T10:00:30Z', content: 'older' };
+  const newer = { ...original, edited_at: '2026-12-01T10:02:00Z', content: 'latest' };
+  const tombstone = { ...original, deleted_at: '2026-12-01T10:03:00Z' };
+  assert.equal(check(stale, original), false);
+  assert.equal(check(newer, original), true);
+  assert.equal(check(tombstone, newer), true);
+  assert.equal(check(original, null), true);
+});
