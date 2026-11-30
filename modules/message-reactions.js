@@ -43,9 +43,9 @@
   function create(deps) {
     const state = deps?.state;
     const supabaseClient = deps?.supabaseClient;
-    const documentRef = deps?.document || (typeof document !== "undefined" ? document : null);
+    const documentRef = deps?.document || null;
     const toast = typeof deps?.toast === "function" ? deps.toast : () => {};
-    const viewport = deps?.window || (typeof window !== "undefined" ? window : null);
+    const viewport = deps?.window || null;
     if (!state || !supabaseClient || !documentRef) {
       throw new Error("Message reactions require state, Supabase client, and document");
     }
