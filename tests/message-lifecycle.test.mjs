@@ -982,7 +982,7 @@ test('message reconciliation preserves realtime rows, explicit history, newer re
     compare,
     new Set(['hist'])
   );
-  assert.deepEqual(merged.map(row=>row.id),['hist','f1','f2','rt']);
+  assert.deepEqual([...merged].map(row=>row.id),['hist','f1','f2','rt']);
   assert.equal(merged.find(row=>row.id==='f1').deleted_at,tombstone.deleted_at);
   assert.equal(merged.find(row=>row.id==='rt').content,'realtime');
   assert.equal(merged.find(row=>row.id==='hist').content,'history');
@@ -999,5 +999,5 @@ test('message reconciliation excludes rows at or before the cleared-before bound
     {id:'after',conversation_id:'c1',created_at:'2026-12-01T10:00:01Z'}
   ];
   const merged = mergeWindow(rows,rows,'c1','2026-12-01T09:00:00Z','2026-12-01T10:00:00Z',compare,new Set());
-  assert.deepEqual(merged.map(row=>row.id),['after']);
+  assert.deepEqual([...merged].map(row=>row.id),['after']);
 });
