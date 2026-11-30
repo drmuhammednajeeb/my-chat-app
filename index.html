@@ -1687,9 +1687,16 @@ function subscribeProfileUpdates(conversation){
  });
  state.profileChannel=channel.subscribe(status=>{if(status!=='SUBSCRIBED')console.warn('Profile realtime status:',status)});
 }
+function isMessageRevisionNewer(incoming,existing){
+ if(!incoming?.id)return false;
+ if(!existing)return true;
+ const revisionTime=message=>{const values=[message?.updated_at,message?.edited_at,message?.deleted_at].map(value=>Date.parse(value||'')).filter(Number.isFinite);return values.length?Math.max(...values):(Date.parse(message?.created_at||'')||0)};
+ return revisionTime(incoming)>=revisionTime(existing);
+}
 function handleMessageUpdateRealtime(payload,conversationId){
  const incoming=payload?.new;if(!incoming?.id||incoming.conversation_id!==conversationId||state.active?.id!==conversationId)return;
  const index=state.messages.findIndex(message=>message.id===incoming.id);
+ if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;
  const existingRow=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===incoming.id);
  if(incoming.deleted_at&&index>=0&&state.messages[index].deleted_at===incoming.deleted_at&&existingRow?.querySelector('.bubble.deleted'))return;
  if(index>=0)state.messages[index]=incoming;else state.messages.push(incoming);
@@ -1761,7 +1768,7 @@ function subscribeConversation(){
  const channel=supabaseClient.channel('chat:'+id);
  state.channel=channel;
  channel
-  .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages'},p=>{state.diagnostics.lastRealtimeReceivedConversationId=p.new?.conversation_id||null;if(p.new?.conversation_id!==id||state.active?.id!==id)return;state.diagnostics.lastRealtimeAt=new Date().toLocaleTimeString('en-GB');state.diagnostics.lastRealtimeEvent='INSERT';state.diagnostics.lastRealtimeConversationId=id;diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0)state.messages[index]=incoming;else state.messages.push(incoming);const realtimeRenderStartedAt=performance.now();renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)})
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'chat_messages'},p=>{state.diagnostics.lastRealtimeReceivedConversationId=p.new?.conversation_id||null;if(p.new?.conversation_id!==id||state.active?.id!==id)return;state.diagnostics.lastRealtimeAt=new Date().toLocaleTimeString('en-GB');state.diagnostics.lastRealtimeEvent='INSERT';state.diagnostics.lastRealtimeConversationId=id;diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;if(index>=0)state.messages[index]=incoming;else state.messages.push(incoming);const alreadyRendered=state.messageIds.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)})
   .on('postgres_changes',{event:'UPDATE',schema:'public',table:'chat_messages',filter:'conversation_id=eq.'+id},p=>handleMessageUpdateRealtime(p,id))
   .on('postgres_changes',{event:'DELETE',schema:'public',table:'chat_messages'},p=>handleMessageDeleteRealtime(p,id))
   .on('postgres_changes',{event:'INSERT',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id},p=>messageReactions.handleRealtime(p,id))
