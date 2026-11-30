@@ -63,11 +63,36 @@ jobs:
           find supabase/migrations -type f -name '*.sql' -delete
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
+          import net from 'node:net';
           const file = process.env.RUNTIME_PROJECT_DIR + '/supabase/config.toml';
           let config = fs.readFileSync(file, 'utf8');
           const runId = Number(process.env.GITHUB_RUN_ID);
           if (!Number.isSafeInteger(runId) || runId < 1) throw new Error('GITHUB_RUN_ID is required for isolated Supabase ports');
-          const basePort = 20000 + (runId % 30000);
+          const seedPort = 20000 + (runId % 20000);
+          async function rangeAvailable(base) {
+            const servers = [];
+            try {
+              for (let port = base; port <= base + 6; port++) {
+                const server = net.createServer();
+                await new Promise((resolve, reject) => {
+                  server.once('error', reject);
+                  server.listen(port, '127.0.0.1', resolve);
+                });
+                servers.push(server);
+              }
+              return true;
+            } catch {
+              return false;
+            } finally {
+              await Promise.all(servers.map(server => new Promise(resolve => server.close(resolve))));
+            }
+          }
+          let basePort = null;
+          for (let offset = 0; offset < 500; offset++) {
+            const candidate = 20000 + ((seedPort - 20000 + offset * 7) % 20000);
+            if (await rangeAvailable(candidate)) { basePort = candidate; break; }
+          }
+          if (basePort === null) throw new Error('No free consecutive port range found for disposable Supabase');
           function setTomlValue(source, section, key, value) {
             const header = '[' + section + ']';
             let sectionStart = source.indexOf(header);
