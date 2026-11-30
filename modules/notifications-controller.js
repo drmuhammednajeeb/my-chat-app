@@ -331,6 +331,14 @@
       return true;
     }
 
+    function reset() {
+      if (disposed) return;
+      generation++;
+      realtimeRevision++;
+      unsubscribe();
+      state.notificationLoading = false;
+    }
+
     function dispose() {
       if (disposed) return;
       disposed = true;
@@ -344,7 +352,7 @@
     }
 
     return Object.freeze({
-      init, load, subscribe, unsubscribe, render, renderBadge,
+      init, load, subscribe, unsubscribe, reset, render, renderBadge,
       markRead, markAllRead, open, closePanel, dispose,
       getChannel: () => channel
     });
