@@ -102,7 +102,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       'state', '$', 'toast', 'supabaseClient', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
       'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'composerSnapshotSource',
-      composerSnapshotSource + '; return (' + source + ');'
+      rowEquivalentSource + ';' + composerSnapshotSource + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
       promise => promise, () => true,
