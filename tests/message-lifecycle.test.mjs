@@ -956,3 +956,48 @@ test('message realtime revisions reject stale events and accept newer edits or t
   assert.equal(check(tombstone, newer), true);
   assert.equal(check(original, null), true);
 });
+
+
+test('message reconciliation preserves realtime rows, explicit history, newer revisions and clear boundaries', () => {
+  const loaderContext = vm.runInNewContext('({ window: { console } })', { console });
+  vm.runInNewContext(loaderSource, loaderContext);
+  const mergeWindow = loaderContext.window.BizmindMessageLoader.mergeWindow;
+  const compare = (a,b) => {
+    const time = Date.parse(a.created_at)-Date.parse(b.created_at);
+    return time || String(a.id).localeCompare(String(b.id));
+  };
+  const fetched = [
+    { id:'f2',conversation_id:'c1',created_at:'2026-12-01T10:02:00Z',content:'server' },
+    { id:'f1',conversation_id:'c1',created_at:'2026-12-01T10:01:00Z',content:'server' }
+  ];
+  const realtime = { id:'rt',conversation_id:'c1',created_at:'2026-12-01T10:03:00Z',content:'realtime' };
+  const loadedHistory = { id:'hist',conversation_id:'c1',created_at:'2026-12-01T09:00:00Z',content:'history' };
+  const tombstone = { id:'f1',conversation_id:'c1',created_at:'2026-12-01T10:01:00Z',deleted_at:'2026-12-01T10:04:00Z',content:'deleted' };
+  const merged = mergeWindow(
+    [realtime,loadedHistory,tombstone],
+    fetched,
+    'c1',
+    '2026-12-01T10:00:00Z',
+    '2026-12-01T08:00:00Z',
+    compare,
+    new Set(['hist'])
+  );
+  assert.deepEqual([...merged].map(row=>row.id),['hist','f1','f2','rt']);
+  assert.equal(merged.find(row=>row.id==='f1').deleted_at,tombstone.deleted_at);
+  assert.equal(merged.find(row=>row.id==='rt').content,'realtime');
+  assert.equal(merged.find(row=>row.id==='hist').content,'history');
+});
+
+test('message reconciliation excludes rows at or before the cleared-before boundary', () => {
+  const loaderContext = vm.runInNewContext('({ window: { console } })', { console });
+  vm.runInNewContext(loaderSource, loaderContext);
+  const mergeWindow = loaderContext.window.BizmindMessageLoader.mergeWindow;
+  const compare = (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at);
+  const rows = [
+    {id:'before',conversation_id:'c1',created_at:'2026-12-01T09:59:59Z'},
+    {id:'boundary',conversation_id:'c1',created_at:'2026-12-01T10:00:00Z'},
+    {id:'after',conversation_id:'c1',created_at:'2026-12-01T10:00:01Z'}
+  ];
+  const merged = mergeWindow(rows,rows,'c1','2026-12-01T09:00:00Z','2026-12-01T10:00:00Z',compare,new Set());
+  assert.deepEqual([...merged].map(row=>row.id),['after']);
+});
