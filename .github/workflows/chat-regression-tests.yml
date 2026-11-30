@@ -26,6 +26,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Syntax-check routing scripts
+        run: node --check scripts/ci-test-routing.mjs && node --check scripts/ci-test-router.mjs
       - name: Validate CI test routing
         run: node --test tests/ci-test-routing.test.mjs
       - name: Route regression tests by change scope
