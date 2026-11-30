@@ -107,7 +107,7 @@ test('insert and update events deduplicate rows and maintain unread count', () =
 test('stale realtime callbacks are ignored after reset', () => {
   const h = harness();
   h.controller.subscribe();
-  const insert = h.channels[0].handlers.find(item => item.event.event === 'INSERT').callback;
+  const insert = h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback;
   h.controller.reset();
   insert({ new: { id: 'late', recipient_id: 'user-1', created_at: new Date().toISOString() } });
   assert.equal(h.state.notifications.length, 0);
