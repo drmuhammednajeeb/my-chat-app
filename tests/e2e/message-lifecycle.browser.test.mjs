@@ -48,7 +48,7 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment }) => {
+  await page.evaluate(({ source, text, attachment, composerSnapshotSource }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
@@ -110,7 +110,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
       () => {}, console, testCrypto, { isActive: () => false }, composerSnapshotSource
     );
-  }, { source: sendSource, text, attachment });
+  }, { source: sendSource, text, attachment, composerSnapshotSource });
   return page;
 }
 
