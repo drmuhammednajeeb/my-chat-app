@@ -785,16 +785,22 @@ function renderDirectory(){
 }
 function startPresence(){
  if(state.presenceChannel||!state.user)return;
- const channel=supabaseClient.channel('online-users',{config:{presence:{key:state.user.id}}});
+ const userId=state.user.id,channel=supabaseClient.channel('online-users',{config:{presence:{key:userId}}});
+ const renderPresence=()=>{if(state.sidebarView==='users'){if(state.directoryFilter==='online')loadDirectory(true);else renderDirectory()}};
  channel.on('presence',{event:'sync'},()=>{
+  if(state.presenceChannel!==channel||state.user?.id!==userId)return;
   const presence=channel.presenceState(),ids=new Set();
   Object.values(presence).flat().forEach(item=>{if(item?.user_id)ids.add(item.user_id)});
-  state.onlineUsers=ids;if(state.sidebarView==='users'){if(state.directoryFilter==='online')loadDirectory(true);else renderDirectory()}
+  state.onlineUsers=ids;renderPresence();
  });
  channel.subscribe(async status=>{
+  if(state.presenceChannel!==channel||state.user?.id!==userId)return;
   if(status==='SUBSCRIBED'){
-   const {error}=await channel.track({user_id:state.user.id,online_at:new Date().toISOString()});
+   const {error}=await channel.track({user_id:userId,online_at:new Date().toISOString()});
+   if(state.presenceChannel!==channel||state.user?.id!==userId)return;
    if(error)console.warn('Presence tracking unavailable:',error);
+  }else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+   state.onlineUsers=new Set();renderPresence();
   }
  });
  state.presenceChannel=channel;
@@ -1292,9 +1298,21 @@ async function loadMessagePins(id,requestId=null){
 }
 async function toggleMessagePin(m){if(!m?.id||!state.active?.id)return;const id=state.active.id,existing=state.pinnedMessages.get(m.id);try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;state.pinnedMessages.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:state.user.id}).select().single();if(error)throw error;state.pinnedMessages.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m)}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك')}}
 function renderMessagePinMark(row,m){row.querySelector('.message-pinned-mark')?.remove();if(!state.pinnedMessages.has(m.id)||m.deleted_at)return;const mark=document.createElement('div');mark.className='message-pinned-mark';mark.textContent='📌 رسالة مثبتة';row.querySelector('.bubble')?.prepend(mark)}
-function renderMessageStatus(m,bubble){if(m.sender_id!==state.user?.id||m.deleted_at)return;const others=(state.active?.members||[]).filter(x=>x.user_id!==state.user.id),delivered=others.filter(x=>x.last_delivered_at&&new Date(x.last_delivered_at)>=new Date(m.created_at)).length,read=others.filter(x=>x.last_read_at&&new Date(x.last_read_at)>=new Date(m.created_at)).length,status=document.createElement('span');status.className='message-status';if(others.length===1){if(read){status.classList.add('read');status.innerHTML='<span class="ticks">✓✓</span><span>مقروءة</span>'}else if(delivered){status.classList.add('delivered');status.innerHTML='<span class="ticks">✓✓</span><span>تم التسليم</span>'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>'}else if(others.length>1){if(read){status.classList.add('read','group-status');status.textContent='قُرئت '+read+'/'+others.length}else if(delivered){status.classList.add('delivered','group-status');status.textContent='وصلت '+delivered+'/'+others.length}else status.textContent='تم الإرسال'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>';(bubble.querySelector('.message-content')||bubble).append(status)}
+function latestReceiptTimestamp(current,incoming){
+ const currentTime=Date.parse(current||''),incomingTime=Date.parse(incoming||'');
+ if(!Number.isFinite(incomingTime))return Number.isFinite(currentTime)?current:null;
+ if(!Number.isFinite(currentTime)||incomingTime>=currentTime)return incoming;
+ return current;
+}
+function mergeConversationMemberReceipts(current,incoming){
+ const merged={...(current||{}),...(incoming||{})};
+ merged.last_delivered_at=latestReceiptTimestamp(current?.last_delivered_at,incoming?.last_delivered_at);
+ merged.last_read_at=latestReceiptTimestamp(current?.last_read_at,incoming?.last_read_at);
+ return merged;
+}
+function renderMessageStatus(m,bubble){if(m.sender_id!==state.user?.id||m.deleted_at)return;const others=(state.active?.members||[]).filter(x=>x.user_id!==state.user.id),delivered=others.filter(x=>x.last_delivered_at&&Date.parse(x.last_delivered_at)>=Date.parse(m.created_at)).length,read=others.filter(x=>x.last_read_at&&Date.parse(x.last_read_at)>=Date.parse(m.created_at)).length,status=document.createElement('span');status.className='message-status';if(others.length===1){if(read){status.classList.add('read');status.innerHTML='<span class="ticks">✓✓</span><span>مقروءة</span>'}else if(delivered){status.classList.add('delivered');status.innerHTML='<span class="ticks">✓✓</span><span>تم التسليم</span>'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>'}else if(others.length>1){if(read){status.classList.add('read','group-status');status.textContent='قُرئت '+read+'/'+others.length+(delivered>read?' · وصلت '+delivered+'/'+others.length:'')}else if(delivered){status.classList.add('delivered','group-status');status.textContent='وصلت '+delivered+'/'+others.length}else status.textContent='تم الإرسال'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>';(bubble.querySelector('.message-content')||bubble).append(status)}
 function handlePinRealtime(p,id){const r=p.eventType==='DELETE'?p.old:p.new;if(r?.conversation_id!==id)return;if(p.eventType==='DELETE')state.pinnedMessages.delete(r.message_id);else state.pinnedMessages.set(r.message_id,r);renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===r.message_id),m=state.messages.find(x=>x.id===r.message_id);if(row&&m)renderMessagePinMark(row,m)}
-function handleMembershipRealtime(p,id){const m=p.new;if(m?.conversation_id!==id||state.active?.id!==id)return;const current=(state.active.members||[]).find(x=>x.user_id===m.user_id);if(current)Object.assign(current,m);document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}})}
+function handleMembershipRealtime(p,id){const m=p.new;if(m?.conversation_id!==id||state.active?.id!==id)return;const members=state.active.members||(state.active.members=[]),index=members.findIndex(x=>x.user_id===m.user_id);if(index>=0)members[index]=mergeConversationMemberReceipts(members[index],m);else members.push(m);document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}})}
 async function markConversationReceipt(conversationId,markRead=true,requestId=null){
  const userId=state.user?.id;
  if(!userId||state.active?.id!==conversationId||(requestId!==null&&requestId!==state.messageLoadVersion))return false;
@@ -1302,14 +1320,18 @@ async function markConversationReceipt(conversationId,markRead=true,requestId=nu
  const previous=state.receiptQueues.get(conversationId)||Promise.resolve(false);
  const task=previous.catch(()=>false).then(async()=>{
   if(state.user?.id!==userId||state.active?.id!==conversationId||(requestId!==null&&requestId!==state.messageLoadVersion))return false;
-  const stamp=new Date().toISOString(),patch={last_delivered_at:stamp};
-  if(markRead)patch.last_read_at=stamp;
-  const {error}=await supabaseClient.from('conversation_members').update(patch).eq('conversation_id',conversationId).eq('user_id',userId);
-  if(error){console.warn('Receipt update failed',error.message);return false}
+  const stamp=new Date().toISOString();
+  const deliveredResult=await supabaseClient.from('conversation_members').update({last_delivered_at:stamp}).eq('conversation_id',conversationId).eq('user_id',userId).or('last_delivered_at.is.null,last_delivered_at.lt.'+stamp);
+  if(deliveredResult.error){console.warn('Delivery receipt update failed',deliveredResult.error.message);return false}
+  if(markRead){
+   const readResult=await supabaseClient.from('conversation_members').update({last_read_at:stamp}).eq('conversation_id',conversationId).eq('user_id',userId).or('last_read_at.is.null,last_read_at.lt.'+stamp);
+   if(readResult.error){console.warn('Read receipt update failed',readResult.error.message);return false}
+  }
   if(state.user?.id!==userId||state.active?.id!==conversationId||(requestId!==null&&requestId!==state.messageLoadVersion))return false;
-  const me=(state.active.members||[]).find(x=>x.user_id===userId);
-  if(me){me.last_delivered_at=stamp;if(markRead)me.last_read_at=stamp}
-  if(markRead){state.memberReads[conversationId]=stamp;const conv=state.conversations.find(x=>x.id===conversationId);if(conv)conv.last_read_at=stamp;renderConversations()}
+  const members=state.active.members||(state.active.members=[]),memberIndex=members.findIndex(x=>x.user_id===userId),current=memberIndex>=0?members[memberIndex]:{user_id:userId};
+  const next=mergeConversationMemberReceipts(current,{last_delivered_at:stamp,...(markRead?{last_read_at:stamp}:{})});
+  if(memberIndex>=0)members[memberIndex]=next;else members.push(next);
+  if(markRead){state.memberReads[conversationId]=next.last_read_at;const conv=state.conversations.find(x=>x.id===conversationId);if(conv)conv.last_read_at=latestReceiptTimestamp(conv.last_read_at,next.last_read_at);renderConversations()}
   document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}});
   return true;
  });
@@ -1317,7 +1339,7 @@ async function markConversationReceipt(conversationId,markRead=true,requestId=nu
  try{return await task}
  finally{if(state.receiptQueues.get(conversationId)===task)state.receiptQueues.delete(conversationId)}
 }
-async function publishTyping(isTyping){if(!state.typingChannel||!state.user)return;const now=Date.now();if(isTyping&&now-state.typingSent<1000)return;state.typingSent=now;try{await state.typingChannel.send({type:'broadcast',event:'typing',payload:{user_id:state.user.id,name:state.profile?.display_name||'عضو',is_typing:isTyping}})}catch(e){console.debug('Typing broadcast failed',e?.message||e)}}
+async function publishTyping(isTyping){const channel=state.typingChannel,userId=state.user?.id,conversationId=state.active?.id;if(!channel||!userId||!conversationId)return false;const now=Date.now();if(isTyping&&now-state.typingSent<1000)return false;state.typingSent=now;try{const result=await channel.send({type:'broadcast',event:'typing',payload:{user_id:userId,name:state.profile?.display_name||'عضو',is_typing:!!isTyping}});return result==='ok'||result?.status==='ok'}catch(e){console.debug('Typing broadcast failed',e?.message||e);return false}}
 async function renderMessage(m,conversationId=state.active?.id,requestId=null){
  if(!m?.id||!conversationId||state.active?.id!==conversationId||(requestId!==null&&requestId!==state.messageLoadVersion))return false;
  if(state.hiddenMessageIdsReady===false)return false;
@@ -1810,7 +1832,12 @@ function subscribeConversation(){
   if(payload?.is_typing)state.typingTimer=setTimeout(()=>{
    if(state.typingChannel===typingChannel&&state.active?.id===id)$('typing').textContent='';
   },2200);
- }).subscribe();
+ }).subscribe(status=>{
+  if(state.typingChannel!==typingChannel||state.active?.id!==id)return;
+  if(status!=='SUBSCRIBED'){
+   clearTimeout(state.typingTimer);state.typingTimer=null;$('typing').textContent='';
+  }
+ });
 }
 async function editMessage(m){beginEditMessage(m)}
 function canDeleteMessageForMe(m){

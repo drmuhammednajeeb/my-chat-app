@@ -520,32 +520,41 @@ test('poll cadence preserves connected, disconnected, background and offline int
   assert.ok(source.includes("window.addEventListener('online'"));
 });
 
-test('receipt writes are serialized per conversation in one client session', async () => {
+test('receipt writes are serialized per conversation and delivery/read cursors are independent', async () => {
   const updates = [], resolvers = [];
   const supabaseClient = {
     from() {
       return { update(patch) {
         updates.push(patch);
-        return { eq() { return { eq() { return new Promise(resolve => resolvers.push(resolve)); } }; } };
+        return {
+          eq() { return this; },
+          or() { return new Promise(resolve => resolvers.push(resolve)); }
+        };
       } };
     }
   };
   const state = { user: { id: 'u1' }, active: { id: 'c1', members: [] }, messageLoadVersion: 3, memberReads: {}, conversations: [], messages: [] };
   const document = { querySelectorAll: () => [] };
-  const receipt = vm.runInNewContext('(' + extractFunction('markConversationReceipt') + ')', {
-    state, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console
-  });
+  const receiptContext = vm.createContext({ state, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
+  receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', receiptContext);
+  receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', receiptContext);
+  const receipt = vm.runInContext('(' + extractFunction('markConversationReceipt') + ')', receiptContext);
   const first = receipt('c1', false, 3);
   await new Promise(resolve => setImmediate(resolve));
   const second = receipt('c1', true, 3);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(updates.length, 1);
+  assert.deepEqual(Object.keys(updates[0]), ['last_delivered_at']);
   resolvers[0]({ error: null });
   assert.equal(await first, true);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(updates.length, 2);
-  assert.ok('last_read_at' in updates[1]);
+  assert.deepEqual(Object.keys(updates[1]), ['last_delivered_at']);
   resolvers[1]({ error: null });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(updates.length, 3);
+  assert.deepEqual(Object.keys(updates[2]), ['last_read_at']);
+  resolvers[2]({ error: null });
   assert.equal(await second, true);
   assert.equal(state.receiptQueues.size, 0);
 });
