@@ -53,7 +53,7 @@ test("extracted modules do not silently introduce unmanaged ES module edges", ()
 test("shared runtime dependencies are declared as module contracts", () => {
   for (const item of contracts.modules) {
     const source = read(item.path);
-    for (const globalName of ["state", "supabaseClient", "toast", "document", "window"]) {
+    for (const globalName of ["state", "supabaseClient", "toast"]) {
       if (new RegExp("\\b" + globalName + "\\b").test(source)) {
         const dependencyName = item.dependencyMode === "injected" ? "deps." + globalName : globalName;
         assert.ok(item.dependsOn.includes(dependencyName),
@@ -61,4 +61,14 @@ test("shared runtime dependencies are declared as module contracts", () => {
       }
     }
   }
+});
+
+test("message reactions injects browser dependencies without ambient document or window fallbacks", () => {
+  const item = contracts.modules.find(entry => entry.path === "modules/message-reactions.js");
+  const source = read(item.path);
+  assert.equal(item.dependencyMode, "injected");
+  assert.ok(item.dependsOn.includes("deps.document"));
+  assert.ok(item.dependsOn.includes("deps.window"));
+  assert.match(source, /const documentRef = deps\?\.document \|\| null;/);
+  assert.match(source, /const viewport = deps\?\.window \|\| null;/);
 });
