@@ -9,6 +9,7 @@
     "diagnostics-controller.js",
     "message-loader.js",
     "message-reactions.js",
+    "notifications-controller.js",
     "password-strength.js",
     "performance-analytics.js",
     "profile-status-and-conversation-images.js",
@@ -61,6 +62,15 @@
         "toast"
       ],
       "reason": "Existing shared-state and service coupling; lifecycle contract to be hardened."
+    },
+    {
+      "module": "notifications-controller.js",
+      "globals": [
+        "state",
+        "supabaseClient",
+        "document"
+      ],
+      "reason": "Initialized through an explicit factory contract; receives UI and navigation callbacks from the inline compatibility facade."
     }
   ]
 }
