@@ -1,13 +1,13 @@
 {
   "schemaVersion": 3,
   "registryStatus": "CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED",
-  "generatedAt": "2026-11-23",
+  "generatedAt": "2026-11-30",
   "repository": {
     "fullName": "drmuhammednajeeb/my-chat-app",
     "baseBranch": "main",
-    "baseCommit": "67c7e46d26037ad0cf94a44aaf3a507c6a5171b4",
-    "workingBranch": "database/unify-migration-sources-20261112",
-    "workingHead": "7b2bcceb4d9b33c654642801570a4fb95ba8770a"
+    "baseCommit": "f9d4d10950eb25f07174595fd4b81d1533f91db9",
+    "workingBranch": "fix/production-migration-source-recovery-20261130",
+    "workingHead": "f9d4d10950eb25f07174595fd4b81d1533f91db9"
   },
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
@@ -1544,13 +1544,13 @@
       "version": "20261117083059",
       "name": "message_auto_cleanup_100h_storage",
       "status": "APPLIED_IN_PRODUCTION_SOURCE_RECOVERY_REQUIRED",
-      "note": "Present in the live production migration ledger but absent from the canonical source registry. The production catalog confirms the queue, orphan cleanup constraints/indexes, and worker functions are present; do not infer byte-identical source from the later forward reconciliation file."
+      "note": "Source-recovery remains OPEN. The exact canonical filename was not found at the current branch head, the #148 merge commit, or the inspected PR refs. The production catalog confirms deployed cleanup queue/worker objects, but the later forward reconciliation 20261117130000 is not evidence of the original 083059 SQL body and must not be substituted or labeled byte-identical. Do not synthesize this migration from the later source without a complete object/ACL/trigger/cron/Vault provenance comparison."
     },
     {
       "version": "20261117103144",
       "name": "fix_conversation_image_extension_validation",
       "status": "APPLIED_IN_PRODUCTION_SOURCE_RECOVERY_REQUIRED",
-      "note": "Present in the live production migration ledger but absent from the canonical source registry. Recover and compare the production catalog/source provenance before claiming canonical replay parity."
+      "note": "Source-recovery remains OPEN. The exact canonical filename was not found at the current branch head or inspected PR refs. Current read-only production catalog inspection confirms the live image-path validator accepts .jpg/.png/.webp and rejects invalid suffixes; this proves current deployed behavior only, not the historical 103144 SQL body. The 20261113060002 forward reconciliation source is semantically corrective and remains productionApplied=false; it is not the original source or proof of byte identity."
     }
   ],
   "reviewRequiredProductionEntries": [
