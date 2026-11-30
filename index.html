@@ -1896,6 +1896,10 @@ async function uploadAttachment(file,conversationId=state.active?.id,userId=stat
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
  const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
 }
+function isPendingMessageSendRowEquivalent(row,pendingSend,attachment){
+ if(!row||!pendingSend)return false;
+ return row.id===pendingSend.id&&row.conversation_id===pendingSend.conversationId&&row.sender_id===pendingSend.userId&&row.content===pendingSend.content&&(row.reply_to||null)===(pendingSend.replyTo||null)&&(row.attachment_path||null)===(attachment?.path||null)&&(row.attachment_type||null)===(attachment?.type||null);
+}
 function isMessageComposerSnapshotCurrent(snapshot){
  const input=$('messageInput');if(!input||state.active?.id!==snapshot.conversationId||input.value!==snapshot.draftValue||state.attachment!==snapshot.file||(state.replyTarget?.id||null)!==snapshot.replyTo)return false;
  const currentEditId=state.editTarget?.id||null;if(currentEditId!==snapshot.editTargetId)return false;
@@ -1940,7 +1944,7 @@ async function sendMessage(){
    const {data,error}=await supabaseClient.from('chat_messages').insert({id:pendingSend.id,conversation_id:conversationId,sender_id:userId,content,...(replyTo?{reply_to:replyTo}:{}),...(attachment.path?{attachment_path:attachment.path,attachment_type:attachment.type}:{})}).select('*').single();
    if(error){
     const {data:verified,error:verifyError}=await supabaseClient.from('chat_messages').select('*').eq('id',pendingSend.id).eq('conversation_id',conversationId).eq('sender_id',userId).maybeSingle();
-    if(verifyError||!verified)throw error;
+    if(verifyError||!isPendingMessageSendRowEquivalent(verified,pendingSend,attachment))throw error;
     savedMessage=verified;
    }else savedMessage=data;
    if(!savedMessage?.id)throw new Error('لم يتم تأكيد حفظ الرسالة');

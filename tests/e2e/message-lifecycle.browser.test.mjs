@@ -32,6 +32,7 @@ function extractFunction(name) {
   throw new Error('Unbalanced function body: ' + name);
 }
 
+const rowEquivalentSource = extractFunction('isPendingMessageSendRowEquivalent');
 const composerSnapshotSource = extractFunction('isMessageComposerSnapshotCurrent');
 const sendSource = extractFunction('sendMessage');
 const renderSource = extractFunction('renderMessage');
@@ -48,7 +49,7 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment, composerSnapshotSource }) => {
+  await page.evaluate(({ source, text, attachment, composerSnapshotSource, rowEquivalentSource }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
@@ -110,7 +111,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
       () => {}, console, testCrypto, { isActive: () => false }, composerSnapshotSource
     );
-  }, { source: sendSource, text, attachment, composerSnapshotSource });
+  }, { source: sendSource, text, attachment, composerSnapshotSource, rowEquivalentSource });
   return page;
 }
 
@@ -184,6 +185,21 @@ test('browser: a failed attachment send can retry with the same ID and without u
     assert.equal(second.pending, 0);
     assert.equal(second.draft, '');
     assert.equal(second.rendered, 1);
+  } finally { await page.close(); }
+});
+
+
+test('browser: duplicate send invocation while persistence is pending is gated to one insert', async () => {
+  const page = await newPage();
+  try {
+    await installSendHarness(page);
+    const first = page.evaluate(() => { window.__backend.delayInsert = true; return window.__runSend(); });
+    await page.waitForFunction(() => window.__backend.insertCalls.length === 1 && typeof window.__backend.releaseInsert === 'function');
+    await page.evaluate(() => window.__runSend());
+    assert.equal(await page.evaluate(() => window.__backend.insertCalls.length), 1);
+    await page.evaluate(() => window.__backend.releaseInsert());
+    await first;
+    assert.equal(await page.evaluate(() => window.__backend.insertCalls.length), 1);
   } finally { await page.close(); }
 });
 

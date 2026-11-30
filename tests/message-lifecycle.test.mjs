@@ -645,6 +645,20 @@ test('older-history rendering is transactional and releases only its own loading
   assert.match(older, /state\.loadingOlderMessages=false/);
 });
 
+
+test('ambiguous message-send verification accepts only the exact persisted payload and attachment', () => {
+  const equivalent = extractFunction('isPendingMessageSendRowEquivalent');
+  const check = vm.runInNewContext('(' + equivalent + ')');
+  const pending = { id: 'm1', conversationId: 'c1', userId: 'u1', content: 'hello', replyTo: 'r1' };
+  const attachment = { path: 'c1/u1/file.pdf', type: 'application/pdf' };
+  const row = { id: 'm1', conversation_id: 'c1', sender_id: 'u1', content: 'hello', reply_to: 'r1', attachment_path: attachment.path, attachment_type: attachment.type };
+  assert.equal(check(row, pending, attachment), true);
+  assert.equal(check({ ...row, content: 'different' }, pending, attachment), false);
+  assert.equal(check({ ...row, attachment_path: 'other/path' }, pending, attachment), false);
+  assert.equal(check({ ...row, reply_to: null }, pending, attachment), false);
+  assert.equal(check(null, pending, attachment), false);
+});
+
 test('message-send composer snapshot prevents clearing a newer draft or conversation', () => {
   const guard = extractFunction('isMessageComposerSnapshotCurrent');
   const input = { value: 'hello' }, file = null;
