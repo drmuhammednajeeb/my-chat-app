@@ -35,8 +35,9 @@ test('receipt timestamps are monotonic under out-of-order realtime and async res
 });
 
 test('membership realtime merges receipt columns without regressing either cursor', () => {
-  const latestReceiptTimestamp = vm.runInNewContext('(' + extractFunction('latestReceiptTimestamp') + ')', { Date });
-  const merge = vm.runInNewContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', { Date, latestReceiptTimestamp });
+  const context = vm.createContext({ Date });
+  context.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', context);
+  const merge = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', context);
   const merged = merge(
     { user_id: 'u1', role: 'member', last_delivered_at: '2026-12-01T10:00:04Z', last_read_at: '2026-12-01T10:00:03Z' },
     { user_id: 'u1', role: 'admin', last_delivered_at: '2026-12-01T10:00:02Z', last_read_at: '2026-12-01T10:00:05Z' }
