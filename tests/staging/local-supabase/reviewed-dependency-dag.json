@@ -1420,7 +1420,16 @@
         "tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs"
       ],
       "blockedBy": [],
-      "note": "The existing five-minute DB purge now enqueues only. A Vault-authenticated Edge Function removes chat-media objects via Storage API, checkpoints success, then deletes eligible message rows and dependent notification/reaction metadata. Pinned messages and server-marked official channels are excluded. Reply rows remain separate messages and reply_to stays SET NULL to protect newer or pinned replies. Disposable-local runtime also uploads an aged synthetic chat-media object and proves the real Storage API removal and queue completion."
+      "note": "The existing five-minute DB purge now enqueues only. A Vault-authenticated Edge Function removes chat-media objects via Storage API, checkpoints success, then deletes eligible message rows and dependent notification/reaction metadata. Pinned messages and server-marked official channels are excluded. Reply rows remain separate messages and reply_to stays SET NULL to protect newer or pinned replies. Disposable-local runtime also uploads an aged synthetic chat-media object and proves the real Storage API removal and queue completion. Production ledger version 20261117083059 remains without its original source file; read-only catalog comparison shows 16/16 function bodies and the queue/trigger/cron/Vault/Edge objects concordant with the later 17130000 candidate, but this is not byte-level provenance.",
+      "productionCatalogConcordance": {
+        "status": "SEMANTIC_CATALOG_CONCORDANCE_ORIGINAL_SOURCE_UNRESOLVED",
+        "productionLedgerVersion": "20261117083059",
+        "candidateSource": "supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql",
+        "functionBodiesEquivalent": "16/16",
+        "verifiedAt": "2026-11-30",
+        "readOnly": true,
+        "note": "See docs/MIGRATION_SOURCE_RECOVERY_20261130.md. Candidate source is not the original production migration body."
+      }
     },
     {
       "id": "test-fixture.message-auto-cleanup",
@@ -1460,13 +1469,22 @@
         "supabase/migrations/20261113060002_fix_conversation_image_extension_validation.sql"
       ],
       "blockedBy": [],
-      "note": "Forward-only correction for the historical double-backslash regex and exposed SECURITY DEFINER RPC warning. Preserves auth.uid(), active-membership, manager, caller-owned object-path and object-existence checks; public RPC is invoker-only and delegates to an authenticated-only private definer helper with empty search_path.",
+      "note": "Forward-only correction for the historical double-backslash regex and exposed SECURITY DEFINER RPC warning. Preserves auth.uid(), active-membership, manager, caller-owned object-path and object-existence checks; public RPC is invoker-only and delegates to an authenticated-only private definer helper with empty search_path. Current production catalog matches all three forward-candidate function bodies and the expected trigger/security boundary; historical production version 20261117103144 remains an unresolved source-provenance gap.",
       "runtimeEvidence": {
         "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
         "workflowRunId": 44054041618,
         "commit": "a7f9f89de489f43b5ba4e8f9b548109fe68ed2c7",
         "completedAt": "2026-11-17T09:18:04Z",
         "sqlFilesExecuted": 86
+      },
+      "productionCatalogConcordance": {
+        "status": "SEMANTIC_CATALOG_CONCORDANCE_ORIGINAL_SOURCE_UNRESOLVED",
+        "productionLedgerVersion": "20261117103144",
+        "candidateSource": "supabase/migrations/20261113060002_fix_conversation_image_extension_validation.sql",
+        "functionBodiesEquivalent": "3/3",
+        "verifiedAt": "2026-11-30",
+        "readOnly": true,
+        "note": "Live regex, trigger, SECURITY INVOKER wrapper, private SECURITY DEFINER helper, empty search_path, and execute ACLs match the forward candidate. Historical 103144 source bytes remain unrecovered."
       }
     },
     {
