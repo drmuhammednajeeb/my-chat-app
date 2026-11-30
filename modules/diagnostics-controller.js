@@ -1,0 +1,33 @@
+/* Diagnostics UI/controller. Keeps existing state and output contracts; no message content is captured. */
+(function(global){
+ 'use strict';
+ function create({state,document,window,$,performanceSummary}){
+  let initialized=false,observer=null,disposed=false;
+  const listeners=[];
+  function listen(target,type,handler,options){target?.addEventListener(type,handler,options);listeners.push(()=>target?.removeEventListener(type,handler,options))}
+  function updateDiagnostics(){
+   const panel=$('diagnosticsPanel');if(!panel||panel.hidden||disposed)return;
+   const input=$('messageInput'),wrap=document.querySelector('.composer-wrap'),rect=input?.getBoundingClientRect();let hit=null;
+   if(rect&&rect.width&&rect.height){const el=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);hit=el?{tag:el.tagName,id:el.id||'',className:typeof el.className==='string'?el.className:'',isComposer:!!wrap?.contains(el)}:null}
+   state.diagnostics.lastHitTest={inputRect:rect?{x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)}:null,hit,computed:input?{display:global.getComputedStyle(input).display,visibility:global.getComputedStyle(input).visibility,pointerEvents:global.getComputedStyle(input).pointerEvents,zIndex:global.getComputedStyle(input).zIndex}:null};
+   const active=state.active?.id||'none';
+   const out={activeConversation:active==='none'?'none':active.slice(0,8)+'…',userSession:!!state.user,loadedMessages:state.messages?.length||0,renderedMessageNodes:$('messages')?.querySelectorAll('.message').length||0,messageIds:state.messageIds?.size||0,composer:{disabled:!!input?.disabled,readOnly:!!input?.readOnly,valueLength:input?.value?.length||0,focused:document.activeElement===input},composerHitTest:state.diagnostics.lastHitTest,composerInteractions:state.diagnostics.composerInteractions,realtime:{status:state.realtimeStatus,lastEvent:state.diagnostics.lastRealtimeEvent,at:state.diagnostics.lastRealtimeAt},polling:{active:!!state.messagePollTimer,busy:state.messagePollBusy,generation:state.messagePollGeneration,lastAt:state.diagnostics.lastPollAt},fetch:{at:state.diagnostics.lastFetchAt,count:state.diagnostics.lastFetchCount,error:state.diagnostics.lastFetchError},render:{at:state.diagnostics.lastRenderAt,error:state.diagnostics.lastRenderError},lastComposerChange:state.diagnostics.lastComposerChange,performance:performanceSummary(),events:state.diagnostics.events};
+   const output=$('diagnosticsOutput');if(output)output.textContent=JSON.stringify(out,null,2);
+  }
+  function log(event,details={}){if(disposed)return;const d=state.diagnostics;d.events.push({at:new Date().toLocaleTimeString('en-GB'),event,details});if(d.events.length>18)d.events.shift();updateDiagnostics()}
+  function recordComposerInteraction(event){if($('diagnosticsPanel')?.hidden||disposed)return;const wrap=document.querySelector('.composer-wrap'),target=event.target;if(!wrap?.contains(target))return;const item={event:event.type,target:target?.id||target?.tagName||'unknown',at:new Date().toLocaleTimeString('en-GB'),activeElement:document.activeElement?.id||document.activeElement?.tagName||'unknown',key:event.type==='keydown'?event.key:undefined};state.diagnostics.composerInteractions.push(item);if(state.diagnostics.composerInteractions.length>20)state.diagnostics.composerInteractions.shift();updateDiagnostics()}
+  function init(){if(initialized||disposed)return false;initialized=true;
+   const debug=$('debugBtn');if(debug)debug.onclick=()=>{const panel=$('diagnosticsPanel'),show=panel.hidden;panel.hidden=!show;debug.setAttribute('aria-expanded',String(show));updateDiagnostics()};
+   const test=$('testComposerFocus');if(test)test.onclick=()=>{const input=$('messageInput');if(!input)return;input.focus();log('composer-focus-test',{focused:document.activeElement===input,disabled:input.disabled,readOnly:input.readOnly})};
+   ['pointerdown','click','focusin','focusout','keydown','input'].forEach(type=>listen(document,type,recordComposerInteraction,true));
+   const input=$('messageInput');if(input){listen(input,'focus',()=>log('composer-focus'));listen(input,'input',()=>{if(!$('diagnosticsPanel')?.hidden)log('composer-input',{length:input.value.length})},{capture:true});
+    observer=new global.MutationObserver(()=>{if(disposed)return;state.diagnostics.lastComposerChange={at:new Date().toLocaleTimeString('en-GB'),disabled:input.disabled,readOnly:input.readOnly};log('composer-attributes-changed',state.diagnostics.lastComposerChange)});observer.observe(input,{attributes:true,attributeFilter:['disabled','readonly']});}
+   listen(window,'error',e=>{state.diagnostics.lastRenderError='JS: '+(e.message||'unknown');log('window-error',{message:e.message,source:e.filename,line:e.lineno})});
+   listen(window,'unhandledrejection',e=>{state.diagnostics.lastRenderError='Promise: '+String(e.reason?.message||e.reason||'unknown');log('unhandled-rejection',{message:state.diagnostics.lastRenderError})});
+   return true;
+  }
+  function dispose(){if(disposed)return;disposed=true;observer?.disconnect();observer=null;listeners.splice(0).forEach(fn=>{try{fn()}catch(_){}});if($('debugBtn'))$('debugBtn').onclick=null;if($('testComposerFocus'))$('testComposerFocus').onclick=null}
+  return {init,log,update: updateDiagnostics,dispose};
+ }
+ global.BizmindDiagnosticsController={create};
+})(window);
