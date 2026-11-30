@@ -155,3 +155,97 @@ test('stale conversation cannot mutate a different conversation', async () => {
   assert.equal(await api.toggle({ id: 'm1', conversation_id: 'c1' }, 'like'), false);
   assert.equal(database.calls.length, 0);
 });
+
+test("factory requires explicitly injected browser dependencies", () => {
+  assert.throws(() => reactions.create({
+    state: { user: { id: "u1" }, active: { id: "c1" } },
+    supabaseClient: {}
+  }), /require state, Supabase client, and document/);
+});
+
+
+test('realtime reaction received during load is not overwritten by the older query result', async () => {
+  let resolveQuery;
+  const client = {
+    from(table) {
+      assert.equal(table, 'message_reactions');
+      return {
+        select() { return this; },
+        eq() { return this; },
+        in() { return new Promise(resolve => { resolveQuery = resolve; }); }
+      };
+    }
+  };
+  const { state, api } = createHarness({ client });
+  const loadPromise = api.load('c1', [{ id: 'm1', conversation_id: 'c1' }], 4);
+
+  assert.equal(api.handleRealtime({
+    eventType: 'INSERT',
+    new: {
+      conversation_id: 'c1', message_id: 'm1',
+      user_id: 'u2', reaction_type: 'heart'
+    }
+  }, 'c1'), true);
+
+  resolveQuery({ data: [], error: null });
+  assert.equal(await loadPromise, true);
+  assert.deepEqual(state.reactions.get('m1').map(row => [row.user_id, row.reaction_type]), [['u2', 'heart']]);
+});
+
+test('stale reaction load cannot mutate the newly active conversation', async () => {
+  let resolveQuery;
+  const client = {
+    from(table) {
+      assert.equal(table, 'message_reactions');
+      return {
+        select() { return this; },
+        eq() { return this; },
+        in() { return new Promise(resolve => { resolveQuery = resolve; }); }
+      };
+    }
+  };
+  const { state, api } = createHarness({ client });
+  const loadPromise = api.load('c1', [{ id: 'm1', conversation_id: 'c1' }], 4);
+  state.active = { id: 'c2' };
+  state.reactions = new Map([['m2', [{
+    conversation_id: 'c2', message_id: 'm2',
+    user_id: 'u3', reaction_type: 'like'
+  }]]]);
+
+  resolveQuery({ data: [{
+    conversation_id: 'c1', message_id: 'm1',
+    user_id: 'u2', reaction_type: 'heart'
+  }], error: null });
+  assert.equal(await loadPromise, false);
+  assert.deepEqual([...state.reactions.keys()], ['m2']);
+  assert.equal(state.reactions.get('m2')[0].user_id, 'u3');
+});
+
+
+test('duplicate rapid toggles for the same user and message are serialized by pending guard', async () => {
+  let resolveInsert;
+  const calls = [];
+  const client = {
+    from(table) {
+      assert.equal(table, 'message_reactions');
+      return {
+        insert(payload) {
+          calls.push({ kind: 'insert', payload });
+          return new Promise(resolve => { resolveInsert = resolve; });
+        },
+        delete() {
+          return { eq() { return this; }, then(resolve) { calls.push({ kind: 'delete' }); resolve({ error: null }); } };
+        }
+      };
+    }
+  };
+  const { state, api } = createHarness({ client });
+  const message = { id: 'm1', conversation_id: 'c1' };
+  const first = api.toggle(message, 'like');
+  assert.equal(await api.toggle(message, 'heart'), false);
+  assert.equal(calls.length, 1);
+  resolveInsert({ error: null });
+  assert.equal(await first, true);
+  assert.equal(state.reactions.get('m1')[0].reaction_type, 'like');
+  assert.equal(calls.length, 1);
+});

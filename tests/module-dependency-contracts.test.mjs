@@ -62,3 +62,13 @@ test("shared runtime dependencies are declared as module contracts", () => {
     }
   }
 });
+
+test("message reactions injects browser dependencies without ambient document or window fallbacks", () => {
+  const item = contracts.modules.find(entry => entry.path === "modules/message-reactions.js");
+  const source = read(item.path);
+  assert.equal(item.dependencyMode, "injected");
+  assert.ok(item.dependsOn.includes("deps.document"));
+  assert.ok(item.dependsOn.includes("deps.window"));
+  assert.match(source, /const documentRef = deps\?\.document \|\| null;/);
+  assert.match(source, /const viewport = deps\?\.window \|\| null;/);
+});
