@@ -155,3 +155,10 @@ test('stale conversation cannot mutate a different conversation', async () => {
   assert.equal(await api.toggle({ id: 'm1', conversation_id: 'c1' }, 'like'), false);
   assert.equal(database.calls.length, 0);
 });
+
+test("factory requires explicitly injected browser dependencies", () => {
+  assert.throws(() => reactions.create({
+    state: { user: { id: "u1" }, active: { id: "c1" } },
+    supabaseClient: {}
+  }), /require state, Supabase client, and document/);
+});
