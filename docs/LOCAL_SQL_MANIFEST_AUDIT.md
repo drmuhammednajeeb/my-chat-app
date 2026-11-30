@@ -56,3 +56,14 @@ This branch is a source-recovery and audit-documentation workspace. The 2 histor
 No migration has been applied to production. No production schema, data, ACL, cron job, Vault secret, or Storage object has been modified. No changes have been made to `main`, and no PR has been merged.
 
 A disposable-local replay may validate a candidate source stream only after the candidate files, source registry, dependency DAG, and replay manifest are reconciled. A passing local replay is not production execution authorization.
+
+
+## Production catalog concordance — 2026-11-30
+
+A read-only inspection of production PostgreSQL 17.11 was completed for both missing migration versions. The full evidence and limitations are recorded in `docs/MIGRATION_SOURCE_RECOVERY_20261130.md`.
+
+- `20261117083059`: 16/16 function bodies from the later `20261117130000` candidate match the installed production `pg_proc.prosrc` bodies after whitespace normalization. The queue's ten columns, six constraints, four indexes, RLS state, three triggers, official-channel flag, notification cascade, reply-to SET NULL contract, pg_net/Vault extensions, active five-minute cron job, Vault secret metadata, and active Edge Function were inspected. The Vault token creation timestamp is corroborating chronology only.
+- `20261117103144`: 3/3 function bodies from the later `20261113060002` candidate match production after whitespace normalization. The live image trigger, literal-dot regex behavior, SECURITY INVOKER public RPC, private SECURITY DEFINER helper, empty search_path, and execute ACLs were inspected.
+- **Neither historical SQL body was recovered byte-for-byte.** Both remain explicitly unresolved. The later files are semantic reconstruction baselines only and must not be relabeled as the original migrations.
+- Production inspection did not read any Vault secret values and made no database changes.
+- This branch has not yet received a fresh disposable-local replay; earlier runtime evidence is not certification of this commit.
