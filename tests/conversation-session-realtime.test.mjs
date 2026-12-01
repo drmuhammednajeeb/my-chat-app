@@ -132,3 +132,18 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
     state.user.id = 'user-1';
   }
 });
+
+
+test('workspace and group-management async hydration is fenced by conversation session identity', () => {
+  for (const name of ['loadPrivateConversationNotes', 'loadConversationDocuments']) {
+    const fn = extractFunction(name);
+    assert.ok(fn.includes('const userId=state.user?.id,openToken=state.conversationOpenVersion'));
+    assert.ok(fn.includes('state.user?.id===userId&&state.conversationOpenVersion===openToken'));
+    assert.ok(fn.includes('if(!isCurrent())return false'));
+  }
+  const group = extractFunction('openGroupManagement');
+  assert.ok(group.includes('const c=state.active,openToken=state.conversationOpenVersion,userId=state.user?.id'));
+  assert.ok(group.includes('await loadGroupSettings(c.id,openToken,userId);\\n if(!isCurrent())return;'));
+  assert.ok(group.includes(']);\\n if(!isCurrent())return;'));
+  assert.ok(group.includes(".in('id',eventUserIds);if(!isCurrent())return;"));
+});
