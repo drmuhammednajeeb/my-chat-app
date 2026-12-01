@@ -1713,12 +1713,12 @@
         "chat.latest-visible-conversation-previews",
         "test-fixture.direct-chat-runtime"
       ],
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION",
       "testSource": [
         "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql"
       ],
       "blockedBy": [],
-      "note": "Forward-only replacement of the self-chat bootstrap RPC. SECURITY DEFINER is narrowly scoped; auth.uid(), active verified membership, confirmed email, locked authoritative rows, caller-only conversation ownership, and authenticated-only EXECUTE ACL are enforced. Disposable local runtime is pending; production remains unchanged."
+      "note": "Forward-only replacement of the self-chat bootstrap RPC. SECURITY DEFINER is narrowly scoped; auth.uid(), active verified membership, confirmed email, locked authoritative rows, caller-only conversation ownership, and authenticated-only EXECUTE ACL are enforced. Disposable local runtime passed in workflow run 46762876207; production remains unchanged and execution is not authorized."
     },
     {
       "id": "test-fixture.self-chat-runtime",
@@ -1735,7 +1735,7 @@
         "security.self-chat-rls-repair",
         "test-fixture.direct-chat-runtime"
       ],
-      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_NOT_EXECUTED",
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "testSource": [
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
@@ -2973,13 +2973,13 @@
     },
     {
       "id": "DAG-021",
-      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
-      "issue": "Self-chat creation previously failed because public.ensure_self_chat() executed as SECURITY INVOKER beneath restrictive active-membership RLS. A narrow authenticated-only forward repair and rollback-only eligibility/ACL fixture are now in source; current-mainline disposable Supabase replay is pending. Production execution remains unauthorized.",
+      "severity": "PRODUCTION_DEPLOYMENT_PENDING",
+      "issue": "Self-chat RLS forward repair and rollback-only authenticated runtime fixture passed the disposable local Supabase replay. Production execution remains unauthorized and the migration is not applied to production.",
       "evidence": [
         "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql",
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
-      "status": "SOURCE_ADDED_RUNTIME_PENDING_PRODUCTION_UNCHANGED"
+      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
     }
   ],
   "duplicateProvenance": [],
@@ -3058,16 +3058,17 @@
   "runtimeEvidence": {
     "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "workflow": "Disposable local Supabase runtime verification",
-    "workflowRunId": 45722387043,
-    "commit": "73a7d78aae7bf2b8d81956ac81f9b4df213bba38",
-    "completedAt": "2026-11-25T23:36:11Z",
+    "workflowRunId": 46762876207,
+    "commit": "068f516633abd656b9c5e04cdb9940c454beee89",
+    "completedAt": "2026-12-01T22:46:19Z",
     "localOnly": true,
-    "sqlFilesExecuted": 97,
+    "sqlFilesExecuted": 101,
     "checks": [
-      "All 97 selected SQL migration and test-fixture sources replayed successfully in an isolated disposable Supabase stack.",
-      "Per-user hidden-message and conversation-pin RLS, secure 15-minute author-only deletion, Storage access policy, and all three foreign-key-leading indexes passed catalog assertions.",
-      "The SECURITY INVOKER latest-visible-conversation RPC passed ACL and two-user runtime probes: a message hidden by one user is omitted from that user's preview and remains visible to another active member.",
-      "The disposable Supabase stack was stopped and destroyed; this validation did not access or modify production."
+      "The complete 101-file SQL replay passed in an isolated disposable local Supabase stack.",
+      "The self-chat SECURITY DEFINER migration and rollback-only authenticated RLS fixture executed successfully; the fixture verified idempotency, caller ownership, denial of suspended/unverified/unconfirmed callers, unauthenticated denial, and authenticated-only EXECUTE ACL.",
+      "All 25 test-only SQL fixtures were executed; the self-chat fixture ended with ROLLBACK.",
+      "Browser E2E passed for authenticated two-user message delivery, persistence, and cross-conversation event isolation; production requests: 0.",
+      "The disposable Supabase stack was stopped and destroyed. No production database was accessed or modified."
     ],
     "result": "PASSED_DISPOSABLE_LOCAL_SUPABASE"
   },
