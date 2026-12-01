@@ -49,6 +49,7 @@ test("opening refreshes dynamic disabled state, positions menu and closes siblin
  assert.equal(menu.menu.children[0].disabled,false);
  assert.equal(menu.menu.children[0].children[1].textContent,"تعديل");
  assert.equal(before,2);
+ assert.equal(typeof menu.menu._closeMenu,"function","reopened menus remain closable by sibling menus");
 });
 test("menu closes back into its wrapper and missing action callbacks are ignored",()=>{
  const {view}=load();const menu=view.create({items:[{label:"invalid"},{label:"رد",onSelect:()=>{}}]});
