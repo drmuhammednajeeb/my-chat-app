@@ -14,8 +14,8 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 10,
-    "canonicalCliMigrationFiles": 76,
+    "forwardReconciliationMigrations": 11,
+    "canonicalCliMigrationFiles": 77,
     "testOnlyFixtureCount": 24,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql"
@@ -1678,6 +1678,26 @@
       "status": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "blockedBy": [],
       "note": "Narrow table-control privilege reconciliation only; ordinary CRUD grants preserved. Disposable CI runtime replay passed for the 98-file candidate set; review and production approval remain pending."
+    },
+    {
+      "id": "security.message-cleanup-claim-fencing-forward",
+      "source": [
+        "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql"
+      ],
+      "provides": [
+        "per-batch claim_token fencing for cleanup queue RPCs",
+        "advisory-lock serialization between orphan cleanup queueing and attachment-path assignment"
+      ],
+      "requires": [
+        "chat.auto-cleanup-100h",
+        "security.message-cleanup-http-timeout-forward"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql"
+      ],
+      "blockedBy": [],
+      "note": "Adds a fresh claim token to each cleanup batch and fences mark/release/complete RPCs; serializes orphan enqueueing against attachment-path assignment. Additive and unapplied to production; validate only in disposable local Supabase."
     }
   ],
   "explicitEdges": [
@@ -2648,6 +2668,14 @@
     [
       "test-fixture.forward-hardening-postconditions",
       "security.stage3-acl-reconciliation"
+    ],
+    [
+      "security.message-cleanup-http-timeout-forward",
+      "security.message-cleanup-claim-fencing-forward"
+    ],
+    [
+      "security.message-cleanup-claim-fencing-forward",
+      "test-fixture.message-auto-cleanup"
     ]
   ],
   "blockers": [
