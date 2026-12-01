@@ -228,7 +228,7 @@ test('conversation subscription listens for hard deletes and soft-delete renderi
   const subscribe = extractFunction('subscribeConversation');
   const update = extractFunction('handleMessageUpdateRealtime');
   assert.match(subscribe, /event:'DELETE',schema:'public',table:'chat_messages'/);
-  assert.match(subscribe, /event:'INSERT',schema:'public',table:'chat_messages'\},p=>\{state\.diagnostics\.lastRealtimeReceivedConversationId=p\.new\?\.conversation_id\|\|null;if\(p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id\)return/);
+  assert.match(subscribe, /event:'INSERT',schema:'public',table:'chat_messages'\}, guardConversationRealtimeHandler\(p=>\{state\.diagnostics\.lastRealtimeReceivedConversationId=p\.new\?\.conversation_id\|\|null;if\(p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id\)return/);
   assert.doesNotMatch(subscribe, /event:'INSERT',schema:'public',table:'chat_messages',filter:/);
   assert.match(subscribe, /handleMessageDeleteRealtime\(p,id\)/);
   assert.match(subscribe, /channelHasSubscribed&&s==='SUBSCRIBED'/);
@@ -838,6 +838,13 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
   const ui = { textContent: '' };
   const context = {
     state, supabaseClient, performance: { now: () => 10 },
+    isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
+      return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
+        state.user?.id === userId && (!channel || state.channel === channel);
+    },
+    guardConversationRealtimeHandler(handler, isCurrent) {
+      return (...args) => { if (!isCurrent()) return; return handler(...args); };
+    },
     diagLog() {}, recordPerf() {}, requestImmediateMessageReconciliation() {},
     scheduleMessagePolling() {}, clearTimeout() {}, setTimeout: () => 1,
     $: () => ui, console
@@ -922,7 +929,7 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   assert.match(source, /hiddenMessageIdsReady:false/);
   const loadGate = source.indexOf('const messageLoadPromise=loadHiddenMessageIds(c.id).then(loaded=>');
   const failedGuard = source.indexOf('if(!loaded)', loadGate);
-  const realtimeStart = source.indexOf('subscribeConversation();', loadGate);
+  const realtimeStart = source.indexOf('subscribeConversation(openToken,userId);', loadGate);
   assert.ok(loadGate >= 0 && failedGuard > loadGate && realtimeStart > failedGuard,
     'conversation realtime must start only after hidden-message state loads successfully');
   assert.match(source, /async function renderMessage\([\s\S]{0,500}if\(state\.hiddenMessageIdsReady===false\)return false;/);
