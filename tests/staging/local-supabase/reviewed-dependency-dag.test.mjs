@@ -670,6 +670,7 @@ test('least-privilege overlay is a final, locally validated, loopback-only SQL f
 
 test('chat composer media allowlists are checked against the archived proposal, not represented as applied production SQL', async () => {
   const html = await readFile(path.join(root, 'index.html'), 'utf8');
+  const mediaPresentation = await readFile(path.join(root, 'modules/message-media-presentation.js'), 'utf8');
   const migration = await readFile(path.join(root, 'database/archive/unapplied/20261110100000_chat_media_and_reaction_capabilities.sql'), 'utf8');
   const reactionSchema = await readFile(path.join(root, 'supabase/migrations/20261106125643_message_reactions_and_realtime.sql'), 'utf8');
   const reactionModule = await readFile(path.join(root, 'modules/message-reactions.js'), 'utf8');
@@ -704,7 +705,7 @@ test('chat composer media allowlists are checked against the archived proposal, 
     assert.ok(html.includes(mime), 'workspace document picker is missing ' + mime);
     assert.ok(migration.includes(mime), 'conversation-documents allow-list is missing ' + mime);
   }
-  assert.ok(html.includes("attachment_type?.startsWith('video/')"));
+  assert.ok(mediaPresentation.includes('attachmentType.startsWith("video/")'));
 });
 
 
