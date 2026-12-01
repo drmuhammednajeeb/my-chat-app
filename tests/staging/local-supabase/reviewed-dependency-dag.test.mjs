@@ -178,7 +178,7 @@ test('replay manifest is design-only, topologically aligned, and fail-closed', a
     assert.ok(fixture.endsWith('.sql'));
     await access(path.join(root, fixture));
   }
-  assert.equal(manifest.sourceCoverage.testOnlySqlFixtures, 24);
+  assert.equal(manifest.sourceCoverage.testOnlySqlFixtures, 25);
   for (const fixture of [
     'tests/staging/local-supabase/fixtures/direct-conversation-rpc-eligibility-guard.sql',
     'tests/staging/local-supabase/fixtures/direct-conversation-eligibility-runtime.test.sql',
@@ -232,7 +232,7 @@ test('replay manifest is design-only, topologically aligned, and fail-closed', a
   for (const duplicate of duplicateCopies) assert.equal(selected.includes(duplicate), false);
   const canonicalSourceCounts = new Map();
   for (const node of dag.nodes) for (const source of node.source ?? []) if (source.startsWith('supabase/migrations/')) canonicalSourceCounts.set(source, (canonicalSourceCounts.get(source) ?? 0) + 1);
-  assert.equal(canonicalSourceCounts.size, 77);
+  assert.equal(canonicalSourceCounts.size, 78);
   assert.ok([...canonicalSourceCounts.values()].every(count => count === 1));
   assert.ok(manifest.candidateNodeOrder.some(node => node.nodeId === 'chat.hardening' && node.blockedBy.includes('DAG-014')));
   const cleanupClaimFence = dag.nodes.find(node => node.id === 'security.message-cleanup-claim-fencing-forward');
@@ -422,7 +422,7 @@ test('eleven forward migrations remain outside the production ledger with explic
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
-  assert.equal(registry.forwardMigrations.length, 11);
+  assert.equal(registry.forwardMigrations.length, 12);
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
@@ -435,6 +435,7 @@ test('eleven forward migrations remain outside the production ledger with explic
     ['20261119130000_increase_message_cleanup_http_timeout.sql', []],
     ['20261121120000_enforce_signup_display_name_server_side.sql', []],
     ['20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql', []],
+    ['20261202090000_harden_self_chat_creation_under_membership_rls.sql', []],
     ['20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql', []],
   ]);
   for (const [name, blockers] of expected) {
@@ -467,6 +468,10 @@ test('eleven forward migrations remain outside the production ledger with explic
       assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.localRuntimeRunId, 44040777235);
       assert.equal(forward?.localRuntimeCommit, 'ee5d57ebea388beb5280e01c0af518b5a36c1ddd');
+    } else if (name === '20261202090000_harden_self_chat_creation_under_membership_rls.sql') {
+      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.productionApplied, false);
+      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
@@ -515,7 +520,7 @@ test('post-forward runtime assertions are ordered after their matching security 
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
   assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 24);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 97);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 99);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 101);
   assert.ok(dag.nodes.some(node => node.id === 'chat.auto-cleanup-100h' && node.source.includes('supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql')));
   assert.ok(dag.nodes.some(node => node.id === 'test-fixture.message-auto-cleanup' && node.source.includes('tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql')));
   assert.ok(dag.nodes.find(node => node.id === 'chat.auto-cleanup-100h').testSource.includes('tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs'));
@@ -713,7 +718,7 @@ test('eleven forward migrations remain outside the production ledger and record 
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
-  assert.equal(registry.forwardMigrations.length, 11);
+  assert.equal(registry.forwardMigrations.length, 12);
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
@@ -793,7 +798,7 @@ test('post-forward runtime assertions are ordered after their matching security 
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
   assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 24);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 97);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 99);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 101);
 });
 
 test('direct-conversation stress executes once after the forward eligibility migration', async () => {
@@ -853,10 +858,10 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.sourceSets.productionLedgerMigrations, registry.productionMigrations.length);
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, registry.productionMigrations.length + registry.forwardMigrations.length + registry.stage3RemediationMigrations.length);
   assert.ok(registry.rules.some(rule => rule.includes('Each of the 65 mapped production ledger versions')));
-  assert.equal(registry.forwardMigrations.length, 11);
+  assert.equal(registry.forwardMigrations.length, 12);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 11);
-  assert.equal(dag.safety.forwardReconciliationMigrations, 11);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 12);
+  assert.equal(dag.safety.forwardReconciliationMigrations, 12);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 45722387043);
   assert.equal(dag.runtimeEvidence.commit, '73a7d78aae7bf2b8d81956ac81f9b4df213bba38');
@@ -866,9 +871,29 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(manifest.validationEvidence.runtime.completedAt, dag.runtimeEvidence.completedAt);
   assert.equal(manifest.validationEvidence.runtime.sqlFilesExecuted, dag.runtimeEvidence.sqlFilesExecuted);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 97);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 99);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 101);
   assert.equal(dag.nodes.find(node => node.id === 'chat.message-visibility-foreign-key-indexes')?.status, 'PRODUCTION_APPLIED_RUNTIME_PASSED');
   const runtimeEvidenceText = JSON.stringify(dag.runtimeEvidence.checks) + JSON.stringify(manifest.validationEvidence.runtime.checks);
   assert.deepEqual(dag.runtimeEvidence.checks, manifest.validationEvidence.runtime.checks);
   assert.equal(runtimeEvidenceText.includes('94 reviewed SQL'), false);
+});
+
+
+test('self-chat RLS repair is sequenced after active-membership policy and conversation preview prerequisites', async () => {
+  const dag = JSON.parse(await readFile(dagPath, 'utf8'));
+  const manifest = JSON.parse(await readFile(path.join(root, 'tests/staging/local-supabase/replay-manifest.json'), 'utf8'));
+  const repair = dag.nodes.find(node => node.id === 'security.self-chat-rls-repair');
+  const runtime = dag.nodes.find(node => node.id === 'test-fixture.self-chat-runtime');
+  assert.ok(repair && runtime);
+  assert.ok(repair.requires.includes('security.active-membership-rls-forward'));
+  assert.ok(repair.requires.includes('chat.latest-visible-conversation-previews'));
+  assert.ok(repair.requires.includes('test-fixture.direct-chat-runtime'));
+  assert.ok(runtime.requires.includes(repair.id));
+  assert.equal(repair.status, 'FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING');
+  assert.equal(runtime.status, 'TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_NOT_EXECUTED');
+  const order = manifest.candidateNodeOrder.map(node => node.nodeId);
+  assert.ok(order.indexOf(repair.id) > order.indexOf('security.active-membership-rls-forward'));
+  assert.ok(order.indexOf(repair.id) > order.indexOf('chat.latest-visible-conversation-previews'));
+  assert.ok(order.indexOf(runtime.id) > order.indexOf(repair.id));
+  assert.equal(manifest.execution.productionAllowed, false);
 });
