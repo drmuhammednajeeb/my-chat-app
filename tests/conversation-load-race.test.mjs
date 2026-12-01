@@ -138,7 +138,9 @@ test('preference and workspace hydration reject stale conversation generations',
 
 
 test('conversation workspace is loaded as an isolated classic script after the core script', () => {
-  assert.ok(html.includes('<script src="./modules/conversation-workspace.js" onload="if(window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__!==true)window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)" onerror="window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)"></script>'));
+  assert.ok(html.includes("__conversationWorkspaceScript.src='./modules/conversation-workspace.js'"));
+  assert.ok(html.includes("__conversationWorkspaceScript.addEventListener('load'"));
+  assert.ok(html.includes("__conversationWorkspaceScript.addEventListener('error'"));
   assert.match(html, /window\.__BIZMIND_CONVERSATION_WORKSPACE_STATE__=false/);
   assert.ok(workspaceSource.includes('window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__=true;'));
   assert.ok(html.indexOf('./modules/conversation-workspace.js') > html.indexOf('__bootMainScriptStarted'), 'workspace module must load after the core state owner');

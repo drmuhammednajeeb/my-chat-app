@@ -2852,7 +2852,13 @@ async function loadPrivateReplyContexts(id,messages,requestId=null){
 function renderPrivateReplyQuote(messageId,context){const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===messageId),bubble=row?.querySelector('.bubble');if(!bubble||bubble.querySelector('.private-reply-quote'))return;const quote=document.createElement('div'),who=document.createElement('strong'),preview=document.createElement('span');quote.className='reply-quote private-reply-quote';who.textContent='رد خاص من مجموعة';preview.textContent=context?.quoted_content||'رسالة مقتبسة';quote.append(who,preview);const content=bubble.querySelector('.message-content');if(content)bubble.insertBefore(quote,content);else bubble.prepend(quote)}
 
 </script>
-<script src="./modules/conversation-workspace.js" onload="if(window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__!==true)window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)" onerror="window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)"></script>
+<script>
+const __conversationWorkspaceScript=document.createElement('script');
+__conversationWorkspaceScript.src='./modules/conversation-workspace.js';
+__conversationWorkspaceScript.addEventListener('load',()=>{if(window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__!==true)window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)});
+__conversationWorkspaceScript.addEventListener('error',()=>window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false));
+document.body.append(__conversationWorkspaceScript);
+</script>
 <script src="./membership.js"></script>
 <script src="./modules/profile-status-and-conversation-images.js" defer></script>
 <script src="./modules/status-workspace.js" defer></script>

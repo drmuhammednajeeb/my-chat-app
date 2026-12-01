@@ -4,12 +4,14 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
-function extractFunction(name, nextName) {
-  const start = source.indexOf(`function ${name}`);
-  const end = source.indexOf(`function ${nextName}`, start + 1);
+const workspaceSource = readFileSync(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
+
+function extractFunction(name, nextName, input = workspaceSource) {
+  const start = input.indexOf(`function ${name}`);
+  const end = input.indexOf(`function ${nextName}`, start + 1);
   assert.notEqual(start, -1, `missing function: ${name}`);
   assert.notEqual(end, -1, `missing next function boundary: ${nextName}`);
-  return source.slice(start, end);
+  return input.slice(start, end);
 }
 
 test('workspace loader accepts only the active conversation and current request generation', () => {
