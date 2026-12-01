@@ -2853,12 +2853,11 @@ function renderPrivateReplyQuote(messageId,context){const row=Array.from(documen
 
 </script>
 <script>
-const __conversationWorkspaceScript=document.createElement('script');
-__conversationWorkspaceScript.src='./modules/conversation-workspace.js';
-__conversationWorkspaceScript.addEventListener('load',()=>{if(window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__!==true)window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)});
-__conversationWorkspaceScript.addEventListener('error',()=>window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false));
-document.body.append(__conversationWorkspaceScript);
+const __conversationWorkspaceScriptMatches=event=>event.target?.tagName==='SCRIPT'&&event.target.getAttribute('src')==='./modules/conversation-workspace.js';
+document.addEventListener('load',event=>{if(__conversationWorkspaceScriptMatches(event)&&window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__!==true)window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)},true);
+document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatches(event))window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)},true);
 </script>
+<script src="./modules/conversation-workspace.js"></script>
 <script src="./membership.js"></script>
 <script src="./modules/profile-status-and-conversation-images.js" defer></script>
 <script src="./modules/status-workspace.js" defer></script>
