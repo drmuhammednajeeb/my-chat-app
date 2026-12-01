@@ -39,12 +39,11 @@
         else if(delivered)setSingleState("delivered","تم التسليم","✓✓");
         else setSingleState("","تم الإرسال","✓");
       }else if(others.length>1){
-        status.classList.add("group-status");
         if(read){
-          status.classList.add("read");
+          status.classList.add("read","group-status");
           status.textContent="قُرئت "+read+"/"+others.length+(delivered>read?" · وصلت "+delivered+"/"+others.length:"");
         }else if(delivered){
-          status.classList.add("delivered");
+          status.classList.add("delivered","group-status");
           status.textContent="وصلت "+delivered+"/"+others.length;
         }else status.textContent="تم الإرسال";
       }else setSingleState("","تم الإرسال","✓");
