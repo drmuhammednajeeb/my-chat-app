@@ -41,7 +41,7 @@ function extractFunction(name, input = source) {
     if (char === '{') depth += 1;
     if (char === '}') {
       depth -= 1;
-      if (depth === 0) return source.slice(start, i + 1);
+      if (depth === 0) return input.slice(start, i + 1);
     }
   }
   throw new Error('Unbalanced function body: ' + name);
