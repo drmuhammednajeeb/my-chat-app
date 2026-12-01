@@ -849,7 +849,7 @@ test('latest visible conversation previews are production-applied and caller-RLS
   assert.equal(applied?.name, 'latest_visible_conversation_previews');
   assert.equal(applied?.path, node.source[0]);
   assert.equal(applied?.mappingStatus, 'APPLIED_VIA_SUPABASE_MCP');
-  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 97);
+  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 101);
 });
 
 
