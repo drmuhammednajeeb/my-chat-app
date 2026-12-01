@@ -862,15 +862,6 @@
       "parityNote": "Replaces only the self-chat bootstrap RPC with an authenticated-only, membership-revalidating SECURITY DEFINER boundary. Awaiting current-mainline disposable local Supabase runtime."
     },
     {
-      "nodeId": "test-fixture.self-chat-runtime",
-      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_NOT_EXECUTED",
-      "testSources": [
-        "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
-      ],
-      "blockedBy": [],
-      "parityNote": "Rollback-only assertions cover eligible member success, idempotency, owner membership, suspended/unverified/unconfirmed/unauthenticated denial, and EXECUTE ACL."
-    },
-    {
       "nodeId": "security.least-privilege-overlay",
       "status": "TEST_ONLY_PRIVILEGE_BASELINE_OVERLAY_RUNTIME_PASSED",
       "testSources": [
@@ -886,6 +877,15 @@
         "DAG-016"
       ],
       "parityNote": "The existing overlay and CRUD/RPC fixtures include inactive-member rejection probes for channel creation, invite creation/join, image updates, ownership transfer, and inactive target administrators. Disposable-local runtime passed. DAG-016 remains an external Supabase-managed default-ACL review gate."
+    },
+    {
+      "nodeId": "test-fixture.self-chat-runtime",
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_NOT_EXECUTED",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Rollback-only assertions cover eligible member success, idempotency, owner membership, suspended/unverified/unconfirmed/unauthenticated denial, and EXECUTE ACL."
     },
     {
       "nodeId": "test-fixture.forward-hardening-postconditions",
