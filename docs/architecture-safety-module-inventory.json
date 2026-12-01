@@ -5,12 +5,14 @@
     "auth-error-messages.js",
     "auth-light.js",
     "backup-restore.js",
+    "conversation-composer-view.js",
     "conversation-navigation-controller.js",
     "conversation-search.js",
     "conversation-workspace.js",
     "diagnostics-controller.js",
     "message-loader.js",
     "message-reactions.js",
+    "message-timeline-renderer.js",
     "notifications-controller.js",
     "password-strength.js",
     "performance-analytics.js",
@@ -18,8 +20,7 @@
     "runtime-config.js",
     "signup-name-validation.js",
     "status-workspace.js",
-    "voice-recorder.js",
-    "conversation-composer-view.js"
+    "voice-recorder.js"
   ],
   "implicitGlobals": [
     {
