@@ -77,6 +77,18 @@ BEGIN
       RAISE EXCEPTION 'Attachment path is reserved for retention cleanup'
         USING ERRCODE = '55000';
     END IF;
+
+    -- Cleanup may have deleted the object and then released its queue row.
+    -- Never allow a message to reference a path that no longer exists.
+    IF NOT EXISTS (
+      SELECT 1
+      FROM storage.objects o
+      WHERE o.bucket_id = 'chat-media'
+        AND o.name = NEW.attachment_path
+    ) THEN
+      RAISE EXCEPTION 'Message attachment must exist in chat-media before linking'
+        USING ERRCODE = '23503';
+    END IF;
   END IF;
 
   RETURN NEW;
