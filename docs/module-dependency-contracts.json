@@ -35,7 +35,7 @@
     },
     {
       "path": "modules/message-reactions.js",
-      "loadOrder": 4,
+      "loadOrder": 5,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -47,7 +47,7 @@
     },
     {
       "path": "modules/voice-recorder.js",
-      "loadOrder": 5,
+      "loadOrder": 6,
       "dependsOn": [
         "state",
         "toast"
@@ -55,53 +55,53 @@
     },
     {
       "path": "modules/audio-player.js",
-      "loadOrder": 6,
+      "loadOrder": 7,
       "dependsOn": []
     },
     {
       "path": "modules/app-updater.js",
-      "loadOrder": 7,
+      "loadOrder": 8,
       "dependsOn": [
         "state"
       ]
     },
     {
       "path": "modules/auth-error-messages.js",
-      "loadOrder": 8,
+      "loadOrder": 9,
       "dependsOn": []
     },
     {
       "path": "modules/auth-light.js",
-      "loadOrder": 9,
+      "loadOrder": 10,
       "dependsOn": [
         "state"
       ]
     },
     {
       "path": "modules/runtime-config.js",
-      "loadOrder": 10,
-      "dependsOn": []
-    },
-    {
-      "path": "modules/password-strength.js",
       "loadOrder": 11,
       "dependsOn": []
     },
     {
-      "path": "modules/signup-name-validation.js",
+      "path": "modules/password-strength.js",
       "loadOrder": 12,
       "dependsOn": []
     },
     {
-      "path": "modules/conversation-search.js",
+      "path": "modules/signup-name-validation.js",
       "loadOrder": 13,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/conversation-search.js",
+      "loadOrder": 14,
       "dependsOn": [
         "supabaseClient"
       ]
     },
     {
       "path": "modules/performance-analytics.js",
-      "loadOrder": 14,
+      "loadOrder": 15,
       "dependsOn": [
         "localStorage",
         "performance",
@@ -112,7 +112,7 @@
     },
     {
       "path": "modules/diagnostics-controller.js",
-      "loadOrder": 15,
+      "loadOrder": 16,
       "dependsOn": [
         "state",
         "document",
@@ -122,7 +122,7 @@
     },
     {
       "path": "modules/notifications-controller.js",
-      "loadOrder": 16,
+      "loadOrder": 17,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -137,7 +137,7 @@
     },
     {
       "path": "modules/conversation-workspace.js",
-      "loadOrder": 17,
+      "loadOrder": 18,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -159,7 +159,7 @@
     },
     {
       "path": "modules/conversation-navigation-controller.js",
-      "loadOrder": 18,
+      "loadOrder": 19,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -187,7 +187,7 @@
     },
     {
       "path": "modules/profile-status-and-conversation-images.js",
-      "loadOrder": 19,
+      "loadOrder": 20,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -196,7 +196,7 @@
     },
     {
       "path": "modules/status-workspace.js",
-      "loadOrder": 20,
+      "loadOrder": 21,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -207,7 +207,7 @@
     },
     {
       "path": "modules/backup-restore.js",
-      "loadOrder": 21,
+      "loadOrder": 22,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -217,7 +217,7 @@
     },
     {
       "path": "modules/conversation-composer-view.js",
-      "loadOrder": 22,
+      "loadOrder": 23,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -228,6 +228,14 @@
     {
       "path": "modules/message-bubble-structure.js",
       "loadOrder": 3,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-text-sticker-renderer.js",
+      "loadOrder": 4,
       "dependsOn": [
         "deps.document"
       ],
