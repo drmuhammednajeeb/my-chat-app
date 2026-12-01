@@ -13,6 +13,7 @@
     "message-bubble-structure.js",
     "message-loader.js",
     "message-media-presentation.js",
+    "message-options-presentation.js",
     "message-reactions.js",
     "message-text-sticker-renderer.js",
     "message-timeline-renderer.js",
