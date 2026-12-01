@@ -23,6 +23,7 @@ test("install precaches an explicit offline navigation document as well as the s
   assert.ok(worker.includes('new URL("./modules/message-timeline-renderer.js", base)'));
   assert.ok(worker.includes('new URL("./modules/message-gesture-presentation.js", base)'));
   assert.ok(worker.includes('new URL("./modules/message-status-presentation.js", base)'));
+  assert.ok(worker.includes('new URL("./modules/message-pin-presentation.js", base)'));
 });
 
 test("activation removes only obsolete caches owned by this application", () => {
