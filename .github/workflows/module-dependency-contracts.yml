@@ -17,4 +17,4 @@ jobs:
         with:
           node-version: 22
       - name: Verify module dependency contracts
-        run: node --test tests/module-dependency-contracts.test.mjs tests/conversation-composer-view.test.mjs tests/message-timeline-presentation.test.mjs tests/message-bubble-shell.test.mjs
+        run: node --test tests/module-dependency-contracts.test.mjs tests/conversation-composer-view.test.mjs tests/message-timeline-presentation.test.mjs tests/message-bubble-shell.test.mjs tests/message-content-presentation.test.mjs
