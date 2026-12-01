@@ -3,7 +3,7 @@ name: Message cleanup fencing tests
 on:
   pull_request:
     branches:
-      - engineering/conversation-session-realtime-guards-20261201
+      - main
     paths:
       - "supabase/functions/message-auto-cleanup/**"
       - "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql"
@@ -12,7 +12,7 @@ on:
       - ".github/workflows/message-cleanup-fencing-tests.yml"
   push:
     branches:
-      - engineering/data-integrity-recovery-20261201
+      - engineering/conversation-session-realtime-guards-20261201
 
 permissions:
   contents: read
