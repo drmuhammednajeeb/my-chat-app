@@ -1,23 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import vm from "node:vm";
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
+const source = await read("../modules/message-media-presentation.js");
 const html = await read("../index.html"), worker = await read("../service-worker.js");
 const contracts = JSON.parse(await read("../docs/module-dependency-contracts.json"));
 const inventory = JSON.parse(await read("../docs/architecture-safety-module-inventory.json"));
 const workflow = await read("../.github/workflows/module-dependency-contracts.yml");
-test("media module is loaded once and delegated without moving signed URL ownership",()=>{
- assert.equal(html.split('./modules/message-media-presentation.js').length-1,1);
- assert.match(html,/getMessageMediaPresentation\(\)\.renderMedia\(bubble/);
- assert.match(html,/storage\.from\('chat-media'\)\.createSignedUrl/);
- assert.match(html,/voiceMessagePlayer\.createPlayer/);
-});
-test("media module is registered in dependency and architecture contracts",()=>{
- assert.ok(contracts.modules.some(x=>x.path==="modules/message-media-presentation.js"&&x.loadOrder===24&&x.dependencyMode==="injected"));
- assert.ok(inventory.modules.includes("message-media-presentation.js"));
-});
-test("media module is included in service worker precache and test workflow",()=>{
- assert.match(worker,/CACHE_VERSION = "v60"/);
- assert.match(worker,/message-media-presentation\.js/);
- assert.match(workflow,/message-media-presentation\.test\.mjs/);
-});
+function node(tag) { return { tagName:tag, className:"", textContent:"", attributes:{}, children:[], style:{}, append(...xs){this.children.push(...xs)}, setAttribute(k,v){this.attributes[k]=v} }; }
+function setup() { const context=vm.createContext({}); vm.runInContext(source,context); return context.BizmindMessageMediaPresentation.create({document:{createElement:node}}); }
+test("module is loaded once and delegated without moving signed URL or audio ownership",()=>{const path="./modules/message-media-presentation.js";assert.equal(html.split(path).length-1,1);assert.match(html,/getMessageMediaPresentation\(\)\.renderMedia\(bubble/);assert.match(html,/onOpenImage:src=>\{\$\('lightboxImage'\)\.src=src/);assert.match(html,/storage\.from\('chat-media'\)\.createSignedUrl/);assert.match(html,/voiceMessagePlayer\.createPlayer/);assert.match(workflow,/tests\/message-media-presentation\.test\.mjs/);});
+test("module is registered as injected and inventoried",()=>{assert.ok(contracts.modules.some(x=>x.path==="modules/message-media-presentation.js"&&x.loadOrder===24&&x.dependencyMode==="injected"&&x.dependsOn.includes("deps.document")));assert.ok(inventory.modules.includes("message-media-presentation.js"));});
+test("images retain lazy loading and lightbox callback",()=>{const view=setup(),container=node("bubble"),opened=[];const image=view.renderMedia(container,{attachmentType:"image/png",signedUrl:"https://signed.example/image",onOpenImage:src=>opened.push(src)});assert.equal(image.tagName,"img");assert.equal(image.alt,"مرفق");assert.equal(image.loading,"lazy");image.onclick();assert.deepEqual(opened,["https://signed.example/image"]);assert.equal(container.children[0],image);});
+test("videos retain controls, metadata preload, inline playback and accessible label",()=>{const video=setup().renderMedia(node("bubble"),{attachmentType:"video/mp4",signedUrl:"https://signed.example/video"});assert.equal(video.tagName,"video");assert.equal(video.className,"message-video");assert.equal(video.controls,true);assert.equal(video.preload,"metadata");assert.equal(video.playsInline,true);assert.deepEqual(video.attributes,{"aria-label":"مرفق فيديو"});});
+test("generic files retain safe external-link attributes",()=>{const link=setup().renderMedia(node("bubble"),{attachmentType:"application/pdf",signedUrl:"https://signed.example/file"});assert.equal(link.tagName,"a");assert.equal(link.href,"https://signed.example/file");assert.equal(link.target,"_blank");assert.equal(link.rel,"noopener noreferrer");assert.equal(link.textContent,"فتح المرفق");});
+test("unknown or absent attachment types preserve generic-file fallback",()=>{const view=setup(),container=node("bubble");assert.equal(view.renderMedia(container,{attachmentType:"application/x-custom",signedUrl:"https://signed.example/custom"}).tagName,"a");assert.equal(view.renderMedia(container,{signedUrl:"https://signed.example/unknown"}).tagName,"a");assert.equal(container.children.length,2);});
+test("audio remains owned by existing player and invalid inputs are no-ops",()=>{const view=setup(),container=node("bubble");assert.equal(view.renderMedia(container,{attachmentType:"audio/ogg",signedUrl:"https://signed.example/audio"}),null);assert.equal(view.renderMedia(container,{attachmentType:"image/png"}),null);assert.equal(view.renderMedia(null,{attachmentType:"image/png",signedUrl:"https://signed.example/image"}),null);assert.equal(container.children.length,0);});
+test("factory requires injected document and exposes frozen APIs",()=>{const context=vm.createContext({});vm.runInContext(source,context);assert.throws(()=>context.BizmindMessageMediaPresentation.create({}),/requires document/);assert.ok(Object.isFrozen(context.BizmindMessageMediaPresentation));assert.ok(Object.isFrozen(setup()));});
+test("service worker precaches module under cache version v60",()=>{assert.match(worker,/CACHE_VERSION = "v60"/);assert.match(worker,/message-media-presentation\.js/);});
