@@ -5,24 +5,25 @@ import vm from 'node:vm';
 import audioPlayer from '../modules/audio-player.js';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const loaderSource = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
 const appCss = await readFile(new URL('../app.css', import.meta.url), 'utf8');
 const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');
 
-function extractFunction(name) {
+function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
-  const match = pattern.exec(source);
+  const match = pattern.exec(input);
   assert.ok(match, 'Function not found: ' + name);
   const start = match.index;
-  const open = source.indexOf('{', start);
+  const open = input.indexOf('{', start);
   let depth = 0;
   let quote = null;
   let escaped = false;
   let lineComment = false;
   let blockComment = false;
-  for (let i = open; i < source.length; i += 1) {
-    const char = source[i], next = source[i + 1];
+  for (let i = open; i < input.length; i += 1) {
+    const char = input[i], next = input[i + 1];
     if (lineComment) { if (char === '\n') lineComment = false; continue; }
     if (blockComment) {
       if (char === '*' && next === '/') { blockComment = false; i += 1; }
@@ -806,7 +807,7 @@ test('recorded audio/webm is accepted by the upload MIME allowlist', async () =>
 });
 
 test('document storage filename sanitizer removes path separators and unsafe characters', () => {
-  const sanitize = vm.runInNewContext('(' + extractFunction('sanitizeStorageFileName') + ')');
+  const sanitize = vm.runInNewContext('(' + extractFunction('sanitizeStorageFileName', workspaceSource) + ')');
   assert.equal(sanitize('../Report Q4.pdf'), '_Report_Q4.pdf');
   assert.equal(sanitize('   '), '_');
   assert.equal(sanitize('...'), 'attachment');
