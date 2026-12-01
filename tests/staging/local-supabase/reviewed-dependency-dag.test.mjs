@@ -417,11 +417,11 @@ test('chat composer media allowlists are checked against the archived proposal, 
 });
 
 
-test('ten forward migrations remain outside the production ledger with explicit runtime status', async () => {
+test('eleven forward migrations remain outside the production ledger with explicit runtime status', async () => {
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
-  assert.equal(registry.forwardMigrations.length, 10);
+  assert.equal(registry.forwardMigrations.length, 11);
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
@@ -433,6 +433,7 @@ test('ten forward migrations remain outside the production ledger with explicit 
     ['20261119120000_fix_conversation_avatar_public_channel_read.sql', []],
     ['20261119130000_increase_message_cleanup_http_timeout.sql', []],
     ['20261121120000_enforce_signup_display_name_server_side.sql', []],
+    ['20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql', []],
   ]);
   for (const [name, blockers] of expected) {
     const path = 'supabase/migrations/' + name;
@@ -464,6 +465,10 @@ test('ten forward migrations remain outside the production ledger with explicit 
       assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.localRuntimeRunId, 44040777235);
       assert.equal(forward?.localRuntimeCommit, 'ee5d57ebea388beb5280e01c0af518b5a36c1ddd');
+    } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
+      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.productionApplied, false);
+      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261121120000_enforce_signup_display_name_server_side.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.localRuntimeRunId, 44873724263);
@@ -504,7 +509,7 @@ test('post-forward runtime assertions are ordered after their matching security 
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
   assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 24);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 97);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 98);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 99);
   assert.ok(dag.nodes.some(node => node.id === 'chat.auto-cleanup-100h' && node.source.includes('supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql')));
   assert.ok(dag.nodes.some(node => node.id === 'test-fixture.message-auto-cleanup' && node.source.includes('tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql')));
   assert.ok(dag.nodes.find(node => node.id === 'chat.auto-cleanup-100h').testSource.includes('tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs'));
@@ -839,7 +844,7 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.forwardMigrations.length, 10);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
   assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 10);
-  assert.equal(dag.safety.forwardReconciliationMigrations, 10);
+  assert.equal(dag.safety.forwardReconciliationMigrations, 11);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 45722387043);
   assert.equal(dag.runtimeEvidence.commit, '73a7d78aae7bf2b8d81956ac81f9b4df213bba38');
