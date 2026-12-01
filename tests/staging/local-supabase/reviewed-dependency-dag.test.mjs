@@ -232,9 +232,18 @@ test('replay manifest is design-only, topologically aligned, and fail-closed', a
   for (const duplicate of duplicateCopies) assert.equal(selected.includes(duplicate), false);
   const canonicalSourceCounts = new Map();
   for (const node of dag.nodes) for (const source of node.source ?? []) if (source.startsWith('supabase/migrations/')) canonicalSourceCounts.set(source, (canonicalSourceCounts.get(source) ?? 0) + 1);
-  assert.equal(canonicalSourceCounts.size, 76);
+  assert.equal(canonicalSourceCounts.size, 77);
   assert.ok([...canonicalSourceCounts.values()].every(count => count === 1));
   assert.ok(manifest.candidateNodeOrder.some(node => node.nodeId === 'chat.hardening' && node.blockedBy.includes('DAG-014')));
+  const cleanupClaimFence = dag.nodes.find(node => node.id === 'security.message-cleanup-claim-fencing-forward');
+  assert.deepEqual(cleanupClaimFence?.source, ['supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql']);
+  assert.ok(cleanupClaimFence?.requires.includes('chat.auto-cleanup-100h'));
+  assert.ok(cleanupClaimFence?.requires.includes('security.message-cleanup-http-timeout-forward'));
+  const cleanupClaimFenceIndex = manifest.candidateNodeOrder.findIndex(node => node.nodeId === 'security.message-cleanup-claim-fencing-forward');
+  const cleanupRuntimeFixtureIndex = manifest.candidateNodeOrder.findIndex(node => node.nodeId === 'test-fixture.message-auto-cleanup');
+  assert.ok(cleanupClaimFenceIndex > manifest.candidateNodeOrder.findIndex(node => node.nodeId === 'security.message-cleanup-http-timeout-forward'));
+  assert.ok(cleanupRuntimeFixtureIndex > cleanupClaimFenceIndex);
+
 });
 
 
