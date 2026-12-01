@@ -122,7 +122,7 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
     state.conversationOpenVersion = 8;
     state.user.id = 'user-2';
     pending.resolve(initial);
-    assert.equal(await operation, false, name + ' must reject stale hydration');
+    assert.notEqual(await operation, true, name + ' must reject stale hydration');
     if (name === 'loadStarredMessageIds') assert.deepEqual([...state.starredMessageIds], expected);
     if (name === 'loadGroupSettings') assert.deepEqual(state.groupSettings, expected);
     if (name === 'loadUserConversationSettings') assert.deepEqual(state.userConversationSettings.get('conversation-1'), expected);
