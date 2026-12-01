@@ -21,7 +21,13 @@ class Classes {
   add(...names){names.forEach(name=>this.names.add(name))}
 }
 function node(className="",dataset={}) {
-  return {classList:new Classes(...className.split(" ").filter(Boolean)),dataset,textContent:"",innerHTML:"",children:[],append(...items){this.children.push(...items)},querySelector(){return null}};
+  const classes=new Classes(...className.split(" ").filter(Boolean));
+  const result={classList:classes,dataset,textContent:"",innerHTML:"",children:[],append(...items){this.children.push(...items)},querySelector(){return null}};
+  Object.defineProperty(result,"className",{
+    get(){return [...classes.names].join(" ")},
+    set(value){classes.names=new Set(String(value).split(" ").filter(Boolean))}
+  });
+  return result;
 }
 function makeDocument(){return {createElement:()=>node()}}
 function area(children) {
@@ -90,7 +96,7 @@ test("message status omits status for other senders and deleted messages",()=>{
 test("message status reports sent, delivered and read states for a direct conversation",()=>{
   const members=[
     {user_id:"me"},
-    {user_id:"peer",last_delivered_at:"2026-12-01T10:02:00Z",last_read_at:"2026-12-01T10:03:00Z"}
+    {user_id:"peer",last_delivered_at:null,last_read_at:null}
   ];
   const state={user:{id:"me"},active:{members}};
   const view=load(state,makeDocument());
