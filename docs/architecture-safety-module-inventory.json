@@ -6,6 +6,7 @@
     "auth-light.js",
     "backup-restore.js",
     "conversation-search.js",
+    "conversation-workspace.js",
     "diagnostics-controller.js",
     "message-loader.js",
     "message-reactions.js",
@@ -63,6 +64,17 @@
         "document"
       ],
       "reason": "Initialized through an explicit factory contract; receives UI and navigation callbacks from the inline compatibility facade."
+    },
+    {
+      "module": "conversation-workspace.js",
+      "globals": [
+        "state",
+        "supabaseClient",
+        "toast",
+        "document",
+        "window"
+      ],
+      "reason": "Extracted classic-script compatibility module retains the existing application state, service, and DOM contracts; migration to an injected facade is deferred to a dedicated follow-up."
     }
   ]
 }

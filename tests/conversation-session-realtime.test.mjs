@@ -4,16 +4,17 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 
-function extractFunction(name) {
+function extractFunction(name, input = source) {
   const marker = 'function ' + name + '(';
-  let start = source.indexOf(marker);
+  let start = input.indexOf(marker);
   assert.notEqual(start, -1, 'missing function: ' + name);
-  if (source.slice(0, start).endsWith('async ')) start -= 6;
-  const open = source.indexOf('{', start);
+  if (input.slice(0, start).endsWith('async ')) start -= 6;
+  const open = input.indexOf('{', start);
   let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
-  for (let i = open; i < source.length; i += 1) {
-    const char = source[i], next = source[i + 1];
+  for (let i = open; i < input.length; i += 1) {
+    const char = input[i], next = input[i + 1];
     if (lineComment) { if (char === '\n') lineComment = false; continue; }
     if (blockComment) { if (char === '*' && next === '/') { blockComment = false; i += 1; } continue; }
     if (quote) { if (escaped) { escaped = false; continue; } if (char === '\\') { escaped = true; continue; } if (char === quote) quote = null; continue; }
@@ -21,7 +22,7 @@ function extractFunction(name) {
     if (char === '/' && next === '*') { blockComment = true; i += 1; continue; }
     if (char === "'" || char === '"' || char === '`') { quote = char; continue; }
     if (char === '{') depth += 1;
-    if (char === '}' && --depth === 0) return source.slice(start, i + 1);
+    if (char === '}' && --depth === 0) return input.slice(start, i + 1);
   }
   throw new Error('unbalanced function: ' + name);
 }
@@ -136,7 +137,7 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
 
 test('workspace and group-management async hydration is fenced by conversation session identity', () => {
   for (const name of ['loadPrivateConversationNotes', 'loadConversationDocuments']) {
-    const fn = extractFunction(name);
+    const fn = extractFunction(name, workspaceSource);
     assert.ok(fn.includes('const userId=state.user?.id,openToken=state.conversationOpenVersion'));
     assert.ok(fn.includes('state.user?.id===userId&&state.conversationOpenVersion===openToken'));
     assert.ok(fn.includes('if(!isCurrent())return false'));

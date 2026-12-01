@@ -4,15 +4,16 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 
-function extractAsyncFunction(name) {
+function extractAsyncFunction(name, source = html) {
   const marker = 'async function ' + name + '(';
-  const start = html.indexOf(marker);
+  const start = source.indexOf(marker);
   assert.notEqual(start, -1, 'missing function: ' + name);
-  const open = html.indexOf('{', start);
+  const open = source.indexOf('{', start);
   let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
-  for (let i = open; i < html.length; i += 1) {
-    const char = html[i], next = html[i + 1];
+  for (let i = open; i < source.length; i += 1) {
+    const char = source[i], next = source[i + 1];
     if (lineComment) { if (char === '\\n') lineComment = false; continue; }
     if (blockComment) { if (char === '*' && next === '/') { blockComment = false; i += 1; } continue; }
     if (quote) {
@@ -25,7 +26,7 @@ function extractAsyncFunction(name) {
     if (char === '/' && next === '*') { blockComment = true; i += 1; continue; }
     if (char === "'" || char === '"' || char === '`') { quote = char; continue; }
     if (char === '{') depth += 1;
-    if (char === '}' && --depth === 0) return html.slice(start, i + 1);
+    if (char === '}' && --depth === 0) return source.slice(start, i + 1);
   }
   throw new Error('unbalanced function: ' + name);
 }
@@ -127,10 +128,75 @@ test('conversation list requests are fenced to the authenticated user and each a
 
 test('preference and workspace hydration reject stale conversation generations', () => {
   const preferences = extractAsyncFunction('loadDirectChatPreferences');
-  const workspace = extractAsyncFunction('loadWorkspaceData');
-  const rules = extractAsyncFunction('runWorkspaceClassificationRules');
+  const workspace = extractAsyncFunction('loadWorkspaceData', workspaceSource);
+  const rules = extractAsyncFunction('runWorkspaceClassificationRules', workspaceSource);
   for (const source of [preferences, workspace, rules]) {
     assert.ok(source.includes('state.conversationsLoadVersion===requestId'));
     assert.ok(source.includes('state.user?.id===userId'));
   }
+});
+
+
+test('conversation workspace is loaded as an isolated classic script after the core script', () => {
+  assert.ok(html.includes('<script src="./modules/conversation-workspace.js" onload="if(window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__!==true)window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)" onerror="window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)"></script>'));
+  assert.match(html, /window\.__BIZMIND_CONVERSATION_WORKSPACE_STATE__=false/);
+  assert.ok(workspaceSource.includes('window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__=true;'));
+  assert.ok(html.indexOf('./modules/conversation-workspace.js') > html.indexOf('__bootMainScriptStarted'), 'workspace module must load after the core state owner');
+  assert.equal(html.includes('async function loadWorkspaceData('), false);
+  assert.equal(html.includes('async function runWorkspaceClassificationRules('), false);
+  for (const name of ['loadWorkspaceData', 'runWorkspaceClassificationRules', 'openConversationWorkspace', 'loadPrivateConversationNotes', 'savePrivateConversationNote', 'loadConversationDocuments', 'uploadConversationDocument']) {
+    assert.ok(workspaceSource.includes('function ' + name + '(') || workspaceSource.includes('async function ' + name + '('), 'missing workspace function: ' + name);
+  }
+});
+
+test('authenticated startup waits for the workspace classic script to finish executing', async () => {
+  const source = extractAsyncFunction('enterApp');
+  const readiness = deferred();
+  const calls = [];
+  const sandbox = {
+    __conversationWorkspaceReady: readiness.promise,
+    authLifecycleVersion: 4,
+    appEntryPromise: null,
+    appEntryUserId: null,
+    authError: message => calls.push(['error', message]),
+    enterAppInternal: async (user, version) => {
+      calls.push(['enter', user.id, version]);
+      return true;
+    }
+  };
+  const enterApp = vm.runInNewContext('(' + source + ')', sandbox);
+  const startup = enterApp({ id: 'user-1' });
+  await Promise.resolve();
+  assert.deepEqual(calls, [], 'authenticated entry must not begin before module readiness');
+  readiness.resolve(true);
+  assert.equal(await startup, true);
+  assert.deepEqual(calls, [['enter', 'user-1', 4]]);
+});
+
+test('workspace script load failure stops authenticated startup cleanly', async () => {
+  const source = extractAsyncFunction('enterApp');
+  const readiness = deferred();
+  const calls = [];
+  const sandbox = {
+    __conversationWorkspaceReady: readiness.promise,
+    authLifecycleVersion: 4,
+    appEntryPromise: null,
+    appEntryUserId: null,
+    authError: message => calls.push(['error', message]),
+    enterAppInternal: async () => { calls.push(['enter']); return true; }
+  };
+  const enterApp = vm.runInNewContext('(' + source + ')', sandbox);
+  const startup = enterApp({ id: 'user-1' });
+  readiness.resolve(false);
+  assert.equal(await startup, false);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], 'error');
+  assert.match(calls[0][1], /تعذر تهيئة مساحة المحادثات/);
+});
+
+test('workspace readiness is signalled by the module after execution and script failure is handled', () => {
+  assert.match(html, /const __conversationWorkspaceReady=new Promise\(resolve=>\{/);
+  assert.match(html, /onerror="window\.__BIZMIND_CONVERSATION_WORKSPACE_READY__\?\.\(false\)"/);
+  assert.ok(html.indexOf('const __conversationWorkspaceReady=') < html.indexOf('async function enterApp(user)'));
+  assert.ok(workspaceSource.indexOf('async function uploadConversationDocument') < workspaceSource.indexOf('window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(true)'));
 });
