@@ -139,6 +139,7 @@ test('preference and workspace hydration reject stale conversation generations',
 
 test('conversation workspace is loaded as an isolated classic script after the core script', () => {
   assert.ok(html.includes('<script src="./modules/conversation-workspace.js"></script>'));
+  assert.ok(html.indexOf('./modules/conversation-workspace.js') > html.indexOf('__bootMainScriptStarted'), 'workspace module must load after the core state owner');
   assert.equal(html.includes('async function loadWorkspaceData('), false);
   assert.equal(html.includes('async function runWorkspaceClassificationRules('), false);
   for (const name of ['loadWorkspaceData', 'runWorkspaceClassificationRules', 'openConversationWorkspace', 'loadPrivateConversationNotes', 'savePrivateConversationNote', 'loadConversationDocuments', 'uploadConversationDocument']) {

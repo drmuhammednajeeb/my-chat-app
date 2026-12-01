@@ -93,7 +93,7 @@
     },
     {
       "path": "modules/profile-status-and-conversation-images.js",
-      "loadOrder": 15,
+      "loadOrder": 16,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -102,7 +102,7 @@
     },
     {
       "path": "modules/status-workspace.js",
-      "loadOrder": 16,
+      "loadOrder": 17,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -113,7 +113,7 @@
     },
     {
       "path": "modules/backup-restore.js",
-      "loadOrder": 17,
+      "loadOrder": 18,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -155,6 +155,28 @@
         "jumpToMessage",
         "isMessagesNearBottom",
         "playNotificationTone"
+      ]
+    },
+    {
+      "path": "modules/conversation-workspace.js",
+      "loadOrder": 15,
+      "dependsOn": [
+        "state",
+        "supabaseClient",
+        "toast",
+        "$",
+        "convName",
+        "convPreview",
+        "renderConversations",
+        "messagePreview",
+        "openDirectConversation",
+        "renderComposerContext",
+        "document",
+        "window",
+        "crypto",
+        "prompt",
+        "confirm",
+        "Option"
       ]
     }
   ]
