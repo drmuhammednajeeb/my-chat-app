@@ -146,3 +146,55 @@ test('conversation workspace is loaded as an isolated classic script after the c
     assert.ok(workspaceSource.includes('function ' + name + '(') || workspaceSource.includes('async function ' + name + '('), 'missing workspace function: ' + name);
   }
 });
+
+test('authenticated startup waits for the workspace classic script to finish executing', async () => {
+  const source = extractAsyncFunction('enterApp');
+  const readiness = deferred();
+  const calls = [];
+  const sandbox = {
+    __conversationWorkspaceReady: readiness.promise,
+    authLifecycleVersion: 4,
+    appEntryPromise: null,
+    appEntryUserId: null,
+    authError: message => calls.push(['error', message]),
+    enterAppInternal: async (user, version) => {
+      calls.push(['enter', user.id, version]);
+      return true;
+    }
+  };
+  const enterApp = vm.runInNewContext('(' + source + ')', sandbox);
+  const startup = enterApp({ id: 'user-1' });
+  await Promise.resolve();
+  assert.deepEqual(calls, [], 'authenticated entry must not begin before module readiness');
+  readiness.resolve(true);
+  assert.equal(await startup, true);
+  assert.deepEqual(calls, [['enter', 'user-1', 4]]);
+});
+
+test('workspace script load failure stops authenticated startup cleanly', async () => {
+  const source = extractAsyncFunction('enterApp');
+  const readiness = deferred();
+  const calls = [];
+  const sandbox = {
+    __conversationWorkspaceReady: readiness.promise,
+    authLifecycleVersion: 4,
+    appEntryPromise: null,
+    appEntryUserId: null,
+    authError: message => calls.push(['error', message]),
+    enterAppInternal: async () => { calls.push(['enter']); return true; }
+  };
+  const enterApp = vm.runInNewContext('(' + source + ')', sandbox);
+  const startup = enterApp({ id: 'user-1' });
+  readiness.resolve(false);
+  assert.equal(await startup, false);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], 'error');
+  assert.match(calls[0][1], /تعذر تهيئة مساحة المحادثات/);
+});
+
+test('workspace readiness is signalled by the module after execution and script failure is handled', () => {
+  assert.match(html, /const __conversationWorkspaceReady=new Promise\(resolve=>\{/);
+  assert.match(html, /onerror="window\.__BIZMIND_CONVERSATION_WORKSPACE_READY__\?\.\(false\)"/);
+  assert.ok(html.indexOf('const __conversationWorkspaceReady=') < html.indexOf('async function enterApp(user)'));
+  assert.ok(workspaceSource.indexOf('async function uploadConversationDocument') < workspaceSource.indexOf('window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(true)'));
+});
