@@ -9,12 +9,16 @@
     "conversation-navigation-controller.js",
     "conversation-search.js",
     "conversation-workspace.js",
+    "custom-lists-view.js",
     "diagnostics-controller.js",
     "message-bubble-structure.js",
+    "message-gesture-presentation.js",
     "message-loader.js",
     "message-media-presentation.js",
     "message-options-presentation.js",
+    "message-pin-presentation.js",
     "message-reactions.js",
+    "message-status-presentation.js",
     "message-text-sticker-renderer.js",
     "message-timeline-renderer.js",
     "notifications-controller.js",
@@ -24,11 +28,7 @@
     "runtime-config.js",
     "signup-name-validation.js",
     "status-workspace.js",
-    "voice-recorder.js",
-    "message-gesture-presentation.js",
-    "message-status-presentation.js",
-    "message-pin-presentation.js",
-    "custom-lists-view.js"
+    "voice-recorder.js"
   ],
   "implicitGlobals": [
     {
