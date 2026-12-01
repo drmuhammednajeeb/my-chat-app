@@ -360,6 +360,8 @@ let messageGesturePresentation=null;
 function getMessageGesturePresentation(){if(!messageGesturePresentation)messageGesturePresentation=window.BizmindMessageGesturePresentation.create({window});return messageGesturePresentation}
 let messageStatusPresentation=null;
 function getMessageStatusPresentation(){if(!messageStatusPresentation)messageStatusPresentation=window.BizmindMessageStatusPresentation.create({document});return messageStatusPresentation}
+let messagePinPresentation=null;
+function getMessagePinPresentation(){if(!messagePinPresentation)messagePinPresentation=window.BizmindMessagePinPresentation.create({state,document,$,messagePreview,jumpToMessage,toggleMessagePin});return messagePinPresentation}
 
 
 const notificationsController=window.BizmindNotificationsController.create({
@@ -1120,7 +1122,7 @@ function beginEditMessage(m){
  state.editTarget=m;state.replyTarget=null;$('attachBtn').disabled=true;$('messageInput').value=m.content||'';state.attachment=null;$('fileInput').value='';$('attachmentPreview').classList.add('hidden');renderComposerContext();resizeComposer();$('messageInput').focus();$('messageInput').setSelectionRange($('messageInput').value.length,$('messageInput').value.length)
 }
 function cancelComposerContext(){state.replyTarget=null;state.editTarget=null;state.privateReplyPending=null;renderComposerContext()}
-function renderPinnedBanner(){const box=$('pinnedBanner');if(!box)return;const cutoff=state.activeChatPreference?.cleared_before,pins=[...state.pinnedMessages.values()].filter(pin=>{const message=state.messages.find(m=>m.id===pin.message_id)||state.replyMessages.get(pin.message_id);return !cutoff||(message?.created_at&&new Date(message.created_at)>new Date(cutoff))}).sort((a,b)=>new Date(b.pinned_at)-new Date(a.pinned_at)),latest=pins[0];if(!latest){box.classList.add('hidden');return}const message=state.messages.find(m=>m.id===latest.message_id)||state.replyMessages.get(latest.message_id);box.classList.remove('hidden');$('pinnedText').textContent=messagePreview(message);const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role;$('pinnedUnpin').classList.toggle('hidden',latest.pinned_by!==state.user?.id&&!['owner','admin'].includes(role)&&!state.isTeamAdmin);$('pinnedJump').onclick=()=>jumpToMessage(latest.message_id);$('pinnedUnpin').onclick=()=>toggleMessagePin(message||{id:latest.message_id,conversation_id:state.active?.id})}
+function renderPinnedBanner(){return getMessagePinPresentation().renderBanner()}
 async function searchActiveConversation(term){
  const panel=$('chatSearchResults'),conversationId=state.active?.id,query=String(term||'').trim();
  const request=++state.chatSearchRequest;if(!panel)return;
@@ -1218,7 +1220,7 @@ async function loadMessagePins(id,requestId=null){
  }
 }
 async function toggleMessagePin(m){if(!m?.id||!state.active?.id)return;const id=state.active.id,existing=state.pinnedMessages.get(m.id);try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;state.pinnedMessages.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:state.user.id}).select().single();if(error)throw error;state.pinnedMessages.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m)}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك')}}
-function renderMessagePinMark(row,m){row.querySelector('.message-pinned-mark')?.remove();if(!state.pinnedMessages.has(m.id)||m.deleted_at)return;const mark=document.createElement('div');mark.className='message-pinned-mark';mark.textContent='📌 رسالة مثبتة';row.querySelector('.bubble')?.prepend(mark)}
+function renderMessagePinMark(row,m){return getMessagePinPresentation().renderMessageMark(row,m)}
 function latestReceiptTimestamp(current,incoming){
  const currentTime=Date.parse(current||''),incomingTime=Date.parse(incoming||'');
  if(!Number.isFinite(incomingTime))return Number.isFinite(currentTime)?current:null;
@@ -2731,4 +2733,5 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/message-options-presentation.js"></script>
 <script src="./modules/message-gesture-presentation.js"></script>
 <script src="./modules/message-status-presentation.js"></script>
+<script src="./modules/message-pin-presentation.js"></script>
 </body></html>
