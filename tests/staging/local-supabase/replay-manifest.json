@@ -3,8 +3,8 @@
   "mode": "DESIGN_ONLY",
   "status": "BLOCKED",
   "sourceCoverage": {
-    "sqlFiles": 76,
-    "mappedSources": 76,
+    "sqlFiles": 77,
+    "mappedSources": 77,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
     "testOnlySqlFixtures": 24,
@@ -39,9 +39,9 @@
     "executedTestOnlySqlFixtures": 24,
     "executedSqlFiles": 97,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
-    "candidateMappedSources": 74,
+    "candidateMappedSources": 75,
     "candidateTestOnlySqlFixtures": 24,
-    "candidateSqlFiles": 98,
+    "candidateSqlFiles": 99,
     "localRuntimeRunId": 45720775547,
     "localRuntimeCommit": "c599a9455e2a2e226c4fadc4a40c1a5c1710dcf9",
     "testOnlyFixtureCount": 24
@@ -490,10 +490,10 @@
       "parityNote": null
     },
     {
-      "nodeId": "test-fixture.message-auto-cleanup",
-      "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "nodeId": "security.message-cleanup-claim-fencing-forward",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSources": [
-        "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql"
+        "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql"
       ],
       "blockedBy": [],
       "parityNote": null
@@ -503,6 +503,15 @@
       "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107144109_private_membership_system_20261107.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": null
+    },
+    {
+      "nodeId": "test-fixture.message-auto-cleanup",
+      "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql"
       ],
       "blockedBy": [],
       "parityNote": null
@@ -1173,6 +1182,12 @@
     {
       "path": "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "status": "TEST_ONLY_POST_PRODUCTION_ASSERTION",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }
