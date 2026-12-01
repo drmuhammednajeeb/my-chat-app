@@ -79,6 +79,7 @@ test("group status reports read and delivery counts without changing receipt dat
   assert.ok(result.status.classList.contains("delivered"));
   result=render([member("a"),member("b")]);
   assert.equal(result.status.textContent,"تم الإرسال");
+  assert.equal(result.status.classList.contains("group-status"),false);
 });
 
 test("self messages and deleted messages have no outgoing receipt indicator",function(){
