@@ -1715,8 +1715,7 @@
       ],
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSource": [
-        "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql",
-        "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+        "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql"
       ],
       "blockedBy": [],
       "note": "Forward-only replacement of the self-chat bootstrap RPC. SECURITY DEFINER is narrowly scoped; auth.uid(), active verified membership, confirmed email, locked authoritative rows, caller-only conversation ownership, and authenticated-only EXECUTE ACL are enforced. Disposable local runtime is pending; production remains unchanged."
