@@ -19,7 +19,7 @@ function element(tag){
     parentElement:null,
     textContent:"",
     get className(){return className;},
-    set className(value){className=String(value);classes.clear();className.split(/\\s+/).filter(Boolean).forEach(name=>classes.add(name));},
+    set className(value){className=String(value);classes.clear();className.split(" ").filter(Boolean).forEach(name=>classes.add(name));},
     classList:{
       add:function(){Array.from(arguments).forEach(name=>classes.add(name));},
       contains:function(name){return classes.has(name);}
