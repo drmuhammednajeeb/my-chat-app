@@ -67,7 +67,7 @@ test("extracted module inventory is explicitly classified before expanding modul
   const expected = [
     "app-updater.js","audio-player.js","auth-error-messages.js","auth-light.js","backup-restore.js","conversation-workspace.js","conversation-composer-view.js","conversation-navigation-controller.js",
     "message-loader.js","message-timeline-renderer.js","message-reactions.js","profile-status-and-conversation-images.js",
-    "runtime-config.js","password-strength.js","signup-name-validation.js","conversation-search.js","status-workspace.js","voice-recorder.js","performance-analytics.js","diagnostics-controller.js","notifications-controller.js","message-bubble-structure.js","message-media-presentation.js","message-options-presentation.js","message-gesture-presentation.js","message-status-presentation.js","message-text-sticker-renderer.js"
+    "runtime-config.js","password-strength.js","signup-name-validation.js","conversation-search.js","status-workspace.js","voice-recorder.js","performance-analytics.js","diagnostics-controller.js","notifications-controller.js","message-bubble-structure.js","message-media-presentation.js","message-options-presentation.js","message-gesture-presentation.js","message-status-presentation.js","message-text-sticker-renderer.js","message-pin-presentation.js"
   ].sort();
   assert.deepEqual(inventory.modules.sort(), expected, "module inventory must be reviewed and updated intentionally");
   assert.ok(inventory.implicitGlobals.length > 0, "global-contract debt must be documented rather than hidden");

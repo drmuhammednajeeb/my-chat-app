@@ -273,6 +273,19 @@
         "deps.document"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-pin-presentation.js",
+      "loadOrder": 28,
+      "dependsOn": [
+        "deps.state",
+        "deps.document",
+        "deps.$",
+        "deps.messagePreview",
+        "deps.jumpToMessage",
+        "deps.toggleMessagePin"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
