@@ -106,7 +106,7 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
   };
   for (const [name, table, method, initial, expected] of [
     ['loadStarredMessageIds', 'user_message_stars', 'then', { data: [{ message_id: 'stale-star' }], error: null }, ['current-star']],
-    ['loadGroupSettings', 'conversation_group_settings', 'maybeSingle', { data: { only_admins_can_send: false }, error: null }, null],
+    ['loadGroupSettings', 'conversation_group_settings', 'maybeSingle', { data: { only_admins_can_send: false }, error: null }, { only_admins_can_send: true }],
     ['loadUserConversationSettings', 'user_conversation_settings', 'maybeSingle', { data: { is_muted: false }, error: null }, { is_muted: true }]
   ]) {
     const pending = deferred();
