@@ -72,9 +72,10 @@ test('stickers are sent through the existing message pipeline and rendered as va
   assert.match(source, /id="stickerBtn"/);
   assert.match(source, /\$\('stickerBtn'\)\.onclick=openChatStickerPicker/);
   assert.match(source, /function encodeChatSticker\(emoji\)/);
-  assert.match(source, /function decodeChatSticker\(content\)/);
-  assert.match(source, /CHAT_STICKERS\.includes\(emoji\)/);
-  assert.match(source, /const sticker=decodeChatSticker\(m\.content\)/);
+  assert.match(source, /messageTextStickerRenderer\.encodeSticker\(emoji\)/);
+  assert.match(source, /messageTextStickerRenderer\.decodeSticker\(content\)/);
+  assert.match(source, /messageTextStickerRenderer\.renderContent\(m\.content\)/);
+  assert.doesNotMatch(source, /CHAT_STICKERS\.includes\(emoji\)/);
   assert.match(source, /\$\('messageInput'\)\.value=encodeChatSticker\(emoji\);sendMessage\(\)/);
 });
 

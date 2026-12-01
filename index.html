@@ -207,6 +207,7 @@ html.auth-booting #boot-screen{position:fixed;inset:0;z-index:2147483647;display
 <script src="./modules/message-loader.js"></script>
 <script src="./modules/message-timeline-renderer.js"></script>
 <script src="./modules/message-bubble-structure.js"></script>
+<script src="./modules/message-text-sticker-renderer.js"></script>
 <script src="./modules/message-reactions.js"></script>
 <script src="./modules/voice-recorder.js"></script>
 <script src="./modules/audio-player.js"></script>
@@ -350,6 +351,7 @@ const time=s=>new Date(s).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-d
 const toast=(msg)=>{const n=document.createElement('div');n.textContent=msg;n.style.cssText='position:fixed;z-index:20;bottom:28px;left:50%;transform:translateX(-50%);background:#253c50;border:1px solid #426078;color:white;padding:11px 17px;border-radius:12px;font-size:12px;box-shadow:var(--shadow)';document.body.append(n);setTimeout(()=>n.remove(),3200)};
 const messageReactions=window.BizmindMessageReactions.create({state,supabaseClient,document,window,toast});
 const messageTimelineRenderer=window.BizmindMessageTimelineRenderer.create({document});
+const messageTextStickerRenderer=window.BizmindMessageTextStickerRenderer.create({document});
 
 
 const notificationsController=window.BizmindNotificationsController.create({
@@ -1044,9 +1046,9 @@ async function openConversation(c){
  recordPerf('conversation_open',performance.now()-conversationOpenStarted,{success:true,latestOnly:true});
 }
 
-const CHAT_STICKERS=['❤️','😍','😂','🤣','🥰','😘','🔥','👏','👍','🙏','🎉','💯','🌹','✨','🤝','💪','🥳','😎','🤩','😭','😮','🙌','💐','⭐'];
-function encodeChatSticker(emoji){return '[[bizmind-sticker:'+emoji+']]'}
-function decodeChatSticker(content){const value=String(content||''),prefix='[[bizmind-sticker:',suffix=']]';if(!value.startsWith(prefix)||!value.endsWith(suffix))return null;const emoji=value.slice(prefix.length,-suffix.length);return CHAT_STICKERS.includes(emoji)?emoji:null}
+const CHAT_STICKERS=messageTextStickerRenderer.stickers;
+function encodeChatSticker(emoji){return messageTextStickerRenderer.encodeSticker(emoji)}
+function decodeChatSticker(content){return messageTextStickerRenderer.decodeSticker(content)}
 function openChatStickerPicker(){
  if(!state.active||state.uploading||voiceRecorder.isActive())return;
  const grid=document.createElement('div');grid.className='chat-sticker-grid';
@@ -1115,7 +1117,7 @@ async function openMessageEditHistory(message){
   showMessageDetailModal('سجل تعديلات الرسالة',list);
  }catch(error){console.error('Message edit history load failed:',error);toast('تعذر تحميل سجل التعديلات أو لا تملك صلاحية الاطلاع عليه')}
 }
-function messagePreview(m){if(!m)return 'رسالة غير متاحة';if(state.hiddenMessageIds?.has(m.id))return 'رسالة مخفية لديك';if(m.deleted_at)return 'تم حذف هذه الرسالة';const sticker=decodeChatSticker(m.content);if(sticker)return 'ملصق '+sticker;return String(m.content||(m.attachment_path?'مرفق':'رسالة')).slice(0,180)}
+function messagePreview(m){if(!m)return 'رسالة غير متاحة';if(state.hiddenMessageIds?.has(m.id))return 'رسالة مخفية لديك';if(m.deleted_at)return 'تم حذف هذه الرسالة';const stickerPreview=messageTextStickerRenderer.preview(m.content);if(stickerPreview)return stickerPreview;return String(m.content||(m.attachment_path?'مرفق':'رسالة')).slice(0,180)}
 let conversationComposerView=null;
 function renderComposerContext(){if(!conversationComposerView)conversationComposerView=window.BizmindConversationComposerView.create({state,$,messagePreview});return conversationComposerView.renderContext()}
 function beginReply(m){if(!m||m.deleted_at)return;if(state.editTarget)$('messageInput').value='';state.editTarget=null;$('attachBtn').disabled=false;state.replyTarget=m;renderComposerContext();resizeComposer();$('messageInput').focus()}
@@ -1316,9 +1318,7 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
     else{const a=document.createElement('a');a.href=signed.signedUrl;a.target='_blank';a.rel='noopener noreferrer';a.textContent='فتح المرفق';a.style.color='var(--accent)';bubble.append(a)}
    }
    if(m.content){
-    const sticker=decodeChatSticker(m.content);
-    if(sticker){const visual=document.createElement('div');visual.className='message-sticker';visual.textContent=sticker;visual.setAttribute('role','img');visual.setAttribute('aria-label','ملصق');bubble.append(visual)}
-    else{const t=document.createElement('div');t.className='message-content';t.textContent=m.content;bubble.append(t)}
+    const contentNode=messageTextStickerRenderer.renderContent(m.content);if(contentNode)bubble.append(contentNode)
    }
   }
   const meta=document.createElement('span');meta.className='meta';meta.textContent=time(m.created_at)+(m.edited_at?' · تم تعديلها':'');(bubble.querySelector('.message-content')||bubble).append(meta);renderMessageStatus(m,bubble);
