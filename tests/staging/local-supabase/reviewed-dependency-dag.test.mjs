@@ -418,7 +418,7 @@ test('chat composer media allowlists are checked against the archived proposal, 
 });
 
 
-test('eleven forward migrations remain outside the production ledger with explicit runtime status', async () => {
+test('twelve forward migrations remain outside the production ledger with explicit runtime status', async () => {
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
@@ -714,7 +714,7 @@ test('chat composer media allowlists are checked against the archived proposal, 
 });
 
 
-test('eleven forward migrations remain outside the production ledger and record explicit runtime status', async () => {
+test('twelve forward migrations remain outside the production ledger and record explicit runtime status', async () => {
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
