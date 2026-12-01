@@ -72,6 +72,7 @@
         const opening=menu.classList.contains("hidden");
         if(!opening){close();return}
         if(typeof onBeforeOpen==="function")onBeforeOpen({menu,trigger});
+        menu._closeMenu=close;
         refreshOptions();
         menu.classList.remove("hidden");
         documentRef.body.append(menu);
