@@ -7,8 +7,9 @@ const source = await readFile(new URL('../index.html', import.meta.url), 'utf8')
 
 function extractFunction(name) {
   const marker = 'function ' + name + '(';
-  const start = source.indexOf(marker);
+  let start = source.indexOf(marker);
   assert.notEqual(start, -1, 'missing function: ' + name);
+  if (source.slice(0, start).endsWith('async ')) start -= 6;
   const open = source.indexOf('{', start);
   let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
   for (let i = open; i < source.length; i += 1) {
