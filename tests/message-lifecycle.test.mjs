@@ -177,7 +177,7 @@ test('renderer never retries a message after it has been removed from the active
 
 test('message timeline compatibility facade delegates to the extracted renderer', () => {
   const facade = extractFunction('reconcileMessageTimeline');
-  assert.match(facade, /messageTimelineRenderer\\.reconcile\\(area\\)/);
+  assert.match(facade, /messageTimelineRenderer\.reconcile\(area\)/);
 });
 
 test('hard-delete realtime handler removes the row and all local message indexes', () => {

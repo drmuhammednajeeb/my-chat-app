@@ -9,7 +9,7 @@ vm.runInNewContext(source, sandbox, { filename: 'message-timeline-renderer.js' }
 
 class Node {
   constructor(className = '') { this.className = className; this.dataset = {}; this.textContent = ''; }
-  get classList() { return { contains: name => this.className.split(/\\s+/).includes(name) }; }
+  get classList() { return { contains: name => this.className.split(/\s+/).includes(name) }; }
 }
 class Area {
   constructor(children = []) { this.children = children; this.replaceCalls = 0; }
@@ -61,7 +61,7 @@ test('deduplicates day dividers while reusing the first existing divider', () =>
 });
 
 test('handles empty timelines and missing areas', () => {
-  const renderer=setup(), area=new Area([new Node('welcome')]);
+  const renderer=setup(), welcome=new Node('welcome'), area=new Area([welcome,divider('stale')]);
   assert.equal(renderer.reconcile(area),true);
   assert.deepEqual(area.children.map(n=>n.className),['welcome']);
   assert.equal(renderer.reconcile(null),false);
