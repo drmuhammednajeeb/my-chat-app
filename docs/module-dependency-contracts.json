@@ -216,6 +216,15 @@
         "deps.messagePreview"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-timeline-presentation.js",
+      "loadOrder": 21,
+      "dependsOn": [
+        "deps.state",
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

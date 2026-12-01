@@ -1232,7 +1232,7 @@ function mergeConversationMemberReceipts(current,incoming){
  merged.last_read_at=latestReceiptTimestamp(current?.last_read_at,incoming?.last_read_at);
  return merged;
 }
-function renderMessageStatus(m,bubble){if(m.sender_id!==state.user?.id||m.deleted_at)return;const others=(state.active?.members||[]).filter(x=>x.user_id!==state.user.id),delivered=others.filter(x=>x.last_delivered_at&&Date.parse(x.last_delivered_at)>=Date.parse(m.created_at)).length,read=others.filter(x=>x.last_read_at&&Date.parse(x.last_read_at)>=Date.parse(m.created_at)).length,status=document.createElement('span');status.className='message-status';if(others.length===1){if(read){status.classList.add('read');status.innerHTML='<span class="ticks">✓✓</span><span>مقروءة</span>'}else if(delivered){status.classList.add('delivered');status.innerHTML='<span class="ticks">✓✓</span><span>تم التسليم</span>'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>'}else if(others.length>1){if(read){status.classList.add('read','group-status');status.textContent='قُرئت '+read+'/'+others.length+(delivered>read?' · وصلت '+delivered+'/'+others.length:'')}else if(delivered){status.classList.add('delivered','group-status');status.textContent='وصلت '+delivered+'/'+others.length}else status.textContent='تم الإرسال'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>';(bubble.querySelector('.message-content')||bubble).append(status)}
+function renderMessageStatus(m,bubble){return messageTimelinePresentation.renderMessageStatus(m,bubble)}
 function handlePinRealtime(p,id){const r=p.eventType==='DELETE'?p.old:p.new;if(r?.conversation_id!==id)return;if(p.eventType==='DELETE')state.pinnedMessages.delete(r.message_id);else state.pinnedMessages.set(r.message_id,r);renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===r.message_id),m=state.messages.find(x=>x.id===r.message_id);if(row&&m)renderMessagePinMark(row,m)}
 function handleMembershipRealtime(p,id){const m=p.new;if(m?.conversation_id!==id||state.active?.id!==id)return;const members=state.active.members||(state.active.members=[]),index=members.findIndex(x=>x.user_id===m.user_id);if(index>=0)members[index]=mergeConversationMemberReceipts(members[index],m);else members.push(m);document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}})}
 async function markConversationReceipt(conversationId,markRead=true,requestId=null){
@@ -1281,35 +1281,7 @@ async function renderMessage(m,conversationId=state.active?.id,requestId=null){
  try{return await task}
  finally{if(state.messageRenderPromises.get(m.id)===task)state.messageRenderPromises.delete(m.id)}
 }
-function reconcileMessageTimeline(area){
- if(!area)return;
- const rows=Array.from(area.querySelectorAll(':scope > .message'));
- rows.sort((a,b)=>{
-  const at=Date.parse(a.dataset.createdAt||''),bt=Date.parse(b.dataset.createdAt||'');
-  const timeDiff=(Number.isFinite(at)?at:0)-(Number.isFinite(bt)?bt:0);
-  if(timeDiff)return timeDiff;
-  return String(a.dataset.messageId||'').localeCompare(String(b.dataset.messageId||''));
- });
- const existingDividers=new Map();
- Array.from(area.children).filter(node=>node.classList.contains('day-divider')).forEach(node=>{
-  const day=node.dataset.day||node.textContent||'';
-  if(!existingDividers.has(day))existingDividers.set(day,node);
- });
- const fixed=Array.from(area.children).filter(node=>!node.classList.contains('message')&&!node.classList.contains('day-divider'));
- const desired=[...fixed];let previousDay=null;
- for(const row of rows){
-  const day=row.dataset.day||'';
-  if(day!==previousDay){
-   let divider=existingDividers.get(day);
-   if(!divider){divider=document.createElement('div');divider.className='day-divider';divider.dataset.day=day;divider.textContent=day}
-   desired.push(divider);previousDay=day;
-  }
-  desired.push(row);
- }
- const current=Array.from(area.children);
- if(current.length===desired.length&&current.every((node,index)=>node===desired[index]))return;
- area.replaceChildren(...desired);
-}
+function reconcileMessageTimeline(area){return messageTimelinePresentation.reconcileMessageTimeline(area)}
 async function renderMessageInternal(m,conversationId=state.active?.id,requestId=null){
  if(!m?.id||!conversationId||state.active?.id!==conversationId||(requestId!==null&&requestId!==state.messageLoadVersion)||state.messageIds.has(m.id)||state.renderingMessageIds.has(m.id))return false;
  const isCurrent=()=>state.active?.id===conversationId&&(requestId===null||requestId===state.messageLoadVersion);
@@ -2754,4 +2726,5 @@ function renderPrivateReplyQuote(messageId,context){const row=Array.from(documen
 <script src="./modules/status-workspace.js" defer></script>
 <script src="./modules/backup-restore.js"></script>
 <script src="./modules/conversation-composer-view.js"></script>
+<script src="./modules/message-timeline-presentation.js"></script>
 </body></html>
