@@ -853,7 +853,7 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.ok(registry.rules.some(rule => rule.includes('Each of the 65 mapped production ledger versions')));
   assert.equal(registry.forwardMigrations.length, 11);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 10);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 11);
   assert.equal(dag.safety.forwardReconciliationMigrations, 11);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 45722387043);
