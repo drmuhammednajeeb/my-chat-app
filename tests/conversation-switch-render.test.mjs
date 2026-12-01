@@ -39,7 +39,7 @@ test('a failed visibility-preference load does not leave an endless loading indi
   const failure = open.indexOf('if(!loaded)');
   const errorState = open.indexOf("renderConversationStatus('تعذر تحميل المحادثة'");
   assert.ok(failure >= 0 && errorState > failure);
-  assert.ok(open.includes('openToken===state.conversationOpenVersion'));
+  assert.ok(open.includes('const isCurrentOpen=()=>state.conversationOpenVersion===openToken'));
   assert.ok(open.includes('state.active?.id===c.id'));
 });
 
