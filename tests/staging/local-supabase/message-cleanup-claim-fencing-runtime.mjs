@@ -30,7 +30,7 @@ if (!/hashtextextended\(p_path, 20261201\)/i.test(migration) ||
 
 function psql(sql, { timeout = 30000 } = {}) {
   const result = spawnSync("psql", [
-    "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--tuples-only", "--no-align",
+    "--no-psqlrc", "--quiet", "--set=ON_ERROR_STOP=1", "--tuples-only", "--no-align",
     "--field-separator=|", "--command", sql, dbUrl
   ], { encoding: "utf8", env: { ...process.env, PGCONNECT_TIMEOUT: "5" }, timeout });
   if (result.error || result.status !== 0) {
