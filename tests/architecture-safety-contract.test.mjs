@@ -66,7 +66,7 @@ test("extracted module inventory is explicitly classified before expanding modul
   const inventory = JSON.parse(read("../docs/architecture-safety-module-inventory.json"));
   const expected = [
     "app-updater.js","audio-player.js","auth-error-messages.js","auth-light.js","backup-restore.js","conversation-workspace.js","conversation-composer-view.js","conversation-navigation-controller.js",
-    "message-loader.js","message-reactions.js","profile-status-and-conversation-images.js",
+    "message-loader.js","message-timeline-renderer.js","message-reactions.js","profile-status-and-conversation-images.js",
     "runtime-config.js","password-strength.js","signup-name-validation.js","conversation-search.js","status-workspace.js","voice-recorder.js","performance-analytics.js","diagnostics-controller.js","notifications-controller.js"
   ].sort();
   assert.deepEqual(inventory.modules.sort(), expected, "module inventory must be reviewed and updated intentionally");

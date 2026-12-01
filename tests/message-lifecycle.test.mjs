@@ -175,29 +175,9 @@ test('renderer never retries a message after it has been removed from the active
   assert.equal(state.messageRenderPromises.size, 0);
 });
 
-test('timeline reconciler sorts concurrent rows and keeps one day divider per date', () => {
-  const makeNode = (kind, day, createdAt, id) => ({
-    classList: { contains: name => name === kind },
-    dataset: { day, createdAt, messageId: id },
-    textContent: day,
-  });
-  const area = {
-    children: [
-      makeNode('message', 'Tue', '2026-11-10T10:02:00Z', 'm2'),
-      makeNode('day-divider', 'Tue', '', ''),
-      makeNode('message', 'Tue', '2026-11-10T10:01:00Z', 'm1'),
-      makeNode('day-divider', 'Tue', '', ''),
-    ],
-    querySelectorAll(selector) { assert.equal(selector, ':scope > .message'); return this.children.filter(node => node.classList.contains('message')); },
-    replaceChildren(...nodes) { this.children = nodes; }
-  };
-  const document = { createElement: () => ({ classList: { contains: name => name === 'day-divider' }, dataset: {}, textContent: '' }) };
-  const reconcile = vm.runInNewContext('(' + extractFunction('reconcileMessageTimeline') + ')', { document, Date, String, Array });
-  reconcile(area);
-  const ids = area.children.filter(node => node.classList.contains('message')).map(node => node.dataset.messageId);
-  const dividers = area.children.filter(node => node.classList.contains('day-divider'));
-  assert.deepEqual(ids, ['m1', 'm2']);
-  assert.equal(dividers.length, 1);
+test('message timeline compatibility facade delegates to the extracted renderer', () => {
+  const facade = extractFunction('reconcileMessageTimeline');
+  assert.match(facade, /messageTimelineRenderer\.reconcile\(area\)/);
 });
 
 test('hard-delete realtime handler removes the row and all local message indexes', () => {
