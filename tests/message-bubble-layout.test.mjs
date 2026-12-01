@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const statusModule = await readFile(new URL('../modules/message-status-presentation.js', import.meta.url), 'utf8');
 const styles = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
 
 test('message time and delivery status are rendered inside the text flow', () => {
   assert.ok(html.includes("(bubble.querySelector('.message-content')||bubble).append(meta)"));
-  assert.ok(html.includes("(bubble.querySelector('.message-content')||bubble).append(status)"));
+  assert.ok(statusModule.includes('(typeof bubble.querySelector==="function"&&bubble.querySelector(".message-content")||bubble).append(status)'));
   assert.ok(styles.includes('#messages .message-content>.meta'));
   assert.ok(styles.includes('#messages .message-content>.message-status'));
   assert.ok(styles.includes('float:left'));
