@@ -3,7 +3,7 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-const CACHE_VERSION = "v61";
+const CACHE_VERSION = "v62";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([
@@ -56,6 +56,7 @@ self.addEventListener("install", event => {
       new URL("./modules/message-text-sticker-renderer.js", base).href,
       new URL("./modules/message-media-presentation.js", base).href,
       new URL("./modules/message-options-presentation.js", base).href,
+      new URL("./modules/message-gesture-presentation.js", base).href,
       new URL("./modules/message-reactions.js", base).href,
       new URL("./modules/message-reactions.css", base).href,
       new URL("./modules/profile-status-and-conversation-images.js", base).href,

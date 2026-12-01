@@ -257,6 +257,14 @@
         "deps.window"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-gesture-presentation.js",
+      "loadOrder": 26,
+      "dependsOn": [
+        "deps.window"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
