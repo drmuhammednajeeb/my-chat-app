@@ -25,7 +25,7 @@ function element(tag){
       contains:function(name){return classes.has(name);}
     },
     append:function(){Array.from(arguments).forEach(child=>{child.parentElement=this;this.children.push(child);});},
-    querySelector:function(selector){return this.children.find(child=>selector===".message-status"?child.classList.contains("message-status"):selector===".message-content"&&child.classList.contains("message-content"))||null;},
+    querySelector:function(selector){for(const child of this.children){if(selector===".message-status"?child.classList.contains("message-status"):selector===".message-content"&&child.classList.contains("message-content"))return child;const nested=child.querySelector&&child.querySelector(selector);if(nested)return nested;}return null;},
     remove:function(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(child=>child!==this);this.parentElement=null;}
   };
   return node;
