@@ -139,6 +139,17 @@ BEGIN
     FROM storage.objects o
     WHERE o.bucket_id = 'chat-media'
       AND o.created_at < pg_catalog.clock_timestamp() - interval '100 hours'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.chat_messages m
+        WHERE m.attachment_path = o.name
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM app_private.message_cleanup_queue q
+        WHERE q.item_kind = 'orphan'
+          AND q.storage_path = o.name
+      )
     ORDER BY o.name
   LOOP
     IF app_private.enqueue_orphan_cleanup_path(v_path) THEN
