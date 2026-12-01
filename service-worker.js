@@ -29,6 +29,7 @@ self.addEventListener("install", event => {
       new URL("./modules/diagnostics-controller.js", base).href,
       new URL("./modules/notifications-controller.js", base).href,
       new URL("./modules/conversation-workspace.js", base).href,
+      new URL("./modules/conversation-navigation-controller.js", base).href,
       new URL("./icon-192.png", base).href,
       new URL("./icon-512.png", base).href,
       new URL("./icon-1024.png", base).href,
