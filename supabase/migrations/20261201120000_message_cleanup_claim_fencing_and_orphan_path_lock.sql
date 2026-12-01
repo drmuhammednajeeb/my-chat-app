@@ -163,7 +163,7 @@ SECURITY DEFINER
 SET search_path = ''
 AS $function$
 DECLARE
-  v_claim_token uuid := extensions.gen_random_uuid();
+  v_claim_token uuid := pg_catalog.gen_random_uuid();
 BEGIN
   RETURN QUERY
   WITH candidates AS MATERIALIZED (
