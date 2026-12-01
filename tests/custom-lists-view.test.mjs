@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
+const html=read('../index.html'),source=read('../modules/custom-lists-view.js'),worker=read('../service-worker.js');
+const contracts=JSON.parse(read('../docs/module-dependency-contracts.json')),inventory=JSON.parse(read('../docs/architecture-safety-module-inventory.json'));
+class Element{
+ constructor(){this.children=[];this.parentElement=null;this.textContent='';this.className='';this.type='';this.title='';this.checked=false;this.style={};this.classes=new Set();this.classList={toggle:(name,force)=>{const on=force===undefined?!this.classes.has(name):!!force;if(on)this.classes.add(name);else this.classes.delete(name);return on},contains:name=>this.classes.has(name),add:name=>this.classes.add(name),remove:name=>this.classes.delete(name)}}
+ append(...nodes){for(const node of nodes){node.parentElement=this;this.children.push(node)}}
+ replaceChildren(...nodes){this.children=[];this.append(...nodes)}
+}
+function setup(overrides={}){
+ const ids=['customListsPanel','customListsItems','customListBody'];const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
+ const state={sidebarView:'chats',activeListId:null,customLists:[],chatListItems:new Map(),active:{id:'c1'},...overrides};
+ const calls={render:0,manage:[],toggle:[],create:0};const sandbox={window:{},document:{createElement:()=>new Element()},Object,Set,Map,Array,String,Number,Promise};
+ vm.runInNewContext(source,sandbox);
+ const view=sandbox.window.BizmindCustomListsView.create({state,document:sandbox.document,$:id=>elements[id],renderConversations:()=>calls.render++,manageCustomList:x=>calls.manage.push(x),toggleConversationInList:(id,on)=>calls.toggle.push([id,on]),createCustomList:async()=>{calls.create++}});
+ return {view,state,elements,calls};
+}
+test('module is wired, inventoried, contracted and precached',()=>{
+ assert.match(html,/getCustomListsPresentation\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsPresentation\(\)\.renderPicker\(\)/);assert.match(html,/modules\/custom-lists-view\.js/);assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/CACHE_VERSION = "v65"/);
+ assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===29&&x.dependencyMode==='injected'));assert.ok(inventory.modules.includes('custom-lists-view.js'));
+});
+test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
+ const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);
+ h.elements.customListsItems.children[0].onclick();assert.equal(h.state.activeListId,null);assert.equal(h.calls.render,1);
+ h.elements.customListsItems.children[1].onclick();assert.equal(h.state.activeListId,'__favorites__');assert.equal(h.calls.render,2);
+ h.elements.customListsItems.children[2].children[0].onclick();assert.equal(h.state.activeListId,'l1');assert.equal(h.calls.render,3);
+ h.elements.customListsItems.children[2].children[1].onclick();assert.equal(h.calls.manage[0].id,'l1');
+});
+test('sidebar panel hides outside supported views without destroying list state',()=>{
+ const h=setup({sidebarView:'directory',customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsPanel.classList.contains('hidden'),true);assert.equal(h.elements.customListsItems.children.length,0);assert.equal(h.state.customLists.length,1);
+});
+test('picker reflects current conversation membership and delegates changes',()=>{
+ const h=setup({customLists:[{id:'l1',name:'العمل'},{id:'l2',name:'الفريق'}],chatListItems:new Map([['c1',new Set(['l2'])]])});h.view.renderPicker();const options=h.elements.customListBody.children;
+ assert.equal(options.length,3);assert.equal(options[0].children[0].checked,false);assert.equal(options[1].children[0].checked,true);options[0].children[0].onchange();assert.deepEqual(h.calls.toggle[0],['l1',false]);
+});
+test('empty picker offers list creation and rerenders after creation',async()=>{
+ const h=setup();h.view.renderPicker();assert.equal(h.elements.customListBody.children.length,2);await h.elements.customListBody.children[1].onclick();assert.equal(h.calls.create,1);
+});
+test('view module does not own persistence or database access',()=>{
+ assert.doesNotMatch(source,/supabaseClient|\.from\(|\.insert\(|\.delete\(|\.update\(/);assert.match(html,/async function loadCustomLists/);assert.match(html,/async function toggleConversationInList/);
+});
