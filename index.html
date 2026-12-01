@@ -206,6 +206,7 @@ html.auth-booting #boot-screen{position:fixed;inset:0;z-index:2147483647;display
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
 <script src="./modules/message-loader.js"></script>
 <script src="./modules/message-timeline-renderer.js"></script>
+<script src="./modules/message-bubble-structure.js"></script>
 <script src="./modules/message-reactions.js"></script>
 <script src="./modules/voice-recorder.js"></script>
 <script src="./modules/audio-player.js"></script>
@@ -248,6 +249,7 @@ const __supabaseResource=performance.getEntriesByType('resource').find(entry=>en
 window.__BIZMIND_BOOT_TIMINGS__={mainScriptStarted:__bootMainScriptStarted,supabaseScriptMs:__supabaseResource?Math.round(__supabaseResource.duration):null,clientReady:performance.now()};
 const $=id=>document.getElementById(id);
 const voiceMessagePlayer=window.BizmindAudioPlayer.create();
+const messageBubbleStructure=window.BizmindMessageBubbleStructure.create({document});
 const APP_THEME_KEY='bizmindmakers-chat-theme';
 let appThemePreference=window.__BIZMIND_THEME_PREFERENCE__||'system';
 let appThemeMedia=window.matchMedia?window.matchMedia('(prefers-color-scheme: dark)'):null;
@@ -1300,9 +1302,7 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
   const d=new Date(m.created_at),day=d.toLocaleDateString('ar-SA',{weekday:'long',day:'numeric',month:'long'});
   const activeConversation=state.active;
   const member=(activeConversation?.members||[]).find(x=>x.user_id===m.sender_id),sender=member?.profile?.display_name||'عضو';
-  const row=document.createElement('article');row.className='message'+(m.sender_id===state.user?.id?' mine':'');row.dataset.day=day;row.dataset.messageId=m.id;row.dataset.createdAt=m.created_at;
-  const bubble=document.createElement('div');bubble.className='bubble'+(m.deleted_at?' deleted':'');
-  if(m.sender_id!==state.user?.id&&(activeConversation?.type==='group'||activeConversation?.type==='channel')){const label=document.createElement('div');label.className='sender';label.textContent=sender;row.append(label)}
+  const {row,bubble}=messageBubbleStructure.build({message:m,currentUserId:state.user?.id,day,senderName:sender,conversationType:activeConversation?.type});
   if(state.active?.type==='direct'&&state.privateReplyContexts.has(m.id)&&!m.deleted_at){const ctx=state.privateReplyContexts.get(m.id),q=document.createElement('div');q.className='reply-quote private-reply-quote';const who=document.createElement('strong'),preview=document.createElement('span');who.textContent='رد خاص من مجموعة';preview.textContent=ctx.quoted_content;q.append(who,preview);bubble.append(q)}
   if(m.reply_to&&!m.deleted_at){let parent=state.messages.find(x=>x.id===m.reply_to)||state.replyMessages.get(m.reply_to);if(!parent){try{const {data:parentRow,error:parentError}=await supabaseClient.from('chat_messages').select('id,conversation_id,sender_id,content,deleted_at,created_at').eq('conversation_id',conversationId).eq('id',m.reply_to).maybeSingle();if(!isCurrent())return false;if(!parentError&&parentRow){parent=parentRow;state.replyMessages.set(parent.id,parent)}else if(parentError)console.warn('Reply parent could not be loaded:',parentError.message)}catch(parentLoadError){if(!isCurrent())return false;console.warn('Reply parent could not be loaded:',parentLoadError?.message||parentLoadError)}}const quote=document.createElement('div');quote.className='reply-quote';const who=document.createElement('strong');who.textContent=parent?.sender_id===state.user?.id?'أنت':((activeConversation?.members||[]).find(x=>x.user_id===parent?.sender_id)?.profile?.display_name||'رد على رسالة');const preview=document.createElement('span');preview.textContent=messagePreview(parent);quote.append(who,preview);quote.onclick=()=>jumpToMessage(m.reply_to);bubble.append(quote)}
   if(m.deleted_at){bubble.textContent='تم حذف هذه الرسالة'}else{

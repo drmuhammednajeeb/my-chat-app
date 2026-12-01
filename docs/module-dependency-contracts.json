@@ -224,6 +224,14 @@
         "deps.messagePreview"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-bubble-structure.js",
+      "loadOrder": 22,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
