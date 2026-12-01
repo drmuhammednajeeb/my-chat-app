@@ -8,7 +8,7 @@ const contracts=JSON.parse(read("../docs/module-dependency-contracts.json")),inv
 function element(tag){
  const classes=new Set();
  let className="";
- return {tag,get className(){return className},set className(value){className=String(value);classes.clear();className.split(/\\s+/).filter(Boolean).forEach(v=>classes.add(v))},textContent:"",attributes:{},children:[],style:{},dataset:{},parentElement:null,disabled:false,
+ return {tag,get className(){return className},set className(value){className=String(value);classes.clear();className.split(/\s+/).filter(Boolean).forEach(v=>classes.add(v))},textContent:"",attributes:{},children:[],style:{},dataset:{},parentElement:null,disabled:false,
   classList:{add(...x){x.forEach(v=>classes.add(v))},remove(...x){x.forEach(v=>classes.delete(v))},contains(x){return classes.has(x)}},
   append(...items){items.forEach(item=>{item.parentElement=this;this.children.push(item)})},
   addEventListener(type,fn){this["on"+type]=fn},setAttribute(k,v){this.attributes[k]=v},getAttribute(k){return this.attributes[k]??null},
