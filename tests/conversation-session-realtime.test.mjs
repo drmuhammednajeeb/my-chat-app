@@ -88,6 +88,7 @@ test('all conversation postgres-change handlers are wrapped by the session guard
   assert.equal(registered, 17);
   assert.equal(guarded, registered);
   assert.ok(body.includes('if(!isCurrent())return'));
+  assert.ok(body.includes('await loadConversations();if(!isCurrent())return;'), 'async membership refreshes must recheck the open session after awaiting');
 });
 
 test('late per-conversation hydration cannot overwrite a reopened conversation or switched user', async () => {
