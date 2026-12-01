@@ -32,6 +32,17 @@ BEGIN
 END;
 $seed_message_visibility_conversation$;
 
+-- The cleanup-path guard now requires every newly linked attachment to
+-- reference an existing chat-media object. Seed a synthetic metadata row as
+-- the disposable database owner; the enclosing transaction rolls it back.
+INSERT INTO storage.objects (bucket_id, name, metadata)
+VALUES (
+  'chat-media',
+  current_setting('app.test.message_visibility_conversation_id') || '/'
+    || current_setting('app.test.direct_a_id') || '/runtime-attachment.png',
+  '{}'::jsonb
+);
+
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub', current_setting('app.test.direct_a_id'), true);
 
