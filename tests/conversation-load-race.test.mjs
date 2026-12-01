@@ -199,7 +199,8 @@ test('workspace script load failure stops authenticated startup cleanly', async 
 
 test('workspace readiness is signalled by the module after execution and script failure is handled', () => {
   assert.match(html, /const __conversationWorkspaceReady=new Promise\(resolve=>\{/);
-  assert.match(html, /onerror="window\.__BIZMIND_CONVERSATION_WORKSPACE_READY__\?\.\(false\)"/);
+  assert.match(html, /document\.addEventListener\('load',event=>/);
+  assert.match(html, /document\.addEventListener\('error',event=>\{if\(__conversationWorkspaceScriptMatches\(event\)\)/);
   assert.ok(html.indexOf('const __conversationWorkspaceReady=') < html.indexOf('async function enterApp(user)'));
   assert.ok(workspaceSource.indexOf('async function uploadConversationDocument') < workspaceSource.indexOf('window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(true)'));
 });
