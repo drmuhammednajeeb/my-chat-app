@@ -20,7 +20,8 @@
     "status-workspace.js",
     "voice-recorder.js",
     "conversation-composer-view.js",
-    "message-timeline-presentation.js"
+    "message-timeline-presentation.js",
+    "message-bubble-shell.js"
   ],
   "implicitGlobals": [
     {
