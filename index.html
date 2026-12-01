@@ -2910,7 +2910,7 @@ async function loadConversationDocuments(id,requestId=state.workspaceLoadVersion
  const isCurrent=()=>!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&isCurrentWorkspaceLoad(id,requestId);
  if(!isCurrent())return false;
  const {data,error}=await supabaseClient.from('conversation_documents').select('id,owner_id,storage_path,file_name,size_bytes,visibility').eq('conversation_id',id).order('created_at',{ascending:false}).limit(100);
- if(!isCurrentWorkspaceLoad(id,requestId))return false;
+ if(!isCurrent())return false;
  if(error){toast('تعذر تحميل المستندات');return false}
  const box=$('workspaceDocumentsList');box.replaceChildren();
  for(const d of data||[]){
