@@ -248,6 +248,15 @@
         "deps.document"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-options-presentation.js",
+      "loadOrder": 25,
+      "dependsOn": [
+        "deps.document",
+        "deps.window"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
