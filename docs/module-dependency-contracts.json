@@ -206,6 +206,16 @@
         "deps.loadTeamDashboard"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-composer-view.js",
+      "loadOrder": 20,
+      "dependsOn": [
+        "deps.state",
+        "deps.$",
+        "deps.messagePreview"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
