@@ -225,6 +225,15 @@
         "deps.document"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-bubble-shell.js",
+      "loadOrder": 22,
+      "dependsOn": [
+        "deps.state",
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
