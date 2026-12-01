@@ -10,8 +10,10 @@
     "conversation-search.js",
     "conversation-workspace.js",
     "diagnostics-controller.js",
+    "message-bubble-structure.js",
     "message-loader.js",
     "message-reactions.js",
+    "message-text-sticker-renderer.js",
     "message-timeline-renderer.js",
     "notifications-controller.js",
     "password-strength.js",
@@ -20,8 +22,7 @@
     "runtime-config.js",
     "signup-name-validation.js",
     "status-workspace.js",
-    "voice-recorder.js",
-    "message-bubble-structure.js"
+    "voice-recorder.js"
   ],
   "implicitGlobals": [
     {
