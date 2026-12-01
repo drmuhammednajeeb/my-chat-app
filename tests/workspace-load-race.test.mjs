@@ -22,9 +22,10 @@ test('workspace loader accepts only the active conversation and current request 
 test('notes and documents loaders reject stale results after awaiting Supabase', () => {
   const notes = extractFunction('loadPrivateConversationNotes', 'savePrivateConversationNote');
   const documents = extractFunction('loadConversationDocuments', 'sanitizeStorageFileName');
-  const guard = 'if(!isCurrentWorkspaceLoad(id,requestId))return false;';
+  const guard = 'if(!isCurrent())return false;';
   for (const [name, body] of [['notes', notes], ['documents', documents]]) {
-    assert.ok(body.includes(guard), `${name}: preflight guard`);
+    assert.ok(body.includes('const userId=state.user?.id,openToken=state.conversationOpenVersion'), `${name}: captures session identity`);
+    assert.ok(body.includes('state.user?.id===userId&&state.conversationOpenVersion===openToken'), `${name}: validates session identity`);
     assert.ok(body.includes('await supabaseClient.from'));
     assert.equal(body.split(guard).length - 1, 2, `${name}: guards before and after await`);
   }

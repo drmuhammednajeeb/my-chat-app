@@ -1,0 +1,41 @@
+name: Message cleanup fencing tests
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "supabase/functions/message-auto-cleanup/**"
+      - "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql"
+      - "tests/message-auto-cleanup.test.mjs"
+      - "tests/staging/local-supabase/message-cleanup-claim-fencing-runtime.mjs"
+      - ".github/workflows/message-cleanup-fencing-tests.yml"
+  push:
+    branches:
+      - engineering/conversation-session-realtime-guards-20261201
+
+permissions:
+  contents: read
+
+concurrency:
+  group: message-cleanup-fencing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  source-and-worker-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run cleanup worker and migration contract tests
+        run: node --test tests/message-auto-cleanup.test.mjs
+
+      - name: Validate disposable runtime test syntax
+        run: node --check tests/staging/local-supabase/message-cleanup-claim-fencing-runtime.mjs

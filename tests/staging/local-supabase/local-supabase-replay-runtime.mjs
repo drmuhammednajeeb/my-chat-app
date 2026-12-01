@@ -248,6 +248,14 @@ run(process.execPath, [
 }, 'storage-api-rls-runtime');
 
 run(process.execPath, [
+  path.join(ROOT, 'tests/staging/local-supabase/message-cleanup-claim-fencing-runtime.mjs')
+], {
+  ...env,
+  LOCAL_SUPABASE_DB_URL: raw,
+  LOCAL_SUPABASE_EXPECTED_DB_PORT: expectedDbPort
+}, 'message-cleanup-claim-fencing-runtime');
+
+run(process.execPath, [
   path.join(ROOT, 'tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs')
 ], {
   ...env,
