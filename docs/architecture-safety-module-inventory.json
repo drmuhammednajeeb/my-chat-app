@@ -27,7 +27,8 @@
     "voice-recorder.js",
     "message-gesture-presentation.js",
     "message-status-presentation.js",
-    "message-pin-presentation.js"
+    "message-pin-presentation.js",
+    "custom-lists-view.js"
   ],
   "implicitGlobals": [
     {
