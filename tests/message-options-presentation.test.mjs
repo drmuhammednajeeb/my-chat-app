@@ -7,10 +7,11 @@ const html=read("../index.html"),source=read("../modules/message-options-present
 const contracts=JSON.parse(read("../docs/module-dependency-contracts.json")),inventory=JSON.parse(read("../docs/architecture-safety-module-inventory.json"));
 function element(tag){
  const classes=new Set();
- return {tag,className:"",textContent:"",attributes:{},children:[],style:{},dataset:{},parentElement:null,disabled:false,
+ let className="";
+ return {tag,get className(){return className},set className(value){className=String(value);classes.clear();className.split(/\\s+/).filter(Boolean).forEach(v=>classes.add(v))},textContent:"",attributes:{},children:[],style:{},dataset:{},parentElement:null,disabled:false,
   classList:{add(...x){x.forEach(v=>classes.add(v))},remove(...x){x.forEach(v=>classes.delete(v))},contains(x){return classes.has(x)}},
   append(...items){items.forEach(item=>{item.parentElement=this;this.children.push(item)})},
-  addEventListener(type,fn){this["on"+type]=fn},setAttribute(k,v){this.attributes[k]=v},
+  addEventListener(type,fn){this["on"+type]=fn},setAttribute(k,v){this.attributes[k]=v},getAttribute(k){return this.attributes[k]??null},
   getBoundingClientRect(){return this.tag==="button"?{left:280,right:320,top:400,bottom:430,width:40,height:30}:{left:0,right:180,top:0,bottom:150,width:180,height:150}}
  };
 }
