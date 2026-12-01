@@ -2637,16 +2637,20 @@ function updateConversationMenu(){
  $('favoriteConversationBtn').innerHTML=favorite?'<i class="ph ph-heart-break"></i><span>إزالة من المفضلة</span>':'<i class="ph ph-heart"></i><span>إضافة إلى المفضلة</span>';
 }
 async function openGroupManagement(){
- const c=state.active;if(c?.type!=='group')return;
- ensureGroupModal();await loadGroupSettings(c.id);
+ const c=state.active,openToken=state.conversationOpenVersion,userId=state.user?.id;
+ const isCurrent=()=>!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&state.active?.id===c?.id;
+ if(c?.type!=='group'||!isCurrent())return;
+ ensureGroupModal();await loadGroupSettings(c.id,openToken,userId);
+ if(!isCurrent())return;
  const [members,events]=await Promise.all([
   supabaseClient.from('conversation_members').select('conversation_id,user_id,role,joined_at,profiles(id,username,display_name,avatar_url)').eq('conversation_id',c.id).order('joined_at'),
   supabaseClient.from('conversation_member_events').select('id,actor_id,target_user_id,event_type,details,created_at').eq('conversation_id',c.id).order('created_at',{ascending:false}).limit(50)
  ]);
+ if(!isCurrent())return;
  if(members.error){toast('تعذر تحميل أعضاء المجموعة');return}
  if(events.error)console.warn('Membership history unavailable:',events.error);
  state.membershipEvents=events.data||[];
- const eventUserIds=[...new Set((events.data||[]).flatMap(e=>[e.actor_id,e.target_user_id]).filter(Boolean))];let eventNames=new Map();if(eventUserIds.length){const {data:eventProfiles}=await supabaseClient.from('profiles').select('id,display_name,username').in('id',eventUserIds);eventNames=new Map((eventProfiles||[]).map(p=>[p.id,p.display_name||p.username||'عضو']))}
+ const eventUserIds=[...new Set((events.data||[]).flatMap(e=>[e.actor_id,e.target_user_id]).filter(Boolean))];let eventNames=new Map();if(eventUserIds.length){const {data:eventProfiles}=await supabaseClient.from('profiles').select('id,display_name,username').in('id',eventUserIds);if(!isCurrent())return;eventNames=new Map((eventProfiles||[]).map(p=>[p.id,p.display_name||p.username||'عضو']))}
  const rows=members.data||[],admin=isGroupAdmin(),settings=state.groupSettings||{};
  const body=$('groupManagementBody');body.replaceChildren();
  const section=(title)=>{const el=document.createElement('section');el.className='group-management-section';const h=document.createElement('h3');h.textContent=title;el.append(h);body.append(el);return el};
@@ -2882,9 +2886,11 @@ async function toggleWorkspaceLabel(labelId,add){const c=state.active;const resu
 async function createWorkspaceRule(){const keyword=prompt('كلمة مفتاحية للتصنيف التلقائي');if(keyword===null||keyword.trim().length<2)return;const category=prompt('اكتب work أو personal','work');if(!['work','personal'].includes(category))return toast('التصنيف غير صالح');const {data,error}=await supabaseClient.from('user_classification_rules').insert({user_id:state.user.id,name:'قاعدة: '+keyword.trim(),conditions:{contains:keyword.trim()},action:{category},enabled:true}).select().single();if(error)return toast('تعذر حفظ القاعدة');state.workspaceRules.push(data);await runWorkspaceClassificationRules();renderConversations();toast('تم تفعيل قاعدة التصنيف')}
 function isCurrentWorkspaceLoad(id,requestId){return !!id&&state.active?.id===id&&requestId===state.workspaceLoadVersion&&$('conversationWorkspaceModal')?.classList.contains('open')}
 async function loadPrivateConversationNotes(id,requestId=state.workspaceLoadVersion){
- if(!isCurrentWorkspaceLoad(id,requestId))return false;
+ const userId=state.user?.id,openToken=state.conversationOpenVersion;
+ const isCurrent=()=>!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&isCurrentWorkspaceLoad(id,requestId);
+ if(!isCurrent())return false;
  const {data,error}=await supabaseClient.from('private_conversation_notes').select('id,note,order_status,financial_amount,currency,follow_up_at,responsible_user_id').eq('user_id',state.user.id).eq('conversation_id',id).order('updated_at',{ascending:false}).limit(30);
- if(!isCurrentWorkspaceLoad(id,requestId))return false;
+ if(!isCurrent())return false;
  if(error){toast('تعذر تحميل الملاحظات');return false}
  const box=$('workspaceNotesList');box.replaceChildren();
  (data||[]).forEach(n=>{
@@ -2900,7 +2906,9 @@ async function loadPrivateConversationNotes(id,requestId=state.workspaceLoadVers
 }
 async function savePrivateConversationNote(){const c=state.active,note=$('workspaceNoteInput').value.trim(),amount=$('workspaceAmount').value,currency=$('workspaceCurrency').value.trim().toUpperCase(),follow=$('workspaceFollowUp').value;if(!note&&$('workspaceOrderStatus').value==='none'&&!amount&&!follow)return toast('أدخل بيانات أولاً');if(amount&&(!Number.isFinite(Number(amount))||Number(amount)<0))return toast('مبلغ غير صالح');if(!/^[A-Z]{3}$/.test(currency))return toast('رمز العملة غير صالح');const payload={note,order_status:$('workspaceOrderStatus').value,financial_amount:amount?Number(amount):null,currency,follow_up_at:follow?new Date(follow).toISOString():null,responsible_user_id:$('workspaceResponsible').value||null,updated_at:new Date().toISOString()};const result=state.workspaceEditingNoteId?await supabaseClient.from('private_conversation_notes').update(payload).eq('id',state.workspaceEditingNoteId).eq('user_id',state.user.id).eq('conversation_id',c.id):await supabaseClient.from('private_conversation_notes').insert({user_id:state.user.id,conversation_id:c.id,...payload});if(result.error)return toast('تعذر حفظ الملاحظة');state.workspaceEditingNoteId=null;$('workspaceNoteInput').value='';$('workspaceAmount').value='';$('workspaceFollowUp').value='';$('workspaceResponsible').value='';$('workspaceSaveNote').textContent='حفظ الملاحظة';await loadPrivateConversationNotes(c.id);toast('حُفظت الملاحظة الخاصة')}
 async function loadConversationDocuments(id,requestId=state.workspaceLoadVersion){
- if(!isCurrentWorkspaceLoad(id,requestId))return false;
+ const userId=state.user?.id,openToken=state.conversationOpenVersion;
+ const isCurrent=()=>!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&isCurrentWorkspaceLoad(id,requestId);
+ if(!isCurrent())return false;
  const {data,error}=await supabaseClient.from('conversation_documents').select('id,owner_id,storage_path,file_name,size_bytes,visibility').eq('conversation_id',id).order('created_at',{ascending:false}).limit(100);
  if(!isCurrentWorkspaceLoad(id,requestId))return false;
  if(error){toast('تعذر تحميل المستندات');return false}
