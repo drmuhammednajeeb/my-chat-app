@@ -74,6 +74,7 @@ test('per-conversation auxiliary hydration cannot commit after a newer open or u
 test('sign-out invalidates open sessions and removes the profile realtime subscription', () => {
   const signedOut = source.slice(source.indexOf("if(event==='SIGNED_OUT'){"), source.indexOf('\n(async()=>{'));
   assert.ok(signedOut.includes('state.conversationOpenVersion=(state.conversationOpenVersion||0)+1'));
+  assert.ok(signedOut.includes('state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1'));
   assert.ok(signedOut.includes('state.messageLoadVersion++'));
   assert.ok(signedOut.includes('state.profileChannel'));
 });
