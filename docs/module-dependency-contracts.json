@@ -93,7 +93,7 @@
     },
     {
       "path": "modules/profile-status-and-conversation-images.js",
-      "loadOrder": 16,
+      "loadOrder": 17,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -102,7 +102,7 @@
     },
     {
       "path": "modules/status-workspace.js",
-      "loadOrder": 17,
+      "loadOrder": 18,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -113,7 +113,7 @@
     },
     {
       "path": "modules/backup-restore.js",
-      "loadOrder": 18,
+      "loadOrder": 19,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -178,6 +178,34 @@
         "confirm",
         "Option"
       ]
+    },
+    {
+      "path": "modules/conversation-navigation-controller.js",
+      "loadOrder": 16,
+      "dependsOn": [
+        "deps.state",
+        "deps.document",
+        "deps.window",
+        "deps.$",
+        "deps.toast",
+        "deps.showListSkeleton",
+        "deps.isSelfConversation",
+        "deps.convName",
+        "deps.convPreview",
+        "deps.otherMember",
+        "deps.esc",
+        "deps.time",
+        "deps.initials",
+        "deps.openConversation",
+        "deps.archiveConversation",
+        "deps.renderDirectory",
+        "deps.loadDirectory",
+        "deps.renderMyChannels",
+        "deps.renderTeamDashboard",
+        "deps.showTeamDashboardSkeleton",
+        "deps.loadTeamDashboard"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
