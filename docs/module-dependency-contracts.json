@@ -234,6 +234,15 @@
         "deps.document"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-content-presentation.js",
+      "loadOrder": 23,
+      "dependsOn": [
+        "deps.document",
+        "deps.decodeSticker"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

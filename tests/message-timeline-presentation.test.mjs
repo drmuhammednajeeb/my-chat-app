@@ -39,8 +39,8 @@ function area(children) {
 }
 
 test("timeline presentation is registered, loaded after dependencies and precached",()=>{
-  assert.match(html,/function renderMessageStatus\(m,bubble\)\{return messageTimelinePresentation\.renderMessageStatus\(m,bubble\)\}/);
-  assert.match(html,/function reconcileMessageTimeline\(area\)\{return messageTimelinePresentation\.reconcileMessageTimeline\(area\)\}/);
+  assert.match(html,/function renderMessageStatus\(m,bubble\)\{return getMessageTimelinePresentation\(\)\.renderMessageStatus\(m,bubble\)\}/);
+  assert.match(html,/function reconcileMessageTimeline\(area\)\{return getMessageTimelinePresentation\(\)\.reconcileMessageTimeline\(area\)\}/);
   assert.ok(html.indexOf("./modules/message-timeline-presentation.js")>html.indexOf("./modules/conversation-composer-view.js"));
   assert.ok(contracts.modules.some(item=>item.path==="modules/message-timeline-presentation.js"&&item.dependencyMode==="injected"));
   assert.ok(inventory.modules.includes("message-timeline-presentation.js"));

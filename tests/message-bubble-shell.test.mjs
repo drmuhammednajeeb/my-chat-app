@@ -22,7 +22,7 @@ function element(tag){
 function fakeDocument(){return {createElement:element};}
 
 test("shell module is wired once, ordered and precached",()=>{
- assert.match(html,/messageBubbleShell\.createMessageShell/);
+ assert.match(html,/getMessageBubbleShell\(\)\.createMessageShell/);
  assert.ok(html.includes("./modules/message-bubble-shell.js"));
  assert.ok(contracts.modules.some(x=>x.path==="modules/message-bubble-shell.js"&&x.dependencyMode==="injected"));
  assert.ok(inventory.modules.includes("message-bubble-shell.js"));
