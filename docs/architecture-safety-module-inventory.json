@@ -22,7 +22,8 @@
     "conversation-composer-view.js",
     "message-timeline-presentation.js",
     "message-bubble-shell.js",
-    "message-content-presentation.js"
+    "message-content-presentation.js",
+    "message-media-presentation.js"
   ],
   "implicitGlobals": [
     {
