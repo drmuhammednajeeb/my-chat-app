@@ -243,6 +243,12 @@
         "deps.decodeSticker"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-media-presentation.js",
+      "loadOrder": 24,
+      "dependsOn": ["deps.document"],
+      "dependencyMode": "injected"
     }
   ]
 }

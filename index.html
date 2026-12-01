@@ -350,6 +350,8 @@ let messageTimelinePresentation=null,messageBubbleShell=null,messageContentPrese
 function getMessageTimelinePresentation(){if(!messageTimelinePresentation)messageTimelinePresentation=window.BizmindMessageTimelinePresentation.create({state,document});return messageTimelinePresentation}
 function getMessageBubbleShell(){if(!messageBubbleShell)messageBubbleShell=window.BizmindMessageBubbleShell.create({state,document});return messageBubbleShell}
 function getMessageContentPresentation(){if(!messageContentPresentation)messageContentPresentation=window.BizmindMessageContentPresentation.create({document,decodeSticker:decodeChatSticker});return messageContentPresentation}
+let messageMediaPresentation=null;
+function getMessageMediaPresentation(){if(!messageMediaPresentation)messageMediaPresentation=window.BizmindMessageMediaPresentation.create({document});return messageMediaPresentation}
 
 
 const notificationsController=window.BizmindNotificationsController.create({
@@ -1303,10 +1305,8 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
     const {data:signed,error:signedError}=await supabaseClient.storage.from('chat-media').createSignedUrl(m.attachment_path,3600);
     if(!isCurrent())return false;
     if(signedError){const failed=document.createElement('span');failed.textContent='تعذر فتح المرفق';bubble.append(failed)}
-    else if(m.attachment_type?.startsWith('image/')){const img=document.createElement('img');img.src=signed.signedUrl;img.alt='مرفق';img.loading='lazy';img.onclick=()=>{$('lightboxImage').src=img.src;$('lightbox').classList.remove('hidden')};bubble.append(img)}
-    else if(m.attachment_type?.startsWith('video/')){const video=document.createElement('video');video.className='message-video';video.controls=true;video.preload='metadata';video.playsInline=true;video.src=signed.signedUrl;video.setAttribute('aria-label','مرفق فيديو');bubble.append(video)}
     else if(m.attachment_type?.startsWith('audio/')){const player=voiceMessagePlayer.createPlayer({messageId:m.id,src:signed.signedUrl,refreshUrl:async()=>{const {data:renewed,error}=await supabaseClient.storage.from('chat-media').createSignedUrl(m.attachment_path,3600);if(error)throw error;if(!isCurrent())return null;return renewed.signedUrl},onError:error=>{console.warn('Audio player error:',error?.message||error);toast('تعذر تشغيل الرسالة الصوتية. أعد تحميل المحادثة وحاول مجدداً')}});bubble.append(player)}
-    else{const a=document.createElement('a');a.href=signed.signedUrl;a.target='_blank';a.rel='noopener noreferrer';a.textContent='فتح المرفق';a.style.color='var(--accent)';bubble.append(a)}
+    else getMessageMediaPresentation().renderMedia(bubble,{attachmentType:m.attachment_type,signedUrl:signed.signedUrl,onOpenImage:src=>{$('lightboxImage').src=src;$('lightbox').classList.remove('hidden')}});
    }
    getMessageContentPresentation().renderContent(bubble,m);
   }
@@ -2727,4 +2727,5 @@ function renderPrivateReplyQuote(messageId,context){const row=Array.from(documen
 <script src="./modules/message-timeline-presentation.js"></script>
 <script src="./modules/message-bubble-shell.js"></script>
 <script src="./modules/message-content-presentation.js"></script>
+<script src="./modules/message-media-presentation.js"></script>
 </body></html>
