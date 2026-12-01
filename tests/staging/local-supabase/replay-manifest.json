@@ -3,11 +3,11 @@
   "mode": "DESIGN_ONLY",
   "status": "BLOCKED",
   "sourceCoverage": {
-    "sqlFiles": 77,
-    "mappedSources": 77,
+    "sqlFiles": 78,
+    "mappedSources": 78,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
-    "testOnlySqlFixtures": 24,
+    "testOnlySqlFixtures": 25,
     "testOnlySqlFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -32,16 +32,17 @@
       "tests/staging/local-supabase/fixtures/signup-name-guard.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-pins.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
+      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
     "executedMappedSources": 73,
     "executedTestOnlySqlFixtures": 24,
     "executedSqlFiles": 97,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
-    "candidateMappedSources": 75,
-    "candidateTestOnlySqlFixtures": 24,
-    "candidateSqlFiles": 99,
+    "candidateMappedSources": 76,
+    "candidateTestOnlySqlFixtures": 25,
+    "candidateSqlFiles": 101,
     "localRuntimeRunId": 45720775547,
     "localRuntimeCommit": "c599a9455e2a2e226c4fadc4a40c1a5c1710dcf9",
     "testOnlyFixtureCount": 24
@@ -852,6 +853,15 @@
       "parityNote": "Forward-only hardening for privileged SECURITY DEFINER RPCs. Caller and target eligibility checks, active-membership row locks, administrator mutation locks, and trigger-only ACL revocation passed disposable-local runtime. Production remains unchanged."
     },
     {
+      "nodeId": "security.self-chat-rls-repair",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Replaces only the self-chat bootstrap RPC with an authenticated-only, membership-revalidating SECURITY DEFINER boundary. Awaiting current-mainline disposable local Supabase runtime."
+    },
+    {
       "nodeId": "security.least-privilege-overlay",
       "status": "TEST_ONLY_PRIVILEGE_BASELINE_OVERLAY_RUNTIME_PASSED",
       "testSources": [
@@ -867,6 +877,15 @@
         "DAG-016"
       ],
       "parityNote": "The existing overlay and CRUD/RPC fixtures include inactive-member rejection probes for channel creation, invite creation/join, image updates, ownership transfer, and inactive target administrators. Disposable-local runtime passed. DAG-016 remains an external Supabase-managed default-ACL review gate."
+    },
+    {
+      "nodeId": "test-fixture.self-chat-runtime",
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_NOT_EXECUTED",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Rollback-only assertions cover eligible member success, idempotency, owner membership, suspended/unverified/unconfirmed/unauthenticated denial, and EXECUTE ACL."
     },
     {
       "nodeId": "test-fixture.forward-hardening-postconditions",
@@ -1035,6 +1054,16 @@
         "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql"
       ],
       "status": "PRODUCTION_APPLIED_RUNTIME_PASSED"
+    },
+    {
+      "id": "DAG-021",
+      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
+      "issue": "Self-chat RLS forward repair and rollback-only authenticated runtime fixture are present in the candidate source stream; current-mainline disposable replay is pending and production execution is not authorized.",
+      "evidence": [
+        "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql",
+        "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      ],
+      "status": "SOURCE_ADDED_RUNTIME_PENDING_PRODUCTION_UNCHANGED"
     }
   ],
   "requiredSourceRecovery": [
@@ -1188,6 +1217,18 @@
     {
       "path": "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }

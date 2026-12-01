@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "registryStatus": "CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED",
-  "generatedAt": "2026-11-23",
+  "generatedAt": "2026-12-02",
   "repository": {
     "fullName": "drmuhammednajeeb/my-chat-app",
     "baseBranch": "main",
@@ -16,10 +16,10 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 77,
+    "canonicalCliMigrationFiles": 78,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
-    "testOnlyFixtureCount": 24,
+    "testOnlyFixtureCount": 25,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -44,9 +44,10 @@
       "tests/staging/local-supabase/fixtures/signup-name-guard.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-pins.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
+      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
     ],
-    "forwardReconciliationMigrations": 11,
+    "forwardReconciliationMigrations": 12,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1
   },
@@ -59,7 +60,7 @@
     "Folded historical versions remain explicit no-op migrations with provenance notes.",
     "No real administrator identity is hardcoded or seeded; synthetic admin seed exists only in a test fixture.",
     "Pending migrations remain gated until their own clean disposable replay, catalog parity review, and explicit approval; PR #165 is the explicitly approved exception recorded in productionMigrations.",
-    "The 77-file CLI stream contains 65 mapped production-ledger migrations, 10 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain source-recovery gaps."
+    "The 78-file CLI stream contains 65 mapped production-ledger migrations, 12 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
   ],
   "productionMigrations": [
     {
@@ -2062,12 +2063,24 @@
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
       "productionApplied": false
+    },
+    {
+      "version": "20261202090000",
+      "name": "harden_self_chat_creation_under_membership_rls",
+      "path": "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql",
+      "gitBlobSha": "c64bbb0b556121b65fa81abef22594a9a7ff6deb",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Repair personal self-chat bootstrap under the restrictive active-membership RLS boundary. The public RPC remains authenticated-only and revalidates active status, verified official membership number, and confirmed email while locking authoritative profile/Auth rows.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Eleven forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is now applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Twelve forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 11,
+    "pendingForwardCount": 12,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
@@ -2075,7 +2088,9 @@
     "localRuntimeCommit": "c599a9455e2a2e226c4fadc4a40c1a5c1710dcf9",
     "localRuntimeCompletedAt": "2026-11-25T23:24:08Z",
     "localRuntimeSqlFilesExecuted": 97,
-    "pendingCurrentMainlineValidation": []
+    "pendingCurrentMainlineValidation": [
+      "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql"
+    ]
   },
   "validationEvidence": {
     "runtime": {
