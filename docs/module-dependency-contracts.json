@@ -265,6 +265,14 @@
         "deps.window"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-status-presentation.js",
+      "loadOrder": 27,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

@@ -25,7 +25,8 @@
     "signup-name-validation.js",
     "status-workspace.js",
     "voice-recorder.js",
-    "message-gesture-presentation.js"
+    "message-gesture-presentation.js",
+    "message-status-presentation.js"
   ],
   "implicitGlobals": [
     {
