@@ -2676,6 +2676,10 @@
     [
       "security.message-cleanup-claim-fencing-forward",
       "test-fixture.message-auto-cleanup"
+    ],
+    [
+      "chat.auto-cleanup-100h",
+      "security.message-cleanup-claim-fencing-forward"
     ]
   ],
   "blockers": [
@@ -2914,7 +2918,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 10,
+    "forwardReconciliationMigrations": 11,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
