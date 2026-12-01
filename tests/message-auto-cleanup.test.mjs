@@ -101,7 +101,11 @@ test("Storage API deletion completes before database message deletion", async ()
   assert.equal(calls[1].kind, "storage-remove");
   assert.equal(calls[1].bucket, "chat-media");
   assert.equal(calls[2].name, "mark_message_cleanup_storage_deleted");
+  assert.equal(calls[2].args.p_claim_token, "claim-a");
+  assert.deepEqual(calls[2].args.p_queue_ids, [11, 12, 13]);
   assert.equal(calls[3].name, "complete_message_cleanup_batch");
+  assert.equal(calls[3].args.p_claim_token, "claim-a");
+  assert.deepEqual(calls[3].args.p_queue_ids, [11, 12, 13]);
 });
 
 test("Storage API failure releases work for retry and never deletes the database rows", async () => {
@@ -234,4 +238,35 @@ test("worker rejects duplicate queue IDs before touching Storage", async () => {
   };
   await assert.rejects(() => runMessageCleanupBatch(client), /invalid or duplicate queue IDs/);
   assert.equal(storageCalls, 0);
+});
+
+
+test("worker rejects a partial completion count and requires reconciliation", async () => {
+  const client = {
+    rpc: async name => {
+      if (name === "claim_message_cleanup_batch") {
+        return { data: [
+          { queue_id: 71, attachment_path: null, storage_deleted: true, claim_token: "claim-partial" },
+          { queue_id: 72, attachment_path: null, storage_deleted: true, claim_token: "claim-partial" }
+        ], error: null };
+      }
+      if (name === "mark_message_cleanup_storage_deleted") return { data: 2, error: null };
+      if (name === "complete_message_cleanup_batch") return { data: 1, error: null };
+      throw new Error("Unexpected RPC " + name);
+    },
+    storage: { from: () => ({ remove: async () => ({ error: null }) }) }
+  };
+  await assert.rejects(
+    () => runMessageCleanupBatch(client),
+    /completion count did not match the claimed batch/
+  );
+});
+
+test("local concurrency runtime refuses a non-disposable target and checks stale A/B ownership", async () => {
+  const runtime = await readFile(new URL("./staging/local-supabase/message-cleanup-claim-fencing-runtime.mjs", import.meta.url), "utf8");
+  assert.match(runtime, /refusing non-loopback or unexpected database target/);
+  assert.match(runtime, /worker A did not claim/);
+  assert.match(runtime, /worker B did not reclaim/);
+  assert.match(runtime, /staleMark, staleRelease, staleComplete/);
+  assert.match(runtime, /LOCAL_MESSAGE_CLEANUP_CLAIM_FENCING_RUNTIME=PASSED/);
 });
