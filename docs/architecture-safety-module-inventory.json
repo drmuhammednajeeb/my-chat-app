@@ -19,7 +19,8 @@
     "signup-name-validation.js",
     "status-workspace.js",
     "voice-recorder.js",
-    "conversation-composer-view.js"
+    "conversation-composer-view.js",
+    "message-timeline-presentation.js"
   ],
   "implicitGlobals": [
     {
