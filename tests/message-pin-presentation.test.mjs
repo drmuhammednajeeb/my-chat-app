@@ -23,7 +23,7 @@ class FakeElement{
   }
   append(...nodes){nodes.forEach(node=>{node.parentElement=this;this.children.push(node);});}
   prepend(node){node.parentElement=this;this.children.unshift(node);}
-  querySelector(selector){return this.children.find(node=>selector==='.bubble'?node.className==='bubble':selector==='.message-pinned-mark'?node.className==='message-pinned-mark':false)||null;}
+  querySelector(selector){for(const node of this.children){if(selector==='.bubble'?node.className==='bubble':selector==='.message-pinned-mark'?node.className==='message-pinned-mark':false)return node;const nested=node.querySelector?.(selector);if(nested)return nested;}return null;}
   remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(node=>node!==this);this.parentElement=null;}
 }
 function harness(overrides={}){
