@@ -145,7 +145,7 @@ test('workspace and group-management async hydration is fenced by conversation s
   assert.ok(groupStart >= 0);
   const group = source.slice(groupStart, groupStart + 12000);
   assert.ok(group.includes('const c=state.active,openToken=state.conversationOpenVersion,userId=state.user?.id'));
-  assert.match(group,/await loadGroupSettings\\(c\\.id,openToken,userId\\);\\s*if\\(!isCurrent\\(\\)\\)return;/);
-  assert.match(group,/\\]\\);\\s*if\\(!isCurrent\\(\\)\\)return;/);
+  assert.match(group,/await loadGroupSettings\(c\.id,openToken,userId\);\s*if\(!isCurrent\(\)\)return;/);
+  assert.match(group,/\]\);\s*if\(!isCurrent\(\)\)return;/);
   assert.ok(group.includes(".in('id',eventUserIds);if(!isCurrent())return;"));
 });
