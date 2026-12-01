@@ -5,8 +5,8 @@
     const documentRef = dependencies && dependencies.document;
     if (!documentRef || typeof documentRef.createElement !== "function") throw new TypeError("MessageMediaPresentation requires document");
     function renderMedia(container, options) {
-      const input = options || {}, attachmentType = input.attachmentType, signedUrl = input.signedUrl;
-      if (!container || typeof container.append !== "function" || typeof attachmentType !== "string" || !attachmentType || typeof signedUrl !== "string" || !signedUrl || attachmentType.startsWith("audio/")) return null;
+      const input = options || {}, attachmentType = typeof input.attachmentType === "string" ? input.attachmentType : "", signedUrl = input.signedUrl;
+      if (!container || typeof container.append !== "function" || typeof signedUrl !== "string" || !signedUrl || attachmentType.startsWith("audio/")) return null;
       if (attachmentType.startsWith("image/")) {
         const image = documentRef.createElement("img"); image.src = signedUrl; image.alt = "مرفق"; image.loading = "lazy";
         if (typeof input.onOpenImage === "function") image.onclick = function () { input.onOpenImage(image.src); };
