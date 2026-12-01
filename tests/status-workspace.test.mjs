@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const html = read('../index.html');
 const client = read('../modules/status-workspace.js');
+const navigation = read('../modules/conversation-navigation-controller.js');
 const css = read('../modules/status-workspace.css');
 const videoSql = read('../supabase/migrations/20261112091605_profile_status_video_media.sql');
 const combinedSql = read('../supabase/migrations/20261112103237_allow_combined_profile_status_content_and_media.sql');
@@ -98,10 +99,10 @@ test('status loading and polling run only while the workspace is active', () => 
 });
 
 test('status navigation closes the workspace outside the status tab and preserves mobile return accessibility', () => {
-  assert.match(html, /if\(view!=='status'\)window\.BizmindStatusWorkspace\?\.close\?\.\(\)/);
+  assert.match(navigation, /if\(view!=='status'\)window\.BizmindStatusWorkspace\?\.close\?\.\(\)/);
   assert.match(html, /statusPageBack/);
   assert.match(html, /id="statusPage"[\s\S]*?aria-hidden="true"/);
-  assert.match(html, /\$\('statusPage'\)\.setAttribute\('aria-hidden',String\(!status\)\)/);
+  assert.match(navigation, /\$\('statusPage'\)\.setAttribute\('aria-hidden',String\(!status\)\)/);
 });
 
 test('successful account entry restores status navigation after an auth identity transition', () => {
