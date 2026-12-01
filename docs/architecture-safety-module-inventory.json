@@ -26,7 +26,8 @@
     "status-workspace.js",
     "voice-recorder.js",
     "message-gesture-presentation.js",
-    "message-status-presentation.js"
+    "message-status-presentation.js",
+    "message-pin-presentation.js"
   ],
   "implicitGlobals": [
     {
