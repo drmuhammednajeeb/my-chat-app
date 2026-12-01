@@ -178,6 +178,7 @@ test("orphan queueing and attachment assignment share a transaction advisory loc
   assert.match(fencingMigration, /guard_message_attachment_cleanup_path/i);
   assert.match(fencingMigration, /hashtextextended\(NEW\.attachment_path, 20261201\)/i);
   assert.match(fencingMigration, /Attachment path is reserved for retention cleanup/i);
+  assert.match(fencingMigration, /Message attachment must exist in chat-media before linking/i);
   assert.match(fencingMigration, /app_private\.enqueue_orphan_cleanup_path\(v_path\)/i);
 });
 
@@ -215,5 +216,22 @@ test("worker rejects malformed mixed-token or duplicate-ID claims before Storage
     storage: { from: () => ({ remove: async () => { storageCalls++; return { error: null }; } }) }
   };
   await assert.rejects(() => runMessageCleanupBatch(client), /one consistent claim token/);
+  assert.equal(storageCalls, 0);
+});
+
+
+test("worker rejects duplicate queue IDs before touching Storage", async () => {
+  let storageCalls = 0;
+  const client = {
+    rpc: async name => ({
+      data: name === "claim_message_cleanup_batch" ? [
+        { queue_id: 61, attachment_path: "same.jpg", storage_deleted: false, claim_token: "same-token" },
+        { queue_id: 61, attachment_path: "same.jpg", storage_deleted: false, claim_token: "same-token" }
+      ] : 0,
+      error: null
+    }),
+    storage: { from: () => ({ remove: async () => { storageCalls++; return { error: null }; } }) }
+  };
+  await assert.rejects(() => runMessageCleanupBatch(client), /invalid or duplicate queue IDs/);
   assert.equal(storageCalls, 0);
 });
