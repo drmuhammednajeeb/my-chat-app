@@ -1,0 +1,89 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+
+function extractFunction(name) {
+  const marker = 'function ' + name + '(';
+  const start = source.indexOf(marker);
+  assert.notEqual(start, -1, 'missing function: ' + name);
+  const open = source.indexOf('{', start);
+  let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
+  for (let i = open; i < source.length; i += 1) {
+    const char = source[i], next = source[i + 1];
+    if (lineComment) { if (char === '\n') lineComment = false; continue; }
+    if (blockComment) { if (char === '*' && next === '/') { blockComment = false; i += 1; } continue; }
+    if (quote) { if (escaped) { escaped = false; continue; } if (char === '\\') { escaped = true; continue; } if (char === quote) quote = null; continue; }
+    if (char === '/' && next === '/') { lineComment = true; i += 1; continue; }
+    if (char === '/' && next === '*') { blockComment = true; i += 1; continue; }
+    if (char === "'" || char === '"' || char === '`') { quote = char; continue; }
+    if (char === '{') depth += 1;
+    if (char === '}' && --depth === 0) return source.slice(start, i + 1);
+  }
+  throw new Error('unbalanced function: ' + name);
+}
+
+test('conversation realtime callbacks are fenced by open generation, user, active conversation and channel identity', () => {
+  const context = vm.createContext({ state: {
+    conversationOpenVersion: 4,
+    active: { id: 'conversation-1' },
+    user: { id: 'user-1' },
+    channel: null
+  }});
+  const isCurrent = vm.runInNewContext('(' + extractFunction('isConversationSessionCurrent') + ')', context);
+  const guard = vm.runInNewContext('(' + extractFunction('guardConversationRealtimeHandler') + ')', context);
+  const channel = {};
+  context.state.channel = channel;
+  assert.equal(isCurrent(4, 'conversation-1', 'user-1', channel), true);
+  assert.equal(isCurrent(3, 'conversation-1', 'user-1', channel), false);
+  assert.equal(isCurrent(4, 'conversation-1', 'user-2', channel), false);
+  assert.equal(isCurrent(4, 'conversation-2', 'user-1', channel), false);
+  assert.equal(isCurrent(4, 'conversation-1', 'user-1', {}), false);
+
+  let calls = 0;
+  const callback = guard(() => { calls += 1; return 'handled'; }, () => isCurrent(4, 'conversation-1', 'user-1', channel));
+  assert.equal(callback({ new: { id: 'message-1' } }), 'handled');
+  assert.equal(calls, 1);
+  context.state.conversationOpenVersion = 5;
+  assert.equal(callback({ new: { id: 'late-message' } }), undefined);
+  assert.equal(calls, 1);
+});
+
+test('opening a conversation passes its immutable session identity into realtime and async hydration', () => {
+  const open = source.slice(source.indexOf('async function openConversation('), source.indexOf('\nconst CHAT_STICKERS'));
+  assert.ok(open.includes('const userId=state.user.id'));
+  assert.ok(open.includes('const isCurrentOpen=()=>state.conversationOpenVersion===openToken&&state.active?.id===c.id&&state.user?.id===userId'));
+  assert.ok(open.includes('subscribeConversation(openToken,userId)'));
+  assert.ok(open.includes('loadStarredMessageIds(c.id,openToken,userId)'));
+  assert.ok(open.includes('loadGroupSettings(c.id,openToken,userId)'));
+  assert.ok(open.includes('loadUserConversationSettings(c.id,openToken,userId)'));
+});
+
+test('per-conversation auxiliary hydration cannot commit after a newer open or user switch', () => {
+  for (const name of ['loadStarredMessageIds', 'loadGroupSettings', 'loadUserConversationSettings']) {
+    const fn = extractFunction(name);
+    assert.ok(fn.includes('state.conversationOpenVersion===openToken'));
+    assert.ok(fn.includes('state.user?.id===userId'));
+    assert.ok(fn.includes('if(!isCurrent())return'));
+  }
+});
+
+test('sign-out invalidates open sessions and removes the profile realtime subscription', () => {
+  const signedOut = source.slice(source.indexOf("if(event==='SIGNED_OUT'){"), source.indexOf('\n(async()=>{'));
+  assert.ok(signedOut.includes('state.conversationOpenVersion=(state.conversationOpenVersion||0)+1'));
+  assert.ok(signedOut.includes('state.messageLoadVersion++'));
+  assert.ok(signedOut.includes('state.profileChannel'));
+});
+
+test('all conversation postgres-change handlers are wrapped by the session guard', () => {
+  const start = source.indexOf('function subscribeConversation(openToken=');
+  const end = source.indexOf('\nasync function editMessage', start);
+  const body = source.slice(start, end);
+  const registered = (body.match(/\.on\(/g) || []).length;
+  const guarded = (body.match(/guardConversationRealtimeHandler\(/g) || []).length;
+  assert.equal(registered, 17);
+  assert.equal(guarded, registered);
+  assert.ok(body.includes('if(!isCurrent())return'));
+});
