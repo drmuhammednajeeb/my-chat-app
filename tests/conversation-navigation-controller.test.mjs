@@ -34,7 +34,16 @@ function element() {
     children: [],
     style: {},
     textContent: "",
-    value: ""
+    value: "",
+    dataset: {},
+    listeners: {},
+    addEventListener(type, handler) {
+      (this.listeners[type] ||= []).push(handler);
+    },
+    dispatch(type, event = {}) {
+      for (const handler of this.listeners[type] || []) handler({ stopPropagation() {}, ...event });
+    },
+    querySelectorAll() { return []; }
   };
 }
 
@@ -103,4 +112,78 @@ test("navigation and conversation-list implementations are no longer embedded in
 
 test("service worker precaches the extracted navigation controller", () => {
   assert.match(worker, /new URL\("\.\/modules\/conversation-navigation-controller\.js", base\)\.href/);
+});
+
+test("direct conversation row opens the selected conversation", () => {
+  const api = loadApi();
+  const list = element();
+  const state = {
+    conversations: [{ id: "conversation-1", type: "direct", last_message: null }],
+    conversationsLoading: false,
+    sidebarView: "chats",
+    conversationFilter: "all",
+    activeListId: null,
+    profile: null,
+    user: { id: "user-1" },
+    chatPrefs: new Map(),
+    userConversationSettings: new Map(),
+    chatListItems: new Map(),
+    pinnedConversationIds: new Set(),
+    workspaceClassifications: new Map(),
+    workspaceLabelItems: new Map(),
+    workspaceActiveLabelId: null,
+    workspaceCategory: "all"
+  };
+  let opened = null;
+  const controller = api.create({
+    state,
+    document: { createElement: () => element() },
+    window: { innerWidth: 1024 },
+    $: id => id === "conversationList" ? list : element(),
+    convName: () => "محادثة اختبار",
+    convPreview: () => "رسالة",
+    otherMember: () => ({ username: "member" }),
+    openConversation: conversation => { opened = conversation; }
+  });
+  controller.renderConversations();
+  const row = list.children[0].children[1];
+  row.dispatch("click");
+  assert.equal(opened.id, "conversation-1");
+});
+
+test("swipe archive action invokes the existing archive operation", () => {
+  const api = loadApi();
+  const list = element();
+  const state = {
+    conversations: [{ id: "conversation-2", type: "direct", last_message: null }],
+    conversationsLoading: false,
+    sidebarView: "chats",
+    conversationFilter: "all",
+    activeListId: null,
+    profile: null,
+    user: { id: "user-1" },
+    chatPrefs: new Map(),
+    userConversationSettings: new Map(),
+    chatListItems: new Map(),
+    pinnedConversationIds: new Set(),
+    workspaceClassifications: new Map(),
+    workspaceLabelItems: new Map(),
+    workspaceActiveLabelId: null,
+    workspaceCategory: "all"
+  };
+  let archived = null;
+  const controller = api.create({
+    state,
+    document: { createElement: () => element() },
+    window: { innerWidth: 1024 },
+    $: id => id === "conversationList" ? list : element(),
+    convName: () => "محادثة اختبار",
+    convPreview: () => "رسالة",
+    otherMember: () => ({ username: "member" }),
+    archiveConversation: (conversation, value) => { archived = [conversation.id, value]; }
+  });
+  controller.renderConversations();
+  const action = list.children[0].children[0];
+  action.dispatch("click");
+  assert.deepEqual(archived, ["conversation-2", true]);
 });
