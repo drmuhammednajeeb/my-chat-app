@@ -18,7 +18,8 @@
     "runtime-config.js",
     "signup-name-validation.js",
     "status-workspace.js",
-    "voice-recorder.js"
+    "voice-recorder.js",
+    "conversation-composer-view.js"
   ],
   "implicitGlobals": [
     {
