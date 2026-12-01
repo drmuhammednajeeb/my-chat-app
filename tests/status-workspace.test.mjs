@@ -102,7 +102,7 @@ test('status navigation closes the workspace outside the status tab and preserve
   assert.match(navigation, /if\(view!=='status'\)window\.BizmindStatusWorkspace\?\.close\?\.\(\)/);
   assert.match(html, /statusPageBack/);
   assert.match(html, /id="statusPage"[\s\S]*?aria-hidden="true"/);
-  assert.match(html, /\$\('statusPage'\)\.setAttribute\('aria-hidden',String\(!status\)\)/);
+  assert.match(navigation, /\$\('statusPage'\)\.setAttribute\('aria-hidden',String\(!status\)\)/);
 });
 
 test('successful account entry restores status navigation after an auth identity transition', () => {
