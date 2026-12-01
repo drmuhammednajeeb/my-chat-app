@@ -67,6 +67,9 @@ export async function runMessageCleanupBatch(client, { limit = 100 } = {}) {
     p_claim_token: claimToken
   });
   if (completeError) throw new Error("complete_message_cleanup_batch failed: " + completeError.message);
+  if (Number(completed) !== queueIds.length) {
+    throw new Error("Cleanup completion count did not match the claimed batch; operation requires reconciliation");
+  }
 
   return {
     claimed: rows.length,
