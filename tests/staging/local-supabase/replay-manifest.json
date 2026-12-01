@@ -844,11 +844,19 @@
       "parityNote": "Corrects literal-dot extension validation and moves the exposed RPC behind a public invoker wrapper/private guarded definer helper; post-forward assertions verify regex behavior, security modes, search_path and execute ACLs."
     },
     {
+      "nodeId": "security.privileged-rpc-active-membership-forward",
+      "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
+      "testSources": [
+        "supabase/migrations/20261119113000_harden_privileged_rpc_active_membership.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Forward-only hardening for privileged SECURITY DEFINER RPCs. Caller and target eligibility checks, active-membership row locks, administrator mutation locks, and trigger-only ACL revocation passed disposable-local runtime. Production remains unchanged."
+    },
+    {
       "nodeId": "security.self-chat-rls-repair",
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSources": [
-        "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql",
-        "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+        "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql"
       ],
       "blockedBy": [],
       "parityNote": "Replaces only the self-chat bootstrap RPC with an authenticated-only, membership-revalidating SECURITY DEFINER boundary. Awaiting current-mainline disposable local Supabase runtime."
@@ -861,15 +869,6 @@
       ],
       "blockedBy": [],
       "parityNote": "Rollback-only assertions cover eligible member success, idempotency, owner membership, suspended/unverified/unconfirmed/unauthenticated denial, and EXECUTE ACL."
-    },
-    {
-      "nodeId": "security.privileged-rpc-active-membership-forward",
-      "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
-      "testSources": [
-        "supabase/migrations/20261119113000_harden_privileged_rpc_active_membership.sql"
-      ],
-      "blockedBy": [],
-      "parityNote": "Forward-only hardening for privileged SECURITY DEFINER RPCs. Caller and target eligibility checks, active-membership row locks, administrator mutation locks, and trigger-only ACL revocation passed disposable-local runtime. Production remains unchanged."
     },
     {
       "nodeId": "security.least-privilege-overlay",
