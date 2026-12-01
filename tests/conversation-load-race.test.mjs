@@ -119,10 +119,10 @@ test('out-of-order conversation list responses cannot replace the newest committ
 
 test('conversation list requests are fenced to the authenticated user and each async boundary', () => {
   const source = extractAsyncFunction('loadConversations');
-  assert.match(source, /const userId=state\\.user\\?\\.id/);
-  assert.match(source, /state\\.conversationsLoadVersion=\\(Number\\(state\\.conversationsLoadVersion\\)\\|\\|0\\)\\+1/);
-  assert.match(source, /state\\.user\\?\\.id===userId/);
-  assert.ok((source.match(/if\\(!isCurrent\\(\\)\\)return false;/g) || []).length >= 6);
+  assert.ok(source.includes('const userId=state.user?.id'));
+  assert.ok(source.includes('state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1'));
+  assert.ok(source.includes('state.user?.id===userId'));
+  assert.ok(source.split('if(!isCurrent())return false;').length - 1 >= 6);
 });
 
 test('preference and workspace hydration reject stale conversation generations', () => {
@@ -130,7 +130,7 @@ test('preference and workspace hydration reject stale conversation generations',
   const workspace = extractAsyncFunction('loadWorkspaceData');
   const rules = extractAsyncFunction('runWorkspaceClassificationRules');
   for (const source of [preferences, workspace, rules]) {
-    assert.match(source, /state\\.conversationsLoadVersion===requestId/);
-    assert.match(source, /state\\.user\\?\\.id===userId/);
+    assert.ok(source.includes('state.conversationsLoadVersion===requestId'));
+    assert.ok(source.includes('state.user?.id===userId'));
   }
 });
