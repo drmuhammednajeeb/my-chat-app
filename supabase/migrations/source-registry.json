@@ -2073,8 +2073,12 @@
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Repair personal self-chat bootstrap under the restrictive active-membership RLS boundary. The public RPC remains authenticated-only and revalidates active status, verified official membership number, and confirmed email while locking authoritative profile/Auth rows.",
       "blockedBy": [],
-      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
-      "productionApplied": false
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false,
+      "localRuntimeRunId": 46762876207,
+      "localRuntimeCommit": "068f516633abd656b9c5e04cdb9940c454beee89",
+      "localRuntimeCompletedAt": "2026-12-01T22:46:19Z",
+      "localRuntimeSqlFilesExecuted": 101
     }
   ],
   "forwardMigrationPolicy": {
@@ -2084,13 +2088,11 @@
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
-    "localRuntimeRunId": 45720775547,
-    "localRuntimeCommit": "c599a9455e2a2e226c4fadc4a40c1a5c1710dcf9",
-    "localRuntimeCompletedAt": "2026-11-25T23:24:08Z",
-    "localRuntimeSqlFilesExecuted": 97,
-    "pendingCurrentMainlineValidation": [
-      "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql"
-    ]
+    "localRuntimeRunId": 46762876207,
+    "localRuntimeCommit": "068f516633abd656b9c5e04cdb9940c454beee89",
+    "localRuntimeCompletedAt": "2026-12-01T22:46:19Z",
+    "localRuntimeSqlFilesExecuted": 101,
+    "pendingCurrentMainlineValidation": []
   },
   "validationEvidence": {
     "runtime": {
