@@ -87,3 +87,45 @@ test('all conversation postgres-change handlers are wrapped by the session guard
   assert.equal(guarded, registered);
   assert.ok(body.includes('if(!isCurrent())return'));
 });
+
+test('late per-conversation hydration cannot overwrite a reopened conversation or switched user', async () => {
+  function deferred() {
+    let resolve;
+    const promise = new Promise(yes => { resolve = yes; });
+    return { promise, resolve };
+  }
+  const state = {
+    conversationOpenVersion: 7,
+    active: { id: 'conversation-1' },
+    user: { id: 'user-1' },
+    starredMessageIds: new Set(['current-star']),
+    groupSettings: { only_admins_can_send: true },
+    userConversationSettings: new Map([['conversation-1', { is_muted: true }]])
+  };
+  for (const [name, table, method, initial, expected] of [
+    ['loadStarredMessageIds', 'user_message_stars', 'then', { data: [{ message_id: 'stale-star' }], error: null }, ['current-star']],
+    ['loadGroupSettings', 'conversation_group_settings', 'maybeSingle', { data: { only_admins_can_send: false }, error: null }, null],
+    ['loadUserConversationSettings', 'user_conversation_settings', 'maybeSingle', { data: { is_muted: false }, error: null }, { is_muted: true }]
+  ]) {
+    const pending = deferred();
+    const query = {
+      select() { return this; },
+      eq() { return this; },
+      maybeSingle() { return pending.promise; },
+      then(resolve, reject) { return pending.promise.then(resolve, reject); }
+    };
+    const supabaseClient = { from(name) { assert.equal(name, table); return query; } };
+    const context = { state, supabaseClient, console, applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
+    const load = vm.runInNewContext('(' + extractFunction(name) + ')', context);
+    const operation = load('conversation-1', 7, 'user-1');
+    state.conversationOpenVersion = 8;
+    state.user.id = 'user-2';
+    pending.resolve(initial);
+    assert.equal(await operation, false, name + ' must reject stale hydration');
+    if (name === 'loadStarredMessageIds') assert.deepEqual([...state.starredMessageIds], expected);
+    if (name === 'loadGroupSettings') assert.deepEqual(state.groupSettings, expected);
+    if (name === 'loadUserConversationSettings') assert.deepEqual(state.userConversationSettings.get('conversation-1'), expected);
+    state.conversationOpenVersion = 7;
+    state.user.id = 'user-1';
+  }
+});
