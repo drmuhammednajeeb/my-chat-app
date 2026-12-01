@@ -5,7 +5,7 @@
   function create(dependencies){
     const {state,$,messagePreview}=dependencies||{};
     if(!state||typeof $!=="function"||typeof messagePreview!=="function"){
-      throw new Error("ConversationComposerView requires state, $ and messagePreview");
+      throw new Error("ConversationComposerView requires state, $, and messagePreview");
     }
 
     function renderContext(){
