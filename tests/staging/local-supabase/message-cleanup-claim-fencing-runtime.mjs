@@ -50,20 +50,13 @@ let queueId = null;
 let completed = false;
 
 try {
-  const pendingWork = scalar(`
-    SELECT count(*)
-    FROM app_private.message_cleanup_queue
-    WHERE status = 'pending'
-       OR (status IN ('processing', 'storage_deleted')
-           AND (locked_until IS NULL OR locked_until <= pg_catalog.clock_timestamp()));
-  `);
-  if (pendingWork !== "0") {
-    fail("local cleanup queue is not empty; use a disposable database with no pending cleanup work");
-  }
-
+  // Other disposable replay probes may leave their own synthetic cleanup
+  // rows. Put this isolated probe first in FIFO order instead of requiring a
+  // globally empty queue; claim_message_cleanup_batch(1) can then only take
+  // this test-owned row, while unrelated rows remain untouched.
   queueId = scalar(`
     INSERT INTO app_private.message_cleanup_queue (item_kind, storage_path, queued_at)
-    VALUES ('orphan', '${orphanPath.replaceAll("'", "''")}', '1970-01-01T00:00:00Z')
+    VALUES ('orphan', '${orphanPath.replaceAll("'", "''")}', '-infinity')
     RETURNING id;
   `);
   if (!/^\d+$/.test(queueId)) fail("could not create synthetic orphan queue row");
