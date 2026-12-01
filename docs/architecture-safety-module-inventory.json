@@ -5,6 +5,7 @@
     "auth-error-messages.js",
     "auth-light.js",
     "backup-restore.js",
+    "conversation-navigation-controller.js",
     "conversation-search.js",
     "conversation-workspace.js",
     "diagnostics-controller.js",

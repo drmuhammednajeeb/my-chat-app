@@ -18,6 +18,7 @@ test("install precaches an explicit offline navigation document as well as the s
   assert.ok(worker.includes('new URL("./index.html", base)'));
   assert.match(worker, /await cache\.addAll\(\[/);
   assert.ok(worker.includes('new URL("./modules/notifications-controller.js", base)'));
+  assert.ok(worker.includes('new URL("./modules/conversation-navigation-controller.js", base)'));
   assert.ok(worker.includes('new URL("./modules/conversation-workspace.js", base)'));
 });
 
