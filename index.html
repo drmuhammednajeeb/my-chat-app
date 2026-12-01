@@ -358,6 +358,8 @@ let messageOptionsPresentation=null;
 function getMessageOptionsPresentation(){if(!messageOptionsPresentation)messageOptionsPresentation=window.BizmindMessageOptionsPresentation.create({document,window});return messageOptionsPresentation}
 let messageGesturePresentation=null;
 function getMessageGesturePresentation(){if(!messageGesturePresentation)messageGesturePresentation=window.BizmindMessageGesturePresentation.create({window});return messageGesturePresentation}
+let messageStatusPresentation=null;
+function getMessageStatusPresentation(){if(!messageStatusPresentation)messageStatusPresentation=window.BizmindMessageStatusPresentation.create({document});return messageStatusPresentation}
 
 
 const notificationsController=window.BizmindNotificationsController.create({
@@ -1229,7 +1231,7 @@ function mergeConversationMemberReceipts(current,incoming){
  merged.last_read_at=latestReceiptTimestamp(current?.last_read_at,incoming?.last_read_at);
  return merged;
 }
-function renderMessageStatus(m,bubble){if(m.sender_id!==state.user?.id||m.deleted_at)return;const others=(state.active?.members||[]).filter(x=>x.user_id!==state.user.id),delivered=others.filter(x=>x.last_delivered_at&&Date.parse(x.last_delivered_at)>=Date.parse(m.created_at)).length,read=others.filter(x=>x.last_read_at&&Date.parse(x.last_read_at)>=Date.parse(m.created_at)).length,status=document.createElement('span');status.className='message-status';if(others.length===1){if(read){status.classList.add('read');status.innerHTML='<span class="ticks">✓✓</span><span>مقروءة</span>'}else if(delivered){status.classList.add('delivered');status.innerHTML='<span class="ticks">✓✓</span><span>تم التسليم</span>'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>'}else if(others.length>1){if(read){status.classList.add('read','group-status');status.textContent='قُرئت '+read+'/'+others.length+(delivered>read?' · وصلت '+delivered+'/'+others.length:'')}else if(delivered){status.classList.add('delivered','group-status');status.textContent='وصلت '+delivered+'/'+others.length}else status.textContent='تم الإرسال'}else status.innerHTML='<span class="ticks">✓</span><span>تم الإرسال</span>';(bubble.querySelector('.message-content')||bubble).append(status)}
+function renderMessageStatus(m,bubble){return getMessageStatusPresentation().render({message:m,bubble,currentUserId:state.user?.id,members:state.active?.members||[]})}
 function handlePinRealtime(p,id){const r=p.eventType==='DELETE'?p.old:p.new;if(r?.conversation_id!==id)return;if(p.eventType==='DELETE')state.pinnedMessages.delete(r.message_id);else state.pinnedMessages.set(r.message_id,r);renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===r.message_id),m=state.messages.find(x=>x.id===r.message_id);if(row&&m)renderMessagePinMark(row,m)}
 function handleMembershipRealtime(p,id){const m=p.new;if(m?.conversation_id!==id||state.active?.id!==id)return;const members=state.active.members||(state.active.members=[]),index=members.findIndex(x=>x.user_id===m.user_id);if(index>=0)members[index]=mergeConversationMemberReceipts(members[index],m);else members.push(m);document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}})}
 async function markConversationReceipt(conversationId,markRead=true,requestId=null){
@@ -2728,4 +2730,5 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/message-media-presentation.js"></script>
 <script src="./modules/message-options-presentation.js"></script>
 <script src="./modules/message-gesture-presentation.js"></script>
+<script src="./modules/message-status-presentation.js"></script>
 </body></html>
