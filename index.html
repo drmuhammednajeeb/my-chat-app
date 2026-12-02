@@ -222,6 +222,7 @@ html.auth-booting #boot-screen{position:fixed;inset:0;z-index:2147483647;display
 <script src="./modules/diagnostics-controller.js"></script>
 <script src="./modules/notifications-controller.js"></script>
 <script src="./modules/message-render-preparation.js"></script>
+<script src="./modules/message-lifecycle.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -339,6 +340,7 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
 }
 const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSelectedGroupId:'',teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),renderingMessageIds:new Set(),diagnostics:{events:[],lastFetchAt:null,lastFetchCount:null,lastFetchError:null,lastRenderError:null,lastRenderAt:null,lastPollAt:null,lastRealtimeAt:null,lastRealtimeEvent:null,lastRealtimeReceivedConversationId:null,lastRealtimeConversationId:null,lastComposerChange:null,composerInteractions:[],lastHitTest:null}};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
+const messageLifecycle=window.BizmindMessageLifecycle.create({state,supabaseClient,warn:(...args)=>console.warn(...args)});
 // Performance telemetry facade (extracted in Wave 4).
 const perfSamples=BizmindPerformanceAnalytics.getSamples();
 function persistPerfSamples(){BizmindPerformanceAnalytics.persist();}
@@ -1115,11 +1117,7 @@ function messagePreview(m){if(!m)return 'رسالة غير متاحة';if(state.
 let conversationComposerView=null;
 function renderComposerContext(){if(!conversationComposerView)conversationComposerView=window.BizmindConversationComposerView.create({state,$,messagePreview});return conversationComposerView.renderContext()}
 function beginReply(m){if(!m||m.deleted_at)return;if(state.editTarget)$('messageInput').value='';state.editTarget=null;$('attachBtn').disabled=false;state.replyTarget=m;renderComposerContext();resizeComposer();$('messageInput').focus()}
-function canEditMessage(m){
- if(!m||m.deleted_at||m.sender_id!==state.user?.id||!state.active||!['direct','group'].includes(state.active.type))return false;
- if(m.attachment_path||m.attachment_type)return false;
- const createdAt=Date.parse(m.created_at);return Number.isFinite(createdAt)&&Date.now()<=createdAt+15*60*1000;
-}
+function canEditMessage(message){return messageLifecycle.canEdit(message)}
 function beginEditMessage(m){
  if(!m||m.sender_id!==state.user?.id||m.deleted_at){toast('يمكنك تعديل رسائلك أنت فقط');return}
  if(!canEditMessage(m)){toast('انتهت مهلة تعديل الرسالة أو أن نوعها غير قابل للتعديل');return}
@@ -1667,46 +1665,23 @@ function subscribeConversation(openToken=state.conversationOpenVersion,expectedU
  });
 }
 async function editMessage(m){beginEditMessage(m)}
-function canDeleteMessageForMe(m){
- if(!m||m.deleted_at)return false;
- const createdAt=Date.parse(m.created_at);return Number.isFinite(createdAt)&&Date.now()<=createdAt+15*60*1000;
-}
-function canDeleteMessageForEveryone(m){
- if(!m||m.deleted_at||m.sender_id!==state.user?.id)return false;
- return canDeleteMessageForMe(m);
-}
-async function loadHiddenMessageIds(conversationId){
- const requestId=state.hiddenMessageRequestId=(state.hiddenMessageRequestId||0)+1;
- const userId=state.user?.id;
- state.hiddenMessageIdsReady=false;state.hiddenMessageIds=new Set();
- if(!userId||!conversationId){
-  if(requestId!==state.hiddenMessageRequestId||state.active?.id!==conversationId||state.user?.id!==userId)return false;
-  state.hiddenMessageIdsReady=true;return true;
- }
- const {data,error}=await supabaseClient.from('user_hidden_messages').select('message_id').eq('user_id',userId).eq('conversation_id',conversationId);
- if(requestId!==state.hiddenMessageRequestId||state.active?.id!==conversationId||state.user?.id!==userId)return false;
- if(error){console.warn('Per-user hidden-message state could not be loaded:',error.message);return false}
- state.hiddenMessageIds=new Set((data||[]).map(row=>row.message_id));state.hiddenMessageIdsReady=true;return true;
-}
+function canDeleteMessageForMe(message){return messageLifecycle.canDeleteForMe(message)}
+function canDeleteMessageForEveryone(message){return messageLifecycle.canDeleteForEveryone(message)}
+async function loadHiddenMessageIds(conversationId){return messageLifecycle.loadHiddenMessageIds(conversationId)}
 async function hideMessageForMe(message){
- if(!canDeleteMessageForMe(message)){toast('حذف الرسالة من حسابك متاح خلال أول 15 دقيقة من إرسالها');return false}
- if(!message?.id||!message.conversation_id||!state.user?.id)return false;
+ if(!messageLifecycle.canDeleteForMe(message)){toast('حذف الرسالة من حسابك متاح خلال أول 15 دقيقة من إرسالها');return false}
  try{
-  const {error}=await supabaseClient.from('user_hidden_messages').insert({user_id:state.user.id,conversation_id:message.conversation_id,message_id:message.id});
-  if(error&&error.code!=='23505')throw error;
-  state.hiddenMessageIds ||= new Set();state.hiddenMessageIds.add(message.id);state.messageIds.add(message.id);
+  await messageLifecycle.hideForMe(message);
+  state.messageIds.add(message.id);
   const row=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===message.id);row?.remove();
   reconcileMessageTimeline($('messages'));renderPinnedBanner();
   toast('أُخفيت الرسالة من حسابك فقط');return true;
  }catch(error){console.error('Hide message for me failed:',error);toast('تعذر إخفاء الرسالة. قد تحتاج إلى تحديث قاعدة البيانات');return false}
 }
 async function deleteMessageForEveryone(message){
- if(!canDeleteMessageForEveryone(message)){toast('حذف الرسالة لدى الجميع متاح لصاحبها خلال أول 15 دقيقة فقط');return false}
+ if(!messageLifecycle.canDeleteForEveryone(message)){toast('حذف الرسالة لدى الجميع متاح لصاحبها خلال أول 15 دقيقة فقط');return false}
  try{
-  const {data,error}=await supabaseClient.rpc('delete_message_secure',{p_message_id:message.id});
-  if(error)throw error;
-  const deleted=Array.isArray(data)?data[0]:data;
-  if(!deleted?.id)throw new Error('لم يتم تأكيد حذف الرسالة من الخادم');
+  const deleted=await messageLifecycle.deleteForEveryone(message);
   if(state.replyTarget?.id===message.id)cancelComposerContext();
   handleMessageUpdateRealtime({new:deleted},deleted.conversation_id);return true;
  }catch(error){console.error('Secure message delete failed:',error);toast(error?.message||'تعذر حذف الرسالة لدى الجميع');return false}
