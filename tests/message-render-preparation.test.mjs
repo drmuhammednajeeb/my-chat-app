@@ -9,6 +9,7 @@ const worker = await readFile(new URL("../service-worker.js", import.meta.url), 
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 const inventory = JSON.parse(await readFile(new URL("../docs/architecture-safety-module-inventory.json", import.meta.url), "utf8"));
 const workflow = await readFile(new URL("../.github/workflows/module-dependency-contracts.yml", import.meta.url), "utf8");
+const plain = value => JSON.parse(JSON.stringify(value));
 
 function setup() {
   const context = vm.createContext({});
@@ -80,7 +81,7 @@ test("direct private-reply context is prepared only for non-deleted direct messa
     privateReplyContexts: contexts,
     isCurrent: current
   });
-  assert.deepEqual(result.privateReply, { quotedContent: "اقتباس خاص" });
+  assert.deepEqual(plain(result.privateReply), { quotedContent: "اقتباس خاص" });
   const deleted = await api.prepare({
     message: { id: "m1", deleted_at: "2026-12-02T11:00:00Z", created_at: "2026-12-02T10:00:00Z" },
     conversation: { type: "direct", members: [] },
@@ -104,7 +105,7 @@ test("reply preparation prefers in-memory rows and produces the same sender labe
     messagePreview: preview,
     isCurrent: current
   });
-  assert.deepEqual(result.reply, { targetId: "parent-1", senderLabel: "محمد", preview: "رسالة أصلية" });
+  assert.deepEqual(plain(result.reply), { targetId: "parent-1", senderLabel: "محمد", preview: "رسالة أصلية" });
   assert.deepEqual(supabaseClient.calls, []);
 });
 
@@ -124,7 +125,7 @@ test("missing reply parent is fetched within the conversation and cached only af
     isCurrent: current
   });
   assert.equal(replyMessages.get("parent-2"), parent);
-  assert.deepEqual(result.reply, { targetId: "parent-2", senderLabel: "أنت", preview: "رد محفوظ" });
+  assert.deepEqual(plain(result.reply), { targetId: "parent-2", senderLabel: "أنت", preview: "رد محفوظ" });
   assert.deepEqual(supabaseClient.calls.slice(0, 4), [
     ["from", "chat_messages"],
     ["select", "id,conversation_id,sender_id,content,deleted_at,created_at"],
@@ -145,7 +146,7 @@ test("reply-parent read failures remain best-effort and are reported without abo
     warn: (...args) => warnings.push(args),
     isCurrent: current
   });
-  assert.deepEqual(result.reply, { targetId: "missing", senderLabel: "رد على رسالة", preview: "رسالة غير متاحة" });
+  assert.deepEqual(plain(result.reply), { targetId: "missing", senderLabel: "رد على رسالة", preview: "رسالة غير متاحة" });
   assert.deepEqual(warnings, [["Reply parent could not be loaded:", "RLS denied"]]);
 });
 
@@ -185,7 +186,7 @@ test("attachment preparation signs only live attachments for one hour and preser
     supabaseClient,
     isCurrent: current
   });
-  assert.deepEqual(result.attachment, { signedUrl: "https://signed.example/media", error: null });
+  assert.deepEqual(plain(result.attachment), { signedUrl: "https://signed.example/media", error: null });
   assert.ok(supabaseClient.calls.some(call => JSON.stringify(call) === JSON.stringify(["createSignedUrl", "c1/image.png", 3600])));
 
   const failedClient = client({ signedResult: { data: null, error: { message: "expired" } } });
@@ -195,7 +196,7 @@ test("attachment preparation signs only live attachments for one hour and preser
     supabaseClient: failedClient,
     isCurrent: current
   });
-  assert.deepEqual(failed.attachment, { signedUrl: null, error: { message: "expired" } });
+  assert.deepEqual(plain(failed.attachment), { signedUrl: null, error: { message: "expired" } });
 
   const deleted = await api.prepare({
     message: { id: "m8", attachment_path: "c1/deleted.png", deleted_at: "2026-12-02T11:00:00Z", created_at: "2026-12-02T10:00:00Z" },
