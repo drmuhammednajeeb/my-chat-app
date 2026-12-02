@@ -6,6 +6,7 @@ import audioPlayer from '../modules/audio-player.js';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
+const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
 vm.runInNewContext(olderLoaderSource, olderLoaderContext);
 const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
@@ -548,7 +549,9 @@ test('receipt writes are serialized per conversation and delivery/read cursors a
 test('renderer and extracted message loader retain stale-result and render-completion guards', () => {
   const render = extractFunction('renderMessageInternal'), load = extractFunction('loadMessages');
   assert.match(render, /if\(!isCurrent\(\)\)return false/);
-  assert.match(render, /createSignedUrl\(m\.attachment_path,3600\)/);
+  assert.match(render, /messageRenderPreparation\.prepare/);
+  assert.doesNotMatch(render, /createSignedUrl|from\('chat_messages'\)/);
+  assert.match(preparationSource, /createSignedUrl\(message\.attachment_path, 3600\)/);
   assert.match(load, /window\.BizmindMessageLoader\.loadMessages/);
   assert.match(loaderSource, /state\.messageLoadVersion === requestId && state\.active\?\.id === conversationId/);
   assert.match(loaderSource, /state\.messagePollCursor = fetchedRows\[0\]/);
