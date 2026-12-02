@@ -7,6 +7,7 @@ import audioPlayer from '../modules/audio-player.js';
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
+const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
 vm.runInNewContext(olderLoaderSource, olderLoaderContext);
 const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
@@ -1013,4 +1014,95 @@ test('message reconciliation excludes rows at or before the cleared-before bound
   ];
   const merged = mergeWindow(rows,rows,'c1','2026-12-01T09:00:00Z','2026-12-01T10:00:00Z',compare,new Set());
   assert.deepEqual([...merged].map(row=>row.id),['after']);
+});
+
+
+test('message lifecycle policy enforces sender, conversation type, attachment and the 15-minute boundary', () => {
+  const context = { window: {} };
+  vm.runInNewContext(lifecycleSource, context);
+  let currentTime = Date.parse('2026-12-03T12:15:00Z');
+  const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: {}, now: () => currentTime });
+  const message = { id: 'm1', conversation_id: 'c1', sender_id: 'u1', created_at: '2026-12-03T12:00:00Z', content: 'hello' };
+  assert.equal(lifecycle.canEdit(message), true);
+  assert.equal(lifecycle.canDeleteForMe(message), true);
+  assert.equal(lifecycle.canDeleteForEveryone(message), true);
+  currentTime += 1;
+  assert.equal(lifecycle.canEdit(message), false);
+  assert.equal(lifecycle.canDeleteForMe(message), false);
+  assert.equal(lifecycle.canDeleteForEveryone(message), false);
+  currentTime = Date.parse('2026-12-03T12:00:00Z');
+  assert.equal(lifecycle.canEdit({ ...message, sender_id: 'u2' }), false);
+  assert.equal(lifecycle.canEdit({ ...message, attachment_path: 'c1/a.png' }), false);
+  state.active.type = 'channel';
+  assert.equal(lifecycle.canEdit(message), false);
+  assert.equal(lifecycle.canDeleteForMe({ ...message, deleted_at: '2026-12-03T12:01:00Z' }), false);
+});
+
+test('message lifecycle scopes hidden-message reads, fences stale conversations and tolerates duplicate per-user hides', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(lifecycleSource, context);
+  const calls = [];
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
+  const builder = {
+    select(value) { calls.push(['select', value]); return this; },
+    eq(key, value) { calls.push(['eq', key, value]); return this; },
+    then(resolve, reject) { return Promise.resolve({ data: [{ message_id: 'hidden-1' }], error: null }).then(resolve, reject); },
+    insert(value) { calls.push(['insert', value]); return Promise.resolve({ error: { code: '23505' } }); }
+  };
+  const client = { from(table) { calls.push(['from', table]); return builder; } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: client, now: () => Date.parse('2026-12-03T12:01:00Z') });
+  assert.equal(await lifecycle.loadHiddenMessageIds('c1'), true);
+  assert.deepEqual([...state.hiddenMessageIds], ['hidden-1']);
+  assert.deepEqual(calls.slice(0, 4), [
+    ['from', 'user_hidden_messages'], ['select', 'message_id'],
+    ['eq', 'user_id', 'u1'], ['eq', 'conversation_id', 'c1']
+  ]);
+  assert.equal(await lifecycle.hideForMe({ id: 'm2', conversation_id: 'c1', sender_id: 'u2', created_at: '2026-12-03T12:00:00Z' }), true);
+  assert.equal(state.hiddenMessageIds.has('m2'), true);
+  assert.deepEqual(calls.at(-1), ['insert', { user_id: 'u1', conversation_id: 'c1', message_id: 'm2' }]);
+});
+
+test('message lifecycle does not apply hidden-message results after the active conversation changes', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveQuery;
+  const query = new Promise(resolve => { resolveQuery = resolve; });
+  const builder = { select() { return this; }, eq() { return this; }, then(resolve, reject) { return query.then(resolve, reject); } };
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: { from: () => builder } });
+  const pending = lifecycle.loadHiddenMessageIds('c1');
+  state.active = { id: 'c2' };
+  resolveQuery({ data: [{ message_id: 'stale' }], error: null });
+  assert.equal(await pending, false);
+  assert.equal(state.hiddenMessageIds.has('stale'), false);
+  assert.equal(state.hiddenMessageIdsReady, false);
+});
+
+test('secure delete lifecycle accepts only a server-confirmed row and returns it to the UI facade', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(lifecycleSource, context);
+  const calls = [];
+  const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
+  const deleted = { id: 'm1', conversation_id: 'c1', sender_id: 'u1', created_at: '2026-12-03T12:00:00Z', deleted_at: '2026-12-03T12:01:00Z' };
+  const client = { rpc(name, args) { calls.push([name, args]); return Promise.resolve({ data: [deleted], error: null }); } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: client, now: () => Date.parse('2026-12-03T12:02:00Z') });
+  assert.deepEqual(JSON.parse(JSON.stringify(await lifecycle.deleteForEveryone({ ...deleted, deleted_at: null }))), deleted);
+  assert.deepEqual(calls, [['delete_message_secure', { p_message_id: 'm1' }]]);
+  const failing = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: { rpc: async () => ({ data: null, error: { message: 'denied' } }) }, now: () => Date.parse('2026-12-03T12:02:00Z') });
+  await assert.rejects(() => failing.deleteForEveryone({ ...deleted, deleted_at: null }), /denied/);
+});
+
+test('message lifecycle module is loaded, contracted and precached without moving DOM ownership', async () => {
+  const contracts = JSON.parse(await readFile(new URL('../docs/module-dependency-contracts.json', import.meta.url), 'utf8'));
+  const inventory = JSON.parse(await readFile(new URL('../docs/architecture-safety-module-inventory.json', import.meta.url), 'utf8'));
+  const worker = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
+  const html = source;
+  assert.equal(html.split('./modules/message-lifecycle.js').length - 1, 1);
+  assert.match(html, /messageLifecycle\.create\(\{state,supabaseClient/);
+  assert.match(html, /messageLifecycle\.deleteForEveryone\(message\)/);
+  assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
+  assert.match(worker, /CACHE_VERSION = "v69"/);
+  assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
+  assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
