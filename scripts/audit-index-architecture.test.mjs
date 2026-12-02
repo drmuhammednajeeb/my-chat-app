@@ -83,7 +83,7 @@ test("returns exit code 2 with a diagnostic when the audit input cannot be read"
     assert.equal(result.status, 2);
     assert.equal(result.stdout, "");
     assert.match(result.stderr, /Unable to read audit input/);
-    assert.match(result.stderr, /missing\\.html/);
+    assert.ok(result.stderr.includes("missing.html"));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
