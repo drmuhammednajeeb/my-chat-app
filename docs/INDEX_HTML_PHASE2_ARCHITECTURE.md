@@ -86,3 +86,12 @@ Score is an evidence-weighted engineering rubric, not a reliability metric. Phas
 - Registered the injected dependency contract and module inventory; added the module to the service-worker shell cache and advanced the cache version from v65 to v66.
 - Added focused module API/precondition/pagination tests and moved lifecycle regression tests to exercise the extracted module rather than the removed inline implementation.
 - Applied directly to the current `main` snapshot on an isolated branch; PR #200 was used as a behavioral reference only because it is based on an older stacked branch. No merge, deployment, or database changes.
+
+
+## Wave 7 — Message render data preparation (2026-12-03)
+- Created `modules/message-render-preparation.js` as a DOM-free, injected boundary for deriving the message day and sender label, resolving private-reply context, loading/caching reply-parent metadata, and obtaining one-hour attachment signed URLs.
+- `renderMessageInternal` delegates preparation before creating message DOM. It retains message row/bubble construction, safe DOM presentation, audio player lifecycle and signed-URL refresh, menus/actions, reactions, pin/gesture rendering, timeline commit, unread-state updates, diagnostics, and the existing conversation/request fence.
+- The module checks the active-request fence after each asynchronous reply-parent or Storage operation; reply-parent reads remain best-effort, while signed-URL failures preserve the existing visible fallback.
+- Added focused tests for in-memory reply resolution, scoped reply-parent reads, cache ownership, private-reply data, Storage URL expiry/error handling, stale-request cancellation, and module/contract/precache wiring.
+- Registered the module at script load order 31, updated the architecture inventory and dependency contract, included the test in CI, and advanced the Service Worker shell cache from v66 to v67.
+- Development remains isolated on `engineering/wave7-message-render-preparation-20261203`; no merge, deployment, or database changes.

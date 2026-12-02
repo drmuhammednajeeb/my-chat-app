@@ -138,7 +138,56 @@ async function createUserPage(email) {
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') browserConsoleErrors.push(message.text()); });
   await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
-  await page.locator('#auth').waitFor({ state: 'visible', timeout: 20000 });
+  try {
+    await page.waitForFunction(() => {
+      const visible = element => !!element && getComputedStyle(element).display !== 'none'
+        && getComputedStyle(element).visibility !== 'hidden' && element.getClientRects().length > 0;
+      return visible(document.getElementById('auth')) || visible(document.getElementById('app'))
+        || !document.documentElement.classList.contains('auth-booting');
+    }, null, { timeout: 20000 });
+  } catch (error) {
+    const startup = await page.evaluate(() => ({
+      url: location.href,
+      title: document.title,
+      bootClass: document.documentElement.className,
+      bootStatus: document.getElementById('bootStatus')?.textContent || null,
+      auth: (() => { const element = document.getElementById('auth'); return element ? {
+        className: element.className, display: getComputedStyle(element).display,
+        visibility: getComputedStyle(element).visibility, rects: element.getClientRects().length
+      } : null; })(),
+      app: (() => { const element = document.getElementById('app'); return element ? {
+        className: element.className, display: getComputedStyle(element).display,
+        visibility: getComputedStyle(element).visibility, rects: element.getClientRects().length
+      } : null; })(),
+      authError: document.getElementById('authError')?.textContent || null,
+      scripts: Array.from(document.scripts).map(script => ({ src: script.src || null, readyState: script.readyState || null })),
+      localStorageKeys: Object.keys(localStorage)
+    })).catch(() => ({ evaluation: 'unavailable' }));
+    throw new Error('Application did not reach a visible unauthenticated or authenticated state: '
+      + JSON.stringify({ startup, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-30), cause: error.message }));
+  }
+  const authVisible = await page.locator('#auth').isVisible();
+  const appVisible = await page.locator('#app').isVisible();
+  if (!authVisible && appVisible) {
+    const startup = await page.evaluate(() => ({
+      bootClass: document.documentElement.className,
+      userPresent: typeof state !== 'undefined' && !!state.user?.id,
+      authError: document.getElementById('authError')?.textContent || null
+    })).catch(() => ({ evaluation: 'unavailable' }));
+    throw new Error('Synthetic browser context unexpectedly restored an authenticated app session: '
+      + JSON.stringify({ startup, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-30) }));
+  }
+  if (!authVisible) {
+    const startup = await page.evaluate(() => ({
+      bootClass: document.documentElement.className,
+      bootStatus: document.getElementById('bootStatus')?.textContent || null,
+      authClass: document.getElementById('auth')?.className || null,
+      appClass: document.getElementById('app')?.className || null,
+      authError: document.getElementById('authError')?.textContent || null
+    })).catch(() => ({ evaluation: 'unavailable' }));
+    throw new Error('Authentication screen did not become visible after startup: '
+      + JSON.stringify({ startup, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-30) }));
+  }
   await page.locator('#email').fill(email);
   await page.locator('#password').fill(password);
   await page.locator('#authSubmit').click();
