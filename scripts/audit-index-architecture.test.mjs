@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const auditPath = fileURLToPath(new URL("./audit-index-architecture.mjs", import.meta.url));
+
+function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false } = {}) {
+  const modules = [
+    "./modules/signup-name-validation.js",
+    "./modules/conversation-search.js",
+    "./modules/password-strength.js",
+    "./modules/runtime-config.js",
+    ...(includePerformanceAnalytics ? ["./modules/performance-analytics.js"] : []),
+    "./modules/a.js", "./modules/b.js", "./modules/c.js", "./modules/d.js",
+    "./modules/e.js", "./modules/f.js", "./modules/g.js", "./modules/h.js"
+  ];
+  const moduleTags = modules.map((path) => `<script type="module" src="${path}"></script>`).join("\\n");
+  const duplicate = duplicateIds ? '<div id="same"></div><div id="same"></div>' : '<div id="one"></div>';
+  return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>${moduleTags}</head>
+<body>${duplicate}
+<script>window.__bootMainScriptStarted = true;</script>
+</body>
+</html>`;
+}
+
+function runAudit(options) {
+  const directory = mkdtempSync(join(tmpdir(), "architecture-audit-"));
+  const fixturePath = join(directory, "fixture.html");
+  try {
+    writeFileSync(fixturePath, makeFixture(options), "utf8");
+    const result = spawnSync(process.execPath, [auditPath, fixturePath], { encoding: "utf8" });
+    assert.equal(result.error, undefined, result.error?.message);
+    const report = JSON.parse(result.stdout);
+    return { ...result, report };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+test("reports every registered check and exits successfully when all checks pass", () => {
+  const result = runAudit({});
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.report.summary.total, result.report.checks.length);
+  assert.equal(result.report.summary.failed, 0);
+  assert.equal(result.report.summary.passed, result.report.summary.total);
+  assert.equal(
+    result.report.checks.some(({ name }) => name === "Performance analytics module precedes core"),
+    true
+  );
+});
+
+test("fails the process when the final performance-analytics check fails", () => {
+  const result = runAudit({ includePerformanceAnalytics: false });
+  assert.equal(result.status, 1);
+  assert.equal(result.report.summary.total, result.report.checks.length);
+  assert.equal(result.report.summary.failed, 1);
+  assert.equal(result.report.summary.passed, result.report.summary.total - 1);
+  assert.equal(
+    result.report.checks.find(({ name }) => name === "Performance analytics module precedes core").pass,
+    false
+  );
+});
+
+test("fails on duplicate static IDs and includes the failure in the summary", () => {
+  const result = runAudit({ duplicateIds: true });
+  assert.equal(result.status, 1);
+  assert.equal(result.report.summary.failed, 1);
+  assert.equal(result.report.checks.find(({ name }) => name === "No duplicate static IDs").pass, false);
+});
