@@ -11,9 +11,9 @@ try {
   process.exit(2);
 }
 
-const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script>/gi)]
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
   .map(([, attrs, body]) => ({ attrs, body }));
-const inline = scripts.filter(({ attrs, body }) => !/\\bsrc\\s*=/.test(attrs) && body.trim());
+const inline = scripts.filter(({ attrs, body }) => !/\bsrc\s*=/.test(attrs) && body.trim());
 const main = inline.find(({ body }) => body.includes("__bootMainScriptStarted"));
 const checks = [];
 const add = (name, pass, detail) => checks.push({ name, pass: Boolean(pass), detail });
@@ -36,19 +36,19 @@ add(
 add(
   "No duplicate static IDs",
   (() => {
-    const ids = [...html.matchAll(/\\sid=["']([^"']+)["']/g)].map((match) => match[1]);
+    const ids = [...html.matchAll(/\sid=["']([^"']+)["']/g)].map((match) => match[1]);
     return new Set(ids).size === ids.length;
   })(),
   "Static IDs are unique."
 );
 add(
   "No inline event-handler attributes",
-  !/\\son(?:click|input|change|submit|keydown|keyup|load)\\s*=/.test(html),
+  !/\son(?:click|input|change|submit|keydown|keyup|load)\s*=/.test(html),
   "Inline HTML handlers absent."
 );
 
 const moduleScriptCount = scripts.filter(
-  ({ attrs }) => /\\bsrc\\s*=/.test(attrs) && /\\.\\/modules\\//.test(attrs)
+  ({ attrs }) => /\bsrc\s*=/.test(attrs) && /\.\/modules\//.test(attrs)
 ).length;
 add(
   "At least 13 module script references",
