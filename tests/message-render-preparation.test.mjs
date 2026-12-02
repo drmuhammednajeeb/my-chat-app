@@ -50,7 +50,8 @@ test("module exposes a frozen data-preparation API and safely rejects incomplete
   const api = setup();
   assert.equal(typeof api.prepare, "function");
   assert.ok(Object.isFrozen(api));
-  assert.equal(await api.prepare({ message: { id: "m1" }, isCurrent: current }), null);
+  assert.equal(await api.prepare({ message: null, isCurrent: current }), null);
+  assert.equal(await api.prepare({ message: { id: "m1" } }), null);
   assert.equal(await api.prepare({ message: { id: "m1" }, isCurrent: () => false }), null);
 });
 
