@@ -162,11 +162,11 @@
             if (!worker) return;
             worker.addEventListener("statechange", () => {
               if (worker.state === "installed" && win.navigator.serviceWorker.controller) {
-                void checkLatest().then(release => showUpdate(release || { version: "تحديث جديد" }));
+                void checkLatest();
               }
             });
           });
-          if (registration.waiting) void checkLatest().then(release => showUpdate(release || { version: "تحديث جديد" }));
+          if (registration.waiting) void checkLatest();
           win.navigator.serviceWorker.addEventListener("controllerchange", () => {
             if (reloadAfterControllerChange) win.location.reload();
           });
