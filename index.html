@@ -362,6 +362,8 @@ let messageStatusPresentation=null;
 function getMessageStatusPresentation(){if(!messageStatusPresentation)messageStatusPresentation=window.BizmindMessageStatusPresentation.create({document});return messageStatusPresentation}
 let messagePinPresentation=null;
 function getMessagePinPresentation(){if(!messagePinPresentation)messagePinPresentation=window.BizmindMessagePinPresentation.create({state,document,$,messagePreview,jumpToMessage,toggleMessagePin});return messagePinPresentation}
+let customListsPresentation=null;
+function getCustomListsPresentation(){if(!customListsPresentation)customListsPresentation=window.BizmindCustomListsView.create({state,document,$,renderConversations,manageCustomList,toggleConversationInList,createCustomList});return customListsPresentation}
 
 
 const notificationsController=window.BizmindNotificationsController.create({
@@ -2388,20 +2390,7 @@ async function loadCustomLists(){
   renderCustomLists();
  }catch(error){console.warn('Custom chat lists could not be loaded:',error?.message||error)}
 }
-function renderCustomLists(){
- const panel=$('customListsPanel'),items=$('customListsItems');if(!panel||!items)return;
- const visible=['chats','groups'].includes(state.sidebarView);
- panel.classList.toggle('hidden',!visible);
- if(!visible)return;
- items.replaceChildren();
- const all=document.createElement('button');all.type='button';all.className='custom-list-chip'+(!state.activeListId?' active':'');all.textContent='الكل';all.onclick=()=>{state.activeListId=null;renderCustomLists();renderConversations()};items.append(all);const favorites=document.createElement('button');favorites.type='button';favorites.className='custom-list-chip'+(state.activeListId==='__favorites__'?' active':'');favorites.textContent='♥ المفضلة';favorites.onclick=()=>{state.activeListId='__favorites__';renderCustomLists();renderConversations()};items.append(favorites);
- state.customLists.forEach(list=>{
-  const wrap=document.createElement('div');wrap.style.display='flex';wrap.style.gap='3px';
-  const b=document.createElement('button');b.type='button';b.className='custom-list-chip'+(state.activeListId===list.id?' active':'');b.textContent=list.name;b.onclick=()=>{state.activeListId=list.id;renderCustomLists();renderConversations()};
-  const edit=document.createElement('button');edit.type='button';edit.className='custom-list-chip';edit.title='إدارة القائمة';edit.textContent='⋯';edit.onclick=()=>manageCustomList(list);
-  wrap.append(b,edit);items.append(wrap);
- });
-}
+function renderCustomLists(){return getCustomListsPresentation().renderLists()}
 async function createCustomList(){
  const name=prompt('اسم القائمة الجديدة (مثال: العمل أو فريق المبيعات):');if(name===null)return;
  const clean=name.trim();if(!clean||clean.length>40){toast('اسم القائمة مطلوب وبحد أقصى 40 حرفاً');return}
@@ -2415,13 +2404,8 @@ async function manageCustomList(list){
  else if(choice.trim()==='2'&&confirm('حذف القائمة "'+list.name+'"؟ لن يتم حذف المحادثات.')){const {error}=await supabaseClient.from('chat_lists').delete().eq('id',list.id).eq('user_id',state.user.id);if(error)return toast('تعذر حذف القائمة');state.customLists=state.customLists.filter(x=>x.id!==list.id);if(state.activeListId===list.id)state.activeListId=null;await loadCustomLists();renderConversations();toast('تم حذف القائمة')}
 }
 async function openCustomListPicker(){
- ensureGroupModal();const body=$('customListBody');body.replaceChildren();
- if(!state.customLists.length){const p=document.createElement('p');p.className='group-management-muted';p.textContent='أنشئ قائمة مخصصة أولاً من قسم «قوائمي» في الشريط الجانبي.';body.append(p);const b=document.createElement('button');b.className='group-management-btn primary';b.textContent='إنشاء قائمة';b.onclick=async()=>{await createCustomList();openCustomListPicker()};body.append(b)}
- else{
-  const current=state.chatListItems.get(state.active.id)||new Set();
-  state.customLists.forEach(list=>{const label=document.createElement('label');label.className='custom-list-option';const input=document.createElement('input');input.type='checkbox';input.checked=current.has(list.id);input.onchange=()=>toggleConversationInList(list.id,input.checked);const span=document.createElement('span');span.textContent=list.name;label.append(input,span);body.append(label)});
-  const create=document.createElement('button');create.className='group-management-btn primary';create.textContent='إنشاء قائمة جديدة';create.onclick=async()=>{await createCustomList();openCustomListPicker()};body.append(create);
- }
+ ensureGroupModal();
+ getCustomListsPresentation().renderPicker();
  $('customListModal').classList.add('open');$('customListModal').setAttribute('aria-hidden','false');
 }
 async function toggleConversationInList(listId,add){
@@ -2734,4 +2718,5 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/message-gesture-presentation.js"></script>
 <script src="./modules/message-status-presentation.js"></script>
 <script src="./modules/message-pin-presentation.js"></script>
+<script src="./modules/custom-lists-view.js"></script>
 </body></html>

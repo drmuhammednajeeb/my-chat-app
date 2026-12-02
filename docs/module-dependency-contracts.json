@@ -286,6 +286,20 @@
         "deps.toggleMessagePin"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/custom-lists-view.js",
+      "loadOrder": 29,
+      "dependsOn": [
+        "deps.state",
+        "deps.document",
+        "deps.$",
+        "deps.renderConversations",
+        "deps.manageCustomList",
+        "deps.toggleConversationInList",
+        "deps.createCustomList"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
