@@ -263,11 +263,11 @@ test('duplicate soft-delete events do not repeatedly replace the tombstone row',
 test('global message deletion delegates secure persistence and reconciles only the server-confirmed row', () => {
   const remove = extractFunction('deleteMessageForEveryone');
   const persist = extractFunction('deleteForEveryone', lifecycleSource);
-  assert.match(remove, /messageLifecycle\\.deleteForEveryone\\(message\\)/);
-  assert.match(remove, /handleMessageUpdateRealtime\\(\\{new:deleted\\},deleted\\.conversation_id\\)/);
-  assert.doesNotMatch(remove, /loadMessages\\(\\)/);
-  assert.match(persist, /rpc\\("delete_message_secure"/);
-  assert.match(persist, /Array\\.isArray\\(result\\.data\\) \\? result\\.data\\[0\\] : result\\.data/);
+  assert.ok(remove.includes('messageLifecycle.deleteForEveryone(message)'));
+  assert.ok(remove.includes('handleMessageUpdateRealtime({new:deleted},deleted.conversation_id)'));
+  assert.ok(!remove.includes('loadMessages()'));
+  assert.ok(persist.includes('rpc("delete_message_secure"'));
+  assert.ok(persist.includes('Array.isArray(result.data) ? result.data[0] : result.data'));
 });
 
 test('message loader reconciles the latest server page while preserving explicitly loaded history', () => {
@@ -916,10 +916,10 @@ test('approved chat design keeps message copy/export and forwarding absent while
   assert.match(tokens, /--chat-font:"IBM Plex Sans Arabic"/);
   assert.match(source, /rpc\('edit_message_secure'/);
   assert.match(source, /p_expected_revision:expectedRevision/);
-  assert.match(lifecycleSource, /rpc\("delete_message_secure"/);
+  assert.ok(lifecycleSource.includes('rpc("delete_message_secure"'));
   assert.match(source, /function canDeleteMessageForMe\(message\)/);
   assert.match(source, /local\.disabled=!canDeleteMessageForMe\(message\)/);
-  assert.match(lifecycleSource, /createdAt \+ 15 \* 60 \* 1000/);
+  assert.ok(lifecycleSource.includes('createdAt + 15 * 60 * 1000'));
   assert.doesNotMatch(source, /exportSelectedMessages|exportActiveConversation|exportConversationBtn/);
   assert.doesNotMatch(source, /نسخ الرسالة|إعادة توجيه الرسالة|forwardMessage/i);
 });
@@ -943,13 +943,13 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   const hiddenStart = source.indexOf('async function loadHiddenMessageIds');
   const hiddenEnd = source.indexOf('async function hideMessageForMe', hiddenStart);
   const hiddenLoader = source.slice(hiddenStart, hiddenEnd);
-  assert.match(hiddenLoader, /messageLifecycle\\.loadHiddenMessageIds\\(conversationId\\)/);
-  assert.match(lifecycleSource, /state\\.hiddenMessageIdsReady = false/);
-  assert.match(lifecycleSource, /state\\.hiddenMessageIdsReady = true/);
-  assert.match(lifecycleSource, /state\\.hiddenMessageRequestId =/);
-  assert.match(lifecycleSource, /state\\.active\\?\\.id === conversationId/);
-  assert.match(lifecycleSource, /state\\.user\\?\\.id === userId/);
-  assert.match(lifecycleSource, /if \\(result\\.error\\)/);
+  assert.ok(hiddenLoader.includes('messageLifecycle.loadHiddenMessageIds(conversationId)'));
+  assert.ok(lifecycleSource.includes('state.hiddenMessageIdsReady = false'));
+  assert.ok(lifecycleSource.includes('state.hiddenMessageIdsReady = true'));
+  assert.ok(lifecycleSource.includes('state.hiddenMessageRequestId ='));
+  assert.ok(lifecycleSource.includes('state.active?.id === conversationId'));
+  assert.ok(lifecycleSource.includes('state.user?.id === userId'));
+  assert.ok(lifecycleSource.includes('if (result.error)'));
 });
 
 test('conversation previews use the RLS-safe latest-visible-message RPC', async () => {
