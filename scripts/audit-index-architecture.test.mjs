@@ -16,9 +16,9 @@ function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false 
     "./modules/runtime-config.js",
     ...(includePerformanceAnalytics ? ["./modules/performance-analytics.js"] : []),
     "./modules/a.js", "./modules/b.js", "./modules/c.js", "./modules/d.js",
-    "./modules/e.js", "./modules/f.js", "./modules/g.js", "./modules/h.js"
+    "./modules/e.js", "./modules/f.js", "./modules/g.js", "./modules/h.js", "./modules/i.js"
   ];
-  const moduleTags = modules.map((path) => `<script type="module" src="${path}"></script>`).join("\\n");
+  const moduleTags = modules.map((path) => `<script type="module" src="${path}"></script>`).join("\n");
   const duplicate = duplicateIds ? '<div id="same"></div><div id="same"></div>' : '<div id="one"></div>';
   return `<!doctype html>
 <html lang="ar" dir="rtl">
