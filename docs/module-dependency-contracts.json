@@ -319,6 +319,24 @@
         "deps.toast"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-render-preparation.js",
+      "loadOrder": 31,
+      "dependsOn": [
+        "deps.message",
+        "deps.conversation",
+        "deps.conversationId",
+        "deps.currentUserId",
+        "deps.messages",
+        "deps.replyMessages",
+        "deps.privateReplyContexts",
+        "deps.supabaseClient",
+        "deps.messagePreview",
+        "deps.isCurrent",
+        "deps.warn"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
