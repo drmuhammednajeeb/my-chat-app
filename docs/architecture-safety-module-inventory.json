@@ -13,6 +13,7 @@
     "diagnostics-controller.js",
     "message-bubble-structure.js",
     "message-gesture-presentation.js",
+    "message-lifecycle.js",
     "message-loader.js",
     "message-media-presentation.js",
     "message-options-presentation.js",
