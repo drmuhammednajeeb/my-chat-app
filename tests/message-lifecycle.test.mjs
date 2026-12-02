@@ -260,12 +260,14 @@ test('duplicate soft-delete events do not repeatedly replace the tombstone row',
   assert.equal(state.messageIds.has('m1'), true);
 });
 
-test('global message deletion uses the secure server RPC and reconciles its returned row without a full reload', () => {
+test('global message deletion delegates secure persistence and reconciles only the server-confirmed row', () => {
   const remove = extractFunction('deleteMessageForEveryone');
-  assert.match(remove, /rpc\('delete_message_secure'/);
-  assert.match(remove, /const deleted=Array\.isArray\(data\)\?data\[0\]:data/);
-  assert.match(remove, /handleMessageUpdateRealtime\(\{new:deleted\},deleted\.conversation_id\)/);
-  assert.doesNotMatch(remove, /loadMessages\(\)/);
+  const persist = extractFunction('deleteForEveryone', lifecycleSource);
+  assert.match(remove, /messageLifecycle\\.deleteForEveryone\\(message\\)/);
+  assert.match(remove, /handleMessageUpdateRealtime\\(\\{new:deleted\\},deleted\\.conversation_id\\)/);
+  assert.doesNotMatch(remove, /loadMessages\\(\\)/);
+  assert.match(persist, /rpc\\("delete_message_secure"/);
+  assert.match(persist, /Array\\.isArray\\(result\\.data\\) \\? result\\.data\\[0\\] : result\\.data/);
 });
 
 test('message loader reconciles the latest server page while preserving explicitly loaded history', () => {
@@ -941,14 +943,13 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   const hiddenStart = source.indexOf('async function loadHiddenMessageIds');
   const hiddenEnd = source.indexOf('async function hideMessageForMe', hiddenStart);
   const hiddenLoader = source.slice(hiddenStart, hiddenEnd);
-  assert.match(hiddenLoader, /state\.hiddenMessageIdsReady=true/);
-  assert.match(hiddenLoader, /const requestId=state\.hiddenMessageRequestId=/);
-  assert.match(hiddenLoader, /const userId=state\.user\?\.id/);
-  assert.match(hiddenLoader, /requestId!==state\.hiddenMessageRequestId/);
-  assert.match(hiddenLoader, /state\.active\?\.id!==conversationId/);
-  assert.match(hiddenLoader, /state\.user\?\.id!==userId/);
-  assert.match(hiddenLoader, /if\(error\)[\s\S]*return false/);
-  assert.match(source, /if\(!isCurrentOpen\(\)\)return false;\s*if\(!loaded\)/);
+  assert.match(hiddenLoader, /messageLifecycle\\.loadHiddenMessageIds\\(conversationId\\)/);
+  assert.match(lifecycleSource, /state\\.hiddenMessageIdsReady = false/);
+  assert.match(lifecycleSource, /state\\.hiddenMessageIdsReady = true/);
+  assert.match(lifecycleSource, /state\\.hiddenMessageRequestId =/);
+  assert.match(lifecycleSource, /state\\.active\\?\\.id === conversationId/);
+  assert.match(lifecycleSource, /state\\.user\\?\\.id === userId/);
+  assert.match(lifecycleSource, /if \\(result\\.error\\)/);
 });
 
 test('conversation previews use the RLS-safe latest-visible-message RPC', async () => {
