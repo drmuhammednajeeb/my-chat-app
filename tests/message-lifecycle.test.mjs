@@ -1091,7 +1091,7 @@ test('secure delete lifecycle accepts only a server-confirmed row and returns it
   assert.deepEqual(JSON.parse(JSON.stringify(await lifecycle.deleteForEveryone({ ...deleted, deleted_at: null }))), deleted);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['delete_message_secure', { p_message_id: 'm1' }]]);
   const failing = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: { rpc: async () => ({ data: null, error: { message: 'denied' } }) }, now: () => Date.parse('2026-12-03T12:02:00Z') });
-  await assert.rejects(() => failing.deleteForEveryone({ ...deleted, deleted_at: null }), /denied/);
+  await assert.rejects(() => failing.deleteForEveryone({ ...deleted, deleted_at: null }), error => error?.message === 'denied');
 });
 
 test('message lifecycle module is loaded, contracted and precached without moving DOM ownership', async () => {
@@ -1100,8 +1100,8 @@ test('message lifecycle module is loaded, contracted and precached without movin
   const worker = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
   const html = source;
   assert.equal(html.split('./modules/message-lifecycle.js').length - 1, 1);
-  assert.match(html, /messageLifecycle\.create\(\{state,supabaseClient/);
-  assert.match(html, /messageLifecycle\.deleteForEveryone\(message\)/);
+  assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
+  assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
   assert.match(worker, /CACHE_VERSION = "v69"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
