@@ -348,6 +348,22 @@
         "deps.warn"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/user-directory-data-controller.js",
+      "loadOrder": 33,
+      "dependsOn": [
+        "deps.state",
+        "deps.supabaseClient",
+        "deps.$",
+        "deps.showListSkeleton",
+        "deps.renderDirectory",
+        "deps.recordPerf",
+        "deps.performance",
+        "deps.document",
+        "deps.console"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

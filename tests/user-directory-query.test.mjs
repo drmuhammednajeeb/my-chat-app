@@ -4,14 +4,15 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const source = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const moduleSource = readFileSync(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
 
-function extract(name) {
-  const start = source.indexOf("function " + name + "(");
-  assert.notEqual(start, -1, name + " must exist in index.html");
-  const declarationStart = source.slice(Math.max(0, start - 6), start) === "async " ? start - 6 : start;
+function extract(name, sourceText = moduleSource) {
+  const start = sourceText.indexOf("function " + name + "(");
+  assert.notEqual(start, -1, name + " must exist in supplied source");
+  const declarationStart = sourceText.slice(Math.max(0, start - 6), start) === "async " ? start - 6 : start;
   let depth = 0, opened = false, quote = null, escaped = false;
-  for (let i = source.indexOf("{", start); i < source.length; i++) {
-    const ch = source[i];
+  for (let i = sourceText.indexOf("{", start); i < sourceText.length; i++) {
+    const ch = sourceText[i];
     if (quote) {
       if (escaped) escaped = false;
       else if (ch === "\\") escaped = true;
@@ -20,7 +21,7 @@ function extract(name) {
     }
     if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
     if (ch === "{") { depth++; opened = true; }
-    else if (ch === "}" && opened && --depth === 0) return source.slice(declarationStart, i + 1);
+    else if (ch === "}" && opened && --depth === 0) return sourceText.slice(declarationStart, i + 1);
   }
   throw new Error("Unclosed function: " + name);
 }
@@ -33,7 +34,7 @@ const functionNames = [
   "loadDirectory",
   "openDirectConversation"
 ];
-const functions = functionNames.map(extract).join("\n");
+const functions = functionNames.map(name => extract(name, name === "openDirectConversation" ? source : moduleSource)).join("\n");
 
 function makeQueryRecorder(onRange = () => Promise.resolve({ data: [], error: null })) {
   const calls = [];
@@ -52,6 +53,10 @@ function makeApi({ client, state, elements, pending, overrides = {} } = {}) {
   const sandbox = {
     state,
     supabaseClient: client,
+    client,
+    performanceRef: { now: () => 1 },
+    documentRef: { createElement() { return { className: "", textContent: "" }; } },
+    consoleRef: { error() {} },
     $: id => elements[id],
     showListSkeleton() {},
     renderDirectory() {},
