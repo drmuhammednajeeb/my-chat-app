@@ -22,12 +22,13 @@ test('service worker activation requires explicit user approval', async () => {
   const source = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
   assert.ok(source.includes('event.data.type === "SKIP_WAITING"'));
   assert.ok(!source.includes('await self.skipWaiting();'));
-  assert.ok(source.includes('const CACHE_VERSION = "v68";'));
+  assert.ok(source.includes('const CACHE_VERSION = "v69";'));
 });
 
 test('message render preparation loads before the main application script', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('./modules/message-render-preparation.js') < html.indexOf("'use strict';"));
+  assert.ok(html.indexOf('./modules/message-lifecycle.js') < html.indexOf("'use strict';"));
   assert.equal(html.split('./modules/message-render-preparation.js').length - 1, 1);
 });
 

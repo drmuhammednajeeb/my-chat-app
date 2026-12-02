@@ -19,8 +19,8 @@ function setup(overrides={}){
  return {view,state,elements,calls};
 }
 test('module is wired, inventoried, contracted and precached',()=>{
- assert.match(html,/getCustomListsPresentation\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsPresentation\(\)\.renderPicker\(\)/);assert.match(html,/modules\/custom-lists-view\.js/);assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/CACHE_VERSION = "v68"/);
- assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===30&&x.dependencyMode==='injected'));assert.ok(inventory.modules.includes('custom-lists-view.js'));
+ assert.match(html,/getCustomListsPresentation\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsPresentation\(\)\.renderPicker\(\)/);assert.match(html,/modules\/custom-lists-view\.js/);assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/CACHE_VERSION = "v69"/);
+ assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===31&&x.dependencyMode==='injected'));assert.ok(inventory.modules.includes('custom-lists-view.js'));
 });
 test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
  const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);
