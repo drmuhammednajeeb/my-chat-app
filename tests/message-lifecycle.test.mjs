@@ -1061,7 +1061,7 @@ test('message lifecycle scopes hidden-message reads, fences stale conversations 
   ]);
   assert.equal(await lifecycle.hideForMe({ id: 'm2', conversation_id: 'c1', sender_id: 'u2', created_at: '2026-12-03T12:00:00Z' }), true);
   assert.equal(state.hiddenMessageIds.has('m2'), true);
-  assert.deepEqual(calls.at(-1), ['insert', { user_id: 'u1', conversation_id: 'c1', message_id: 'm2' }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ['insert', { user_id: 'u1', conversation_id: 'c1', message_id: 'm2' }]);
 });
 
 test('message lifecycle does not apply hidden-message results after the active conversation changes', async () => {
@@ -1089,7 +1089,7 @@ test('secure delete lifecycle accepts only a server-confirmed row and returns it
   const client = { rpc(name, args) { calls.push([name, args]); return Promise.resolve({ data: [deleted], error: null }); } };
   const lifecycle = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: client, now: () => Date.parse('2026-12-03T12:02:00Z') });
   assert.deepEqual(JSON.parse(JSON.stringify(await lifecycle.deleteForEveryone({ ...deleted, deleted_at: null }))), deleted);
-  assert.deepEqual(calls, [['delete_message_secure', { p_message_id: 'm1' }]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['delete_message_secure', { p_message_id: 'm1' }]]);
   const failing = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: { rpc: async () => ({ data: null, error: { message: 'denied' } }) }, now: () => Date.parse('2026-12-03T12:02:00Z') });
   await assert.rejects(() => failing.deleteForEveryone({ ...deleted, deleted_at: null }), /denied/);
 });
