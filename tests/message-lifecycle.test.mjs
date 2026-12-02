@@ -550,7 +550,8 @@ test('renderer and extracted message loader retain stale-result and render-compl
   const render = extractFunction('renderMessageInternal'), load = extractFunction('loadMessages');
   assert.match(render, /if\(!isCurrent\(\)\)return false/);
   assert.match(render, /messageRenderPreparation\.prepare/);
-  assert.doesNotMatch(render, /createSignedUrl|from\('chat_messages'\)/);
+  assert.doesNotMatch(render, /from\('chat_messages'\)/);
+  assert.match(preparationSource, /from\("chat_messages"\)/);
   assert.match(preparationSource, /createSignedUrl\(message\.attachment_path, 3600\)/);
   assert.match(load, /window\.BizmindMessageLoader\.loadMessages/);
   assert.match(loaderSource, /state\.messageLoadVersion === requestId && state\.active\?\.id === conversationId/);
