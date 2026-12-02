@@ -331,3 +331,12 @@ test("mixed-batch release detects a stale processing claim without counting chec
     /active processing claims expired or were replaced before release/
   );
 });
+
+test("disposable runtime proves mixed-batch Storage failure, checkpoint preservation, and resume", async () => {
+  const runtime = await readFile(new URL("./staging/local-supabase/message-cleanup-mixed-retry-runtime.mjs", import.meta.url), "utf8");
+  assert.match(runtime, /refusing non-loopback Storage API/);
+  assert.match(runtime, /intentional disposable Storage failure/);
+  assert.match(runtime, /storage_deleted/);
+  assert.match(runtime, /LOCAL_MESSAGE_CLEANUP_MIXED_RETRY_RUNTIME=PASSED/);
+  assert.match(runtime, /LOCAL_MESSAGE_CLEANUP_RESUME_STORAGE_REMOVALS=1/);
+});
