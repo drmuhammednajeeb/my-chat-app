@@ -100,7 +100,8 @@ try {
   await remove([paths[0]]);
   psql(`
     UPDATE app_private.message_cleanup_queue
-    SET locked_until = pg_catalog.clock_timestamp() + interval '1 hour'
+    SET status = CASE WHEN status = 'pending' THEN 'processing' ELSE status END,
+        locked_until = pg_catalog.clock_timestamp() + interval '1 hour'
     WHERE status IN ('pending','processing','storage_deleted');
     UPDATE storage.objects
     SET created_at = pg_catalog.clock_timestamp() - interval '101 hours'
