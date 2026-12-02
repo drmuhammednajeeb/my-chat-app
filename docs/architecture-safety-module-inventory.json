@@ -18,6 +18,7 @@
     "message-options-presentation.js",
     "message-pin-presentation.js",
     "message-reactions.js",
+    "message-render-preparation.js",
     "message-status-presentation.js",
     "message-text-sticker-renderer.js",
     "message-timeline-renderer.js",
