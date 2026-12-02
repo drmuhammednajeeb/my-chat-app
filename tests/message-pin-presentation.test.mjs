@@ -52,7 +52,7 @@ test('module is wired, contracted, inventoried and precached',()=>{
   assert.ok(contracts.modules.some(item=>item.path==='modules/message-pin-presentation.js'&&item.loadOrder===29&&item.dependencyMode==='injected'));
   assert.ok(inventory.modules.includes('message-pin-presentation.js'));
   assert.match(worker,/message-pin-presentation\.js/);
-  assert.match(worker,/CACHE_VERSION = "v68"/);
+  assert.match(worker,/CACHE_VERSION = "v69"/);
 });
 
 test('banner hides when no visible pins remain after the cleared-history cutoff',()=>{
