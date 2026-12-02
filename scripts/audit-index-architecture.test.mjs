@@ -18,7 +18,7 @@ function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false 
     "./modules/a.js", "./modules/b.js", "./modules/c.js", "./modules/d.js",
     "./modules/e.js", "./modules/f.js", "./modules/g.js", "./modules/h.js"
   ];
-  const moduleTags = modules.map((path) => `<script type="module" src="${path}"></script>`).join("\n");
+  const moduleTags = modules.map((path) => `<script type="module" src="${path}"></script>`).join("\\n");
   const duplicate = duplicateIds ? '<div id="same"></div><div id="same"></div>' : '<div id="one"></div>';
   return `<!doctype html>
 <html lang="ar" dir="rtl">
@@ -72,4 +72,19 @@ test("fails on duplicate static IDs and includes the failure in the summary", ()
   assert.equal(result.status, 1);
   assert.equal(result.report.summary.failed, 1);
   assert.equal(result.report.checks.find(({ name }) => name === "No duplicate static IDs").pass, false);
+});
+
+test("returns exit code 2 with a diagnostic when the audit input cannot be read", () => {
+  const directory = mkdtempSync(join(tmpdir(), "architecture-audit-missing-"));
+  const missingPath = join(directory, "missing.html");
+  try {
+    const result = spawnSync(process.execPath, [auditPath, missingPath], { encoding: "utf8" });
+    assert.equal(result.error, undefined, result.error?.message);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, "");
+    assert.match(result.stderr, /Unable to read audit input/);
+    assert.match(result.stderr, /missing\\.html/);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
