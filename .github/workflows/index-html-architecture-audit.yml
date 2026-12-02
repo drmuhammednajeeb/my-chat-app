@@ -16,6 +16,7 @@ on:
       - tests/architecture-safety-contract.test.mjs
       - tests/service-worker-lifecycle.test.mjs
       - scripts/audit-index-architecture.mjs
+      - scripts/audit-index-architecture.test.mjs
       - tests/index-architecture.test.mjs
       - tests/conversation-search.test.mjs
       - tests/performance-analytics.test.mjs
@@ -35,5 +36,6 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/audit-index-architecture.mjs index.html
+      - run: node --test scripts/audit-index-architecture.test.mjs
       - run: node --test tests/index-architecture.test.mjs tests/signup-name-validation.test.mjs tests/conversation-search.test.mjs
       - run: node --test tests/auth-signup-viewport.test.mjs tests/architecture-safety-contract.test.mjs tests/service-worker-lifecycle.test.mjs
