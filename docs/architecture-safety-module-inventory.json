@@ -22,6 +22,7 @@
     "message-text-sticker-renderer.js",
     "message-timeline-renderer.js",
     "notifications-controller.js",
+    "older-message-loader.js",
     "password-strength.js",
     "performance-analytics.js",
     "profile-status-and-conversation-images.js",

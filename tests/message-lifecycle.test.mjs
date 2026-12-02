@@ -5,6 +5,10 @@ import vm from 'node:vm';
 import audioPlayer from '../modules/audio-player.js';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
+const olderLoaderContext = { window: {}, console };
+vm.runInNewContext(olderLoaderSource, olderLoaderContext);
+const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const loaderSource = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
@@ -264,7 +268,7 @@ test('global message deletion uses the secure server RPC and reconciles its retu
 
 test('message loader reconciles the latest server page while preserving explicitly loaded history', () => {
   const load = extractFunction('loadMessages');
-  const older = extractFunction('loadOlderMessages');
+  const older = extractFunction('loadOlderMessages', olderLoaderSource);
   const open = extractFunction('openConversation');
   assert.match(load, /window\.BizmindMessageLoader\.loadMessages/);
   assert.match(loaderSource, /function mergeWindow\(currentRows, fetchedRows, conversationId, syncStartedAt, clearedBefore, compare, loadedHistoryIds\)/);
@@ -442,9 +446,9 @@ test('in-flight older history is protected from reconciliation and safely remove
       get nextSibling() { const i = this.parent.children.indexOf(this); return this.parent.children[i + 1] || null; },
       remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); }
     }),
-    createDocumentFragment: () => ({ children: [], append(node) { this.children.push(node); } })
+    createDocumentFragment: () => ({ children: [], childNodes: [], append(node) { this.children.push(node); this.childNodes.push(node); } })
   };
-  const loadOlder = vm.runInNewContext('(' + extractFunction('loadOlderMessages') + ')', {
+  const loadOlder = () => olderLoaderApi.loadOlderMessages({
     state, document, supabaseClient, $: () => area, console,
     rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')'),
     compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
@@ -594,11 +598,11 @@ test('failed older-history batch restores the original transcript and pagination
       get nextSibling() { const i = this.parent.children.indexOf(this); return this.parent.children[i + 1] || null; },
       remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); }
     }),
-    createDocumentFragment: () => ({ children: [], append(node) { this.children.push(node); } })
+    createDocumentFragment: () => ({ children: [], childNodes: [], append(node) { this.children.push(node); this.childNodes.push(node); } })
   };
   const toastMessages = [];
   let renderCount = 0;
-  const loadOlder = vm.runInNewContext('(' + extractFunction('loadOlderMessages') + ')', {
+  const loadOlder = () => olderLoaderApi.loadOlderMessages({
     state, document, supabaseClient, $: () => area, console,
     rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')'),
     compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
@@ -627,7 +631,7 @@ test('failed older-history batch restores the original transcript and pagination
 });
 
 test('older-history rendering is transactional and releases only its own loading state', () => {
-  const older = extractFunction('loadOlderMessages');
+  const older = extractFunction('loadOlderMessages', olderLoaderSource);
   assert.match(older, /const originalMessages=state\.messages\.slice\(\)/);
   assert.match(older, /originalHasMore=state\.hasMoreMessages/);
   assert.match(older, /renderedHistoryIds\.add\(message\.id\)/);
