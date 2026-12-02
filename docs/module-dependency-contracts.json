@@ -300,6 +300,25 @@
         "deps.createCustomList"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/older-message-loader.js",
+      "loadOrder": 30,
+      "dependsOn": [
+        "deps.state",
+        "deps.$",
+        "deps.supabaseClient",
+        "deps.document",
+        "deps.loadMessagePins",
+        "deps.loadPrivateReplyContexts",
+        "deps.messageReactions",
+        "deps.renderMessage",
+        "deps.compareMessagesChronologically",
+        "deps.rollbackCancelledOlderHistory",
+        "deps.reconcileMessageTimeline",
+        "deps.toast"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

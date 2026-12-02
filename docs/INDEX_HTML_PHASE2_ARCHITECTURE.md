@@ -78,3 +78,11 @@ Score is an evidence-weighted engineering rubric, not a reliability metric. Phas
 - Added standalone tests for API/load ordering, percentile edge cases, bounded samples, persistence, summary, pagehide and precache contract.
 - Registered module dependency/inventory; service-worker shell cache bumped to v53.
 - Wave 4 completion is pending CI execution and code review. Preliminary score: 180/200 rubric estimate, contingent on tests passing; no merge or production deployment.
+
+
+## Wave 6 — Older-message pagination boundary (2026-12-02)
+- Extracted the older-history pagination lifecycle into `modules/older-message-loader.js`; `index.html` now exposes a narrow compatibility facade and injects the existing state, Supabase client, renderer, metadata loaders, reaction API, rollback and timeline reconciliation callbacks.
+- Preserved the stable compound cursor (`created_at` + `id`), cleared-history boundary, reply-parent enrichment, request/conversation fencing, in-flight history registration, rollback ownership, chronological merge, bounded page size (50), timeline reconciliation and scroll-anchor restoration.
+- Registered the injected dependency contract and module inventory; added the module to the service-worker shell cache and advanced the cache version from v65 to v66.
+- Added focused module API/precondition/pagination tests and moved lifecycle regression tests to exercise the extracted module rather than the removed inline implementation.
+- Applied directly to the current `main` snapshot on an isolated branch; PR #200 was used as a behavioral reference only because it is based on an older stacked branch. No merge, deployment, or database changes.
