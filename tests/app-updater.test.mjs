@@ -28,6 +28,7 @@ test('service worker activation requires explicit user approval', async () => {
 test('message render preparation loads before the main application script', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.indexOf('./modules/message-render-preparation.js') < html.indexOf("'use strict';"));
+  assert.equal(html.split('./modules/message-render-preparation.js').length - 1, 1);
 });
 
 test('waiting service workers do not force an update prompt when release metadata is unchanged', async () => {
