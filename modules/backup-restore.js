@@ -525,7 +525,7 @@ function backupOpenModal(){
    const results=await backupRestore(selectedBackup);
    backupSetStatus('اكتملت الاستعادة. '+results.map(row=>row.name+': '+row.restored+' مستعاد، '+row.skipped+' متجاوز').join(' | '));
    selectedBackup=null;modal.querySelector('#backupRestoreFile').value='';modal.querySelector('#backupRestoreApply').disabled=true;backupToast('اكتملت استعادة البيانات الشخصية. حدّث الصفحة لتحديث الواجهات.');
-  }catch(error){console.error('Backup restore failed:',error);backupSetStatus('قد تكون بعض الأقسام السابقة قد استُعيدت بالفعل. '+(error.message||'توقفت الاستعادة؛ راجع البيانات ثم أعد المحاولة.'),true)}
+  }catch(error){console.error('Backup restore failed:',error);backupSetStatus('لم يتم اعتماد تغييرات قاعدة البيانات؛ '+(error.message||'توقفت الاستعادة وتم التراجع عن المعاملة.'),true)}
   finally{backupSetBusy(false)}
  });
  document.body.append(modal);modal.classList.add('open');
