@@ -210,9 +210,7 @@ BEGIN
       END IF;
     END IF;
 
-    -- Serialize retry retirement with Storage writes, reference writes, and worker claims.
-    PERFORM app_private.backup_restore_lock_path(v_item.bucket_id, v_item.object_path);
-
+    -- Lock stale journal rows before taking the shared path lock (worker uses the same order).
     PERFORM 1
     FROM app_private.backup_restore_objects o
     JOIN app_private.backup_restore_sessions s ON s.restore_id = o.restore_id
@@ -231,6 +229,8 @@ BEGIN
         WHERE so.bucket_id = o.bucket_id AND so.name = o.object_path
       )
     FOR UPDATE OF o, s;
+
+    PERFORM app_private.backup_restore_lock_path(v_item.bucket_id, v_item.object_path);
 
     -- Permit an immediate retry after a provably stale session whose object never reached Storage.
     -- A late upload carrying the retired journal marker is rejected by the Storage write trigger.
