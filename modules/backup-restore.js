@@ -494,6 +494,15 @@ async function backupRestore(backup){
   chat_list_items:personal.chat_list_items||[],
   documents:staged.documents
  };
+ if(staged.journalCreated){
+  const {data:active,error:touchError}=await supabaseClient.rpc('backup_restore_touch',{p_restore_id:staged.restoreId});
+  if(touchError||active!==true){
+   await supabaseClient.rpc('backup_restore_finish',{
+    p_restore_id:staged.restoreId,p_status:'aborted',p_error:touchError?.message||'Restore journal lease expired before atomic RPC'
+   });
+   throw new Error('انتهت صلاحية سجل الاستعادة قبل تنفيذ المعاملة الذرّية: '+(touchError?.message||'تعذر تجديد سجل العملية'));
+  }
+ }
  let rpcResult;
  try{
   rpcResult=await supabaseClient.rpc('backup_restore_atomic',{p_payload:payload});
