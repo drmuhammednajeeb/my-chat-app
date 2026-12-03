@@ -502,17 +502,6 @@ BEGIN
 
     PERFORM app_private.backup_restore_lock_path(v_row.bucket_id, v_row.object_path);
 
-    IF app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path) THEN
-      UPDATE app_private.backup_restore_objects
-      SET state = 'retained',
-          claim_token = NULL,
-          locked_until = NULL,
-          last_error = NULL,
-          updated_at = pg_catalog.clock_timestamp()
-      WHERE backup_restore_objects.object_id = v_row.object_id;
-      CONTINUE;
-    END IF;
-
     SELECT o.user_metadata
       INTO v_metadata
     FROM storage.objects o
@@ -521,7 +510,26 @@ BEGIN
 
     IF NOT FOUND THEN
       UPDATE app_private.backup_restore_objects
-      SET state = 'deleted',
+      SET state = CASE
+            WHEN app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path)
+              THEN 'quarantined'
+            ELSE 'deleted'
+          END,
+          claim_token = NULL,
+          locked_until = NULL,
+          last_error = CASE
+            WHEN app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path)
+              THEN 'A database row references a Storage object that is already missing'
+            ELSE NULL
+          END,
+          updated_at = pg_catalog.clock_timestamp()
+      WHERE backup_restore_objects.object_id = v_row.object_id;
+      CONTINUE;
+    END IF;
+
+    IF app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path) THEN
+      UPDATE app_private.backup_restore_objects
+      SET state = 'retained',
           claim_token = NULL,
           locked_until = NULL,
           last_error = NULL,
@@ -660,19 +668,20 @@ DECLARE
   v_bucket text;
   v_path text;
 BEGIN
-  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'profiles'
-     AND NEW.avatar_url IS NOT DISTINCT FROM OLD.avatar_url THEN
-    RETURN NEW;
-  END IF;
-  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'conversation_documents'
-     AND NEW.storage_path IS NOT DISTINCT FROM OLD.storage_path THEN
-    RETURN NEW;
-  END IF;
-
   IF TG_TABLE_NAME = 'profiles' THEN
+    IF TG_OP = 'UPDATE' THEN
+      IF NEW.avatar_url IS NOT DISTINCT FROM OLD.avatar_url THEN
+        RETURN NEW;
+      END IF;
+    END IF;
     v_bucket := 'avatars';
     v_path := app_private.backup_restore_profile_avatar_path(NEW.avatar_url);
   ELSIF TG_TABLE_NAME = 'conversation_documents' THEN
+    IF TG_OP = 'UPDATE' THEN
+      IF NEW.storage_path IS NOT DISTINCT FROM OLD.storage_path THEN
+        RETURN NEW;
+      END IF;
+    END IF;
     v_bucket := 'conversation-documents';
     v_path := NEW.storage_path;
   ELSE
@@ -934,7 +943,7 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  IF v_project_url NOT IN (
+  IF v_project_url IS NULL OR v_project_url NOT IN (
     'https://lvkeohpuucuklagvwpnq.supabase.co',
     'http://127.0.0.1:54321',
     'http://kong:8000'
