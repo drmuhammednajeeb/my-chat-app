@@ -397,7 +397,7 @@ try {
     assert.equal(await reloadedMessage.count(), 1, 'Reloaded history must contain the persisted message exactly once.');
 
     console.log('BROWSER_E2E_STEP=exercise encrypted backup and real restore against disposable local Supabase');
-    await runBackupRestoreBrowserE2E({ accountA, accountB, userA: users.direct_a, userB: users.direct_b });
+    await runBackupRestoreBrowserE2E({ accountA, accountB, userA: users.direct_a, userB: users.direct_b, conversationId: conversation });
 
     assert.deepEqual(cloudSupabaseRequests, [], 'The browser attempted to reach a hosted Supabase endpoint; the request was blocked.');
     assert.deepEqual(productionRequests, [], 'The browser attempted to contact the production Supabase project.');
