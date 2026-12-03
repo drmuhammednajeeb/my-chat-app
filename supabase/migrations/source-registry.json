@@ -2087,7 +2087,7 @@
       "gitBlobSha": "07fa5a54b0b4828d03148d337bcf458472d440dc",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
-      "purpose": "Apply the authenticated account's approved backup restore sections in one RLS-respecting PostgreSQL transaction; Storage objects are provisionally uploaded and verified before the RPC and removed on handled database failure.",
+      "purpose": "Apply the authenticated account's approved backup restore sections in one RLS-respecting PostgreSQL transaction. Storage objects are provisionally uploaded and SHA-256 verified; definitive rollback removes unreferenced assets, preserves message-referenced media, and ambiguous RPC outcomes avoid destructive compensation.",
       "blockedBy": [],
       "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "productionApplied": false,
