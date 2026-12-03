@@ -21,11 +21,11 @@
 6. التحقق من الرابط الفعلي، تسجيل الدخول، الرسائل، Realtime، المرفقات، وPWA بعد النشر.
 7. عند فشل الإصدار، العودة إلى آخر artifact معروف السلامة؛ لا تنفذ failover إلى Vercel تلقائياً.
 
-راجع `docs/GITHUB_PAGES_PROTECTED_MIGRATION.md` لمعرفة خطوات الإعداد والبوابات المطلوبة.
+راجع `docs/GITHUB_PAGES_PROTECTED_MIGRATION.md` لمعرفة خطوات إعداد artifact والبوابات التي لم تُعتمد بعد. لا يُعد workflow الحالي وسيلة نشر.
 
 ## البنية الحالية
 
-- `index.html`: هيكل الصفحة والواجهة الرئيسية ومنطق التطبيق الحالي.
+- `index.html`: هيكل الصفحة والواجهة الرئيسية ومنطق التطبيق الأساسي المتبقي؛ يبلغ حجمه الحالي 2,599 سطراً ويحتوي كتلة JavaScript أساسية كبيرة.\n- `modules/`: 33 وحدة JavaScript مستقلة بعقود اعتماديات موثقة في `docs/module-dependency-contracts.json`.\n- `modules/*.css` و`styles/`: ملفات التنسيق المفككة؛ لا توجد كتل `<style>` مضمنة في `index.html`.
 - `membership.js`: وحدة إدارة العضويات والدعوات الإدارية.
 - `membership.css`: تنسيقات إدارة العضويات.
 - `service-worker.js`: Service Worker للتخزين المؤقت ودعم PWA.
@@ -44,15 +44,12 @@
 
 من Supabase Dashboard → Authentication → URL Configuration:
 
-- اضبط Site URL على رابط الإنتاج الفعلي في Vercel.
-- أضف رابط الإنتاج إلى Redirect URLs.
-- أضف Preview URLs الضرورية فقط وبنطاقات محددة؛ لا تستخدم wildcard واسعاً دون حاجة ومراجعة أمنية.
+- يجب أن تتوافق Site URL وRedirect URLs مع عنوان GitHub Pages المعتمد فعلياً.
+- عنوان Pages المستهدف والموثق في المستودع هو `https://drmuhammednajeeb.github.io/my-chat-app/`.
+- لا تُجرِ أي تعديل على إعدادات Auth اعتماداً على هذا التوثيق وحده؛ تحقق أولاً من عنوان الإنتاج الفعلي ومن إعدادات Pages النشطة، ثم اعتمد قائمة Redirect URLs محددة.
+- لا تضف Preview URLs أو wildcard واسعاً دون بيئة غير إنتاجية مستقلة ومراجعة أمنية.
 
-الرابط المعروف حالياً للإنتاج هو:
-
-`https://my-chat-app-tan-seven.vercel.app/`
-
-يجب تأكيد أن هذا النطاق ما زال النطاق الأساسي النشط في Vercel قبل تحديث إعدادات Auth. لا تستخدم رابط GitHub Pages القديم.
+**حالة التحقق:** إعدادات Supabase Auth الحية لا يمكن قراءتها من المستودع، ولذلك تبقى Site URL وRedirect URLs بحاجة إلى تأكيد من المالك. لا يوجد في هذا الإجراء أي تغيير على Supabase.
 
 ### مبادئ الوصول والأمان
 
