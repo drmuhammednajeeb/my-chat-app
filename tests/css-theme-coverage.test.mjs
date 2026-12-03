@@ -23,8 +23,7 @@ function walkCss(directory = root) {
 }
 
 function attribute(tag, name) {
-  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return tag.match(new RegExp("\\b" + escaped + "\\s*=\\s*([\"'])(.*?)\\1", "i"))?.[2] ?? null;
+  return tag.match(new RegExp("\\b" + name + "\\s*=\\s*([\\"'])(.*?)\\1", "i"))?.[2] ?? null;
 }
 
 function localPath(value) {
@@ -33,7 +32,7 @@ function localPath(value) {
 }
 
 function stylesheetPaths() {
-  return [...html.matchAll(/<link\\b[^>]*>/gi)]
+  return [...html.matchAll(/<link\b[^>]*>/gi)]
     .map(([tag]) => /stylesheet/i.test(attribute(tag, "rel") || "") ? localPath(attribute(tag, "href")) : null)
     .filter(Boolean)
     .filter(path => path.endsWith(".css"))
@@ -41,14 +40,14 @@ function stylesheetPaths() {
 }
 
 function precachedPaths() {
-  const install = worker.match(/cache\\.addAll\\(\\[([\\s\\S]*?)\\]\\)/);
+  const install = worker.match(/cache\.addAll\(\[([\s\S]*?)\]\)/);
   assert.ok(install, "service worker must declare its shell precache manifest");
-  return new Set([...install[1].matchAll(/new URL\\(["']\\.\\/([^"']+)["']\\s*,\\s*base\\)/g)].map(([, path]) => path));
+  return new Set([...install[1].matchAll(/new URL\(["']\.\/([^"']+)["']\s*,\s*base\)/g)].map(([, path]) => path));
 }
 
 function hardcodedColorDeclarationCount(css) {
-  const declarations = [...css.matchAll(/(?:^|[;{])\\s*(?:color|background(?:-color)?|border(?:-[\\w-]+)?-color|outline(?:-color)?|box-shadow|text-shadow|fill|stroke)\\s*:\\s*([^;{}]+)\\s*;/gmi)];
-  return declarations.filter(([, value]) => /#(?:[0-9a-f]{3,8})\\b|rgba?\\(|hsla?\\(/i.test(value)).length;
+  const declarations = [...css.matchAll(/(?:^|[;{])\s*(?:color|background(?:-color)?|border(?:-[\w-]+)?-color|outline(?:-color)?|box-shadow|text-shadow|fill|stroke)\s*:\s*([^;{}]+)\s*;/gmi)];
+  return declarations.filter(([, value]) => /#(?:[0-9a-f]{3,8})\b|rgba?\(|hsla?\(/i.test(value)).length;
 }
 
 const expectedColorBaseline = {
@@ -117,18 +116,18 @@ test("all local CSS files have balanced rule blocks", () => {
 });
 
 test("the inline style block has a stable identity and covers only the reviewed boot and custom-list surfaces", () => {
-  const blocks = [...html.matchAll(/<style\\b([^>]*)>([\\s\\S]*?)<\\/style>/gi)];
+  const blocks = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)];
   assert.equal(blocks.length, 1, "inline stylesheet inventory changed; review before extracting or adding a block");
   const [, attrs, css] = blocks[0];
-  const id = attrs.match(/\\bid=["']([^"']+)["']/i)?.[1];
+  const id = attrs.match(/\bid=["']([^"']+)["']/i)?.[1];
   assert.equal(id, "boot-screen-styles");
   assert.match(css, /#boot-screen/);
-  assert.match(css, /\\.custom-list-editor-modal/);
-  assert.match(css, /@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)/);
+  assert.match(css, /\.custom-list-editor-modal/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
 });
 
 test("static style attributes match the reviewed index.html baseline", () => {
-  const tags = [...html.matchAll(/<[a-z][\\w-]*\\b[^>]*>/gi)].map(([tag]) => tag);
+  const tags = [...html.matchAll(/<[a-z][\w-]*\b[^>]*>/gi)].map(([tag]) => tag);
   const actual = tags.map(tag => attribute(tag, "style")).filter(value => value !== null).sort();
   assert.deepEqual(actual, expectedInlineStyleAttributes,
     "static inline style inventory changed; migrate stable presentation to component CSS or explicitly review the new exception");
