@@ -14,12 +14,13 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 13,
-    "canonicalCliMigrationFiles": 79,
-    "testOnlyFixtureCount": 25,
+    "forwardReconciliationMigrations": 14,
+    "canonicalCliMigrationFiles": 80,
+    "testOnlyFixtureCount": 26,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
-      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
     ],
     "stage3RemediationMigrationCount": 1
   },
@@ -1758,6 +1759,51 @@
       ],
       "blockedBy": [],
       "note": "The 102-file disposable replay and browser E2E passed: authenticated RLS-invoker transaction rollback after a late notes-section UUID failure, exact-byte message media and avatar recovery, reference-aware compensation, cross-account isolation, tamper rejection, and idempotency. Production execution remains unauthorized."
+    },
+    {
+      "id": "security.backup-restore-reconciliation-forward",
+      "source": [
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql"
+      ],
+      "provides": [
+        "private account-scoped backup restore journal",
+        "authenticated prepare/touch/finish/retain RPCs",
+        "service-role-only claim/complete RPCs with lease fencing",
+        "profile-avatar, document-reference and Storage-write path fences",
+        "explicit owner-only cron configuration for the reconciliation Edge Function"
+      ],
+      "requires": [
+        "security.backup-restore-atomic-rpc",
+        "platform.storage",
+        "platform.pg_cron",
+        "platform.pg_net",
+        "platform.vault"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql"
+      ],
+      "blockedBy": [],
+      "note": "Forward-only crash recovery for unreferenced backup-created avatars and conversation documents. Storage provenance markers and SHA-256/size verification are mandatory; reference writes and Storage writes serialize against cleanup claims. chat-media remains under the existing 100-hour cleanup worker. Production migration and scheduler activation are not authorized."
+    },
+    {
+      "id": "test-fixture.backup-restore-reconciliation",
+      "source": [
+        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
+      ],
+      "provides": [
+        "restore journal ACL/search_path assertions",
+        "path-fencing trigger assertions",
+        "private journal table access assertions"
+      ],
+      "requires": [
+        "security.backup-restore-reconciliation-forward"
+      ],
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION_PENDING",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
+      ],
+      "blockedBy": []
     }
   ],
   "explicitEdges": [
@@ -2764,6 +2810,14 @@
     [
       "security.stage3-acl-reconciliation",
       "security.backup-restore-atomic-rpc"
+    ],
+    [
+      "security.backup-restore-atomic-rpc",
+      "security.backup-restore-reconciliation-forward"
+    ],
+    [
+      "security.backup-restore-reconciliation-forward",
+      "test-fixture.backup-restore-reconciliation"
     ]
   ],
   "blockers": [
@@ -3002,6 +3056,18 @@
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
       "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
+    },
+    {
+      "id": "DAG-022",
+      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
+      "issue": "STABILITY-4.5 adds durable recovery for unreferenced backup-created avatars and conversation documents. The source is pending disposable-local SQL replay, Storage API runtime, path-race, and crash-window validation; production migration and scheduler activation remain unauthorized.",
+      "evidence": [
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql",
+        "tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs",
+        "supabase/functions/backup-restore-reconcile/worker-core.mjs"
+      ],
+      "status": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }
   ],
   "duplicateProvenance": [],
@@ -3012,7 +3078,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 13,
+    "forwardReconciliationMigrations": 14,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
