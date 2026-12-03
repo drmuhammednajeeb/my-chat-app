@@ -3,6 +3,7 @@
 DO $assert$
 DECLARE
   v_config text[];
+  v_storage_guard text;
 BEGIN
   IF pg_catalog.to_regclass('app_private.backup_restore_sessions') IS NULL
      OR pg_catalog.to_regclass('app_private.backup_restore_objects') IS NULL THEN
@@ -26,6 +27,15 @@ BEGIN
       AND NOT t.tgisinternal
   ) THEN
     RAISE EXCEPTION 'Backup restore path-fencing triggers are incomplete';
+  END IF;
+
+  SELECT pg_catalog.pg_get_functiondef(
+    'app_private.guard_backup_restore_storage_write()'::regprocedure
+  ) INTO v_storage_guard;
+  IF pg_catalog.strpos(v_storage_guard, 'o.state = ''pending''') = 0
+     OR pg_catalog.strpos(v_storage_guard, 'o.expected_sha256 = v_sha256') = 0
+     OR pg_catalog.strpos(v_storage_guard, 'o.state IN (''retained'', ''quarantined'')') > 0 THEN
+    RAISE EXCEPTION 'Storage provenance must authorize writes only for pending journal objects with an exact digest';
   END IF;
 
   IF has_table_privilege('anon', 'app_private.backup_restore_sessions', 'SELECT')
