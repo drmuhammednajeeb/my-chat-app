@@ -194,6 +194,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
 
   const tempDir = await mkdtemp(path.join(tmpdir(), 'bizmindmakers-backup-restore-'));
   try {
+    attachmentFixture = await seedAttachment(accountA.page, userA, conversationId);
     console.log('BACKUP_RESTORE_E2E_STEP=create an encrypted backup through the real application UI');
     await accountA.page.locator('#backupRestoreOpenBtn').waitFor({ state: 'visible', timeout: 15000 });
     await accountA.page.locator('#backupRestoreOpenBtn').click();
