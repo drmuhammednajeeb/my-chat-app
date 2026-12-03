@@ -1,0 +1,418 @@
+#!/usr/bin/env node
+// Exercises the real restore journal and Storage API against disposable loopback Supabase only.
+import { createHash, randomUUID } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import { runBackupRestoreReconciliationBatch } from "../../../supabase/functions/backup-restore-reconcile/worker-core.mjs";
+
+function fail(message) {
+  throw new Error("BACKUP_RESTORE_RECONCILIATION_BLOCKED=" + message);
+}
+
+const rawApi = process.env.LOCAL_SUPABASE_URL;
+const dbUrl = process.env.LOCAL_SUPABASE_DB_URL;
+const anonKey = process.env.LOCAL_SUPABASE_ANON_KEY;
+const serviceKey = process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY;
+const expectedApiPort = process.env.LOCAL_SUPABASE_EXPECTED_API_PORT || "54321";
+const expectedDbPort = process.env.LOCAL_SUPABASE_EXPECTED_DB_PORT || "54322";
+let users = {};
+try { users = JSON.parse(process.env.LOCAL_SYNTHETIC_AUTH_USERS_JSON || "{}"); }
+catch { fail("invalid synthetic Auth user map"); }
+
+if (process.env.ALLOW_DISPOSABLE_LOCAL_REPLAY !== "1") fail("disposable replay flag is required");
+for (const forbidden of ["SUPABASE_ACCESS_TOKEN", "SUPABASE_DB_PASSWORD", "SUPABASE_PROJECT_ID"]) {
+  if (process.env[forbidden]) fail("cloud-linked environment variable is present: " + forbidden);
+}
+if (!rawApi || !dbUrl || !anonKey || !serviceKey || !users.direct_a || !users.direct_b) {
+  fail("loopback API/database credentials and synthetic direct_a/direct_b users are required");
+}
+
+let api, database;
+try { api = new URL(rawApi); } catch { fail("invalid local Supabase URL"); }
+try { database = new URL(dbUrl); } catch { fail("invalid local database URL"); }
+const loopback = host => ["127.0.0.1", "localhost", "::1"].includes(host.replace(/^\[|\]$/g, "").toLowerCase());
+if (api.protocol !== "http:" || !loopback(api.hostname) || api.port !== expectedApiPort || api.pathname !== "/"
+  || api.username || api.password || api.search || api.hash) fail("refusing non-loopback Storage/Auth API target");
+if (!["postgres:", "postgresql:"].includes(database.protocol) || !loopback(database.hostname)
+  || database.port !== expectedDbPort || database.username !== "postgres" || database.pathname !== "/postgres"
+  || database.search || database.hash) fail("refusing non-loopback PostgreSQL target");
+
+const trackedObjects = [];
+const trackedDocs = [];
+const userIds = [users.direct_a, users.direct_b];
+const userProfiles = new Set();
+
+function sqlLiteral(value) {
+  return "'" + String(value).replaceAll("'", "''") + "'";
+}
+
+function psql(sql) {
+  const result = spawnSync("psql", [
+    "--no-psqlrc", "--set=ON_ERROR_STOP=1", "--tuples-only", "--no-align",
+    "--command", sql, dbUrl
+  ], { encoding: "utf8", env: { ...process.env, PGCONNECT_TIMEOUT: "5" }, timeout: 30000 });
+  if (result.error || result.status !== 0) {
+    fail("local PostgreSQL assertion failed: " + (result.stderr || result.error?.message || "unknown").slice(0, 500));
+  }
+  return result.stdout.trim();
+}
+
+async function request(path, { method = "GET", key = anonKey, token = null, body, headers = {} } = {}) {
+  const response = await fetch(new URL(path, api.origin), {
+    method,
+    headers: {
+      apikey: key,
+      ...(token ? { Authorization: "Bearer " + token } : {}),
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+      ...headers
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(20000)
+  });
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  return { response, data, text };
+}
+
+async function rpc(name, args, { token = null, key = anonKey } = {}) {
+  const result = await request("/rest/v1/rpc/" + name, { method: "POST", key, token, body: args });
+  if (!result.response.ok) return { data: null, error: { message: "HTTP " + result.response.status + ": " + String(result.text).slice(0, 400), status: result.response.status } };
+  return { data: result.data, error: null };
+}
+
+async function login(userKey) {
+  const email = userKey === "direct_a" ? "direct-a@bizmindmakers.test" : "direct-b@bizmindmakers.test";
+  const response = await request("/auth/v1/token?grant_type=password", {
+    method: "POST",
+    body: { email, password: process.env.LOCAL_SYNTHETIC_AUTH_PASSWORD }
+  });
+  if (!response.response.ok || !response.data?.access_token) {
+    fail("could not sign in synthetic user " + userKey + ": " + response.text.slice(0, 300));
+  }
+  return response.data.access_token;
+}
+
+async function storageUpload(bucket, objectPath, bytes, marker, token, { upsert = false, contentType = "application/octet-stream" } = {}) {
+  const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(new URL("/storage/v1/object/" + bucket + "/" + encodedPath, api.origin), {
+    method: "POST",
+    headers: {
+      apikey: anonKey,
+      Authorization: "Bearer " + token,
+      "Content-Type": contentType,
+      "x-upsert": upsert ? "true" : "false",
+      "x-metadata": Buffer.from(JSON.stringify(marker), "utf8").toString("base64")
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(20000)
+  });
+  const body = await response.text();
+  if (!response.ok) fail("synthetic Storage upload failed: HTTP " + response.status + ": " + body.slice(0, 300));
+}
+
+async function storageRemove(bucket, paths) {
+  if (!paths.length) return;
+  const response = await fetch(new URL("/storage/v1/object/" + bucket, api.origin), {
+    method: "DELETE",
+    headers: {
+      apikey: serviceKey,
+      Authorization: "Bearer " + serviceKey,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ prefixes: paths }),
+    signal: AbortSignal.timeout(20000)
+  });
+  const body = await response.text();
+  if (!response.ok && response.status !== 404) fail("synthetic Storage cleanup failed: HTTP " + response.status + ": " + body.slice(0, 300));
+}
+
+async function storageExists(bucket, objectPath) {
+  const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
+  const response = await fetch(new URL("/storage/v1/object/authenticated/" + bucket + "/" + encodedPath, api.origin), {
+    headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+    signal: AbortSignal.timeout(20000)
+  });
+  if (response.status === 404) return false;
+  if (!response.ok) fail("Storage existence probe failed: HTTP " + response.status);
+  return true;
+}
+
+function serviceClient() {
+  return {
+    async rpc(name, args) {
+      return rpc(name, args, { key: serviceKey, token: serviceKey });
+    },
+    storage: {
+      from(bucket) {
+        return {
+          async download(objectPath) {
+            const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
+            const response = await fetch(new URL("/storage/v1/object/authenticated/" + bucket + "/" + encodedPath, api.origin), {
+              headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
+              signal: AbortSignal.timeout(20000)
+            });
+            if (response.status === 404) return { data: null, error: { statusCode: "404", message: "Object not found" } };
+            if (!response.ok) return { data: null, error: { statusCode: String(response.status), message: "HTTP " + response.status } };
+            return { data: await response.blob(), error: null };
+          },
+          async remove(paths) {
+            const response = await fetch(new URL("/storage/v1/object/" + bucket, api.origin), {
+              method: "DELETE",
+              headers: {
+                apikey: serviceKey,
+                Authorization: "Bearer " + serviceKey,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({ prefixes: paths }),
+              signal: AbortSignal.timeout(20000)
+            });
+            const body = await response.text();
+            return response.ok
+              ? { data: body, error: null }
+              : { data: null, error: { statusCode: String(response.status), message: "HTTP " + response.status + ": " + body.slice(0, 250) } };
+          }
+        };
+      }
+    }
+  };
+}
+
+async function prepareObject({ token, userId, bucket, path, bytes, conversationId = null, expectedBytes = bytes }) {
+  const restoreId = randomUUID();
+  const objectId = randomUUID();
+  const sha = createHash("sha256").update(expectedBytes).digest("hex");
+  const descriptor = {
+    object_id: objectId,
+    bucket_id: bucket,
+    object_path: path,
+    expected_sha256: sha,
+    expected_size_bytes: expectedBytes.byteLength,
+    conversation_id: conversationId
+  };
+  const prepared = await rpc("backup_restore_prepare", {
+    p_restore_id: restoreId,
+    p_objects: [descriptor]
+  }, { token });
+  if (prepared.error || prepared.data !== 1) fail("authenticated restore journal prepare failed: " + (prepared.error?.message || prepared.data));
+  const marker = {
+    bizmind_restore_id: restoreId,
+    bizmind_restore_object_id: objectId,
+    bizmind_restore_sha256: sha
+  };
+  await storageUpload(bucket, path, bytes, marker, token, {
+    contentType: bucket === "avatars" ? "image/png" : "application/pdf"
+  });
+  trackedObjects.push({ bucket, path, restoreId, objectId, userId });
+  return { restoreId, objectId, sha, size: expectedBytes.byteLength, path, bucket, conversationId };
+}
+
+async function finish(token, restoreId, status) {
+  const result = await rpc("backup_restore_finish", {
+    p_restore_id: restoreId, p_status: status, p_error: null
+  }, { token });
+  if (result.error || result.data !== true) fail("restore journal finish failed: " + (result.error?.message || result.data));
+}
+
+async function runWorker() {
+  return runBackupRestoreReconciliationBatch(serviceClient(), { limit: 50 });
+}
+
+async function profileAvatar(userId, token, publicUrl) {
+  const response = await request("/rest/v1/profiles?id=eq." + userId, {
+    method: "PATCH",
+    token,
+    body: { avatar_url: publicUrl },
+    headers: { Prefer: "return=representation" }
+  });
+  if (!response.response.ok) return { error: "HTTP " + response.response.status + ": " + String(response.text).slice(0, 300) };
+  return { error: null };
+}
+
+async function createConversationId(token, userId) {
+  await rpc("ensure_self_chat", {}, { token });
+  const value = psql(
+    "SELECT cm.conversation_id FROM public.conversation_members cm " +
+    "WHERE cm.user_id = " + sqlLiteral(userId) + "::uuid ORDER BY cm.joined_at LIMIT 1;"
+  ).split(/\s+/).at(-1);
+  if (!/^[0-9a-f-]{36}$/i.test(value || "")) fail("synthetic account has no conversation membership for document-path tests");
+  return value;
+}
+
+async function insertDocument(token, userId, conversationId, objectPath, size) {
+  const id = randomUUID();
+  const result = await request("/rest/v1/conversation_documents", {
+    method: "POST",
+    token,
+    body: {
+      id,
+      owner_id: userId,
+      conversation_id: conversationId,
+      storage_path: objectPath,
+      file_name: "reconciliation-runtime.pdf",
+      mime_type: "application/pdf",
+      size_bytes: size,
+      visibility: "private"
+    },
+    headers: { Prefer: "return=minimal" }
+  });
+  if (!result.response.ok) fail("could not create synthetic document reference: HTTP " + result.response.status + ": " + result.text.slice(0, 300));
+  trackedDocs.push(id);
+  return id;
+}
+
+async function assertState(objectId, expected) {
+  const state = psql(
+    "SELECT state FROM app_private.backup_restore_objects WHERE object_id = " + sqlLiteral(objectId) + "::uuid;"
+  ).trim();
+  if (state !== expected) fail("journal object state expected " + expected + " but got " + state);
+}
+
+let tokenA = null;
+let tokenB = null;
+let userA = users.direct_a;
+let conversationId = null;
+const avatarPath = userA + "/avatar";
+let avatarReferenceUrl = null;
+
+try {
+  tokenA = await login("direct_a");
+  tokenB = await login("direct_b");
+  conversationId = await createConversationId(tokenA, userA);
+
+  // Reset only synthetic local fixtures.
+  await profileAvatar(userA, tokenA, null);
+  await storageRemove("avatars", [avatarPath]);
+  const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
+
+  // Crash/abort after upload: the durable marker lets the server worker find and remove it.
+  const aborted = await prepareObject({
+    token: tokenA, userId: userA, bucket: "avatars", path: avatarPath, bytes
+  });
+  await finish(tokenA, aborted.restoreId, "aborted");
+  psql(
+    "UPDATE app_private.backup_restore_sessions SET closed_at = pg_catalog.clock_timestamp() - interval '20 minutes' " +
+    "WHERE restore_id = " + sqlLiteral(aborted.restoreId) + "::uuid;"
+  );
+  const cleaned = await runWorker();
+  if (cleaned.deleted !== 1 || await storageExists("avatars", avatarPath)) {
+    fail("aborted unreferenced avatar was not removed through the Storage API");
+  }
+  await assertState(aborted.objectId, "deleted");
+
+  // A committed profile reference wins over cleanup; the object must be retained.
+  const retained = await prepareObject({
+    token: tokenA, userId: userA, bucket: "avatars", path: avatarPath, bytes
+  });
+  avatarReferenceUrl = "https://local.supabase.co/storage/v1/object/public/avatars/" + avatarPath + "?v=restore-runtime";
+  const profileUpdate = await profileAvatar(userA, tokenA, avatarReferenceUrl);
+  if (profileUpdate.error) fail("profile reference setup failed: " + profileUpdate.error);
+  await finish(tokenA, retained.restoreId, "committed");
+  const retainedResult = await runWorker();
+  if (retainedResult.claimed !== 0 || !(await storageExists("avatars", avatarPath))) {
+    fail("referenced avatar was not retained");
+  }
+  await assertState(retained.objectId, "retained");
+
+  // A deleting claim fences both reference writes and new Storage writes on the same path.
+  await profileAvatar(userA, tokenA, null);
+  await storageRemove("avatars", [avatarPath]);
+  const fenced = await prepareObject({
+    token: tokenA, userId: userA, bucket: "avatars", path: avatarPath, bytes
+  });
+  await finish(tokenA, fenced.restoreId, "committed");
+  const claim = await rpc("claim_backup_restore_reconciliation_batch", { p_limit: 1 }, { key: serviceKey, token: serviceKey });
+  if (claim.error || !Array.isArray(claim.data) || claim.data.length !== 1) fail("worker did not claim the expected avatar object");
+  const blockedReference = await profileAvatar(userA, tokenA, avatarReferenceUrl);
+  if (!blockedReference.error) fail("profile avatar reference bypassed the active cleanup fence");
+  const blockedUpload = await fetch(new URL("/storage/v1/object/" + "avatars/" + encodeURIComponent(avatarPath), api.origin), {
+    method: "POST",
+    headers: {
+      apikey: anonKey, Authorization: "Bearer " + tokenA,
+      "Content-Type": "image/png", "x-upsert": "true"
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(20000)
+  });
+  if (blockedUpload.ok) fail("Storage upload bypassed the active cleanup fence");
+  await storageRemove("avatars", [avatarPath]);
+  const expiredClaim = psql(
+    "UPDATE app_private.backup_restore_objects SET locked_until = pg_catalog.clock_timestamp() - interval '1 second' " +
+    "WHERE object_id = " + sqlLiteral(fenced.objectId) + "::uuid;"
+  );
+  void expiredClaim;
+  await runWorker();
+  await assertState(fenced.objectId, "deleted");
+
+  // Conversation-document metadata is the authoritative reference for the private bucket.
+  const documentPath = conversationId + "/" + userA + "/" + randomUUID() + "-restore.pdf";
+  const documentBytes = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 1, 2]);
+  const document = await prepareObject({
+    token: tokenA, userId: userA, bucket: "conversation-documents",
+    path: documentPath, bytes: documentBytes, conversationId
+  });
+  await finish(tokenA, document.restoreId, "committed");
+  const documentCleanup = await runWorker();
+  if (documentCleanup.deleted !== 1 || await storageExists("conversation-documents", documentPath)) {
+    fail("unreferenced conversation document was not reconciled");
+  }
+  await assertState(document.objectId, "deleted");
+
+  const referencedDocumentPath = conversationId + "/" + userA + "/" + randomUUID() + "-retained.pdf";
+  const referencedDocument = await prepareObject({
+    token: tokenA, userId: userA, bucket: "conversation-documents",
+    path: referencedDocumentPath, bytes: documentBytes, conversationId
+  });
+  await insertDocument(tokenA, userA, conversationId, referencedDocumentPath, documentBytes.byteLength);
+  await finish(tokenA, referencedDocument.restoreId, "committed");
+  await runWorker();
+  if (!(await storageExists("conversation-documents", referencedDocumentPath)) {
+    fail("document metadata reference did not retain the Storage object");
+  }
+  await assertState(referencedDocument.objectId, "retained");
+
+  // Cross-account callers cannot touch or reuse another user's journal.
+  const crossAccount = await rpc("backup_restore_touch", { p_restore_id: retained.restoreId }, { token: tokenB });
+  if (crossAccount.error || crossAccount.data !== false) {
+    fail("cross-account restore journal access was not denied");
+  }
+
+  // Crash after Storage deletion but before DB checkpoint: a later worker observes absence and completes.
+  const crashPath = conversationId + "/" + userA + "/" + randomUUID() + "-crash.pdf";
+  const crashObject = await prepareObject({
+    token: tokenA, userId: userA, bucket: "conversation-documents",
+    path: crashPath, bytes: documentBytes, conversationId
+  });
+  await finish(tokenA, crashObject.restoreId, "committed");
+  const crashClaim = await rpc("claim_backup_restore_reconciliation_batch", { p_limit: 1 }, { key: serviceKey, token: serviceKey });
+  if (crashClaim.error || !Array.isArray(crashClaim.data) || crashClaim.data.length !== 1) {
+    fail("crash-window test could not claim its document object");
+  }
+  await storageRemove("conversation-documents", [crashPath]);
+  psql(
+    "UPDATE app_private.backup_restore_objects SET locked_until = pg_catalog.clock_timestamp() - interval '1 second' " +
+    "WHERE object_id = " + sqlLiteral(crashObject.objectId) + "::uuid;"
+  );
+  await runWorker();
+  await assertState(crashObject.objectId, "deleted");
+
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_RUNTIME=PASSED");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_AVATAR_CLEANUP=PASSED");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_REFERENCE_RETENTION=PASSED");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_PATH_FENCING=PASSED");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_DOCUMENT_CLEANUP=PASSED");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_CRASH_RECOVERY=PASSED");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_CROSS_ACCOUNT_ISOLATION=PASSED");
+} finally {
+  try { await profileAvatar(userA, tokenA, null); } catch {}
+  try {
+    for (const item of trackedObjects) await storageRemove(item.bucket, [item.path]);
+    await storageRemove("avatars", [avatarPath]);
+  } catch (error) {
+    console.error("LOCAL_BACKUP_RESTORE_RECONCILIATION_CLEANUP_WARNING=" + (error?.message || "unknown"));
+  }
+  if (trackedDocs.length) {
+    try {
+      psql("DELETE FROM public.conversation_documents WHERE id IN (" + trackedDocs.map(sqlLiteral).join(",") + ");");
+    } catch {}
+  }
+}
