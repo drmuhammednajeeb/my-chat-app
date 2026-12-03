@@ -43,7 +43,7 @@ assert.match(browserHarness,/BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED/);
 assert.match(browserHarness,/chat_lists/);
 assert.match(browserHarness,/chat_list_items/);
 assert.match(browserHarness,/dependent list item/);
-assert.match(browserHarness,/delete\(\)\.eq\('id', id\)/);
+assert.match(browserHarness,/delete\(\)\.eq\('id', ruleId\)/);
 assert.match(browserHarness,/waitForEvent\('download'\)/);
 assert.doesNotMatch(browserHarness,/SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
 
