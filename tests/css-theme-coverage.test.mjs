@@ -36,7 +36,7 @@ function walkCss(directory = root) {
 }
 
 function attribute(tag, name) {
-  const pattern = new RegExp("\\b" + name + "\\s*=\\s*(?:'([^']*)'|\"([^\"]*)\")", "i");
+  const pattern = new RegExp("\b" + name + "\\s*=\\s*(?:'([^']*)'|\"([^\"]*)\")", "i");
   const match = tag.match(pattern);
   return match?.[1] ?? match?.[2] ?? null;
 }
@@ -142,7 +142,7 @@ test("all local CSS files have balanced rule blocks", () => {
 });
 
 test("app.css is split into responsibility modules without changing its cascade order or rule inventory", () => {
-  const ordered = [...html.matchAll(/<link\\b[^>]*>/gi)]
+  const ordered = [...html.matchAll(/<link\b[^>]*>/gi)]
     .map(([tag]) => /stylesheet/i.test(attribute(tag, "rel") || "") ? localPath(attribute(tag, "href")) : null)
     .filter(path => path && path.endsWith(".css"));
   const positions = appStyleModules.map(path => ordered.indexOf(path));
@@ -162,7 +162,7 @@ test("app.css is split into responsibility modules without changing its cascade 
   assert.equal(existsSync(join(root, "app.css")), false, "the monolithic app.css must be removed");
   const combined = appStyleModules.map(read).join("");
   assert.equal(combined.length, 60382, "the extracted stylesheet content length must match the reviewed app.css baseline");
-  const ruleCount = [...combined.matchAll(/([^{}]+)\\{([^{}]*)\\}/g)]
+  const ruleCount = [...combined.matchAll(/([^{}]+)\{([^{}]*)\\}/g)]
     .filter(match => !match[1].trim().startsWith("@")).length;
   assert.equal(ruleCount, 649, "the extracted stylesheet rule inventory must match the reviewed app.css baseline");
 });
