@@ -168,6 +168,8 @@ BEGIN
        OR v_item.bucket_id NOT IN ('avatars', 'conversation-documents')
        OR v_item.object_path IS NULL
        OR v_item.object_path = ''
+       OR pg_catalog.char_length(v_item.object_path) > 1024
+       OR pg_catalog.right(v_item.object_path, 1) = '/'
        OR pg_catalog.left(v_item.object_path, 1) = '/'
        OR pg_catalog.strpos(v_item.object_path, pg_catalog.chr(92)) > 0
        OR pg_catalog.strpos(v_item.object_path, '..') > 0
