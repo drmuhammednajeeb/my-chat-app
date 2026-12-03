@@ -90,6 +90,9 @@ test('backup restore browser E2E performs real local export, delete, restore, is
   ]) assert.ok(harness.includes(token), 'missing backup/restore runtime assertion: ' + token);
   for (const token of [
     "waitForEvent('download',",
+    'exportFailurePromise',
+    'Application backup export failed:',
+    'Promise.race',
     'backupCreateBtn',
     'backupValidateFile',
     'backupRestoreApply',
