@@ -73,6 +73,31 @@ test("missing Storage object is checkpointed without attempting deletion", async
   assert.equal(client.calls.at(-1).args.p_outcome, "missing");
 });
 
+test("HTTP 400 explicitly identifying a missing object is reconciled as missing", async () => {
+  const bytes = new Uint8Array([1, 2, 3]);
+  const client = fakeClient([item(bytes)], {
+    bytes,
+    downloadError: { statusCode: "400", message: 'HTTP 400: {"message":"Object not found"}' }
+  });
+  const result = await runBackupRestoreReconciliationBatch(client);
+  assert.equal(result.missing, 1);
+  assert.equal(result.retryScheduled, 0);
+  assert.equal(client.calls.some(call => call.kind === "remove"), false);
+  assert.equal(client.calls.at(-1).args.p_outcome, "missing");
+});
+
+test("generic HTTP 400 errors are retried and not mistaken for missing objects", async () => {
+  const bytes = new Uint8Array([1, 2, 3]);
+  const client = fakeClient([item(bytes)], {
+    bytes,
+    downloadError: { statusCode: "400", message: "HTTP 400: invalid request payload" }
+  });
+  const result = await runBackupRestoreReconciliationBatch(client);
+  assert.equal(result.missing, 0);
+  assert.equal(result.retryScheduled, 1);
+  assert.equal(client.calls.at(-1).args.p_outcome, "retry");
+});
+
 test("digest mismatch is quarantined and never deleted", async () => {
   const bytes = new Uint8Array([1, 2, 3]);
   const client = fakeClient([item(bytes, { expected_sha256: "f".repeat(64) })], { bytes });
@@ -141,6 +166,9 @@ test("restore source journals eligible objects before upload and leaves chat-med
   assert.doesNotMatch(module, /backupCleanupStagedObjects/);
   assert.match(migration, /guard_backup_restore_storage_write/);
   assert.match(migration, /v_restore_id_text/);
+  assert.match(migration, /AND o\\.state = 'pending'\\s+AND o\\.expected_sha256 = v_sha256/);
+  assert.doesNotMatch(migration, /o\\.state IN \\('retained', 'quarantined'\\)/);
+  assert.match(runtime, /LOCAL_BACKUP_RESTORE_RECONCILIATION_TERMINAL_MARKER_REJECTION=PASSED/);
   assert.match(migration, /Storage path is reserved by an active backup restore session/);
   assert.match(migration, /lease_s\.last_activity_at > pg_catalog\.clock_timestamp\(\) - interval '2 hours'/);
   assert.match(migration, /NEW\.user_metadata/);
