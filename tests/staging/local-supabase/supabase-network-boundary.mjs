@@ -3,7 +3,7 @@ const CLOUD_SUPABASE_SUFFIXES = ['supabase.co', 'supabase.in', 'supabase.com'];
 export const PRODUCTION_SUPABASE_HOST = 'lvkeohpuucuklagvwpnq.supabase.co';
 
 function normalizedHostname(value) {
-  return String(value || '').trim().toLowerCase().replace(/\\.$/, '');
+  return String(value || '').trim().toLowerCase().replace(/\.$/, '');
 }
 
 export function isCloudSupabaseHost(hostname) {
