@@ -1,4 +1,5 @@
--- STABILITY-4.5 post-migration catalog and ACL assertions.
+-- TEST-ONLY: disposable local Supabase post-migration catalog and ACL assertions.
+-- Never apply this fixture to a hosted or production database.
 DO $assert$
 DECLARE
   v_config text[];
