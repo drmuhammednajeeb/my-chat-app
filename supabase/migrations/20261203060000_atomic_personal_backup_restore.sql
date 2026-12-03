@@ -12,7 +12,7 @@ DECLARE
   v_user_id uuid := (SELECT auth.uid());
   v_row record;
   v_existing_id uuid;
-  v_new_id uuid;
+  v_count integer;
   v_restored jsonb := '{}'::jsonb;
 BEGIN
   IF v_user_id IS NULL THEN
@@ -73,8 +73,8 @@ BEGIN
     theme=EXCLUDED.theme,cleared_before=EXCLUDED.cleared_before,
     is_shortcut=EXCLUDED.is_shortcut,updated_at=EXCLUDED.updated_at,
     is_archived=EXCLUDED.is_archived;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('user_chat_preferences',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('user_chat_preferences',v_count);
 
   INSERT INTO public.user_conversation_settings
     (user_id,conversation_id,is_muted,notification_tone,updated_at,is_favorite)
@@ -87,8 +87,8 @@ BEGIN
   ON CONFLICT (user_id,conversation_id) DO UPDATE SET
     is_muted=EXCLUDED.is_muted,notification_tone=EXCLUDED.notification_tone,
     updated_at=EXCLUDED.updated_at,is_favorite=EXCLUDED.is_favorite;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('user_conversation_settings',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('user_conversation_settings',v_count);
 
   INSERT INTO public.user_classification_rules
     (id,user_id,name,enabled,priority,conditions,action,created_at,updated_at)
@@ -100,8 +100,8 @@ BEGIN
     name=EXCLUDED.name,enabled=EXCLUDED.enabled,priority=EXCLUDED.priority,
     conditions=EXCLUDED.conditions,action=EXCLUDED.action,updated_at=EXCLUDED.updated_at
   WHERE public.user_classification_rules.user_id=v_user_id;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('user_classification_rules',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('user_classification_rules',v_count);
 
   INSERT INTO public.user_conversation_classifications
     (user_id,conversation_id,category,source,updated_at)
@@ -112,8 +112,8 @@ BEGIN
                   WHERE cm.conversation_id=x.conversation_id AND cm.user_id=v_user_id)
   ON CONFLICT (user_id,conversation_id) DO UPDATE SET
     category=EXCLUDED.category,source=EXCLUDED.source,updated_at=EXCLUDED.updated_at;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('user_conversation_classifications',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('user_conversation_classifications',v_count);
 
   -- Keep the historical label IDs mapped to the destination account's existing
   -- same-name labels. The temporary map exists only for this RPC transaction.
@@ -148,8 +148,8 @@ BEGIN
    WHERE EXISTS (SELECT 1 FROM public.conversation_members cm
                   WHERE cm.conversation_id=x.conversation_id AND cm.user_id=v_user_id)
   ON CONFLICT (user_id,label_id,conversation_id) DO NOTHING;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('user_conversation_label_items',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('user_conversation_label_items',v_count);
 
   INSERT INTO public.private_conversation_notes
     (id,user_id,conversation_id,note,order_status,financial_amount,currency,
@@ -172,8 +172,8 @@ BEGIN
     currency=EXCLUDED.currency,follow_up_at=EXCLUDED.follow_up_at,
     responsible_user_id=EXCLUDED.responsible_user_id,updated_at=EXCLUDED.updated_at
   WHERE public.private_conversation_notes.user_id=v_user_id;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('private_conversation_notes',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('private_conversation_notes',v_count);
 
   INSERT INTO public.user_message_stars(user_id,message_id,created_at)
   SELECT v_user_id,x.message_id,x.created_at
@@ -183,8 +183,8 @@ BEGIN
    WHERE EXISTS (SELECT 1 FROM public.conversation_members cm
                   WHERE cm.conversation_id=m.conversation_id AND cm.user_id=v_user_id)
   ON CONFLICT (user_id,message_id) DO NOTHING;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('user_message_stars',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('user_message_stars',v_count);
 
   -- Match destination lists by name before creating them; remap child rows safely.
   CREATE TEMP TABLE restore_list_map(old_id uuid PRIMARY KEY,new_id uuid NOT NULL) ON COMMIT DROP;
@@ -219,8 +219,8 @@ BEGIN
    WHERE EXISTS (SELECT 1 FROM public.conversation_members cm
                   WHERE cm.conversation_id=x.conversation_id AND cm.user_id=v_user_id)
   ON CONFLICT (user_id,list_id,conversation_id) DO NOTHING;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('chat_list_items',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('chat_list_items',v_count);
 
   -- Documents are registered only after their binary objects have been uploaded
   -- and verified by the caller. RLS still checks owner and conversation membership.
@@ -236,8 +236,8 @@ BEGIN
      AND EXISTS (SELECT 1 FROM public.conversation_members cm
                   WHERE cm.conversation_id=x.conversation_id AND cm.user_id=v_user_id)
   ON CONFLICT (id) DO NOTHING;
-  GET DIAGNOSTICS v_existing_id = ROW_COUNT;
-  v_restored := v_restored || jsonb_build_object('documents',v_existing_id);
+  GET DIAGNOSTICS v_count = ROW_COUNT;
+  v_restored := v_restored || jsonb_build_object('documents',v_count);
 
   RETURN v_restored;
 END;
