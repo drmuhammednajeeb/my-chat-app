@@ -486,7 +486,7 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const retainedMarkerBody = await retainedMarkerUpload.text();
-  if (retainedMarkerUpload.ok || !/database error,\\s*code:\\s*55000/i.test(retainedMarkerBody)) {
+  if (retainedMarkerUpload.ok || !/database error,\s*code:\s*55000/i.test(retainedMarkerBody)) {
     fail("Storage API did not expose the expected SQLSTATE 55000 rejection for retained provenance (HTTP " +
       retainedMarkerUpload.status + "): " + retainedMarkerBody.slice(0, 500));
   }
@@ -520,6 +520,17 @@ try {
     bizmind_restore_object_id: quarantinedObject.objectId,
     bizmind_restore_sha256: quarantinedObject.sha
   };
+  const quarantinedMarkerProbe = () => psql(
+    "SELECT pg_catalog.jsonb_build_object(" +
+    "'journal_state', (SELECT o.state FROM app_private.backup_restore_objects o WHERE o.object_id = " + sqlLiteral(quarantinedObject.objectId) + "::uuid), " +
+    "'stored_user_metadata', (SELECT o.user_metadata FROM storage.objects o WHERE o.bucket_id = 'avatars' AND o.name = " + sqlLiteral(quarantinedPath) + ") " +
+    ")::text;"
+  );
+  const quarantinedBefore = JSON.parse(quarantinedMarkerProbe());
+  if (quarantinedBefore.journal_state !== "quarantined") {
+    fail("quarantined marker fixture did not reach its terminal journal state");
+  }
+  assertTerminalMarkerRejected(quarantinedObject.objectId, quarantinedPath, quarantinedMarker, "quarantined");
   const quarantinedMarkerUpload = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(quarantinedPath), api.origin), {
     method: "POST",
     headers: {
@@ -531,11 +542,15 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const quarantinedMarkerBody = await quarantinedMarkerUpload.text();
-  if (quarantinedMarkerUpload.ok || !/database error,\\s*code:\\s*55000/i.test(quarantinedMarkerBody)) {
+  if (quarantinedMarkerUpload.ok || !/database error,\s*code:\s*55000/i.test(quarantinedMarkerBody)) {
     fail("Storage API did not expose the expected SQLSTATE 55000 rejection for quarantined provenance (HTTP " +
       quarantinedMarkerUpload.status + "): " + quarantinedMarkerBody.slice(0, 500));
   }
-  assertTerminalMarkerRejected(quarantinedObject.objectId, quarantinedPath, quarantinedMarker, "quarantined");
+  const quarantinedAfter = JSON.parse(quarantinedMarkerProbe());
+  if (quarantinedAfter.journal_state !== quarantinedBefore.journal_state ||
+      JSON.stringify(quarantinedAfter.stored_user_metadata) !== JSON.stringify(quarantinedBefore.stored_user_metadata)) {
+    fail("rejected quarantined-marker upload changed the journal or stored Storage metadata");
+  }
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_TERMINAL_MARKER_REJECTION=PASSED");
 
   // A deleting claim fences both reference writes and new Storage writes on the same path.
