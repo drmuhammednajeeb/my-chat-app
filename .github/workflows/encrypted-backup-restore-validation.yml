@@ -6,6 +6,10 @@ on:
     paths:
       - "modules/backup-restore.js"
       - "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
+      - "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql"
+      - "supabase/functions/backup-restore-reconcile/**"
+      - "tests/backup-restore-reconciliation.test.mjs"
+      - "tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs"
       - "scripts/check-backup-restore-integration.mjs"
       - "index.html"
       - "service-worker.js"
@@ -30,6 +34,10 @@ jobs:
         run: node --check modules/backup-restore.js
       - name: Parse integration regression test
         run: node --check scripts/check-backup-restore-integration.mjs
+      - name: Parse reconciliation worker
+        run: node --check supabase/functions/backup-restore-reconcile/worker-core.mjs
+      - name: Run reconciliation worker contracts
+        run: node --test tests/backup-restore-reconciliation.test.mjs
       - name: Parse isolated browser restore harness
         run: node --check tests/staging/local-supabase/backup-restore-browser-e2e.mjs
       - name: Run source integration checks

@@ -35,7 +35,11 @@ jobs:
         run: |
           node --check tests/staging/local-supabase/local-browser-e2e.mjs
           node --check tests/staging/local-supabase/backup-restore-browser-e2e.mjs
+          node --check tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs
+          node --check tests/staging/local-supabase/local-supabase-replay-runtime.mjs
+          node --check supabase/functions/backup-restore-reconcile/worker-core.mjs
           node --test tests/staging/local-supabase/local-browser-e2e.test.mjs
+          node --test tests/backup-restore-reconciliation.test.mjs
 
       - name: Install pinned Playwright browser test dependency
         run: npm install --no-save --no-package-lock playwright@1.56.1

@@ -2,13 +2,15 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [moduleSource,index,worker,browserHarness,browserRunner,restoreMigration] = await Promise.all([
+const [moduleSource,index,worker,browserHarness,browserRunner,restoreMigration,reconciliationMigration,reconciliationWorker] = await Promise.all([
   readFile("modules/backup-restore.js","utf8"),
   readFile("index.html","utf8"),
   readFile("service-worker.js","utf8"),
   readFile("tests/staging/local-supabase/backup-restore-browser-e2e.mjs","utf8"),
   readFile("tests/staging/local-supabase/local-browser-e2e.mjs","utf8"),
-  readFile("supabase/migrations/20261203060000_atomic_personal_backup_restore.sql","utf8")
+  readFile("supabase/migrations/20261203060000_atomic_personal_backup_restore.sql","utf8"),
+  readFile("supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql","utf8"),
+  readFile("supabase/functions/backup-restore-reconcile/worker-core.mjs","utf8")
 ]);
 
 assert.match(moduleSource,/BACKUP_FORMAT='bizmindmakers-chat-backup'/);
@@ -31,7 +33,7 @@ assert.match(moduleSource,/backupPreflightAttachmentIntegrity/);
 assert.match(moduleSource,/crypto\.subtle\.digest\('SHA-256',bytes\)/);
 assert.match(moduleSource,/فشلت بصمة SHA-256 للمرفق قبل الاستعادة/);
 assert.match(moduleSource,/محتوى مختلف؛ أوقفنا الاستعادة دون استبداله/);
-assert.ok(moduleSource.indexOf('await backupPreflightAttachmentIntegrity(backup,user,available)') < moduleSource.indexOf('const staged=await backupStageRestoreAttachments(backup,user,available)'), 'Attachment integrity preflight must complete before provisional uploads.');
+assert.ok(moduleSource.indexOf('await backupPreflightAttachmentIntegrity(backup,user,available)') < moduleSource.indexOf('const journalPlan=await backupBuildRestoreJournalPlan'), 'Attachment integrity preflight must complete before restore journal planning.');
 assert.match(moduleSource,/messages:\[\],pins:\[\]/);
 assert.doesNotMatch(moduleSource,/from\(['"]message_reactions['"]\)/);
 assert.doesNotMatch(moduleSource,/summary\.archive\.reactions|archive\.reactions/);
@@ -42,8 +44,6 @@ assert.match(moduleSource,/backup_restore_atomic/);
 assert.match(moduleSource,/upload\(item\.path/);
 assert.match(moduleSource,/upsert:false/);
 assert.match(moduleSource,/backupVerifyStorageBytes/);
-assert.match(moduleSource,/backupCleanupStagedObjects/);
-assert.match(moduleSource,/compensate:item\.bucket!==\x27chat-media\x27/);
 assert.match(moduleSource,/definiteRollback/);
 assert.doesNotMatch(moduleSource,/\.truncate\(/);
 assert.doesNotMatch(moduleSource,/localStorage|sessionStorage|refresh_token|access_token/);
@@ -55,6 +55,24 @@ assert.match(restoreMigration,/ON COMMIT DROP/);
 assert.match(restoreMigration,/REVOKE ALL ON FUNCTION public\.backup_restore_atomic/);
 assert.match(restoreMigration,/GRANT EXECUTE ON FUNCTION public\.backup_restore_atomic\(jsonb\) TO authenticated/);
 assert.doesNotMatch(restoreMigration,/DELETE FROM public\.|TRUNCATE/);
+assert.match(moduleSource,/backup_restore_prepare/);
+assert.match(moduleSource,/backup_restore_touch/);
+assert.match(moduleSource,/backup_restore_finish/);
+assert.match(moduleSource,/backup_restore_retain_object/);
+assert.doesNotMatch(moduleSource,/backupCleanupStagedObjects|compensate:/);
+assert.ok(moduleSource.indexOf('backup_restore_prepare') < moduleSource.indexOf('.upload(item.path'), 'Restore journal must be prepared before Storage upload.');
+assert.match(reconciliationMigration,/CREATE TABLE IF NOT EXISTS app_private\.backup_restore_sessions/);
+assert.match(reconciliationMigration,/CREATE TABLE IF NOT EXISTS app_private\.backup_restore_objects/);
+assert.match(reconciliationMigration,/backup_restore_path_is_referenced/);
+assert.match(reconciliationMigration,/guard_backup_restore_storage_write/);
+assert.match(reconciliationMigration,/bizmind_restore_sha256/);
+assert.match(reconciliationMigration,/claim_token/);
+assert.match(reconciliationMigration,/configure_backup_restore_reconciliation/);
+assert.doesNotMatch(reconciliationMigration,/DELETE FROM storage\.objects/i);
+assert.match(reconciliationWorker,/runBackupRestoreReconciliationBatch/);
+assert.match(reconciliationWorker,/\.download\(/);
+assert.match(reconciliationWorker,/\.remove\(/);
+assert.match(reconciliationWorker,/SHA-256/);
 assert.ok(restoreMigration.indexOf("INSERT INTO public.user_classification_rules") < restoreMigration.indexOf("INSERT INTO public.private_conversation_notes"), "Rollback test must fail after an earlier relational write.");
 
 assert.match(browserRunner,/runBackupRestoreBrowserE2E/);
@@ -66,7 +84,7 @@ assert.match(browserHarness,/BACKUP_RESTORE_TAMPER_REJECTION=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_ATTACHMENT_INTEGRITY=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_AVATAR_INTEGRITY=PASSED/);
-assert.match(browserHarness,/BACKUP_RESTORE_STORAGE_COMPENSATION=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_STORAGE_REFERENCE_RETENTION=PASSED/);
 assert.match(browserHarness,/tamperedEnvelope\.ciphertext/);
 assert.match(browserHarness,/chat_lists/);
 assert.match(browserHarness,/chat_list_items/);
