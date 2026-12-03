@@ -346,6 +346,18 @@ try {
   if (protectedBatch.claimed !== 0 || !(await storageExists("avatars", avatarPath))) {
     fail("an older restore journal deleted an object leased by a newer active restore");
   }
+  const blockedOverwrite = await fetch(new URL("/storage/v1/object/avatars/" + avatarPath.split("/").map(encodeURIComponent).join("/"), api.origin), {
+    method: "POST",
+    headers: {
+      apikey: anonKey,
+      Authorization: "Bearer " + tokenA,
+      "Content-Type": "image/png",
+      "x-upsert": "true"
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(20000)
+  });
+  if (blockedOverwrite.ok) fail("a normal Storage overwrite bypassed an active restore path lease");
   await assertState(oldAttempt.objectId, "pending");
   await finish(tokenA, leaseRestoreId, "aborted");
   const releasedBatch = await runWorker();
