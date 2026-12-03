@@ -331,38 +331,83 @@ async function backupPreflightAttachmentIntegrity(backup,user,available){
  }
  return verified;
 }
-async function backupRestoreAttachments(backup,user,available){
- let restored=0,skipped=0;
- for(const item of (backup.conversationArchive.attachments||[])){
-  if(item.bucket!=='avatars'&&!available.has(item.conversationId)){skipped++;continue}
-  const bytes=backupFromBase64(item.data);if(bytes.byteLength!==item.sizeBytes)throw new Error('حجم المرفق لا يطابق بيانات النسخة: '+item.path);
-  if(item.bucket==='avatars'){
-   if(String(item.path).split('/')[0]!==user.id){skipped++;continue}
-   const exists=await backupStorageObjectExists(item.bucket,item.path);
-   if(!exists){const {error}=await supabaseClient.storage.from(item.bucket).upload(item.path,new Blob([bytes],{type:item.mimeType}),{upsert:false,contentType:item.mimeType});if(error)throw new Error('تعذر استعادة الصورة الشخصية: '+error.message)}
-   const publicUrl=supabaseClient.storage.from('avatars').getPublicUrl(item.path).data?.publicUrl;
-   if(publicUrl){const {error}=await supabaseClient.from('profiles').update({avatar_url:publicUrl}).eq('id',user.id);if(error)throw new Error('تمت استعادة الصورة لكن تعذر تحديث رابطها: '+error.message)}
-   if(!exists)restored++;else skipped++;
-  }else if(item.bucket==='chat-media'){
-   if(String(item.path).split('/')[1]!==user.id||item.senderId!==user.id||(item.messageIds||[]).length===0){skipped++;continue}
-   const {data:messages,error:messageError}=await supabaseClient.from('chat_messages').select('id,sender_id,attachment_path').in('id',item.messageIds).eq('conversation_id',item.conversationId);
-   if(messageError)throw new Error('تعذر التحقق من ملكية مرفق الرسالة: '+messageError.message);
-   if(!(messages||[]).some(row=>row.sender_id===user.id&&row.attachment_path===item.path)){skipped++;continue}
-   if(await backupStorageObjectExists(item.bucket,item.path)){skipped++;continue}
-   const {error}=await supabaseClient.storage.from(item.bucket).upload(item.path,new Blob([bytes],{type:item.mimeType}),{upsert:false,contentType:item.mimeType});
-   if(error)throw new Error('تعذر استعادة مرفق الرسالة: '+error.message);restored++;
-  }else if(item.bucket==='conversation-documents'){
-   const pathParts=String(item.path).split('/');
-   if(item.ownerId!==user.id||pathParts[0]!==item.conversationId||pathParts[1]!==user.id){skipped++;continue}
-   const exists=await backupStorageObjectExists(item.bucket,item.path);let changed=false;
-   if(!exists){const {error}=await supabaseClient.storage.from(item.bucket).upload(item.path,new Blob([bytes],{type:item.mimeType}),{upsert:false,contentType:item.mimeType});if(error)throw new Error('تعذر استعادة المستند: '+error.message);changed=true}
-   const {data:doc,error:docError}=await supabaseClient.from('conversation_documents').select('id').eq('id',item.documentId).maybeSingle();
-   if(docError)throw new Error('تعذر التحقق من سجل المستند: '+docError.message);
-   if(!doc){const meta=(backup.conversationArchive.documents||[]).find(row=>row.id===item.documentId);if(!meta||meta.owner_id!==user.id||meta.conversation_id!==item.conversationId||meta.storage_path!==item.path)throw new Error('بيانات المستند لا تطابق المالك والمسار في الأرشيف.');const {error}=await supabaseClient.from('conversation_documents').insert({id:meta.id,owner_id:user.id,conversation_id:meta.conversation_id,storage_path:meta.storage_path,file_name:meta.file_name,mime_type:meta.mime_type,size_bytes:meta.size_bytes,visibility:meta.visibility,created_at:meta.created_at,shared_at:meta.shared_at});if(error)throw new Error('تعذر استعادة سجل المستند: '+error.message);changed=true}
-   if(changed)restored++;else skipped++;
-  }else skipped++;
+async function backupCleanupStagedObjects(staged){
+ const failures=[];
+ const buckets=new Map();
+ for(const item of staged){if(!buckets.has(item.bucket))buckets.set(item.bucket,[]);buckets.get(item.bucket).push(item.path)}
+ for(const [bucket,paths] of buckets){
+  if(!paths.length)continue;
+  const {error}=await supabaseClient.storage.from(bucket).remove(paths);
+  if(error)failures.push(bucket+': '+error.message);
  }
- return {name:'storage_attachments',restored,skipped};
+ return failures;
+}
+async function backupVerifyStorageBytes(bucket,path,expectedDigest,expectedSize){
+ const {data,error}=await supabaseClient.storage.from(bucket).download(path);
+ if(error||!data)throw new Error('تعذر التحقق من الملف بعد رفعه مرحلياً: '+path);
+ const bytes=new Uint8Array(await data.arrayBuffer());
+ if(bytes.byteLength!==expectedSize)throw new Error('تغير حجم الملف أثناء الرفع المرحلي: '+path);
+ const digest=backupHex(await crypto.subtle.digest('SHA-256',bytes));
+ if(digest!==expectedDigest)throw new Error('فشل التحقق من SHA-256 بعد الرفع المرحلي: '+path);
+}
+async function backupStageRestoreAttachments(backup,user,available){
+ const staged=[],staging=[],documents=[];
+ let restored=0,skipped=0,avatarUrl=null;
+ const archive=backup.conversationArchive||{};
+ try{
+  for(const item of (archive.attachments||[])){
+   const pathParts=String(item.path||'').split('/');
+   const bytes=backupFromBase64(item.data);
+   const digest=backupHex(await crypto.subtle.digest('SHA-256',bytes));
+   if(bytes.byteLength!==item.sizeBytes||(backup.schemaVersion>=4&&digest!==item.sha256))throw new Error('فشل التحقق من سلامة المرفق قبل الرفع: '+item.path);
+   let eligible=false;
+   if(item.bucket==='avatars')eligible=pathParts[0]===user.id;
+   else if(item.bucket==='chat-media'&&available.has(item.conversationId)&&pathParts[1]===user.id&&item.senderId===user.id&&(item.messageIds||[]).length){
+    const {data:messages,error}=await supabaseClient.from('chat_messages').select('id,sender_id,attachment_path').in('id',item.messageIds).eq('conversation_id',item.conversationId);
+    if(error)throw new Error('تعذر التحقق من ملكية مرفق الرسالة: '+error.message);
+    eligible=(messages||[]).some(row=>row.sender_id===user.id&&row.attachment_path===item.path);
+   }else if(item.bucket==='conversation-documents'&&available.has(item.conversationId)&&item.ownerId===user.id&&pathParts[0]===item.conversationId&&pathParts[1]===user.id){
+    const meta=(archive.documents||[]).find(row=>row.id===item.documentId);
+    if(!meta||meta.owner_id!==user.id||meta.conversation_id!==item.conversationId||meta.storage_path!==item.path)throw new Error('بيانات المستند لا تطابق المالك والمسار في الأرشيف.');
+    documents.push({id:meta.id,conversation_id:meta.conversation_id,storage_path:meta.storage_path,file_name:meta.file_name,mime_type:meta.mime_type,size_bytes:meta.size_bytes,visibility:meta.visibility,created_at:meta.created_at,shared_at:meta.shared_at});
+    eligible=true;
+   }
+   if(!eligible){skipped++;continue}
+   if(await backupStorageObjectExists(item.bucket,item.path)){
+    await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
+    skipped++;
+   }else{
+    const folder=pathParts.slice(0,-1).join('/');
+    const stageName='.restore-'+crypto.randomUUID();
+    const stagePath=folder?folder+'/'+stageName:stageName;
+    const {error:uploadError}=await supabaseClient.storage.from(item.bucket).upload(stagePath,new Blob([bytes],{type:item.mimeType}),{upsert:false,contentType:item.mimeType});
+    if(uploadError)throw new Error('تعذر رفع المرفق إلى منطقة الاستعادة المرحلية: '+uploadError.message);
+    staging.push({bucket:item.bucket,path:stagePath});
+    await backupVerifyStorageBytes(item.bucket,stagePath,digest,bytes.byteLength);
+    // Recheck the destination immediately before moving; never overwrite a concurrent object.
+    if(await backupStorageObjectExists(item.bucket,item.path)){
+     await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
+     const {error:removeError}=await supabaseClient.storage.from(item.bucket).remove([stagePath]);
+     if(removeError)throw new Error('تعذر تنظيف الملف المرحلي بعد اكتشاف نسخة مطابقة: '+removeError.message);
+     staging.splice(staging.findIndex(x=>x.bucket===item.bucket&&x.path===stagePath),1);
+     skipped++;
+    }else{
+     const {error:moveError}=await supabaseClient.storage.from(item.bucket).move(stagePath,item.path);
+     if(moveError)throw new Error('تعذر نقل المرفق من المسار المرحلي إلى مساره النهائي: '+moveError.message);
+     staging.splice(staging.findIndex(x=>x.bucket===item.bucket&&x.path===stagePath),1);
+     staged.push({bucket:item.bucket,path:item.path});
+     await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
+     restored++;
+    }
+   }
+   if(item.bucket==='avatars')avatarUrl=supabaseClient.storage.from('avatars').getPublicUrl(item.path).data?.publicUrl||avatarUrl;
+  }
+  return {staged,staging,documents,avatarUrl,restored,skipped};
+ }catch(error){
+  const failures=await backupCleanupStagedObjects([...staging,...staged]);
+  if(failures.length)throw new Error(error.message+'؛ وفشل التعويض عن بعض الملفات: '+failures.join(' | '));
+  throw error;
+ }
 }
 async function backupRestore(backup){
  const user=backupCurrentUser();
@@ -370,82 +415,42 @@ async function backupRestore(backup){
  backupValidateShape(backup,user);
  const expected=await backupDigest(backupCanonicalPayload(backup));
  if(backup.checksum!==expected)throw new Error('فشل التحقق من سلامة النسخة.');
- const personal=backup.personal,available=await backupExistingConversationIds(user.id),membershipPairs=await backupExistingMembershipPairs([...available]),results=[];
- // Validate every eligible binary and compare any pre-existing object before the first database mutation.
+ const personal=backup.personal,available=await backupExistingConversationIds(user.id);
  await backupPreflightAttachmentIntegrity(backup,user,available);
- if(backup.profile){const profilePatch={};if(typeof backup.profile.display_name==='string'&&backup.profile.display_name.trim())profilePatch.display_name=backup.profile.display_name.trim().slice(0,48);if(typeof backup.profile.bio==='string')profilePatch.bio=backup.profile.bio.slice(0,160);if(Object.keys(profilePatch).length){const {error}=await supabaseClient.from('profiles').update(profilePatch).eq('id',user.id);if(error)throw new Error('تعذر استعادة بيانات الملف الشخصي: '+error.message);results.push({name:'profile',restored:Object.keys(profilePatch).length,skipped:0})}}
- const apply=async(name,rows,conflict,filter)=>{
-  backupAssertRestorableTable(name);
-  const eligible=(rows||[]).filter(row=>!filter||filter(row));
-  if(!eligible.length){results.push({name,restored:0,skipped:(rows||[]).length});return}
-  const safeRows=eligible.map(row=>backupPickRestoreRow(name,row,user.id));
-  const {error}=await supabaseClient.from(name).upsert(safeRows,{onConflict:conflict});
-  if(error)throw new Error('توقف الاسترداد عند '+name+': '+error.message);
-  results.push({name,restored:safeRows.length,skipped:(rows||[]).length-safeRows.length});
+ const staged=await backupStageRestoreAttachments(backup,user,available);
+ const settings=personal.user_settings?.[0]?.settings;
+ const settingsPatch=settings&&typeof settings==='object'&&!Array.isArray(settings)&&['dark','light','system'].includes(settings.theme)?{theme:settings.theme}:{};
+ const profile={};
+ const sourceProfile=backup.profile||{};
+ if(typeof sourceProfile.display_name==='string'&&sourceProfile.display_name.trim())profile.display_name=sourceProfile.display_name.trim().slice(0,48);
+ if(typeof sourceProfile.bio==='string')profile.bio=sourceProfile.bio.slice(0,160);
+ if(staged.avatarUrl)profile.avatar_url=staged.avatarUrl;
+ const payload={
+  settings_patch:settingsPatch,
+  profile,
+  user_chat_preferences:personal.user_chat_preferences||[],
+  user_conversation_settings:personal.user_conversation_settings||[],
+  user_classification_rules:personal.user_classification_rules||[],
+  user_conversation_classifications:personal.user_conversation_classifications||[],
+  user_conversation_labels:personal.user_conversation_labels||[],
+  user_conversation_label_items:personal.user_conversation_label_items||[],
+  private_conversation_notes:personal.private_conversation_notes||[],
+  user_message_stars:personal.user_message_stars||[],
+  chat_lists:personal.chat_lists||[],
+  chat_list_items:personal.chat_list_items||[],
+  documents:staged.documents
  };
- // Merge-only: no DELETE/TRUNCATE, and rows are constrained to the authenticated owner.
- backupAssertRestorableTable('user_settings');
- const settings=personal.user_settings[0]?.settings;
- const settingsPatch={};
- if(settings&&typeof settings==='object'&&!Array.isArray(settings)&&['dark','light','system'].includes(settings.theme))settingsPatch.theme=settings.theme;
- if(Object.keys(settingsPatch).length){
-  const {error}=await supabaseClient.rpc('patch_my_user_settings',{p_patch:settingsPatch});
-  if(error)throw new Error('تعذر استعادة إعدادات الحساب: '+error.message);
-  results.push({name:'user_settings',restored:1,skipped:0});
- }else results.push({name:'user_settings',restored:0,skipped:personal.user_settings.length});
- await apply('user_chat_preferences',personal.user_chat_preferences,'user_id,conversation_id',row=>available.has(row.conversation_id));
- await apply('user_conversation_settings',personal.user_conversation_settings,'user_id,conversation_id',row=>available.has(row.conversation_id));
- await apply('user_classification_rules',personal.user_classification_rules,'id');
- await apply('user_conversation_classifications',personal.user_conversation_classifications,'user_id,conversation_id',row=>available.has(row.conversation_id));
- // Resolve labels by name first so a pre-existing label is never duplicated under a new UUID.
- backupAssertRestorableTable('user_conversation_labels');
- backupAssertRestorableTable('user_conversation_label_items');
- const labelMap=new Map();
- for(const old of personal.user_conversation_labels){
-  const {data:existing,error:lookupError}=await supabaseClient.from('user_conversation_labels').select('id,name,color,icon').eq('user_id',user.id).eq('name',old.name).maybeSingle();
-  if(lookupError)throw new Error('تعذر مطابقة الوسوم: '+lookupError.message);
-  if(existing){labelMap.set(old.id,existing.id);continue}
-  const safeLabel=backupPickRestoreRow('user_conversation_labels',old,user.id);
-  const {data:created,error}=await supabaseClient.from('user_conversation_labels').upsert(safeLabel,{onConflict:'id'}).select('id').single();
-  if(error)throw new Error('تعذر استعادة الوسم '+old.name+': '+error.message);
-  labelMap.set(old.id,created.id);
+ try{
+  const {data,error}=await supabaseClient.rpc('backup_restore_atomic',{p_payload:payload});
+  if(error)throw new Error('رفضت قاعدة البيانات إتمام الاستعادة الذرّية: '+error.message);
+  const results=Object.entries(data||{}).map(([name,count])=>({name,restored:Number(count)||0,skipped:0}));
+  results.push({name:'storage_attachments',restored:staged.restored,skipped:staged.skipped});
+  return results;
+ }catch(error){
+  const failures=await backupCleanupStagedObjects(staged.staged);
+  if(failures.length)throw new Error(error.message+'؛ فشل التنظيف التعويضي للمرفقات المرحلية: '+failures.join(' | '));
+  throw error;
  }
- const labelItems=personal.user_conversation_label_items.filter(row=>available.has(row.conversation_id)&&labelMap.has(row.label_id)).map(row=>({...backupPickRestoreRow('user_conversation_label_items',row,user.id),label_id:labelMap.get(row.label_id)}));
- if(labelItems.length){
-  const {error}=await supabaseClient.from('user_conversation_label_items').upsert(labelItems,{onConflict:'user_id,label_id,conversation_id'});
-  if(error)throw new Error('تعذر استعادة تصنيفات الوسوم: '+error.message);
- }
- results.push({name:'user_conversation_labels',restored:labelMap.size,skipped:personal.user_conversation_labels.length-labelMap.size});
- results.push({name:'user_conversation_label_items',restored:labelItems.length,skipped:personal.user_conversation_label_items.length-labelItems.length});
- const safeNotes=personal.private_conversation_notes.filter(row=>available.has(row.conversation_id)).map(row=>({...row,responsible_user_id:row.responsible_user_id&&membershipPairs.has(row.conversation_id+':'+row.responsible_user_id)?row.responsible_user_id:null}));
- await apply('private_conversation_notes',safeNotes,'id');
- // Starred-message references are restored only if the referenced message is still accessible.
- const stars=[];
- for(let i=0;i<personal.user_message_stars.length;i+=100){
-  const batch=personal.user_message_stars.slice(i,i+100);
-  const ids=batch.map(row=>row.message_id);
-  if(!ids.length)continue;
-  const {data,error}=await supabaseClient.from('chat_messages').select('id,conversation_id,deleted_at').in('id',ids);
-  if(error)throw new Error('تعذر التحقق من الرسائل المميزة: '+error.message);
-  const valid=new Set((data||[]).filter(row=>available.has(row.conversation_id)&&!row.deleted_at).map(row=>row.id));
-  stars.push(...batch.filter(row=>valid.has(row.message_id)));
- }
- await apply('user_message_stars',stars,'user_id,message_id');
- const listMap=new Map();
- for(const old of (personal.chat_lists||[])){
-  const {data:existing,error:lookupError}=await supabaseClient.from('chat_lists').select('id').eq('user_id',user.id).eq('name',old.name).maybeSingle();
-  if(lookupError)throw new Error('تعذر مطابقة القوائم الشخصية: '+lookupError.message);
-  if(existing){listMap.set(old.id,existing.id);continue}
-  const safe=backupPickRestoreRow('chat_lists',old,user.id);
-  const {data:created,error}=await supabaseClient.from('chat_lists').upsert(safe,{onConflict:'id'}).select('id').single();
-  if(error)throw new Error('تعذر استعادة القائمة '+old.name+': '+error.message);listMap.set(old.id,created.id);
- }
- const listItems=(personal.chat_list_items||[]).filter(row=>available.has(row.conversation_id)&&listMap.has(row.list_id)).map(row=>({...backupPickRestoreRow('chat_list_items',row,user.id),list_id:listMap.get(row.list_id)}));
- if(listItems.length){const {error}=await supabaseClient.from('chat_list_items').upsert(listItems,{onConflict:'user_id,list_id,conversation_id'});if(error)throw new Error('تعذر استعادة عناصر القوائم: '+error.message)}
- results.push({name:'chat_lists',restored:listMap.size,skipped:(personal.chat_lists||[]).length-listMap.size});
- results.push({name:'chat_list_items',restored:listItems.length,skipped:(personal.chat_list_items||[]).length-listItems.length});
- results.push(await backupRestoreAttachments(backup,user,available));
- return results;
 }
 function backupSetBusy(value){
  busy=value;
@@ -524,7 +529,7 @@ function backupOpenModal(){
   if(busy||!selectedBackup)return;
   const ok=confirm('سيتم دمج الإعدادات والبيانات الشخصية من النسخة. لن تُحذف البيانات الحالية ولن تُستعاد الرسائل المشتركة. هل تريد المتابعة؟');
   if(!ok)return;
-  backupSetBusy(true);backupSetStatus('جارٍ فحص سلامة المرفقات ثم استعادة البيانات الشخصية...');
+  backupSetBusy(true);backupSetStatus('جارٍ رفع المرفقات مرحلياً ثم تنفيذ الاستعادة الذرّية...');
   try{
    const results=await backupRestore(selectedBackup);
    backupSetStatus('اكتملت الاستعادة. '+results.map(row=>row.name+': '+row.restored+' مستعاد، '+row.skipped+' متجاوز').join(' | '));
