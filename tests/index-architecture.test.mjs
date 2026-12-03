@@ -31,3 +31,7 @@ test("UI wrapper delegates to the extracted module",()=>{
 });
 test("search UI adapter delegates to extracted query service",()=>{assert.match(html,/BizmindConversationSearch\.searchConversationMessages/);});
 test("performance analytics module precedes core",()=>{assert.ok(html.indexOf("./modules/performance-analytics.js")<html.indexOf("__bootMainScriptStarted"));});
+
+test("user directory data controller loads before conversation navigation",()=>{
+ assert.ok(html.indexOf("./modules/conversation-navigation-controller.js")<html.indexOf("./modules/user-directory-data-controller.js"));
+});

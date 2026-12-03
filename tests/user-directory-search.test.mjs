@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const source = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+const source = readFileSync(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
 function extract(name) {
   const start = source.indexOf("function " + name + "(");
   assert.notEqual(start, -1, name + " must exist in index.html");
