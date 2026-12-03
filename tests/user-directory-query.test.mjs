@@ -5,6 +5,7 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const moduleSource = readFileSync(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
+const viewSource = readFileSync(new URL("../modules/user-directory-view-controller.js", import.meta.url), "utf8");
 
 function extract(name, sourceText = moduleSource) {
   const start = sourceText.indexOf("function " + name + "(");
@@ -215,5 +216,5 @@ test("member card direct-message action uses the existing guarded conversation f
   assert.equal(openCalls, 1);
   assert.equal(button.disabled, false);
   assert.equal(button.textContent, "مراسلة");
-  assert.match(source, /action\.onclick=\(\)=>openDirectConversation\(profile,action\)/);
+  assert.match(viewSource, /action\.onclick\s*=\s*\(\)\s*=>\s*openDirectConversation\(profile,\s*action\)/);
 });
