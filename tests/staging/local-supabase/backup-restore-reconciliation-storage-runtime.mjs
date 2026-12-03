@@ -394,6 +394,31 @@ try {
   await runWorker();
   await assertState(crashObject.objectId, "deleted");
 
+  const missingAvatarReference = await profileAvatar(userA, tokenA, avatarReferenceUrl);
+  if (!missingAvatarReference.error) fail("a profile reference to a missing Storage object was accepted");
+
+  const staleMarker = {
+    bizmind_restore_id: crashObject.restoreId,
+    bizmind_restore_object_id: crashObject.objectId,
+    bizmind_restore_sha256: crashObject.sha
+  };
+  const stalePath = crashPath.split("/").map(encodeURIComponent).join("/");
+  const staleUpload = await fetch(new URL("/storage/v1/object/conversation-documents/" + stalePath, api.origin), {
+    method: "POST",
+    headers: {
+      apikey: anonKey,
+      Authorization: "Bearer " + tokenA,
+      "Content-Type": "application/pdf",
+      "x-upsert": "false",
+      "x-metadata": Buffer.from(JSON.stringify(staleMarker), "utf8").toString("base64")
+    },
+    body: documentBytes,
+    signal: AbortSignal.timeout(20000)
+  });
+  if (staleUpload.ok) fail("a late Storage upload reused a completed restore journal marker");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_STALE_UPLOAD_FENCING=PASSED");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_DANGLING_REFERENCE_REJECTION=PASSED");
+
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_RUNTIME=PASSED");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_AVATAR_CLEANUP=PASSED");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_REFERENCE_RETENTION=PASSED");
