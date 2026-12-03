@@ -578,6 +578,15 @@ DECLARE
   v_bucket text;
   v_path text;
 BEGIN
+  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'profiles'
+     AND NEW.avatar_url IS NOT DISTINCT FROM OLD.avatar_url THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'UPDATE' AND TG_TABLE_NAME = 'conversation_documents'
+     AND NEW.storage_path IS NOT DISTINCT FROM OLD.storage_path THEN
+    RETURN NEW;
+  END IF;
+
   IF TG_TABLE_NAME = 'profiles' THEN
     v_bucket := 'avatars';
     v_path := app_private.backup_restore_profile_avatar_path(NEW.avatar_url);
