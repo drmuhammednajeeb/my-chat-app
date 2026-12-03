@@ -142,7 +142,7 @@ test("restore source journals eligible objects before upload and leaves chat-med
   assert.match(migration, /guard_backup_restore_storage_write/);
   assert.match(migration, /backup_restore_path_is_referenced/);
   assert.match(migration, /user_metadata->>'bizmind_restore_id'/);
-  assert.match(migration, /interval '100 hours'/i) === false;
+  assert.doesNotMatch(migration, /interval '100 hours'/i);
   assert.match(edge, /verify_message_cleanup_token/);
   assert.match(readme, /chat-media.*existing 100-hour message cleanup worker/s);
   assert.match(runtime, /refusing non-loopback/i);
