@@ -394,7 +394,8 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     if (attachmentFixture) {
       await accountA.page.evaluate(async fixture => {
         const client = eval('supabaseClient');
-        await client.from('chat_messages').delete().eq('id', fixture.messageId);
+        const { error: detachError } = await client.rpc('delete_message_secure', { p_message_id: fixture.messageId });
+        if (detachError) throw new Error('Could not detach synthetic media reference: ' + detachError.message);
         await client.storage.from('chat-media').remove([fixture.path]);
       }, attachmentFixture).catch(() => {});
     }
