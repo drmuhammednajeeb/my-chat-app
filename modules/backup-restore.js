@@ -331,17 +331,6 @@ async function backupPreflightAttachmentIntegrity(backup,user,available){
  }
  return verified;
 }
-async function backupCleanupStagedObjects(staged){
- const failures=[];
- const buckets=new Map();
- for(const item of staged){if(item.compensate===false)continue;if(!buckets.has(item.bucket))buckets.set(item.bucket,[]);buckets.get(item.bucket).push(item.path)}
- for(const [bucket,paths] of buckets){
-  if(!paths.length)continue;
-  const {error}=await supabaseClient.storage.from(bucket).remove(paths);
-  if(error)failures.push(bucket+': '+error.message);
- }
- return failures;
-}
 async function backupVerifyStorageBytes(bucket,path,expectedDigest,expectedSize){
  const {data,error}=await supabaseClient.storage.from(bucket).download(path);
  if(error||!data)throw new Error('تعذر التحقق من الملف بعد رفعه مرحلياً: '+path);
@@ -350,11 +339,48 @@ async function backupVerifyStorageBytes(bucket,path,expectedDigest,expectedSize)
  const digest=backupHex(await crypto.subtle.digest('SHA-256',bytes));
  if(digest!==expectedDigest)throw new Error('فشل التحقق من SHA-256 بعد الرفع المرحلي: '+path);
 }
-async function backupStageRestoreAttachments(backup,user,available){
+async function backupBuildRestoreJournalPlan(backup,user,available,restoreId){
+ const objects=[],byKey=new Map(),archive=backup.conversationArchive||{};
+ for(const item of (archive.attachments||[])){
+  if(!['avatars','conversation-documents'].includes(item.bucket))continue;
+  const parts=String(item.path||'').split('/');
+  let eligible=false,conversationId=null;
+  if(item.bucket==='avatars')eligible=parts[0]===user.id&&item.path===user.id+'/avatar';
+  else if(item.bucket==='conversation-documents'&&available.has(item.conversationId)&&item.ownerId===user.id&&parts[0]===item.conversationId&&parts[1]===user.id){
+   const meta=(archive.documents||[]).find(row=>row.id===item.documentId);
+   eligible=!!meta&&meta.owner_id===user.id&&meta.conversation_id===item.conversationId&&meta.storage_path===item.path;
+   conversationId=item.conversationId;
+  }
+  if(!eligible||await backupStorageObjectExists(item.bucket,item.path))continue;
+  const bytes=backupFromBase64(item.data);
+  const digest=backupHex(await crypto.subtle.digest('SHA-256',bytes));
+  if(bytes.byteLength!==item.sizeBytes||(backup.schemaVersion>=4&&digest!==item.sha256))throw new Error('فشل التحقق من سلامة المرفق قبل تسجيله للاستعادة: '+item.path);
+  const descriptor={
+   object_id:crypto.randomUUID(),
+   bucket_id:item.bucket,
+   object_path:item.path,
+   expected_sha256:digest,
+   expected_size_bytes:bytes.byteLength,
+   conversation_id:conversationId
+  };
+  objects.push(descriptor);
+  byKey.set(item.bucket+':'+item.path,descriptor);
+ }
+ return {restoreId,objects,byKey};
+}
+async function backupStageRestoreAttachments(backup,user,available,journalPlan){
  const staged=[],documents=[];
- let restored=0,skipped=0,avatarUrl=null;
+ let restored=0,skipped=0,avatarUrl=null,journalPrepared=false;
  const archive=backup.conversationArchive||{};
  try{
+  if(journalPlan.objects.length){
+   const {error}=await supabaseClient.rpc('backup_restore_prepare',{
+    p_restore_id:journalPlan.restoreId,
+    p_objects:journalPlan.objects
+   });
+   if(error)throw new Error('تعذر تسجيل عملية استعادة المرفقات قبل الرفع: '+error.message);
+   journalPrepared=true;
+  }
   for(const item of (archive.attachments||[])){
    const pathParts=String(item.path||'').split('/');
    const bytes=backupFromBase64(item.data);
@@ -363,8 +389,8 @@ async function backupStageRestoreAttachments(backup,user,available){
    let eligible=false;
    if(item.bucket==='avatars')eligible=pathParts[0]===user.id;
    else if(item.bucket==='chat-media'&&available.has(item.conversationId)&&pathParts[1]===user.id&&item.senderId===user.id&&(item.messageIds||[]).length){
-    const {data:messages,error}=await supabaseClient.from('chat_messages').select('id,sender_id,attachment_path').in('id',item.messageIds).eq('conversation_id',item.conversationId);
-    if(error)throw new Error('تعذر التحقق من ملكية مرفق الرسالة: '+error.message);
+    const {data:messages,error:messageError}=await supabaseClient.from('chat_messages').select('id,sender_id,attachment_path').in('id',item.messageIds).eq('conversation_id',item.conversationId);
+    if(messageError)throw new Error('تعذر التحقق من ملكية مرفق الرسالة: '+messageError.message);
     eligible=(messages||[]).some(row=>row.sender_id===user.id&&row.attachment_path===item.path);
    }else if(item.bucket==='conversation-documents'&&available.has(item.conversationId)&&item.ownerId===user.id&&pathParts[0]===item.conversationId&&pathParts[1]===user.id){
     const meta=(archive.documents||[]).find(row=>row.id===item.documentId);
@@ -377,26 +403,43 @@ async function backupStageRestoreAttachments(backup,user,available){
     await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
     skipped++;
    }else{
-    // Upload the object provisionally before the database transaction. upsert:false
-    // prevents overwriting a concurrent object; a failed RPC compensates by removing it.
-    const {error:uploadError}=await supabaseClient.storage.from(item.bucket).upload(item.path,new Blob([bytes],{type:item.mimeType}),{upsert:false,contentType:item.mimeType});
+    const journalEntry=journalPlan.byKey.get(item.bucket+':'+item.path)||null;
+    const options={upsert:false,contentType:item.mimeType};
+    if(journalEntry)options.metadata={
+     bizmind_restore_id:journalPlan.restoreId,
+     bizmind_restore_object_id:journalEntry.object_id,
+     bizmind_restore_sha256:journalEntry.expected_sha256
+    };
+    const {error:uploadError}=await supabaseClient.storage.from(item.bucket).upload(item.path,new Blob([bytes],{type:item.mimeType}),options);
     if(uploadError){
      if(await backupStorageObjectExists(item.bucket,item.path)){
       await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
-      skipped++;
+      if(journalEntry){
+       const {data:retained,error:retainError}=await supabaseClient.rpc('backup_restore_retain_object',{
+        p_restore_id:journalPlan.restoreId,
+        p_object_id:journalEntry.object_id
+       });
+       if(retainError)throw new Error('تعذر حسم ملكية الملف المتزامن: '+retainError.message);
+       if(retained===false){staged.push({bucket:item.bucket,path:item.path});restored++}
+       else skipped++;
+      }else skipped++;
      }else throw new Error('تعذر رفع المرفق قبل معاملة الاستعادة: '+uploadError.message);
     }else{
-     staged.push({bucket:item.bucket,path:item.path,compensate:item.bucket!=='chat-media'});
+     staged.push({bucket:item.bucket,path:item.path});
      await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
      restored++;
     }
    }
    if(item.bucket==='avatars')avatarUrl=supabaseClient.storage.from('avatars').getPublicUrl(item.path).data?.publicUrl||avatarUrl;
   }
-  return {staged,documents,avatarUrl,restored,skipped};
+  return {staged,documents,avatarUrl,restored,skipped,journalCreated:journalPrepared,restoreId:journalPlan.restoreId};
  }catch(error){
-  const failures=await backupCleanupStagedObjects(staged);
-  if(failures.length)throw new Error(error.message+'؛ وفشل التعويض عن بعض الملفات: '+failures.join(' | '));
+  if(journalPrepared){
+   const {error:finishError}=await supabaseClient.rpc('backup_restore_finish',{
+    p_restore_id:journalPlan.restoreId,p_status:'aborted',p_error:error?.message||'Attachment staging failed'
+   });
+   if(finishError)throw new Error(error.message+'؛ تعذر إغلاق سجل الاستعادة: '+finishError.message);
+  }
   throw error;
  }
 }
@@ -408,7 +451,9 @@ async function backupRestore(backup){
  if(backup.checksum!==expected)throw new Error('فشل التحقق من سلامة النسخة.');
  const personal=backup.personal,available=await backupExistingConversationIds(user.id);
  await backupPreflightAttachmentIntegrity(backup,user,available);
- const staged=await backupStageRestoreAttachments(backup,user,available);
+ const restoreId=crypto.randomUUID();
+ const journalPlan=await backupBuildRestoreJournalPlan(backup,user,available,restoreId);
+ const staged=await backupStageRestoreAttachments(backup,user,available,journalPlan);
  const settings=personal.user_settings?.[0]?.settings;
  const settingsPatch=settings&&typeof settings==='object'&&!Array.isArray(settings)&&['dark','light','system'].includes(settings.theme)?{theme:settings.theme}:{};
  const profile={};
@@ -435,16 +480,26 @@ async function backupRestore(backup){
  try{
   rpcResult=await supabaseClient.rpc('backup_restore_atomic',{p_payload:payload});
  }catch(error){
-  throw new Error('انقطع الاتصال قبل تأكيد نتيجة معاملة الاستعادة؛ أبقينا المرفقات المرفوعة لتجنب حذف ملفات ربما أصبحت مرتبطة ببيانات معتمدة. '+(error?.message||'تعذر تأكيد نتيجة الطلب.'));
+  throw new Error('انقطع الاتصال قبل تأكيد نتيجة معاملة الاستعادة؛ احتفظنا بالملفات وسيتحقق عامل المصالحة من المراجع قبل أي تنظيف. '+(error?.message||'تعذر تأكيد نتيجة الطلب.'));
  }
  const {data,error}=rpcResult||{};
  if(error){
   const code=String(error.code||'');
   const definiteRollback=/^[0-9A-Z]{5}$/.test(code)||/^PGRST[0-9]{3}$/.test(code);
-  if(!definiteRollback)throw new Error('تعذر تأكيد نتيجة معاملة قاعدة البيانات؛ احتفظنا بالمرفقات الجديدة احتياطياً لأن حالة الاعتماد غير مؤكدة. '+(error.message||''));
-  const failures=await backupCleanupStagedObjects(staged.staged);
-  if(failures.length)throw new Error('رفضت قاعدة البيانات الاستعادة وتم التراجع عن المعاملة؛ لكن فشل التنظيف التعويضي لبعض المرفقات: '+failures.join(' | '));
-  throw new Error('رفضت قاعدة البيانات إتمام الاستعادة الذرّية وتم التراجع عن معاملة البيانات: '+error.message);
+  if(!definiteRollback)throw new Error('تعذر تأكيد نتيجة معاملة قاعدة البيانات؛ احتفظنا بالملفات لأن حالة الاعتماد غير مؤكدة. '+(error.message||''));
+  if(staged.journalCreated){
+   const {error:finishError}=await supabaseClient.rpc('backup_restore_finish',{
+    p_restore_id:staged.restoreId,p_status:'aborted',p_error:error.message||'Atomic restore rejected'
+   });
+   if(finishError)console.warn('Backup restore journal abort could not be confirmed:',finishError.message);
+  }
+  throw new Error('رفضت قاعدة البيانات إتمام الاستعادة الذرّية وتم التراجع عن معاملة البيانات؛ سيتولى عامل المصالحة تنظيف الملفات غير المرتبطة بعد التحقق: '+error.message);
+ }
+ if(staged.journalCreated){
+  const {data:finished,error:finishError}=await supabaseClient.rpc('backup_restore_finish',{
+   p_restore_id:staged.restoreId,p_status:'committed',p_error:null
+  });
+  if(finishError||finished!==true)console.warn('Backup restore committed but journal finalization was not confirmed; reference-aware recovery remains enabled.',finishError?.message||'');
  }
  const results=Object.entries(data||{}).map(([name,count])=>({name,restored:Number(count)||0,skipped:0}));
  results.push({name:'storage_attachments',restored:staged.restored,skipped:staged.skipped});
