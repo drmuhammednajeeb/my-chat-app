@@ -25,7 +25,9 @@
 
 ## البنية الحالية
 
-- `index.html`: هيكل الصفحة والواجهة الرئيسية ومنطق التطبيق الأساسي المتبقي؛ يبلغ حجمه الحالي 2,599 سطراً ويحتوي كتلة JavaScript أساسية كبيرة.\n- `modules/`: 33 وحدة JavaScript مستقلة بعقود اعتماديات موثقة في `docs/module-dependency-contracts.json`.\n- `modules/*.css` و`styles/`: ملفات التنسيق المفككة؛ لا توجد كتل `<style>` مضمنة في `index.html`.
+- `index.html`: هيكل الصفحة والواجهة الرئيسية ومنطق التطبيق الأساسي المتبقي؛ يبلغ حجمه الحالي 2,599 سطراً ويحتوي كتلة JavaScript أساسية كبيرة.
+- `modules/`: 33 وحدة JavaScript مستقلة بعقود اعتماديات موثقة في `docs/module-dependency-contracts.json`.
+- `modules/*.css` و`styles/`: ملفات التنسيق المفككة؛ لا توجد كتل `<style>` مضمنة في `index.html`.
 - `membership.js`: وحدة إدارة العضويات والدعوات الإدارية.
 - `membership.css`: تنسيقات إدارة العضويات.
 - `service-worker.js`: Service Worker للتخزين المؤقت ودعم PWA.
