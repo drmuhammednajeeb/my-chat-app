@@ -351,7 +351,7 @@ async function backupBuildRestoreJournalPlan(backup,user,available,restoreId){
    eligible=!!meta&&meta.owner_id===user.id&&meta.conversation_id===item.conversationId&&meta.storage_path===item.path;
    conversationId=item.conversationId;
   }
-  if(!eligible||await backupStorageObjectExists(item.bucket,item.path))continue;
+  if(!eligible)continue;
   const bytes=backupFromBase64(item.data);
   const digest=backupHex(await crypto.subtle.digest('SHA-256',bytes));
   if(bytes.byteLength!==item.sizeBytes||(backup.schemaVersion>=4&&digest!==item.sha256))throw new Error('فشل التحقق من سلامة المرفق قبل تسجيله للاستعادة: '+item.path);
@@ -399,15 +399,25 @@ async function backupStageRestoreAttachments(backup,user,available,journalPlan){
     eligible=true;
    }
    if(!eligible){skipped++;continue}
+   const journalEntry=journalPlan.byKey.get(item.bucket+':'+item.path)||null;
+   if(journalEntry){
+    const {data:active,error:touchError}=await supabaseClient.rpc('backup_restore_touch',{p_restore_id:journalPlan.restoreId});
+    if(touchError||active!==true)throw new Error('انتهت صلاحية سجل استعادة المرفق قبل المعالجة: '+(touchError?.message||'تعذر تجديد سجل العملية'));
+   }
    if(await backupStorageObjectExists(item.bucket,item.path)){
     await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
-    skipped++;
-   }else{
-    const journalEntry=journalPlan.byKey.get(item.bucket+':'+item.path)||null;
     if(journalEntry){
+     const {data:retained,error:retainError}=await supabaseClient.rpc('backup_restore_retain_object',{
+      p_restore_id:journalPlan.restoreId,
+      p_object_id:journalEntry.object_id
+     });
+     if(retainError)throw new Error('تعذر تثبيت ملكية المرفق الموجود: '+retainError.message);
+     if(retained===false){staged.push({bucket:item.bucket,path:item.path});restored++}
+     else skipped++;
      const {data:active,error:touchError}=await supabaseClient.rpc('backup_restore_touch',{p_restore_id:journalPlan.restoreId});
-     if(touchError||active!==true)throw new Error('انتهت صلاحية سجل استعادة المرفق قبل الرفع: '+(touchError?.message||'تعذر تجديد سجل العملية'));
-    }
+     if(touchError||active!==true)throw new Error('تعذر تحديث سجل الاستعادة بعد التحقق من المرفق الموجود: '+(touchError?.message||'تعذر تجديد سجل العملية'));
+    }else skipped++;
+   }else{
     const options={upsert:false,contentType:item.mimeType};
     if(journalEntry)options.metadata={
      bizmind_restore_id:journalPlan.restoreId,
