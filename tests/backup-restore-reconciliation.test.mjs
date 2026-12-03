@@ -150,6 +150,7 @@ test("restore source journals eligible objects before upload and leaves chat-med
   assert.match(readme, /chat-media.*existing 100-hour message cleanup worker/s);
   assert.match(runtime, /refusing non-loopback/i);
   assert.match(runtime, /LOCAL_BACKUP_RESTORE_RECONCILIATION_RUNTIME=PASSED/);
+  assert.match(runtime, /LOCAL_BACKUP_RESTORE_RECONCILIATION_RETRY_AFTER_STALE_SESSION=PASSED/);
   assert.match(runtime, /LOCAL_BACKUP_RESTORE_RECONCILIATION_STALE_UPLOAD_FENCING=PASSED/);
   assert.match(runtime, /LOCAL_BACKUP_RESTORE_RECONCILIATION_DANGLING_REFERENCE_REJECTION=PASSED/);
 });
