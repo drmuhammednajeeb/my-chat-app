@@ -345,7 +345,7 @@ async function backupBuildRestoreJournalPlan(backup,user,available,restoreId){
   if(!['avatars','conversation-documents'].includes(item.bucket))continue;
   const parts=String(item.path||'').split('/');
   let eligible=false,conversationId=null;
-  if(item.bucket==='avatars')eligible=parts[0]===user.id&&item.path===user.id+'/avatar';
+  if(item.bucket==='avatars')eligible=parts[0]===user.id&&parts.length>=2;
   else if(item.bucket==='conversation-documents'&&available.has(item.conversationId)&&item.ownerId===user.id&&parts[0]===item.conversationId&&parts[1]===user.id){
    const meta=(archive.documents||[]).find(row=>row.id===item.documentId);
    eligible=!!meta&&meta.owner_id===user.id&&meta.conversation_id===item.conversationId&&meta.storage_path===item.path;
