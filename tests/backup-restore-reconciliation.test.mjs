@@ -166,8 +166,8 @@ test("restore source journals eligible objects before upload and leaves chat-med
   assert.doesNotMatch(module, /backupCleanupStagedObjects/);
   assert.match(migration, /guard_backup_restore_storage_write/);
   assert.match(migration, /v_restore_id_text/);
-  assert.match(migration, /AND o\\.state = 'pending'\\s+AND o\\.expected_sha256 = v_sha256/);
-  assert.doesNotMatch(migration, /o\\.state IN \\('retained', 'quarantined'\\)/);
+  assert.match(migration, /AND o\.state = 'pending'\s+AND o\.expected_sha256 = v_sha256/);
+  assert.doesNotMatch(migration, /o\.state IN \('retained', 'quarantined'\)/);
   assert.match(runtime, /LOCAL_BACKUP_RESTORE_RECONCILIATION_TERMINAL_MARKER_REJECTION=PASSED/);
   assert.match(migration, /Storage path is reserved by an active backup restore session/);
   assert.match(migration, /lease_s\.last_activity_at > pg_catalog\.clock_timestamp\(\) - interval '2 hours'/);
