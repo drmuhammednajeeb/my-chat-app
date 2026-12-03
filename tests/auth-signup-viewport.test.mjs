@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 
 const [html, css, sw, versionJson] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
-  readFile(new URL("../app.css", import.meta.url), "utf8"),
+  readFile(new URL("../modules/responsive-layout.css", import.meta.url), "utf8"),
   readFile(new URL("../service-worker.js", import.meta.url), "utf8"),
   readFile(new URL("../version.json", import.meta.url), "utf8")
 ]);
