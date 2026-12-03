@@ -40,6 +40,8 @@ assert.match(browserHarness,/BACKUP_RESTORE_ENCRYPTED_EXPORT=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_DATA_RECOVERY=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_IDEMPOTENCY=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_TAMPER_REJECTION=PASSED/);
+assert.match(browserHarness,/tamperedEnvelope\.ciphertext/);
 assert.match(browserHarness,/chat_lists/);
 assert.match(browserHarness,/chat_list_items/);
 assert.match(browserHarness,/dependent list item/);
