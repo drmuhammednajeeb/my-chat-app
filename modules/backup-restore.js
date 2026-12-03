@@ -351,7 +351,7 @@ async function backupVerifyStorageBytes(bucket,path,expectedDigest,expectedSize)
  if(digest!==expectedDigest)throw new Error('فشل التحقق من SHA-256 بعد الرفع المرحلي: '+path);
 }
 async function backupStageRestoreAttachments(backup,user,available){
- const staged=[],staging=[],documents=[];
+ const staged=[],documents=[];
  let restored=0,skipped=0,avatarUrl=null;
  const archive=backup.conversationArchive||{};
  try{
@@ -377,24 +377,15 @@ async function backupStageRestoreAttachments(backup,user,available){
     await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
     skipped++;
    }else{
-    const folder=pathParts.slice(0,-1).join('/');
-    const stageName='.restore-'+crypto.randomUUID();
-    const stagePath=folder?folder+'/'+stageName:stageName;
-    const {error:uploadError}=await supabaseClient.storage.from(item.bucket).upload(stagePath,new Blob([bytes],{type:item.mimeType}),{upsert:false,contentType:item.mimeType});
-    if(uploadError)throw new Error('تعذر رفع المرفق إلى منطقة الاستعادة المرحلية: '+uploadError.message);
-    staging.push({bucket:item.bucket,path:stagePath});
-    await backupVerifyStorageBytes(item.bucket,stagePath,digest,bytes.byteLength);
-    // Recheck the destination immediately before moving; never overwrite a concurrent object.
-    if(await backupStorageObjectExists(item.bucket,item.path)){
-     await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
-     const {error:removeError}=await supabaseClient.storage.from(item.bucket).remove([stagePath]);
-     if(removeError)throw new Error('تعذر تنظيف الملف المرحلي بعد اكتشاف نسخة مطابقة: '+removeError.message);
-     staging.splice(staging.findIndex(x=>x.bucket===item.bucket&&x.path===stagePath),1);
-     skipped++;
+    // Upload the object provisionally before the database transaction. upsert:false
+    // prevents overwriting a concurrent object; a failed RPC compensates by removing it.
+    const {error:uploadError}=await supabaseClient.storage.from(item.bucket).upload(item.path,new Blob([bytes],{type:item.mimeType}),{upsert:false,contentType:item.mimeType});
+    if(uploadError){
+     if(await backupStorageObjectExists(item.bucket,item.path)){
+      await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
+      skipped++;
+     }else throw new Error('تعذر رفع المرفق قبل معاملة الاستعادة: '+uploadError.message);
     }else{
-     const {error:moveError}=await supabaseClient.storage.from(item.bucket).move(stagePath,item.path);
-     if(moveError)throw new Error('تعذر نقل المرفق من المسار المرحلي إلى مساره النهائي: '+moveError.message);
-     staging.splice(staging.findIndex(x=>x.bucket===item.bucket&&x.path===stagePath),1);
      staged.push({bucket:item.bucket,path:item.path});
      await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
      restored++;
@@ -402,9 +393,9 @@ async function backupStageRestoreAttachments(backup,user,available){
    }
    if(item.bucket==='avatars')avatarUrl=supabaseClient.storage.from('avatars').getPublicUrl(item.path).data?.publicUrl||avatarUrl;
   }
-  return {staged,staging,documents,avatarUrl,restored,skipped};
+  return {staged,documents,avatarUrl,restored,skipped};
  }catch(error){
-  const failures=await backupCleanupStagedObjects([...staging,...staged]);
+  const failures=await backupCleanupStagedObjects(staged);
   if(failures.length)throw new Error(error.message+'؛ وفشل التعويض عن بعض الملفات: '+failures.join(' | '));
   throw error;
  }
