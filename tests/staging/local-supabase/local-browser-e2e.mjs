@@ -9,6 +9,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { isCloudSupabaseUrl, isProductionSupabaseUrl } from './supabase-network-boundary.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -123,18 +124,34 @@ const address = server.address();
 const appUrl = 'http://127.0.0.1:' + address.port + '/';
 let browser;
 const productionRequests = [];
+const cloudSupabaseRequests = [];
 const pageErrors = [];
 const browserConsoleErrors = [];
 
 async function createUserPage(email) {
-  const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1365, height: 900 }, serviceWorkers: 'block' });
+  const recordBlockedCloudTarget = value => {
+    if (!isCloudSupabaseUrl(value)) return false;
+    cloudSupabaseRequests.push(value);
+    if (isProductionSupabaseUrl(value)) productionRequests.push(value);
+    return true;
+  };
+  // Route HTTP before it reaches the network stack; cloud Supabase is never contacted.
+  await context.route('**/*', async route => {
+    if (recordBlockedCloudTarget(route.request().url())) {
+      await route.abort('blockedbyclient');
+      return;
+    }
+    await route.continue();
+  });
+  // Block Realtime/WebSocket handshakes before they can reach any hosted Supabase project.
+  context.routeWebSocket(url => recordBlockedCloudTarget(url.toString()), () => {
+    // Deliberately do not connectToServer(): the cloud socket is fully intercepted.
+  });
   await context.addInitScript(({ url, anonKey, expectedApiPort }) => {
     window.__BIZMIND_LOCAL_SUPABASE_TEST_CONFIG__ = { url, anonKey, expectedApiPort };
   }, { url: api.origin, anonKey, expectedApiPort });
   const page = await context.newPage();
-  page.on('request', request => {
-    if (request.url().includes('lvkeohpuucuklagvwpnq.supabase.co')) productionRequests.push(request.url());
-  });
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') browserConsoleErrors.push(message.text()); });
   await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -378,6 +395,7 @@ try {
     await reloadedMessage.waitFor({ state: 'visible', timeout: 20000 });
     assert.equal(await reloadedMessage.count(), 1, 'Reloaded history must contain the persisted message exactly once.');
 
+    assert.deepEqual(cloudSupabaseRequests, [], 'The browser attempted to reach a hosted Supabase endpoint; the request was blocked.');
     assert.deepEqual(productionRequests, [], 'The browser attempted to contact the production Supabase project.');
     assert.deepEqual(pageErrors, [], 'The browser raised an uncaught JavaScript exception.');
     console.log('BROWSER_E2E_RESULT=PASSED');
@@ -385,6 +403,7 @@ try {
     console.log('BROWSER_E2E_MESSAGE_PERSISTENCE=PASSED');
     console.log('BROWSER_E2E_CROSS_SESSION_DELIVERY=PASSED');
     console.log('BROWSER_E2E_PRODUCTION_REQUESTS=0');
+    console.log('BROWSER_E2E_CLOUD_SUPABASE_REQUESTS=0');
   } finally {
     await accountA.context.close();
     await accountB.context.close();

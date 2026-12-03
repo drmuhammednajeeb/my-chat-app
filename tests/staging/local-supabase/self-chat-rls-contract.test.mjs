@@ -25,7 +25,7 @@ test('self-chat SECURITY DEFINER RPC is narrowly scoped to an authenticated acti
 test('self-chat runtime fixture covers idempotency, ownership, denials and ACL in rollback', async () => {
   const sql = await readFile(path.join(root,
     'tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql'), 'utf8');
-  assert.match(sql, /^BEGIN;/);
+  assert.match(sql, /^\s*(?:--[^\n]*\n\s*)*BEGIN;/);
   assert.match(sql.trimEnd(), /ROLLBACK;$/);
   for (const contract of [
     'public.ensure_self_chat()', 'Self-chat creation must be idempotent',
