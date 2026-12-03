@@ -55,6 +55,37 @@ function psql(sql) {
   return result.stdout.trim();
 }
 
+function assertTerminalMarkerRejected(objectId, objectPath, marker, state) {
+  const sql = [
+    "DO $assert$",
+    "DECLARE v_message text; v_rejected boolean := false;",
+    "BEGIN",
+    "  BEGIN",
+    "    UPDATE storage.objects",
+    "    SET user_metadata = COALESCE(user_metadata, '{}'::jsonb) || " +
+      sqlLiteral(JSON.stringify(marker)) + "::jsonb",
+    "    WHERE bucket_id = 'avatars' AND name = " + sqlLiteral(objectPath) + ";",
+    "  EXCEPTION WHEN SQLSTATE '55000' THEN",
+    "    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;",
+    "    IF v_message <> 'Storage restore provenance does not match an eligible journal object' THEN",
+    "      RAISE EXCEPTION 'unexpected SQLSTATE 55000 rejection for " + state + " marker: %', v_message;",
+    "    END IF;",
+    "    v_rejected := true;",
+    "  END;",
+    "  IF NOT v_rejected THEN",
+    "    RAISE EXCEPTION '" + state + " journal marker was accepted by storage.objects trigger';",
+    "  END IF;",
+    "END",
+    "$assert$;"
+  ].join("\n");
+  psql(sql);
+  const actualState = psql(
+    "SELECT state FROM app_private.backup_restore_objects WHERE object_id = " +
+    sqlLiteral(objectId) + "::uuid;"
+  );
+  if (actualState !== state) fail(state + " journal state changed during direct trigger assertion: " + actualState);
+}
+
 async function request(path, { method = "GET", key = anonKey, token = null, body, headers = {} } = {}) {
   const response = await fetch(new URL(path, api.origin), {
     method,
@@ -439,7 +470,11 @@ try {
     "'stored_user_metadata', (SELECT o.user_metadata FROM storage.objects o WHERE o.bucket_id = 'avatars' AND o.name = " + sqlLiteral(avatarPath) + ") " +
     ")::text;"
   );
-  console.log("BACKUP_RESTORE_RETAINED_MARKER_BEFORE=" + retainedMarkerProbe());
+  const retainedBefore = JSON.parse(retainedMarkerProbe());
+  if (retainedBefore.journal_state !== "retained" || retainedBefore.trigger_enabled !== "O") {
+    fail("retained marker fixture is not protected by the enabled Storage trigger: " + JSON.stringify(retainedBefore));
+  }
+  assertTerminalMarkerRejected(retained.objectId, avatarPath, retainedMarker, "retained");
   const retainedMarkerUpload = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(avatarPath), api.origin), {
     method: "POST",
     headers: {
@@ -451,16 +486,31 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const retainedMarkerBody = await retainedMarkerUpload.text();
-  console.log("BACKUP_RESTORE_RETAINED_MARKER_AFTER=" + retainedMarkerProbe());
-  console.log("BACKUP_RESTORE_RETAINED_MARKER_RESPONSE=" + JSON.stringify({ status: retainedMarkerUpload.status, body: retainedMarkerBody.slice(0, 500) }));
-  if (retainedMarkerUpload.ok || !/eligible journal object/i.test(retainedMarkerBody)) {
-    fail("a retained journal marker was accepted for a new Storage write; before=" + retainedMarkerProbe());
+  if (retainedMarkerUpload.ok || !/database error,\\s*code:\\s*55000/i.test(retainedMarkerBody)) {
+    fail("Storage API did not expose the expected SQLSTATE 55000 rejection for retained provenance (HTTP " +
+      retainedMarkerUpload.status + "): " + retainedMarkerBody.slice(0, 500));
+  }
+  const retainedAfter = JSON.parse(retainedMarkerProbe());
+  if (retainedAfter.journal_state !== retainedBefore.journal_state ||
+      JSON.stringify(retainedAfter.stored_user_metadata) !== JSON.stringify(retainedBefore.stored_user_metadata)) {
+    fail("rejected retained-marker upload changed the journal or stored Storage metadata");
   }
   const quarantinedPath = userA + "/quarantined-marker";
   const quarantinedObject = await prepareObject({
     token: tokenA, userId: userA, bucket: "avatars", path: quarantinedPath, bytes
   });
   await finish(tokenA, quarantinedObject.restoreId, "aborted");
+  const quarantineSeed = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(quarantinedPath), api.origin), {
+    method: "POST",
+    headers: {
+      apikey: anonKey, Authorization: "Bearer " + tokenA,
+      "Content-Type": "image/png"
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(20000)
+  });
+  const quarantineSeedBody = await quarantineSeed.text();
+  if (!quarantineSeed.ok) fail("could not seed unmarked quarantine fixture: " + quarantineSeedBody.slice(0, 300));
   psql(
     "UPDATE app_private.backup_restore_objects SET state = 'quarantined' WHERE object_id = " +
     sqlLiteral(quarantinedObject.objectId) + "::uuid;"
@@ -481,9 +531,11 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const quarantinedMarkerBody = await quarantinedMarkerUpload.text();
-  if (quarantinedMarkerUpload.ok || !/eligible journal object/i.test(quarantinedMarkerBody)) {
-    fail("a quarantined journal marker was accepted for a new Storage write");
+  if (quarantinedMarkerUpload.ok || !/database error,\\s*code:\\s*55000/i.test(quarantinedMarkerBody)) {
+    fail("Storage API did not expose the expected SQLSTATE 55000 rejection for quarantined provenance (HTTP " +
+      quarantinedMarkerUpload.status + "): " + quarantinedMarkerBody.slice(0, 500));
   }
+  assertTerminalMarkerRejected(quarantinedObject.objectId, quarantinedPath, quarantinedMarker, "quarantined");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_TERMINAL_MARKER_REJECTION=PASSED");
 
   // A deleting claim fences both reference writes and new Storage writes on the same path.
