@@ -85,6 +85,7 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'BACKUP_RESTORE_DATA_RECOVERY=PASSED',
     'BACKUP_RESTORE_IDEMPOTENCY=PASSED',
     'BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED',
+    'BACKUP_RESTORE_TAMPER_REJECTION=PASSED',
     'BACKUP_RESTORE_RESULT=PASSED'
   ]) assert.ok(harness.includes(token), 'missing backup/restore runtime assertion: ' + token);
   for (const token of [
@@ -97,6 +98,9 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'originalA.id',
     'preserve unrelated existing rows',
     'repeat restore',
+    'tampered encrypted payload',
+    'tamperedEnvelope.ciphertext',
+    'writeFile(tamperedPath',
     'chat_lists',
     'chat_list_items',
     'seedList',
