@@ -37,19 +37,19 @@
       "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
-    "executedMappedSources": 77,
-    "executedTestOnlySqlFixtures": 25,
-    "executedSqlFiles": 102,
+    "executedMappedSources": 78,
+    "executedTestOnlySqlFixtures": 26,
+    "executedSqlFiles": 104,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "candidateMappedSources": 78,
     "candidateTestOnlySqlFixtures": 26,
     "candidateSqlFiles": 104,
-    "localRuntimeRunId": 47042923622,
-    "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
+    "localRuntimeRunId": 47165332034,
+    "localRuntimeCommit": "4b4a3b3339bc62d2a38f609366af8f8e0389af93",
     "testOnlyFixtureCount": 26,
-    "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
+    "localRuntimeCompletedAt": "2026-12-03T17:44:47Z",
     "testOnlySqlFixtureCount": 26,
-    "candidateRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    "candidateRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE"
   },
   "execution": {
     "enabled": false,
@@ -922,17 +922,20 @@
     },
     {
       "nodeId": "security.backup-restore-reconciliation-forward",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION",
       "testSources": [
-        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql"
-      ]
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
+      ],
+      "parityNote": "Forward migration and post-forward SQL assertion passed in disposable local Supabase on PR #261. Storage runtime confirmed stale-upload fencing, terminal marker rejection, reference retention, path fencing, document/avatar cleanup, cross-account isolation, and crash recovery. Production execution remains unauthorized."
     },
     {
       "nodeId": "test-fixture.backup-restore-reconciliation",
-      "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION_LOCAL_RUNTIME_PASSED",
       "testSources": [
         "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
-      ]
+      ],
+      "parityNote": "Executed successfully after the STABILITY-4.5 forward migration in disposable local Supabase on PR #261; no production database was accessed."
     }
   ],
   "duplicateSelection": {
@@ -1094,15 +1097,15 @@
     },
     {
       "id": "DAG-022",
-      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
-      "issue": "STABILITY-4.5 adds durable recovery for unreferenced backup-created avatars and conversation documents. The source is pending disposable-local SQL replay, Storage API runtime, path-race, and crash-window validation; production migration and scheduler activation remain unauthorized.",
+      "severity": "PRODUCTION_DEPLOYMENT_PENDING",
+      "issue": "STABILITY-4.5 durable recovery for unreferenced backup-created avatars and conversation documents passed the complete disposable-local SQL replay, post-forward SQL assertions, Storage API runtime, stale-upload/path fencing, reference retention, cross-account isolation, and crash-recovery checks. The forward migration remains unapplied to production; scheduler activation and Edge Function deployment remain unauthorized.",
       "evidence": [
         "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
         "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql",
         "tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs",
         "supabase/functions/backup-restore-reconcile/worker-core.mjs"
       ],
-      "status": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
     }
   ],
   "requiredSourceRecovery": [
@@ -1284,31 +1287,38 @@
       "path": "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "blockedBy": [],
-      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "localRuntimeRunId": 47165332034,
+      "localRuntimeCommit": "4b4a3b3339bc62d2a38f609366af8f8e0389af93",
+      "localRuntimeCompletedAt": "2026-12-03T17:44:47Z",
+      "productionApplied": false
     },
     {
       "path": "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql",
       "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
       "blockedBy": [],
-      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "localRuntimeRunId": 47165332034,
+      "localRuntimeCommit": "4b4a3b3339bc62d2a38f609366af8f8e0389af93",
+      "localRuntimeCompletedAt": "2026-12-03T17:44:47Z"
     }
   ],
   "validationEvidence": {
     "runtime": {
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "workflow": "Disposable local Supabase runtime verification",
-      "workflowRunId": 47042923622,
-      "commit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
-      "completedAt": "2026-12-03T05:31:53Z",
+      "workflowRunId": 47165332034,
+      "commit": "4b4a3b3339bc62d2a38f609366af8f8e0389af93",
+      "completedAt": "2026-12-03T17:44:47Z",
       "localOnly": true,
-      "sqlFilesExecuted": 102,
+      "sqlFilesExecuted": 104,
       "checks": [
-        "All 102 selected SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
-        "The STABILITY-4.4 backup_restore_atomic(jsonb) migration executed successfully as a forward-only source; no production migration ledger was changed.",
-        "The browser E2E forced a late UUID decoding failure in the notes section and verified that earlier classification-rule and profile writes rolled back.",
-        "Encrypted backup restore passed exact-byte verification for a message attachment and profile avatar; a definitive RPC failure removed the newly uploaded unreferenced avatar while preserving message-referenced media.",
-        "Cross-account restore rejection, tampered encrypted backup rejection, merge-only behavior, and repeat-restore idempotency passed.",
-        "The disposable Supabase stack was stopped and destroyed. No production database or hosted Storage was accessed or modified."
+        "All 104 candidate SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+        "The STABILITY-4.5 forward migration 20261203070000_backup_restore_storage_reconciliation.sql executed successfully, followed by backup-restore-reconciliation.assert.sql.",
+        "Storage runtime passed stale-session retry, active retry lease, terminal-marker rejection, stale-upload fencing, dangling-reference rejection, avatar cleanup, reference retention, path fencing, document cleanup, crash recovery, and cross-account isolation.",
+        "Encrypted backup restore and atomic rollback checks passed; exact-byte attachment/avatar integrity, tamper rejection, idempotency, and cross-account isolation passed.",
+        "Browser E2E passed message persistence and cross-session delivery.",
+        "The disposable Supabase stack was stopped and destroyed successfully. No production database, hosted Storage, secrets, cron schedule, or deployed Edge Function was accessed or modified."
       ]
     },
     "audit": {
