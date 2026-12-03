@@ -482,13 +482,6 @@ test('thirteen forward migrations remain outside the production ledger with expl
       assert.equal(forward?.localRuntimeSqlFilesExecuted, 101);
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
-    }    } else if (name === '20261203060000_atomic_personal_backup_restore.sql') {
-      assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
-      assert.equal(forward?.localRuntimeRunId, 47042923622);
-      assert.equal(forward?.localRuntimeCommit, '5821970fda3cc0c8634ba752d47b8ceaae16bced');
-      assert.equal(forward?.localRuntimeSqlFilesExecuted, 102);
-      assert.equal(forward?.productionApplied, false);
-      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
@@ -777,7 +770,14 @@ test('thirteen forward migrations remain outside the production ledger and recor
       assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.localRuntimeRunId, 44040777235);
       assert.equal(forward?.localRuntimeCommit, 'ee5d57ebea388beb5280e01c0af518b5a36c1ddd');
- else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
+    } else if (name === '20261203060000_atomic_personal_backup_restore.sql') {
+      assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.localRuntimeRunId, 47042923622);
+      assert.equal(forward?.localRuntimeCommit, '5821970fda3cc0c8634ba752d47b8ceaae16bced');
+      assert.equal(forward?.localRuntimeSqlFilesExecuted, 102);
+      assert.equal(forward?.productionApplied, false);
+      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
+    } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
