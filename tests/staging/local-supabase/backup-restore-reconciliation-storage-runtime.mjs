@@ -562,7 +562,7 @@ try {
     "BEGIN",
     "  BEGIN",
     "    UPDATE storage.objects",
-    "    SET user_metadata = COALESCE(user_metadata, '{}'::jsonb) || '{\\"active_claim_probe\\":true}'::jsonb",
+    "    SET user_metadata = COALESCE(user_metadata, '{}'::jsonb) || '{\"active_claim_probe\":true}'::jsonb",
     "    WHERE bucket_id = 'avatars' AND name = " + sqlLiteral(avatarPath) + ";",
     "  EXCEPTION WHEN SQLSTATE '55000' THEN",
     "    GET STACKED DIAGNOSTICS v_message = MESSAGE_TEXT;",
@@ -576,7 +576,7 @@ try {
     "  END IF;",
     "END",
     "$assert$;"
-  ].join("\\n"));
+  ].join("\n"));
   const blockedUpload = await fetch(new URL("/storage/v1/object/" + "avatars/" + encodeURIComponent(avatarPath), api.origin), {
     method: "POST",
     headers: {
@@ -587,7 +587,7 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const blockedUploadBody = await blockedUpload.text();
-  if (blockedUpload.ok || !/database error,\\s*code:\\s*55000/i.test(blockedUploadBody)) fail("Storage API did not expose SQLSTATE 55000 for an active cleanup claim (HTTP " + blockedUpload.status + "): " + blockedUploadBody.slice(0, 500));
+  if (blockedUpload.ok || !/database error,\s*code:\s*55000/i.test(blockedUploadBody)) fail("Storage API did not expose SQLSTATE 55000 for an active cleanup claim (HTTP " + blockedUpload.status + "): " + blockedUploadBody.slice(0, 500));
   await storageRemove("avatars", [avatarPath]);
   const expiredClaim = psql(
     "UPDATE app_private.backup_restore_objects SET locked_until = pg_catalog.clock_timestamp() - interval '1 second' " +
