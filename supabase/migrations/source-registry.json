@@ -16,10 +16,10 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 79,
+    "canonicalCliMigrationFiles": 80,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
-    "testOnlyFixtureCount": 25,
+    "testOnlyFixtureCount": 26,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -45,9 +45,10 @@
       "tests/staging/local-supabase/fixtures/message-visibility-pins.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
-      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
     ],
-    "forwardReconciliationMigrations": 13,
+    "forwardReconciliationMigrations": 14,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1
   },
@@ -60,7 +61,7 @@
     "Folded historical versions remain explicit no-op migrations with provenance notes.",
     "No real administrator identity is hardcoded or seeded; synthetic admin seed exists only in a test fixture.",
     "Pending migrations remain gated until their own clean disposable replay, catalog parity review, and explicit approval; PR #165 is the explicitly approved exception recorded in productionMigrations.",
-    "The 79-file CLI stream contains 65 mapped production-ledger migrations, 13 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
+    "The 80-file CLI stream contains 65 mapped production-ledger migrations, 14 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
   ],
   "productionMigrations": [
     {
@@ -1865,6 +1866,18 @@
         "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql"
       ],
       "status": "PRODUCTION_APPLIED_RUNTIME_PASSED"
+    },
+    {
+      "id": "DAG-022",
+      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
+      "issue": "STABILITY-4.5 adds durable recovery for unreferenced backup-created avatars and conversation documents. Disposable-local SQL replay, Storage API runtime, path-race, and crash-window validation are pending; production migration and scheduler activation remain unauthorized.",
+      "evidence": [
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql",
+        "tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs",
+        "supabase/functions/backup-restore-reconcile/worker-core.mjs"
+      ],
+      "status": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }
   ],
   "externalSources": [
@@ -2095,12 +2108,24 @@
       "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
       "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
       "localRuntimeSqlFilesExecuted": 102
+    },
+    {
+      "version": "20261203070000",
+      "name": "backup_restore_storage_reconciliation",
+      "path": "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+      "gitBlobSha": "5f9728c408883e807ae6e353d86483f64856fb09",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Add a private per-account restore journal and a server-side, path-fenced reconciler for unreferenced backup-created avatars and conversation documents. Require matching Storage user-metadata provenance and byte length/SHA-256 before removal; retain referenced assets; leave chat-media under its existing 100-hour worker.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Thirteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Fourteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 13,
+    "pendingForwardCount": 14,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
@@ -2108,7 +2133,10 @@
     "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
     "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
     "localRuntimeSqlFilesExecuted": 102,
-    "pendingCurrentMainlineValidation": []
+    "pendingCurrentMainlineValidation": [
+      "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+      "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
+    ]
   },
   "validationEvidence": {
     "runtime": {
@@ -2138,7 +2166,12 @@
       "passed": 108,
       "failed": 0
     },
-    "pendingAdditionalSources": [],
+    "pendingAdditionalSources": [
+      "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+      "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql",
+      "supabase/functions/backup-restore-reconcile/worker-core.mjs",
+      "tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs"
+    ],
     "previousRuntime": {
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "workflow": "Disposable local Supabase runtime verification",

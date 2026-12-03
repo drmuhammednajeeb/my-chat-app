@@ -89,7 +89,7 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED',
     'BACKUP_RESTORE_ATTACHMENT_INTEGRITY=PASSED',
     'BACKUP_RESTORE_AVATAR_INTEGRITY=PASSED',
-    'BACKUP_RESTORE_STORAGE_COMPENSATION=PASSED',
+    'BACKUP_RESTORE_STORAGE_REFERENCE_RETENTION=PASSED',
     'BACKUP_RESTORE_RESULT=PASSED'
   ]) assert.ok(harness.includes(token), 'missing backup/restore runtime assertion: ' + token);
   for (const token of [

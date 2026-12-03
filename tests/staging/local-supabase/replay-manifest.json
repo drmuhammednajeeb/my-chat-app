@@ -3,11 +3,11 @@
   "mode": "DESIGN_ONLY",
   "status": "BLOCKED",
   "sourceCoverage": {
-    "sqlFiles": 79,
-    "mappedSources": 79,
+    "sqlFiles": 80,
+    "mappedSources": 80,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
-    "testOnlySqlFixtures": 25,
+    "testOnlySqlFixtures": 26,
     "testOnlySqlFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -33,20 +33,23 @@
       "tests/staging/local-supabase/fixtures/message-visibility-pins.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
-      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
     "executedMappedSources": 77,
     "executedTestOnlySqlFixtures": 25,
     "executedSqlFiles": 102,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
-    "candidateMappedSources": 77,
-    "candidateTestOnlySqlFixtures": 25,
-    "candidateSqlFiles": 102,
+    "candidateMappedSources": 78,
+    "candidateTestOnlySqlFixtures": 26,
+    "candidateSqlFiles": 104,
     "localRuntimeRunId": 47042923622,
     "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
-    "testOnlyFixtureCount": 25,
-    "localRuntimeCompletedAt": "2026-12-03T05:31:53Z"
+    "testOnlyFixtureCount": 26,
+    "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
+    "testOnlySqlFixtureCount": 26,
+    "candidateRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
   },
   "execution": {
     "enabled": false,
@@ -916,6 +919,20 @@
       ],
       "blockedBy": [],
       "parityNote": "The disposable 102-file replay and browser E2E passed: late-failure transaction rollback, exact-byte message-media/avatar restore, reference-aware Storage compensation, cross-account isolation, tamper rejection, and idempotency. Production execution remains unauthorized."
+    },
+    {
+      "nodeId": "security.backup-restore-reconciliation-forward",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql"
+      ]
+    },
+    {
+      "nodeId": "test-fixture.backup-restore-reconciliation",
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
+      ]
     }
   ],
   "duplicateSelection": {
@@ -1074,6 +1091,18 @@
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
       "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
+    },
+    {
+      "id": "DAG-022",
+      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
+      "issue": "STABILITY-4.5 adds durable recovery for unreferenced backup-created avatars and conversation documents. The source is pending disposable-local SQL replay, Storage API runtime, path-race, and crash-window validation; production migration and scheduler activation remain unauthorized.",
+      "evidence": [
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql",
+        "tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs",
+        "supabase/functions/backup-restore-reconcile/worker-core.mjs"
+      ],
+      "status": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }
   ],
   "requiredSourceRecovery": [
@@ -1250,6 +1279,18 @@
       "localRuntimeRunId": 47042923622,
       "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
       "localRuntimeSqlFilesExecuted": 102
+    },
+    {
+      "path": "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql",
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }
   ],
   "validationEvidence": {
