@@ -2,10 +2,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [moduleSource,index,worker] = await Promise.all([
+const [moduleSource,index,worker,browserHarness,browserRunner] = await Promise.all([
   readFile("modules/backup-restore.js","utf8"),
   readFile("index.html","utf8"),
-  readFile("service-worker.js","utf8")
+  readFile("service-worker.js","utf8"),
+  readFile("tests/staging/local-supabase/backup-restore-browser-e2e.mjs","utf8"),
+  readFile("tests/staging/local-supabase/local-browser-e2e.mjs","utf8")
 ]);
 
 assert.match(moduleSource,/BACKUP_FORMAT='bizmindmakers-chat-backup'/);
@@ -32,6 +34,16 @@ assert.doesNotMatch(moduleSource,/reaction/i);
 assert.match(moduleSource,/backupRestoreAttachments/);
 assert.doesNotMatch(moduleSource,/\.truncate\(/);
 assert.doesNotMatch(moduleSource,/localStorage|sessionStorage|refresh_token|access_token/);
+
+assert.match(browserRunner,/runBackupRestoreBrowserE2E/);
+assert.match(browserHarness,/BACKUP_RESTORE_ENCRYPTED_EXPORT=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_DATA_RECOVERY=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_IDEMPOTENCY=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED/);
+assert.match(browserHarness,/delete\(\)\.eq\('id', id\)/);
+assert.match(browserHarness,/waitForEvent\('download'\)/);
+assert.doesNotMatch(browserHarness,/SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
+
 
 const scripts=[...index.matchAll(/<script[^>]*src=["']([^"']+)["']/g)].map(m=>m[1]);
 const backupAt=scripts.indexOf("./modules/backup-restore.js");
