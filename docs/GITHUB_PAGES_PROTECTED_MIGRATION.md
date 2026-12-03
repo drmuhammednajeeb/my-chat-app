@@ -11,12 +11,12 @@
 - `.github/workflows/pages-production-artifact.yml` exists. It runs contract checks on relevant pull requests and can prepare a review-only candidate artifact from `main` after manual confirmation and the `production-pages` Environment gate.
 - The workflow deliberately has no Pages deployment step and does not grant `pages: write` or `id-token: write`. Artifact preparation is not publication.
 - The repository's live Pages source mode, Environment protection/values, active published commit, and Supabase Auth Site URL/Redirect URLs cannot be verified from Git files alone. The owner must confirm these in GitHub and Supabase settings before any cutover.
-- Vercel is excluded from the current operational workflow and is not a review, CI, release, or recovery gate for this project.
+- No alternate hosting provider is part of the current operational workflow or a review, CI, release, or recovery gate for this project.
 
 ## 2. What this preparation adds
 
 - `scripts/build-pages.mjs` creates a clean static artifact under `dist/pages-static`.
-- The builder excludes the checked-in `deployment-config.js`, source-only folders, Vercel configuration, and `.env` files.
+- The builder excludes the checked-in `deployment-config.js`, source-only folders, provider-specific configuration, and `.env` files.
 - It generates a fresh `pages-production` configuration inside the output only, using the shared strict validator.
 - It verifies the approved production Supabase host, public-key-only contract, relative PWA manifest scope, runtime config load order, Service Worker network-only config fetch, and release commit provenance.
 - `.github/workflows/pages-production-artifact.yml` runs contract tests on PRs and prepares a review-only candidate only when manually dispatched from `main` with explicit confirmation and the `production-pages` GitHub Environment.
@@ -63,7 +63,7 @@ Do not switch the GitHub Pages source setting until all gates below are evidence
 - [ ] Obtain explicit owner approval for the Pages source-setting change and for adding a deployment job with `pages: write` and `id-token: write`.
 - [ ] Only then add/enable the deployment job using the reviewed artifact; do not rebuild a different source revision during deployment.
 - [ ] Verify the live URL, version, authentication, two-user messaging, Realtime recovery, uploads, Storage authorization, and PWA update behavior.
-- [ ] Keep Vercel standby disabled until a separate explicit activation approval; it must serve the same approved release artifact and production Supabase target.
+- [ ] Confirm no alternate hosting path is introduced into the release process.
 
 ## 6. Rollback
 
