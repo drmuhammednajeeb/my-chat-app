@@ -73,6 +73,17 @@ test('chat-media member-read probe creates a live message reference before signi
     'chat-media message reference must be verified before the signed-read assertion');
 });
 
+test('chat-media fixture removes its database reference before deleting the temporary object', async () => {
+  const source = await readFile(path.join(root, 'tests/staging/local-supabase/local-storage-rls-runtime.mjs'), 'utf8');
+  assert.match(source, /let chatMediaMessageId = null/);
+  assert.match(source, /chatMediaMessageId = chatMediaMessage\.id/);
+  const cleanupAt = source.indexOf('async function cleanup()');
+  const rowDeleteAt = source.indexOf("rest('chat_messages?id=eq.'", cleanupAt);
+  const objectCleanupAt = source.indexOf('for (const item of uploaded.reverse())', cleanupAt);
+  assert.ok(cleanupAt >= 0 && rowDeleteAt > cleanupAt && objectCleanupAt > rowDeleteAt,
+    'remove the probe message reference before deleting its Storage object');
+});
+
 test('Storage runtime probe checks uploader ownership, private/shared reads, upsert, and cleanup', async () => {
   const source = await readFile(path.join(root, 'tests/staging/local-supabase/local-storage-rls-runtime.mjs'), 'utf8');
   for (const token of [
