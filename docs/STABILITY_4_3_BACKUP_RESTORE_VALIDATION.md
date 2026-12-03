@@ -19,6 +19,10 @@ Restore is intentionally merge-only. It does not delete or truncate existing rec
 
 The conversation archive is not replayed into live tables: conversations, messages, memberships, pins, and other shared conversation history remain archive-only. Notifications are exported for reference but are not reinserted. Shared channel assets are not copied as personal files. These are current product boundaries, not proof that those records have been restored.
 
+## Test fixture integrity
+
+The disposable Storage RLS probe now deletes its synthetic `chat_messages` reference before removing the corresponding `chat-media` object. This prevents a later backup export from encountering a dangling attachment path left behind by an earlier test. The cleanup is confined to synthetic records in the temporary local stack.
+
 ## Real browser restore test
 
 The local browser E2E harness now exercises the actual encrypted backup/restore interface against the disposable local Supabase runtime:
