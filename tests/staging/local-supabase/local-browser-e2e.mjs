@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { isCloudSupabaseUrl, isProductionSupabaseUrl } from './supabase-network-boundary.mjs';
+import { runBackupRestoreBrowserE2E } from './backup-restore-browser-e2e.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -394,6 +395,9 @@ try {
     const reloadedMessage = accountB.page.locator('#messages .message').filter({ hasText: message });
     await reloadedMessage.waitFor({ state: 'visible', timeout: 20000 });
     assert.equal(await reloadedMessage.count(), 1, 'Reloaded history must contain the persisted message exactly once.');
+
+    console.log('BROWSER_E2E_STEP=exercise encrypted backup and real restore against disposable local Supabase');
+    await runBackupRestoreBrowserE2E({ accountA, accountB, userA: users.direct_a, userB: users.direct_b });
 
     assert.deepEqual(cloudSupabaseRequests, [], 'The browser attempted to reach a hosted Supabase endpoint; the request was blocked.');
     assert.deepEqual(productionRequests, [], 'The browser attempted to contact the production Supabase project.');
