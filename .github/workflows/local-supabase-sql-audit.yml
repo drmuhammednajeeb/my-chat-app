@@ -37,7 +37,7 @@ jobs:
             tests/staging/local-supabase/verify-test-only-sql-patches.test.mjs \
             tests/staging/local-supabase/reviewed-dependency-dag.test.mjs \
             tests/workspace-load-race.test.mjs \
-            tests/message-auto-cleanup.test.mjs \
+            tests/message-auto-cleanup.test.mjs \\\n            tests/backup-restore-reconciliation.test.mjs \
             tests/staging/local-supabase/direct-conversation-rpc.test.mjs \
             tests/staging/local-supabase/direct-conversation-forward-migration.test.mjs \
             tests/staging/local-supabase/direct-conversation-eligibility-guard.test.mjs \
@@ -53,6 +53,8 @@ jobs:
           node --check tests/staging/local-supabase/local-rls-least-privilege-runtime.mjs
           node --check tests/staging/local-supabase/local-storage-rls-runtime.mjs
           node --check tests/staging/local-supabase/local-supabase-replay-runtime.mjs
+          node --check tests/staging/local-supabase/backup-restore-reconciliation-storage-runtime.mjs
+          node --check supabase/functions/backup-restore-reconcile/worker-core.mjs
       - name: Generate repository SQL object inventory
         run: |
           node tests/staging/local-supabase/build-database-object-inventory.mjs > "$RUNNER_TEMP/database-object-inventory.json"
