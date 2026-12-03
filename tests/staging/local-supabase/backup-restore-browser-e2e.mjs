@@ -128,7 +128,7 @@ async function assertAvatarRestored(page, fixture) {
     const { data, error } = await client.storage.from('avatars').download(fixture.path);
     if (error || !data) return { found: false, error: error?.message || 'missing avatar' };
     const bytes = Array.from(new Uint8Array(await data.arrayBuffer()));
-    const { data: profile, error: profileError } = await client.from('profiles').select('avatar_url').single();
+    const { data: profile, error: profileError } = await client.from('profiles').select('avatar_url').eq('id', fixture.userId).single();
     if (profileError) throw new Error('Could not verify restored avatar URL: ' + profileError.message);
     return { found: true, bytes, avatarUrl: profile.avatar_url };
   }, fixture);
