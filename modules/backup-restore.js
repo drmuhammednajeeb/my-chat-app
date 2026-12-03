@@ -436,6 +436,8 @@ async function backupStageRestoreAttachments(backup,user,available,journalPlan){
        if(retainError)throw new Error('تعذر حسم ملكية الملف المتزامن: '+retainError.message);
        if(retained===false){staged.push({bucket:item.bucket,path:item.path});restored++}
        else skipped++;
+       const {data:active,error:touchError}=await supabaseClient.rpc('backup_restore_touch',{p_restore_id:journalPlan.restoreId});
+       if(touchError||active!==true)throw new Error('تعذر تحديث سجل الاستعادة بعد معالجة تعارض الرفع: '+(touchError?.message||'تعذر تجديد سجل العملية'));
       }else skipped++;
      }else throw new Error('تعذر رفع المرفق قبل معاملة الاستعادة: '+uploadError.message);
     }else{
