@@ -125,6 +125,7 @@ DECLARE
   v_session_status text;
   v_count integer := 0;
   v_inserted integer;
+  v_object_exists boolean;
 BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
@@ -232,6 +233,22 @@ BEGIN
 
     PERFORM app_private.backup_restore_lock_path(v_item.bucket_id, v_item.object_path);
 
+    IF EXISTS (
+      SELECT 1 FROM app_private.backup_restore_objects o
+      WHERE o.bucket_id = v_item.bucket_id
+        AND o.object_path = v_item.object_path
+        AND o.state = 'deleting'
+    ) THEN
+      RAISE EXCEPTION 'Storage path is currently being reconciled; retry after the cleanup lease completes'
+        USING ERRCODE = '55000';
+    END IF;
+
+    v_object_exists := EXISTS (
+      SELECT 1 FROM storage.objects so
+      WHERE so.bucket_id = v_item.bucket_id
+        AND so.name = v_item.object_path
+    );
+
     -- Permit an immediate retry after a provably stale session whose object never reached Storage.
     -- A late upload carrying the retired journal marker is rejected by the Storage write trigger.
     UPDATE app_private.backup_restore_objects o
@@ -290,7 +307,8 @@ BEGIN
     )
     VALUES (
       v_item.object_id, p_restore_id, v_user_id, v_item.bucket_id, v_item.object_path,
-      v_item.expected_sha256, v_item.expected_size_bytes, 'pending'
+      v_item.expected_sha256, v_item.expected_size_bytes,
+      CASE WHEN v_object_exists THEN 'retained' ELSE 'pending' END
     )
     ON CONFLICT (restore_id, bucket_id, object_path) DO NOTHING;
 
@@ -490,6 +508,16 @@ BEGIN
         OR (s.status = 'aborted' AND s.closed_at <= pg_catalog.clock_timestamp() - interval '15 minutes')
         OR (s.status = 'active' AND s.last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours')
       )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM app_private.backup_restore_objects lease_o
+        JOIN app_private.backup_restore_sessions lease_s ON lease_s.restore_id = lease_o.restore_id
+        WHERE lease_o.bucket_id = o.bucket_id
+          AND lease_o.object_path = o.object_path
+          AND lease_o.object_id <> o.object_id
+          AND lease_s.status = 'active'
+          AND lease_s.last_activity_at > pg_catalog.clock_timestamp() - interval '2 hours'
+      )
     ORDER BY o.created_at, o.object_id
     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
     FOR UPDATE OF o, s SKIP LOCKED
@@ -502,6 +530,19 @@ BEGIN
       AND last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours';
 
     PERFORM app_private.backup_restore_lock_path(v_row.bucket_id, v_row.object_path);
+
+    IF EXISTS (
+      SELECT 1
+      FROM app_private.backup_restore_objects lease_o
+      JOIN app_private.backup_restore_sessions lease_s ON lease_s.restore_id = lease_o.restore_id
+      WHERE lease_o.bucket_id = v_row.bucket_id
+        AND lease_o.object_path = v_row.object_path
+        AND lease_o.object_id <> v_row.object_id
+        AND lease_s.status = 'active'
+        AND lease_s.last_activity_at > pg_catalog.clock_timestamp() - interval '2 hours'
+    ) THEN
+      CONTINUE;
+    END IF;
 
     SELECT o.user_metadata
       INTO v_metadata
@@ -600,6 +641,8 @@ SET search_path = ''
 AS $function$
 DECLARE
   v_restore_id uuid;
+  v_bucket_id text;
+  v_object_path text;
   v_updated integer;
 BEGIN
   IF p_outcome NOT IN ('deleted', 'missing', 'retry', 'quarantined') THEN
@@ -628,11 +671,23 @@ BEGIN
     AND state = 'deleting'
     AND claim_token = p_claim_token
     AND locked_until > pg_catalog.clock_timestamp()
-  RETURNING restore_id INTO v_restore_id;
+  RETURNING restore_id, bucket_id, object_path INTO v_restore_id, v_bucket_id, v_object_path;
 
   GET DIAGNOSTICS v_updated = ROW_COUNT;
   IF v_updated <> 1 THEN
     RETURN false;
+  END IF;
+
+  IF p_outcome IN ('deleted', 'missing') THEN
+    UPDATE app_private.backup_restore_objects
+    SET state = 'deleted',
+        claim_token = NULL,
+        locked_until = NULL,
+        last_error = NULL,
+        updated_at = pg_catalog.clock_timestamp()
+    WHERE bucket_id = v_bucket_id
+      AND object_path = v_object_path
+      AND state = 'retained';
   END IF;
 
   UPDATE app_private.backup_restore_sessions s
@@ -744,6 +799,31 @@ BEGIN
       AND o.state = 'deleting'
   ) THEN
     RAISE EXCEPTION 'Storage path is reserved for backup restore reconciliation'
+      USING ERRCODE = '55000';
+  END IF;
+
+  IF EXISTS (
+    SELECT 1
+    FROM app_private.backup_restore_objects active_o
+    JOIN app_private.backup_restore_sessions active_s ON active_s.restore_id = active_o.restore_id
+    WHERE active_o.bucket_id = NEW.bucket_id
+      AND active_o.object_path = NEW.name
+      AND active_s.status = 'active'
+      AND active_s.last_activity_at > pg_catalog.clock_timestamp() - interval '2 hours'
+  ) AND NOT EXISTS (
+    SELECT 1
+    FROM app_private.backup_restore_objects active_o
+    JOIN app_private.backup_restore_sessions active_s ON active_s.restore_id = active_o.restore_id
+    WHERE active_o.bucket_id = NEW.bucket_id
+      AND active_o.object_path = NEW.name
+      AND active_o.state = 'pending'
+      AND active_s.status = 'active'
+      AND active_s.last_activity_at > pg_catalog.clock_timestamp() - interval '2 hours'
+      AND active_o.restore_id::text = COALESCE(v_restore_id_text, '')
+      AND active_o.object_id::text = COALESCE(v_object_id_text, '')
+      AND active_o.expected_sha256 = COALESCE(v_sha256, '')
+  ) THEN
+    RAISE EXCEPTION 'Storage path is reserved by an active backup restore session'
       USING ERRCODE = '55000';
   END IF;
 
