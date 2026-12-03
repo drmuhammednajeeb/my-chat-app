@@ -28,6 +28,35 @@ async function seedRule(page, userId, name) {
   }, { userId, name });
 }
 
+async function seedList(page, userId, conversationId, name) {
+  return page.evaluate(async ({ userId, conversationId, name }) => {
+    const client = eval('supabaseClient');
+    const { data: list, error: listError } = await client.from('chat_lists')
+      .insert({ user_id: userId, name, sort_order: 9, folder_type: 'custom', color: '#2468ac' })
+      .select('id,name,sort_order,folder_type,color')
+      .single();
+    if (listError) throw new Error('Could not seed local backup list: ' + listError.message);
+    const { data: item, error: itemError } = await client.from('chat_list_items')
+      .insert({ user_id: userId, list_id: list.id, conversation_id: conversationId })
+      .select('user_id,list_id,conversation_id')
+      .single();
+    if (itemError) throw new Error('Could not seed local backup list item: ' + itemError.message);
+    return { list, item };
+  }, { userId, conversationId, name });
+}
+
+async function readListItems(page, userId, name) {
+  return page.evaluate(async ({ userId, name }) => {
+    const client = eval('supabaseClient');
+    const { data, error } = await client.from('chat_lists')
+      .select('id,name,chat_list_items(user_id,list_id,conversation_id)')
+      .eq('user_id', userId)
+      .eq('name', name);
+    if (error) throw new Error('Could not verify restored list relation: ' + error.message);
+    return data || [];
+  }, { userId, name });
+}
+
 async function readRules(page, userId, name) {
   return page.evaluate(async ({ userId, name }) => {
     const client = eval('supabaseClient');
@@ -69,11 +98,13 @@ async function restoreFile(page, filePath, { expectedStatus, apply = true } = {}
   return status;
 }
 
-export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, userB }) {
+export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, userB, conversationId }) {
   const nameA = PREFIX + 'account-a-' + randomUUID();
   const nameB = PREFIX + 'account-b-' + randomUUID();
   const sentinelName = PREFIX + 'preserved-existing-' + randomUUID();
+  const listName = PREFIX + 'linked-list-' + randomUUID();
   const originalA = await seedRule(accountA.page, userA, nameA);
+  const originalList = await seedList(accountA.page, userA, conversationId, listName);
   await seedRule(accountB.page, userB, nameB);
 
   const tempDir = await mkdtemp(path.join(tmpdir(), 'bizmindmakers-backup-restore-'));
@@ -103,13 +134,17 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     await accountB.page.locator('#backupRestoreClose').click();
 
     console.log('BACKUP_RESTORE_E2E_STEP=delete a backed-up row and prove real restore recreates it');
-    const deletion = await accountA.page.evaluate(async id => {
-      const { error } = await eval('supabaseClient').from('user_classification_rules').delete().eq('id', id);
-      if (error) throw new Error('Could not remove local restore fixture: ' + error.message);
+    const deletion = await accountA.page.evaluate(async ({ ruleId, listId }) => {
+      const client = eval('supabaseClient');
+      const { error: ruleError } = await client.from('user_classification_rules').delete().eq('id', ruleId);
+      if (ruleError) throw new Error('Could not remove local restore fixture: ' + ruleError.message);
+      const { error: listError } = await client.from('chat_lists').delete().eq('id', listId);
+      if (listError) throw new Error('Could not remove local restore list fixture: ' + listError.message);
       return true;
-    }, originalA.id);
+    }, { ruleId: originalA.id, listId: originalList.list.id });
     assert.equal(deletion, true);
     assert.equal((await readRules(accountA.page, userA, nameA)).length, 0, 'Restore precondition: backed-up row must be absent.');
+    assert.equal((await readListItems(accountA.page, userA, listName)).length, 0, 'Restore precondition: backed-up list and relation must be absent.');
     await seedRule(accountA.page, userA, sentinelName);
 
     await restoreFile(accountA.page, backupPath, { expectedStatus: 'تم فك التشفير' });
@@ -120,12 +155,17 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.deepEqual(restored[0].conditions, originalA.conditions);
     assert.deepEqual(restored[0].action, originalA.action);
     assert.equal((await readRules(accountA.page, userA, sentinelName)).length, 1, 'Merge-only restore must preserve unrelated existing rows.');
+    const restoredList = await readListItems(accountA.page, userA, listName);
+    assert.equal(restoredList.length, 1, 'Restore must recreate the backed-up list.');
+    assert.equal(restoredList[0].chat_list_items.length, 1, 'Restore must recreate the dependent list item.');
+    assert.equal(restoredList[0].chat_list_items[0].conversation_id, conversationId, 'Restored relation must point to the original accessible conversation.');
     console.log('BACKUP_RESTORE_DATA_RECOVERY=PASSED');
 
     console.log('BACKUP_RESTORE_E2E_STEP=repeat restore and verify idempotency');
     await restoreFile(accountA.page, backupPath, { expectedStatus: 'تم فك التشفير' });
     assert.equal((await readRules(accountA.page, userA, nameA)).length, 1, 'Repeated restore must not duplicate the row.');
     assert.equal((await readRules(accountA.page, userA, sentinelName)).length, 1, 'Repeated restore must preserve existing rows.');
+    assert.equal((await readListItems(accountA.page, userA, listName))[0].chat_list_items.length, 1, 'Repeated restore must not duplicate dependent list items.');
     assert.equal((await readRules(accountB.page, userB, nameB)).length, 1, 'Restore must not mutate another account.');
     console.log('BACKUP_RESTORE_IDEMPOTENCY=PASSED');
     console.log('BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED');
