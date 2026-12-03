@@ -86,6 +86,8 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'BACKUP_RESTORE_IDEMPOTENCY=PASSED',
     'BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED',
     'BACKUP_RESTORE_TAMPER_REJECTION=PASSED',
+    'BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED',
+    'BACKUP_RESTORE_ATTACHMENT_INTEGRITY=PASSED',
     'BACKUP_RESTORE_RESULT=PASSED'
   ]) assert.ok(harness.includes(token), 'missing backup/restore runtime assertion: ' + token);
   for (const token of [
@@ -107,6 +109,11 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'chat_lists',
     'chat_list_items',
     'seedList',
+    'seedAttachment',
+    'assertAttachmentRestored',
+    'backup_restore_atomic',
+    'invalid-restore-state',
+    'chat-media',
     'readListItems',
     'dependent list item',
     'originalList.list.id',
