@@ -21,19 +21,24 @@ Do not combine extraction with feature changes, database changes, permission cha
 
 ## 2. Verified repository baseline
 
-| Area | Observed state |
-|---|---|
-| Main frontend | `index.html`, approximately 3,049 lines / 369 KB in the reviewed snapshot |
-| Script loading | Supabase JS UMD CDN, inline scripts, then `membership.js` |
-| Styling | Seven inline `<style>` blocks plus `membership.css` |
-| Membership | `membership.js`, approximately 301 lines; `membership.css`, approximately 40 lines |
-| PWA | `service-worker.js`, cache version `v14`; `manifest.json` and root icon assets |
-| Backend | Supabase Auth, Postgres, RLS, Realtime and Storage; SQL changes tracked under `supabase/` and legacy/change material under `database/` |
-| Build tooling | No root `package.json`, Vite config, or `vercel.json` was found in the reviewed root |
-| DOM/event wiring | The reviewed `index.html` has many direct DOM lookups and event bindings; an initial scan counted 213 IDs and no duplicate ID values, and no inline HTML event attributes in that snapshot |
-| Runtime state | One broad `state` object is declared in the main inline script and consumed by multiple feature areas |
+**Current snapshot:** `main` at `0f9687f47f307dafa9c09f0ceee4d70a5302f739` (2026-12-03). Exact measurements and the full deployment evidence matrix are maintained in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
 
-Counts are snapshot-specific and should be regenerated after changes. Regex-based function inventories are useful for orientation but are not a complete AST or call-graph analysis.
+| Area | Current verified state |
+|---|---|
+| Main frontend | `index.html`: 2,599 lines, 258,149 Unicode characters, 274,107 blob bytes |
+| Main inline application controller | 4 inline script blocks; 223,822 total inline-script characters; largest block 220,576 characters |
+| Script loading | 36 external script references: 33 extracted modules, runtime config, Supabase UMD CDN, and `membership.js` |
+| Styling | 22 CSS files; no inline `<style>` blocks; CSS-3 split is present |
+| DOM/event wiring | 220 static IDs, no duplicate IDs, and no inline HTML event-handler attributes |
+| Extracted JavaScript | 33 modules under `modules/`, 277,719 blob bytes |
+| Dependency contracts | 33 modules; 17 use injected dependencies and 16 retain legacy ambient/global contracts |
+| Implicit globals | Six modules are explicitly recorded in the architecture-safety inventory |
+| PWA | `service-worker.js` cache version `v74`; shell assets are precached and runtime config is network-only |
+| Runtime config | `deployment-config.js` declares `pages-production`; `modules/runtime-config.js` validates the target, host and public browser key |
+| Hosting workflow | Pages artifact workflow exists, but prepares a review-only artifact and does not deploy |
+| Hosted backend verification | Real authenticated Supabase E2E remains blocked/not executed |
+
+Counts are snapshot-specific. The inline script and DOM scans are source measurements, not AST-based call-graph analysis. The repository does not expose live Pages source settings, protected Environment values, or Supabase Auth dashboard configuration; those remain owner-side verification items.
 
 ## 3. Current runtime and global contracts
 
@@ -217,3 +222,18 @@ This document is an engineering plan and inventory. It does not itself authorize
 
 - Emoji message reactions have been removed from the client runtime, message rendering, composer/menu entry points, gesture handlers, CSS, and Realtime subscriptions.
 - Historical SQL migration files that originally created or constrained `public.message_reactions` are intentionally retained as immutable migration history. The existing database table and historical rows are left untouched; no production schema change or data deletion is performed by this UI removal.
+
+
+## 11. Current post-CSS-3 module inventory and architecture baseline
+
+The CSS-3 split is complete on the reviewed `main` snapshot. The exact 10-file extraction order is enforced in `index.html` and covered by the CSS source-contract test. The full current measurements, largest modules, and module contract counts are recorded in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
+
+The earlier phase tables in this document are historical planning records. For current source state, use Section 2 and the STABILITY-4.1 baseline rather than treating the original pre-extraction counts or CSS phases as current.
+
+### Current extraction priorities
+
+1. Reduce ambient dependencies in the six explicitly inventoried modules only after their ownership/callback contracts are documented.
+2. Keep `backup-restore.js` as a separately reviewed security/data-integrity unit; do not combine it with general extraction.
+3. Keep authentication, conversation switching, message lifecycle, Realtime and media extraction at the end of the sequence.
+4. Build an AST-backed call/dependency graph before changing shared mutable state ownership.
+5. Preserve classic-script order until a dedicated migration plan and startup regression gate are approved.
