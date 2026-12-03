@@ -522,12 +522,12 @@ BEGIN
     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
     FOR UPDATE OF o, s SKIP LOCKED
   LOOP
-    UPDATE app_private.backup_restore_sessions
+    UPDATE app_private.backup_restore_sessions AS session_row
     SET status = 'aborted',
-        closed_at = COALESCE(closed_at, pg_catalog.clock_timestamp() - interval '15 minutes')
-    WHERE restore_id = v_row.restore_id
-      AND status = 'active'
-      AND last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours';
+        closed_at = COALESCE(session_row.closed_at, pg_catalog.clock_timestamp() - interval '15 minutes')
+    WHERE session_row.restore_id = v_row.restore_id
+      AND session_row.status = 'active'
+      AND session_row.last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours';
 
     PERFORM app_private.backup_restore_lock_path(v_row.bucket_id, v_row.object_path);
 
