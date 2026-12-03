@@ -171,9 +171,9 @@ async function assertAtomicRollback(page, userId, conversationId) {
         }],
         private_conversation_notes: [{
           id: crypto.randomUUID(), conversation_id: conversationId,
-          note: 'intentional constraint failure', order_status: 'invalid-restore-state',
+          note: 'intentional late SQL failure', order_status: 'invalid-restore-state',
           financial_amount: null, currency: 'SAR', follow_up_at: null,
-          responsible_user_id: null, created_at: new Date().toISOString(),
+          responsible_user_id: 'not-a-valid-uuid', created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         }]
       }
