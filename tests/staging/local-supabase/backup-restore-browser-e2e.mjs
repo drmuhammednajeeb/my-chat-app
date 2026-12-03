@@ -104,7 +104,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
   const nameA = PREFIX + 'account-a-' + randomUUID();
   const nameB = PREFIX + 'account-b-' + randomUUID();
   const sentinelName = PREFIX + 'preserved-existing-' + randomUUID();
-  const listName = PREFIX + 'linked-list-' + randomUUID();
+  const listName = 'B43-list-' + randomUUID().slice(0, 8);
   const originalA = await seedRule(accountA.page, userA, nameA);
   const originalList = await seedList(accountA.page, userA, conversationId, listName);
   await seedRule(accountB.page, userB, nameB);
