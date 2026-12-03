@@ -671,7 +671,19 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const staleUploadBody = await staleUpload.text();
-  if (staleUpload.ok || !/eligible journal object/i.test(staleUploadBody)) fail("late Storage upload rejection mismatch: HTTP " + staleUpload.status + "; body=" + staleUploadBody.slice(0, 600));
+  let staleUploadPayload = null;
+  try { staleUploadPayload = JSON.parse(staleUploadBody); } catch {}
+  // Storage intentionally wraps a BEFORE trigger's SQLSTATE 55000 as a generic
+  // HTTP 500 DatabaseError; the SQL trigger's exact message is asserted directly
+  // by assertTerminalMarkerRejected above. Validate the stable API contract here.
+  if (staleUpload.ok
+    || staleUpload.status !== 500
+    || !/55000/.test(staleUploadBody)
+    || staleUploadPayload?.error !== "DatabaseError"
+    || await storageExists("conversation-documents", crashPath)) {
+    fail("late Storage upload was not safely rejected by the terminal journal fence: HTTP " +
+      staleUpload.status + "; body=" + staleUploadBody.slice(0, 600));
+  }
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_STALE_UPLOAD_FENCING=PASSED");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_DANGLING_REFERENCE_REJECTION=PASSED");
 
