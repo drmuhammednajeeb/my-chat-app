@@ -334,7 +334,7 @@ async function backupPreflightAttachmentIntegrity(backup,user,available){
 async function backupCleanupStagedObjects(staged){
  const failures=[];
  const buckets=new Map();
- for(const item of staged){if(!buckets.has(item.bucket))buckets.set(item.bucket,[]);buckets.get(item.bucket).push(item.path)}
+ for(const item of staged){if(item.compensate===false)continue;if(!buckets.has(item.bucket))buckets.set(item.bucket,[]);buckets.get(item.bucket).push(item.path)}
  for(const [bucket,paths] of buckets){
   if(!paths.length)continue;
   const {error}=await supabaseClient.storage.from(bucket).remove(paths);
@@ -386,7 +386,7 @@ async function backupStageRestoreAttachments(backup,user,available){
       skipped++;
      }else throw new Error('تعذر رفع المرفق قبل معاملة الاستعادة: '+uploadError.message);
     }else{
-     staged.push({bucket:item.bucket,path:item.path});
+     staged.push({bucket:item.bucket,path:item.path,compensate:item.bucket!=='chat-media'});
      await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
      restored++;
     }
