@@ -164,6 +164,7 @@ BEGIN
     )
   LOOP
     IF v_item.object_id IS NULL
+       OR v_item.bucket_id IS NULL
        OR v_item.bucket_id NOT IN ('avatars', 'conversation-documents')
        OR v_item.object_path IS NULL
        OR v_item.object_path = ''
@@ -301,6 +302,71 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION app_private.retain_backup_restore_object(
+  p_restore_id uuid,
+  p_object_id uuid
+)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+DECLARE
+  v_user_id uuid := (SELECT auth.uid());
+  v_object record;
+  v_metadata jsonb;
+  v_updated integer;
+BEGIN
+  IF v_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
+  END IF;
+
+  SELECT o.bucket_id, o.object_path, o.state, o.user_id
+    INTO v_object
+  FROM app_private.backup_restore_objects o
+  WHERE o.restore_id = p_restore_id
+    AND o.object_id = p_object_id
+  FOR UPDATE;
+
+  IF NOT FOUND OR v_object.user_id IS DISTINCT FROM v_user_id THEN
+    RAISE EXCEPTION 'Restore journal object does not belong to the authenticated account'
+      USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM app_private.backup_restore_lock_path(v_object.bucket_id, v_object.object_path);
+
+  SELECT o.user_metadata
+    INTO v_metadata
+  FROM storage.objects o
+  WHERE o.bucket_id = v_object.bucket_id
+    AND o.name = v_object.object_path;
+
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+
+  IF COALESCE(v_metadata->>'bizmind_restore_id', '') = p_restore_id::text
+     AND COALESCE(v_metadata->>'bizmind_restore_object_id', '') = p_object_id::text THEN
+    RETURN false;
+  END IF;
+
+  UPDATE app_private.backup_restore_objects
+  SET state = 'retained',
+      claim_token = NULL,
+      locked_until = NULL,
+      last_error = NULL,
+      updated_at = pg_catalog.clock_timestamp()
+  WHERE object_id = p_object_id
+    AND state = 'pending';
+
+  GET DIAGNOSTICS v_updated = ROW_COUNT;
+  RETURN v_updated = 1 OR v_object.state = 'retained';
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION app_private.retain_backup_restore_object(uuid, uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION app_private.claim_backup_restore_reconciliation_batch(
   p_limit integer DEFAULT 50
 )
@@ -340,6 +406,13 @@ BEGIN
     FOR UPDATE OF o SKIP LOCKED
     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
   LOOP
+    UPDATE app_private.backup_restore_sessions
+    SET status = 'aborted',
+        closed_at = COALESCE(closed_at, pg_catalog.clock_timestamp())
+    WHERE restore_id = v_row.restore_id
+      AND status = 'active'
+      AND last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours';
+
     PERFORM app_private.backup_restore_lock_path(v_row.bucket_id, v_row.object_path);
 
     IF app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path) THEN
@@ -402,6 +475,21 @@ BEGIN
     claim_token := v_token;
     RETURN NEXT;
   END LOOP;
+
+  UPDATE app_private.backup_restore_sessions s
+  SET status = CASE
+        WHEN EXISTS (
+          SELECT 1 FROM app_private.backup_restore_objects o
+          WHERE o.restore_id = s.restore_id AND o.state = 'quarantined'
+        ) THEN 'review_required'
+        ELSE 'resolved'
+      END,
+      last_activity_at = pg_catalog.clock_timestamp()
+  WHERE s.status IN ('committed', 'aborted')
+    AND NOT EXISTS (
+      SELECT 1 FROM app_private.backup_restore_objects o
+      WHERE o.restore_id = s.restore_id AND o.state IN ('pending', 'deleting')
+    );
 
   RETURN;
 END;
@@ -583,6 +671,18 @@ BEFORE INSERT OR UPDATE ON storage.objects
 FOR EACH ROW
 EXECUTE FUNCTION app_private.guard_backup_restore_storage_write();
 
+CREATE OR REPLACE FUNCTION public.backup_restore_retain_object(
+  p_restore_id uuid,
+  p_object_id uuid
+)
+RETURNS boolean
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT app_private.retain_backup_restore_object(p_restore_id, p_object_id);
+$function$;
+
 CREATE OR REPLACE FUNCTION public.backup_restore_prepare(
   p_restore_id uuid,
   p_objects jsonb
@@ -650,6 +750,8 @@ AS $function$
   );
 $function$;
 
+REVOKE ALL ON FUNCTION public.backup_restore_retain_object(uuid, uuid)
+  FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.backup_restore_prepare(uuid, jsonb)
   FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.backup_restore_touch(uuid)
@@ -661,6 +763,7 @@ REVOKE ALL ON FUNCTION public.claim_backup_restore_reconciliation_batch(integer)
 REVOKE ALL ON FUNCTION public.complete_backup_restore_reconciliation(uuid, uuid, text, text)
   FROM PUBLIC, anon, authenticated, service_role;
 
+GRANT EXECUTE ON FUNCTION public.backup_restore_retain_object(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.backup_restore_prepare(uuid, jsonb) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.backup_restore_touch(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.backup_restore_finish(uuid, text, text) TO authenticated;
