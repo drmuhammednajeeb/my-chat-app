@@ -640,6 +640,7 @@ DECLARE
   v_sha256 text := NEW.user_metadata->>'bizmind_restore_sha256';
   v_restore_id uuid;
   v_object_id uuid;
+  v_journal_state text;
 BEGIN
   IF NEW.bucket_id NOT IN ('avatars', 'conversation-documents') THEN
     RETURN NEW;
@@ -667,18 +668,24 @@ BEGIN
         USING ERRCODE = '22023';
     END;
 
-    IF v_restore_id IS NULL OR v_object_id IS NULL OR v_sha256 IS NULL
-       OR NOT EXISTS (
-         SELECT 1
-         FROM app_private.backup_restore_objects o
-         WHERE o.restore_id = v_restore_id
-           AND o.object_id = v_object_id
-           AND o.bucket_id = NEW.bucket_id
-           AND o.object_path = NEW.name
-           AND o.expected_sha256 = v_sha256
-           AND o.state = 'pending'
-       ) THEN
-      RAISE EXCEPTION 'Storage restore provenance does not match a pending journal object'
+    IF v_restore_id IS NULL OR v_object_id IS NULL OR v_sha256 IS NULL THEN
+      RAISE EXCEPTION 'Storage restore provenance metadata is incomplete'
+        USING ERRCODE = '22023';
+    END IF;
+
+    SELECT o.state INTO v_journal_state
+    FROM app_private.backup_restore_objects o
+    WHERE o.restore_id = v_restore_id
+      AND o.object_id = v_object_id
+      AND o.bucket_id = NEW.bucket_id
+      AND o.object_path = NEW.name
+      AND (
+        (o.state = 'pending' AND o.expected_sha256 = v_sha256)
+        OR o.state IN ('retained', 'quarantined')
+      );
+
+    IF v_journal_state IS NULL THEN
+      RAISE EXCEPTION 'Storage restore provenance does not match an eligible journal object'
         USING ERRCODE = '55000';
     END IF;
   END IF;
