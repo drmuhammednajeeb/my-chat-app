@@ -481,6 +481,10 @@ test('fourteen forward migrations remain outside the production ledger with expl
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
+    } else if (name === '20261203070000_backup_restore_storage_reconciliation.sql') {
+      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.productionApplied, false);
+      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261202090000_harden_self_chat_creation_under_membership_rls.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.localRuntimeRunId, 46762876207);
@@ -734,11 +738,11 @@ test('chat composer media allowlists are checked against the archived proposal, 
 });
 
 
-test('thirteen forward migrations remain outside the production ledger and record explicit runtime status', async () => {
+test('fourteen forward migrations remain outside the production ledger and record explicit runtime status', async () => {
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
-  assert.equal(registry.forwardMigrations.length, 13);
+  assert.equal(registry.forwardMigrations.length, 14);
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
@@ -753,6 +757,7 @@ test('thirteen forward migrations remain outside the production ledger and recor
     ['20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql', []],
     ['20261202090000_harden_self_chat_creation_under_membership_rls.sql', []],
     ['20261203060000_atomic_personal_backup_restore.sql', []],
+    ['20261203070000_backup_restore_storage_reconciliation.sql', []],
   ]);
   for (const [name, blockers] of expected) {
     const path = 'supabase/migrations/' + name;
@@ -827,7 +832,7 @@ test('post-forward runtime assertions are ordered after their matching security 
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
   assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 25);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 102);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 102);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 104);
 });
 
 test('direct-conversation stress executes once after the forward eligibility migration', async () => {
@@ -887,10 +892,10 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.sourceSets.productionLedgerMigrations, registry.productionMigrations.length);
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, registry.productionMigrations.length + registry.forwardMigrations.length + registry.stage3RemediationMigrations.length);
   assert.ok(registry.rules.some(rule => rule.includes('Each of the 65 mapped production ledger versions')));
-  assert.equal(registry.forwardMigrations.length, 13);
+  assert.equal(registry.forwardMigrations.length, 14);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
-  assert.equal(dag.safety.forwardReconciliationMigrations, 13);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 14);
+  assert.equal(dag.safety.forwardReconciliationMigrations, 14);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 47042923622);
   assert.equal(dag.runtimeEvidence.commit, '5821970fda3cc0c8634ba752d47b8ceaae16bced');
@@ -900,7 +905,7 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(manifest.validationEvidence.runtime.completedAt, dag.runtimeEvidence.completedAt);
   assert.equal(manifest.validationEvidence.runtime.sqlFilesExecuted, dag.runtimeEvidence.sqlFilesExecuted);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 102);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 102);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 104);
   assert.equal(dag.nodes.find(node => node.id === 'chat.message-visibility-foreign-key-indexes')?.status, 'PRODUCTION_APPLIED_RUNTIME_PASSED');
   const runtimeEvidenceText = JSON.stringify(dag.runtimeEvidence.checks) + JSON.stringify(manifest.validationEvidence.runtime.checks);
   assert.deepEqual(dag.runtimeEvidence.checks, manifest.validationEvidence.runtime.checks);
