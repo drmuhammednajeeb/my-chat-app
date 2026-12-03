@@ -46,7 +46,7 @@
     "candidateSqlFiles": 104,
     "localRuntimeRunId": 47042923622,
     "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
-    "testOnlyFixtureCount": 25,
+    "testOnlyFixtureCount": 26,
     "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
     "testOnlySqlFixtureCount": 26,
     "candidateRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
