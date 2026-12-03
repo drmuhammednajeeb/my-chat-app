@@ -3,7 +3,7 @@
 'use strict';
 
 const BACKUP_FORMAT='bizmindmakers-chat-backup';
-const BACKUP_SCHEMA_VERSION=3;
+const BACKUP_SCHEMA_VERSION=4;
 const BACKUP_MAX_FILE_BYTES=140*1024*1024;
 const BACKUP_MAX_BINARY_BYTES=65*1024*1024;
 const BACKUP_MAX_PLAINTEXT_BYTES=100*1024*1024;
@@ -190,7 +190,8 @@ async function backupCreate(){
   if(error||!data)throw new Error('تعذر تضمين ملف مرفق في النسخة ('+ref.path+'): '+(error?.message||'الملف غير متاح').slice(0,220));
   const bytes=new Uint8Array(await data.arrayBuffer());binaryBytes+=bytes.byteLength;
   if(binaryBytes>BACKUP_MAX_BINARY_BYTES)throw new Error('تجاوز حجم المرفقات 65 ميجابايت. أوقفنا التصدير بدلاً من إصدار نسخة ناقصة.');
-  conversationArchive.attachments.push({...ref,mimeType:data.type&&data.type!=='application/octet-stream'?data.type:backupMimeTypeFromPath(ref.path,ref.mimeType),sizeBytes:bytes.byteLength,data:backupBase64(bytes)});
+  const sha256=backupHex(await crypto.subtle.digest('SHA-256',bytes));
+  conversationArchive.attachments.push({...ref,mimeType:data.type&&data.type!=='application/octet-stream'?data.type:backupMimeTypeFromPath(ref.path,ref.mimeType),sizeBytes:bytes.byteLength,sha256,data:backupBase64(bytes)});
  }
  const payload={
   format:BACKUP_FORMAT,
@@ -220,7 +221,7 @@ async function backupDownload(backup,passphrase){
 function backupValidateShape(value,user,expectedSchemaVersion=value?.schemaVersion){
  if(!value||typeof value!=='object'||Array.isArray(value))throw new Error('ملف النسخة غير صالح.');
  if(value.format!==BACKUP_FORMAT)throw new Error('صيغة الملف ليست نسخة احتياطية معتمدة من BizmindMakers Chat.');
- if(![1,2,3].includes(value.schemaVersion))throw new Error('إصدار النسخة غير مدعوم. لا يمكن المتابعة بأمان.');
+ if(![1,2,3,4].includes(value.schemaVersion))throw new Error('إصدار النسخة غير مدعوم. لا يمكن المتابعة بأمان.');
  if(value.userId!==user.id)throw new Error('هذه النسخة مرتبطة بحساب آخر. لن يتم استيراد بياناتها إلى حسابك.');
  if(!value.personal||typeof value.personal!=='object'||!value.conversationArchive||typeof value.conversationArchive!=='object'||value.schemaVersion!==expectedSchemaVersion)throw new Error('بنية النسخة ناقصة أو تالفة.');
  const requiredTables=value.schemaVersion===1?PERSONAL_TABLES_V1:PERSONAL_TABLES;
@@ -252,6 +253,7 @@ function backupValidateShape(value,user,expectedSchemaVersion=value?.schemaVersi
    if(item.bucket==='avatars'&&parts[0]!==user.id)throw new Error('مسار الصورة الشخصية لا يخص الحساب الحالي.');
    if(item.bucket==='chat-media'&&(!Array.isArray(item.messageIds)||!item.messageIds.length||typeof item.senderId!=='string'))throw new Error('مرجع مرفق الرسالة غير مكتمل.');
    if(item.bucket==='conversation-documents'&&(item.ownerId!==user.id||typeof item.documentId!=='string'))throw new Error('مرجع المستند لا يخص الحساب الحالي.');
+   if(value.schemaVersion>=4&&(!/^[a-f0-9]{64}$/.test(item.sha256||'')))throw new Error('بصمة SHA-256 للمرفق غير صالحة أو مفقودة.');
    total+=item.sizeBytes;if(total>BACKUP_MAX_BINARY_BYTES)throw new Error('حجم المرفقات يتجاوز الحد الآمن.');
   }
  }
@@ -266,7 +268,7 @@ async function backupParseFile(file,passphrase){
  try{envelope=JSON.parse(raw)}catch(_){throw new Error('تعذر قراءة الملف؛ تأكد أنه ملف JSON سليم.')}
  const user=backupCurrentUser();
  if(!user)throw new Error('يجب تسجيل الدخول أولاً.');
- if(envelope?.format!==BACKUP_FORMAT||![1,2,3].includes(envelope?.schemaVersion))throw new Error('صيغة النسخة أو إصدارها غير مدعوم.');
+ if(envelope?.format!==BACKUP_FORMAT||![1,2,3,4].includes(envelope?.schemaVersion))throw new Error('صيغة النسخة أو إصدارها غير مدعوم.');
  if(envelope.userId!==user.id)throw new Error('هذه النسخة مرتبطة بحساب آخر. لن يتم استيراد بياناتها إلى حسابك.');
  const meta=envelope.encryption;
  if(meta?.algorithm!=='AES-256-GCM'||meta?.kdf!=='PBKDF2-SHA-256'||meta?.iterations!==BACKUP_KDF_ITERATIONS||typeof envelope.ciphertext!=='string')throw new Error('بيانات التشفير في الملف غير صالحة.');
@@ -308,6 +310,27 @@ async function backupStorageObjectExists(bucket,path){
  if(error)throw new Error('تعذر فحص الملف في التخزين: '+error.message);
  return (data||[]).some(item=>item.name===name);
 }
+async function backupPreflightAttachmentIntegrity(backup,user,available){
+ const verified=[];
+ for(const item of (backup.conversationArchive.attachments||[])){
+  if(item.bucket!=='avatars'&&!available.has(item.conversationId))continue;
+  if(item.bucket==='avatars'&&String(item.path).split('/')[0]!==user.id)continue;
+  const bytes=backupFromBase64(item.data);
+  if(bytes.byteLength!==item.sizeBytes)throw new Error('حجم المرفق لا يطابق بيانات النسخة: '+item.path);
+  const digest=backupHex(await crypto.subtle.digest('SHA-256',bytes));
+  if(backup.schemaVersion>=4&&digest!==item.sha256)throw new Error('فشلت بصمة SHA-256 للمرفق قبل الاستعادة: '+item.path);
+  if(await backupStorageObjectExists(item.bucket,item.path)){
+   const {data,error}=await supabaseClient.storage.from(item.bucket).download(item.path);
+   if(error||!data)throw new Error('تعذر التحقق من الملف الموجود في التخزين: '+item.path);
+   const existing=new Uint8Array(await data.arrayBuffer());
+   if(existing.byteLength!==bytes.byteLength)throw new Error('يوجد ملف مخزّن بحجم مختلف عن النسخة: '+item.path);
+   const existingDigest=backupHex(await crypto.subtle.digest('SHA-256',existing));
+   if(existingDigest!==digest)throw new Error('يوجد ملف مخزّن بمحتوى مختلف؛ أوقفنا الاستعادة دون استبداله: '+item.path);
+  }
+  verified.push({bucket:item.bucket,path:item.path,sizeBytes:bytes.byteLength,sha256:digest});
+ }
+ return verified;
+}
 async function backupRestoreAttachments(backup,user,available){
  let restored=0,skipped=0;
  for(const item of (backup.conversationArchive.attachments||[])){
@@ -348,6 +371,8 @@ async function backupRestore(backup){
  const expected=await backupDigest(backupCanonicalPayload(backup));
  if(backup.checksum!==expected)throw new Error('فشل التحقق من سلامة النسخة.');
  const personal=backup.personal,available=await backupExistingConversationIds(user.id),membershipPairs=await backupExistingMembershipPairs([...available]),results=[];
+ // Validate every eligible binary and compare any pre-existing object before the first database mutation.
+ await backupPreflightAttachmentIntegrity(backup,user,available);
  if(backup.profile){const profilePatch={};if(typeof backup.profile.display_name==='string'&&backup.profile.display_name.trim())profilePatch.display_name=backup.profile.display_name.trim().slice(0,48);if(typeof backup.profile.bio==='string')profilePatch.bio=backup.profile.bio.slice(0,160);if(Object.keys(profilePatch).length){const {error}=await supabaseClient.from('profiles').update(profilePatch).eq('id',user.id);if(error)throw new Error('تعذر استعادة بيانات الملف الشخصي: '+error.message);results.push({name:'profile',restored:Object.keys(profilePatch).length,skipped:0})}}
  const apply=async(name,rows,conflict,filter)=>{
   backupAssertRestorableTable(name);
@@ -499,7 +524,7 @@ function backupOpenModal(){
   if(busy||!selectedBackup)return;
   const ok=confirm('سيتم دمج الإعدادات والبيانات الشخصية من النسخة. لن تُحذف البيانات الحالية ولن تُستعاد الرسائل المشتركة. هل تريد المتابعة؟');
   if(!ok)return;
-  backupSetBusy(true);backupSetStatus('جارٍ استعادة البيانات الشخصية بشكل تدريجي...');
+  backupSetBusy(true);backupSetStatus('جارٍ فحص سلامة المرفقات ثم استعادة البيانات الشخصية...');
   try{
    const results=await backupRestore(selectedBackup);
    backupSetStatus('اكتملت الاستعادة. '+results.map(row=>row.name+': '+row.restored+' مستعاد، '+row.skipped+' متجاوز').join(' | '));
