@@ -187,7 +187,8 @@ async function assertAtomicRollback(page, userId, conversationId) {
     return { rpcError: error?.message || null, rules: rules || [], displayName: profile.display_name };
   }, { fixtureId, conversationId, userId });
   assert.ok(outcome.rpcError, 'Invalid late-stage row must abort the restore transaction.');
-  assert.equal(outcome.rules.length, 0, 'A valid earlier rule must roll back after a later constraint failure.');
+  assert.match(outcome.rpcError, /invalid input syntax for type uuid|not-a-valid-uuid/i, 'The failure must occur while decoding the later notes section, after earlier writes ran.');
+  assert.equal(outcome.rules.length, 0, 'A valid earlier rule must roll back after a later SQL failure.');
   assert.equal(outcome.displayName, originalProfile, 'Profile changes must roll back with relational writes.');
   console.log('BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED');
 }
