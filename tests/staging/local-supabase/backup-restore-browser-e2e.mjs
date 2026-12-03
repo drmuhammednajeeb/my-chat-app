@@ -69,6 +69,46 @@ async function readRules(page, userId, name) {
   }, { userId, name });
 }
 
+async function assertAtomicRollback(page, userId, conversationId) {
+  const fixtureId = randomUUID();
+  const originalProfile = await page.evaluate(async () => {
+    const client = eval('supabaseClient');
+    const { data, error } = await client.from('profiles').select('display_name').single();
+    if (error) throw new Error('Could not read profile before rollback test: ' + error.message);
+    return data.display_name;
+  });
+  const outcome = await page.evaluate(async ({ fixtureId, conversationId }) => {
+    const client = eval('supabaseClient');
+    const { error } = await client.rpc('backup_restore_atomic', {
+      p_payload: {
+        profile: { display_name: 'ROLLBACK-MUST-NOT-COMMIT-' + fixtureId },
+        user_classification_rules: [{
+          id: fixtureId, name: 'atomic-rollback-' + fixtureId,
+          enabled: true, priority: 11, conditions: {}, action: {}
+        }],
+        private_conversation_notes: [{
+          id: crypto.randomUUID(), conversation_id: conversationId,
+          note: 'intentional constraint failure', order_status: 'invalid-restore-state',
+          financial_amount: null, currency: 'SAR', follow_up_at: null,
+          responsible_user_id: null, created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString()
+        }]
+      }
+    });
+    const { data: rules, error: readError } = await client.from('user_classification_rules')
+      .select('id').eq('id', fixtureId);
+    if (readError) throw new Error('Could not verify rollback fixture: ' + readError.message);
+    const { data: profile, error: profileError } = await client.from('profiles')
+      .select('display_name').single();
+    if (profileError) throw new Error('Could not verify profile rollback: ' + profileError.message);
+    return { rpcError: error?.message || null, rules: rules || [], displayName: profile.display_name };
+  }, { fixtureId, conversationId });
+  assert.ok(outcome.rpcError, 'Invalid late-stage row must abort the restore transaction.');
+  assert.equal(outcome.rules.length, 0, 'A valid earlier rule must roll back after a later constraint failure.');
+  assert.equal(outcome.displayName, originalProfile, 'Profile changes must roll back with relational writes.');
+  console.log('BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED');
+}
+
 async function restoreFile(page, filePath, { expectedStatus, apply = true, passphrase = PASSWORD } = {}) {
   if (!(await page.locator('#backupRestoreModal').isVisible().catch(() => false))) {
     await page.locator('#backupRestoreOpenBtn').click();
@@ -145,6 +185,9 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.equal((await readRules(accountB.page, userB, nameB)).length, 1, 'Foreign restore must leave account B unchanged.');
     assert.equal((await readRules(accountB.page, userB, nameA)).length, 0, 'Account A data must not leak into account B.');
     await accountB.page.locator('#backupRestoreClose').click();
+
+    console.log('BACKUP_RESTORE_E2E_STEP=force a late SQL constraint failure and prove transaction rollback');
+    await assertAtomicRollback(accountA.page, userA, conversationId);
 
     console.log('BACKUP_RESTORE_E2E_STEP=delete a backed-up row and prove real restore recreates it');
     const deletion = await accountA.page.evaluate(async ({ ruleId, listId }) => {
