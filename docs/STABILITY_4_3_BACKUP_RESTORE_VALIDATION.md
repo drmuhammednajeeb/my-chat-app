@@ -21,7 +21,7 @@ The conversation archive is not replayed into live tables: conversations, messag
 
 ## Test fixture integrity
 
-The disposable Storage RLS probe now deletes its synthetic `chat_messages` reference before removing the corresponding `chat-media` object. This prevents a later backup export from encountering a dangling attachment path left behind by an earlier test. The cleanup is confined to synthetic records in the temporary local stack.
+The disposable Storage RLS probe now invokes the authorized secure-delete RPC to detach its synthetic `chat_messages` reference before removing the corresponding `chat-media` object. This prevents a later backup export from encountering a dangling attachment path left behind by an earlier test. The cleanup is confined to synthetic records in the temporary local stack.
 
 ## Real browser restore test
 
