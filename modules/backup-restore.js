@@ -404,6 +404,10 @@ async function backupStageRestoreAttachments(backup,user,available,journalPlan){
     skipped++;
    }else{
     const journalEntry=journalPlan.byKey.get(item.bucket+':'+item.path)||null;
+    if(journalEntry){
+     const {data:active,error:touchError}=await supabaseClient.rpc('backup_restore_touch',{p_restore_id:journalPlan.restoreId});
+     if(touchError||active!==true)throw new Error('انتهت صلاحية سجل استعادة المرفق قبل الرفع: '+(touchError?.message||'تعذر تجديد سجل العملية'));
+    }
     const options={upsert:false,contentType:item.mimeType};
     if(journalEntry)options.metadata={
      bizmind_restore_id:journalPlan.restoreId,
@@ -427,6 +431,10 @@ async function backupStageRestoreAttachments(backup,user,available,journalPlan){
     }else{
      staged.push({bucket:item.bucket,path:item.path});
      await backupVerifyStorageBytes(item.bucket,item.path,digest,bytes.byteLength);
+     if(journalEntry){
+      const {data:active,error:touchError}=await supabaseClient.rpc('backup_restore_touch',{p_restore_id:journalPlan.restoreId});
+      if(touchError||active!==true)throw new Error('تعذر تحديث سجل الاستعادة بعد رفع المرفق: '+(touchError?.message||'تعذر تجديد سجل العملية'));
+     }
      restored++;
     }
    }
