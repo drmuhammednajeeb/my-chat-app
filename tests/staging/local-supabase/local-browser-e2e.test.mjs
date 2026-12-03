@@ -112,6 +112,8 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'chat_list_items',
     'seedList',
     'seedAttachment',
+    'seedAvatar',
+    'assertAvatarRestored',
     'assertAttachmentRestored',
     'backup_restore_atomic',
     'invalid-restore-state',
