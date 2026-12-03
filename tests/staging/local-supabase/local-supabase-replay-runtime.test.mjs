@@ -37,6 +37,8 @@ test('local replay runtime is explicitly authorized and loopback-only', async ()
     'stage3_acl_assertions.sql',
     'independent-post-migration-assertions',
     'local-storage-rls-runtime.mjs',
+    'backup-restore-reconciliation-storage-runtime.mjs',
+    'backup-restore-reconciliation-storage-runtime',
     'expectedSqlCount',
     'synthetic-fixture-patches.json',
     'patchManifest.patches.length',
