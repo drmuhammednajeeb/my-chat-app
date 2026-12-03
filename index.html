@@ -49,6 +49,28 @@ html.auth-booting #boot-screen{position:fixed;inset:0;z-index:2147483647;display
 #boot-screen .boot-status{min-height:24px;margin:0;color:#b7c8d9;font:500 12px/1.8 "Tajawal","Cairo",sans-serif}
 @keyframes boot-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#boot-screen .boot-spinner{animation:none;border-top-color:#55cdb8}}
+
+.custom-list-editor-modal{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,10,18,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.custom-list-editor-modal.open{display:flex}
+.custom-list-editor-dialog{width:min(100%,440px);padding:22px;border:1px solid var(--border-color,rgba(255,255,255,.12));border-radius:24px;background:var(--panel-bg,#20242d);color:var(--text-primary,#fff);box-shadow:0 24px 80px rgba(0,0,0,.38);direction:rtl}
+.custom-list-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.custom-list-editor-head h2{margin:0;font-size:20px;font-weight:800}
+.custom-list-editor-description{margin:8px 0 22px;color:var(--text-secondary,#aeb8c5);font-size:13px;line-height:1.7}
+.custom-list-editor-label{display:block;margin-bottom:8px;font-size:14px;font-weight:700}
+.custom-list-editor-input{display:block;width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--border-color,rgba(255,255,255,.18));border-radius:14px;background:var(--input-bg,rgba(255,255,255,.06));color:inherit;font:inherit;font-size:16px;outline:none}
+.custom-list-editor-input:focus{border-color:var(--accent,#36b7a2);box-shadow:0 0 0 3px rgba(54,183,162,.16)}
+.custom-list-editor-input[aria-invalid=true]{border-color:#e66b72}
+.custom-list-editor-hint,.custom-list-editor-error{display:block;min-height:20px;margin-top:7px;font-size:12px;color:var(--text-secondary,#aeb8c5)}
+.custom-list-editor-error{color:#f08b91;line-height:1.6}
+.custom-list-editor-actions{display:flex;align-items:center;gap:9px;margin-top:20px}
+.custom-list-editor-actions button{min-height:44px;padding:0 16px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
+.custom-list-editor-save{margin-inline-start:auto;background:var(--accent,#36b7a2);color:#062a27}
+.custom-list-editor-cancel{background:rgba(255,255,255,.08);color:inherit}
+.custom-list-editor-delete{background:rgba(220,70,80,.13);color:#f08b91}
+.custom-list-editor-actions button:disabled{opacity:.55;cursor:wait}
+.custom-list-editor-dialog.confirm-delete .custom-list-editor-delete{background:#b93443;color:#fff}
+@media(max-width:480px){.custom-list-editor-modal{align-items:flex-end;padding:12px}.custom-list-editor-dialog{width:100%;padding:20px 17px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 18px 18px}.custom-list-editor-actions button{flex:1;padding:0 10px}}
+
 </style>
 <link rel="stylesheet" href="./app-overrides.css">
 <link rel="stylesheet" href="./modules/auth-light.css">
@@ -2211,18 +2233,74 @@ async function loadCustomLists(){
  }catch(error){console.warn('Custom chat lists could not be loaded:',error?.message||error)}
 }
 function renderCustomLists(){return getCustomListsPresentation().renderLists()}
-async function createCustomList(){
- const name=prompt('اسم القائمة الجديدة (مثال: العمل أو فريق المبيعات):');if(name===null)return;
- const clean=name.trim();if(!clean||clean.length>40){toast('اسم القائمة مطلوب وبحد أقصى 40 حرفاً');return}
- const {data,error}=await supabaseClient.from('chat_lists').insert({user_id:state.user.id,name:clean,sort_order:state.customLists.length}).select('id,name,sort_order').single();
- if(error){toast(error.code==='23505'?'لديك قائمة بهذا الاسم بالفعل':'تعذر إنشاء القائمة');console.error(error);return}
- state.customLists.push(data);renderCustomLists();toast('تم إنشاء القائمة');
+function ensureCustomListEditor(){
+ let modal=$('customListEditorModal');if(modal)return modal;
+ modal=document.createElement('div');modal.id='customListEditorModal';modal.className='custom-list-editor-modal';modal.setAttribute('aria-hidden','true');
+ const dialog=document.createElement('section');dialog.className='custom-list-editor-dialog';dialog.setAttribute('role','dialog');dialog.setAttribute('aria-modal','true');dialog.setAttribute('aria-labelledby','customListEditorTitle');
+ const head=document.createElement('header');head.className='custom-list-editor-head';
+ const title=document.createElement('h2');title.id='customListEditorTitle';title.textContent='قائمة جديدة';
+ const close=document.createElement('button');close.type='button';close.className='iconbtn';close.setAttribute('aria-label','إغلاق');close.textContent='×';close.onclick=closeCustomListEditor;
+ head.append(title,close);
+ const description=document.createElement('p');description.className='custom-list-editor-description';description.textContent='نظّم محادثاتك في قوائم يسهل الوصول إليها.';
+ const label=document.createElement('label');label.className='custom-list-editor-label';label.htmlFor='customListEditorName';label.textContent='اسم القائمة';
+ const input=document.createElement('input');input.id='customListEditorName';input.type='text';input.maxLength=40;input.autocomplete='off';input.placeholder='مثال: فريق المبيعات';input.className='custom-list-editor-input';input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveCustomListEditor()}});
+ const hint=document.createElement('small');hint.className='custom-list-editor-hint';hint.textContent='حتى 40 حرفاً';
+ const error=document.createElement('p');error.id='customListEditorError';error.className='custom-list-editor-error';error.setAttribute('aria-live','polite');
+ const actions=document.createElement('div');actions.className='custom-list-editor-actions';
+ const remove=document.createElement('button');remove.id='customListEditorDelete';remove.type='button';remove.className='custom-list-editor-delete';remove.textContent='حذف القائمة';remove.hidden=true;remove.onclick=()=>confirmDeleteCustomList();
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='custom-list-editor-cancel';cancel.textContent='إلغاء';cancel.onclick=closeCustomListEditor;
+ const save=document.createElement('button');save.id='customListEditorSave';save.type='button';save.className='custom-list-editor-save';save.textContent='إنشاء القائمة';save.onclick=saveCustomListEditor;
+ actions.append(remove,cancel,save);dialog.append(head,description,label,input,hint,error,actions);modal.append(dialog);modal.addEventListener('click',event=>{if(event.target===modal)closeCustomListEditor()});document.body.append(modal);return modal;
 }
-async function manageCustomList(list){
- const choice=prompt('اكتب: 1 لتغيير الاسم، 2 لحذف القائمة.\nلن يؤدي حذف القائمة إلى حذف أي محادثة.', '1');if(choice===null)return;
- if(choice.trim()==='1'){const name=prompt('الاسم الجديد للقائمة:',list.name);if(name===null)return;const clean=name.trim();if(!clean||clean.length>40)return toast('اسم القائمة غير صالح');const {data,error}=await supabaseClient.from('chat_lists').update({name:clean,updated_at:new Date().toISOString()}).eq('id',list.id).eq('user_id',state.user.id).select().single();if(error)return toast('تعذر تعديل اسم القائمة');Object.assign(list,data);renderCustomLists();toast('تم تعديل القائمة')}
- else if(choice.trim()==='2'&&confirm('حذف القائمة "'+list.name+'"؟ لن يتم حذف المحادثات.')){const {error}=await supabaseClient.from('chat_lists').delete().eq('id',list.id).eq('user_id',state.user.id);if(error)return toast('تعذر حذف القائمة');state.customLists=state.customLists.filter(x=>x.id!==list.id);if(state.activeListId===list.id)state.activeListId=null;await loadCustomLists();renderConversations();toast('تم حذف القائمة')}
+let customListEditorTarget=null,customListEditorBusy=false;
+function closeCustomListEditor(){const modal=$('customListEditorModal');if(!modal)return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');modal.querySelector('.custom-list-editor-dialog')?.classList.remove('confirm-delete');$('customListEditorDelete').dataset.confirm='';$('customListEditorDelete').textContent='حذف القائمة';customListEditorTarget=null;customListEditorBusy=false}
+function openCustomListEditor(list=null){
+ if(!state.user)return toast('سجّل الدخول أولاً');
+ const modal=ensureCustomListEditor(),editing=!!list;customListEditorTarget=list;
+ $('customListEditorTitle').textContent=editing?'تعديل اسم القائمة':'إنشاء قائمة جديدة';
+ $('customListEditorName').value=editing?list.name:'';$('customListEditorName').setAttribute('aria-invalid','false');
+ $('customListEditorError').textContent='';$('customListEditorDelete').dataset.confirm='';$('customListEditorDelete').textContent='حذف القائمة';modal.querySelector('.custom-list-editor-dialog')?.classList.remove('confirm-delete');$('customListEditorDelete').hidden=!editing;
+ $('customListEditorSave').textContent=editing?'حفظ التغييرات':'إنشاء القائمة';
+ modal.classList.add('open');modal.setAttribute('aria-hidden','false');
+ requestAnimationFrame(()=>$('customListEditorName').focus());
 }
+async function saveCustomListEditor(){
+ if(customListEditorBusy)return;
+ const input=$('customListEditorName'),clean=input.value.trim(),errorNode=$('customListEditorError');
+ if(!clean||clean.length>40){errorNode.textContent='يرجى إدخال اسم من 1 إلى 40 حرفاً.';input.setAttribute('aria-invalid','true');input.focus();return}
+ if(state.customLists.some(item=>item.name.trim().toLocaleLowerCase()===clean.toLocaleLowerCase()&&item.id!==customListEditorTarget?.id)){errorNode.textContent='لديك قائمة بهذا الاسم بالفعل.';input.setAttribute('aria-invalid','true');input.focus();return}
+ customListEditorBusy=true;$('customListEditorSave').disabled=true;$('customListEditorDelete').disabled=true;
+ try{
+  if(customListEditorTarget){
+   const {data,error}=await supabaseClient.from('chat_lists').update({name:clean,updated_at:new Date().toISOString()}).eq('id',customListEditorTarget.id).eq('user_id',state.user.id).select().single();
+   if(error)throw error;Object.assign(customListEditorTarget,data);toast('تم تعديل اسم القائمة');
+  }else{
+   const {data,error}=await supabaseClient.from('chat_lists').insert({user_id:state.user.id,name:clean,sort_order:state.customLists.length}).select('id,name,sort_order').single();
+   if(error)throw error;state.customLists.push(data);toast('تم إنشاء القائمة');
+  }
+  closeCustomListEditor();renderCustomLists();renderConversations();
+ }catch(error){console.error('Custom list save failed:',error);errorNode.textContent=error?.code==='23505'?'لديك قائمة بهذا الاسم بالفعل.':'تعذر حفظ القائمة. تحقق من الاتصال وحاول مجدداً.'}
+ finally{customListEditorBusy=false;$('customListEditorSave').disabled=false;$('customListEditorDelete').disabled=false}
+}
+async function confirmDeleteCustomList(){
+ const list=customListEditorTarget;if(!list||customListEditorBusy)return;
+ const dialog=$('customListEditorModal').querySelector('.custom-list-editor-dialog');
+ if($('customListEditorDelete').dataset.confirm==='yes'){return deleteCustomList(list)}
+ $('customListEditorDelete').dataset.confirm='yes';$('customListEditorDelete').textContent='تأكيد الحذف';
+ $('customListEditorError').textContent='هل تريد حذف قائمة «'+list.name+'»؟ لن تُحذف أي محادثة.';
+ dialog.classList.add('confirm-delete');
+}
+async function deleteCustomList(list){
+ customListEditorBusy=true;$('customListEditorDelete').disabled=true;$('customListEditorSave').disabled=true;
+ try{
+  const {error}=await supabaseClient.from('chat_lists').delete().eq('id',list.id).eq('user_id',state.user.id);if(error)throw error;
+  state.customLists=state.customLists.filter(item=>item.id!==list.id);if(state.activeListId===list.id)state.activeListId=null;
+  await loadCustomLists();closeCustomListEditor();renderConversations();toast('تم حذف القائمة دون حذف المحادثات');
+ }catch(error){console.error('Custom list delete failed:',error);$('customListEditorError').textContent='تعذر حذف القائمة. حاول مرة أخرى.';$('customListEditorDelete').dataset.confirm='';$('customListEditorDelete').textContent='حذف القائمة'}
+ finally{customListEditorBusy=false;$('customListEditorDelete').disabled=false;$('customListEditorSave').disabled=false}
+}
+async function createCustomList(){openCustomListEditor()}
+async function manageCustomList(list){openCustomListEditor(list)}
 async function openCustomListPicker(){
  ensureGroupModal();
  getCustomListsPresentation().renderPicker();
@@ -2464,7 +2542,7 @@ function groupMenuActions(){
 }
 document.addEventListener('DOMContentLoaded',()=>{
  ensureGroupModal();
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeGroupManagement();$('starredModal')?.classList.remove('open');$('starredModal')?.setAttribute('aria-hidden','true');$('customListModal')?.classList.remove('open');$('customListModal')?.setAttribute('aria-hidden','true')}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeCustomListEditor();closeGroupManagement();$('starredModal')?.classList.remove('open');$('starredModal')?.setAttribute('aria-hidden','true');$('customListModal')?.classList.remove('open');$('customListModal')?.setAttribute('aria-hidden','true')}});
  $('createCustomListBtn').onclick=createCustomList;
  groupMenuActions();
  const originalRenderMessage=renderMessage;

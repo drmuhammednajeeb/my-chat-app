@@ -20,10 +20,22 @@
     }
 
     function decodeSticker(content) {
-      const value = String(content || '');
-      if (!value.startsWith(PREFIX) || !value.endsWith(SUFFIX)) return null;
-      const emoji = value.slice(PREFIX.length, -SUFFIX.length);
-      return STICKERS.includes(emoji) ? emoji : null;
+      const value = String(content || '').trim();
+      if (value.startsWith(PREFIX) && value.endsWith(SUFFIX)) {
+        const emoji = value.slice(PREFIX.length, -SUFFIX.length);
+        return STICKERS.includes(emoji) ? emoji : null;
+      }
+      // Backward compatibility for the legacy token emitted by earlier app builds:
+      // [[😎:bizmind-sticker]]
+      const legacyMatch = value.match(/^\[\[([\s\S]+):bizmind-sticker\]\]$/);
+      if (legacyMatch && STICKERS.includes(legacyMatch[1])) return legacyMatch[1];
+      return null;
+    }
+
+    function isStickerToken(content) {
+      const value = String(content || '').trim();
+      return value.startsWith(PREFIX) && value.endsWith(SUFFIX)
+        || /^\[\[[\s\S]+:bizmind-sticker\]\]$/.test(value);
     }
 
     function renderContent(content) {
@@ -37,14 +49,15 @@
         node.setAttribute('aria-label', 'ملصق');
       } else {
         node.className = 'message-content';
-        node.textContent = String(content);
+        node.textContent = isStickerToken(content) ? '[ملصق]' : String(content);
       }
       return node;
     }
 
     function preview(content) {
       const sticker = decodeSticker(content);
-      return sticker ? 'ملصق ' + sticker : null;
+      if (sticker) return 'ملصق ' + sticker;
+      return isStickerToken(content) ? '[ملصق]' : null;
     }
 
     return Object.freeze({

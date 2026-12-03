@@ -19,7 +19,7 @@ function setup(overrides={}){
  return {view,state,elements,calls};
 }
 test('module is wired, inventoried, contracted and precached',()=>{
- assert.match(html,/getCustomListsPresentation\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsPresentation\(\)\.renderPicker\(\)/);assert.match(html,/modules\/custom-lists-view\.js/);assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/CACHE_VERSION = "v70"/);
+ assert.match(html,/getCustomListsPresentation\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsPresentation\(\)\.renderPicker\(\)/);assert.match(html,/modules\/custom-lists-view\.js/);assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/CACHE_VERSION = "v71"/);
  assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===31&&x.dependencyMode==='injected'));assert.ok(inventory.modules.includes('custom-lists-view.js'));
 });
 test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
@@ -41,4 +41,15 @@ test('empty picker offers list creation and rerenders after creation',async()=>{
 });
 test('view module does not own persistence or database access',()=>{
  assert.doesNotMatch(source,/supabaseClient|\.from\(|\.insert\(|\.delete\(|\.update\(/);assert.match(html,/async function loadCustomLists/);assert.match(html,/async function toggleConversationInList/);
+});
+
+test('custom list create and management use an in-app editor instead of native prompts',()=>{
+ assert.match(html,/function ensureCustomListEditor\(/);
+ assert.match(html,/function openCustomListEditor\(/);
+ assert.match(html,/function confirmDeleteCustomList\(/);
+ const functions=html.slice(html.indexOf('function ensureCustomListEditor'),html.indexOf('async function openCustomListPicker'));
+ assert.doesNotMatch(functions,/\bprompt\s*\(/);
+ assert.doesNotMatch(functions,/\bconfirm\s*\(/);
+ assert.match(html,/custom-list-editor-modal/);
+ assert.match(html,/لن تُحذف أي محادثة/);
 });
