@@ -474,6 +474,7 @@ DECLARE
   v_row record;
   v_metadata jsonb;
   v_token uuid;
+  v_referenced boolean;
 BEGIN
   FOR v_row IN
     SELECT o.object_id, o.restore_id, o.user_id, o.bucket_id, o.object_path,
@@ -509,17 +510,13 @@ BEGIN
       AND o.name = v_row.object_path;
 
     IF NOT FOUND THEN
+      v_referenced := app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path);
       UPDATE app_private.backup_restore_objects
-      SET state = CASE
-            WHEN app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path)
-              THEN 'quarantined'
-            ELSE 'deleted'
-          END,
+      SET state = CASE WHEN v_referenced THEN 'quarantined' ELSE 'deleted' END,
           claim_token = NULL,
           locked_until = NULL,
           last_error = CASE
-            WHEN app_private.backup_restore_path_is_referenced(v_row.bucket_id, v_row.object_path)
-              THEN 'A database row references a Storage object that is already missing'
+            WHEN v_referenced THEN 'A database row references a Storage object that is already missing'
             ELSE NULL
           END,
           updated_at = pg_catalog.clock_timestamp()
