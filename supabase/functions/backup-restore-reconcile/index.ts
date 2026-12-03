@@ -24,6 +24,7 @@ export default {
       }
 
       const result = await runBackupRestoreReconciliationBatch(admin, { limit: 50 });
+      console.log("Backup restore reconciliation batch:", JSON.stringify(result));
       return Response.json({ ok: true, ...result }, { status: 200 });
     } catch (error) {
       console.error("Backup restore reconciliation failed:", error?.message || "unknown error");
