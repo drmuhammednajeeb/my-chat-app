@@ -129,11 +129,17 @@ BEGIN
   IF v_user_id IS NULL THEN
     RAISE EXCEPTION 'Authentication required' USING ERRCODE = '28000';
   END IF;
-  IF p_restore_id IS NULL
-     OR p_objects IS NULL
-     OR pg_catalog.jsonb_typeof(p_objects) <> 'array'
+  IF p_restore_id IS NULL OR p_objects IS NULL THEN
+    RAISE EXCEPTION 'Restore journal payload is required'
+      USING ERRCODE = '22023';
+  END IF;
+  IF pg_catalog.jsonb_typeof(p_objects) <> 'array' THEN
+    RAISE EXCEPTION 'Restore journal payload must be a JSON array'
+      USING ERRCODE = '22023';
+  END IF;
+  IF pg_catalog.jsonb_array_length(p_objects) = 0
      OR pg_catalog.jsonb_array_length(p_objects) > 1000 THEN
-    RAISE EXCEPTION 'Restore journal payload is invalid or too large'
+    RAISE EXCEPTION 'Restore journal payload must contain between 1 and 1000 objects'
       USING ERRCODE = '22023';
   END IF;
 
@@ -232,7 +238,13 @@ BEGIN
       );
 
     UPDATE app_private.backup_restore_sessions s
-    SET status = 'resolved',
+    SET status = CASE
+          WHEN EXISTS (
+            SELECT 1 FROM app_private.backup_restore_objects q
+            WHERE q.restore_id = s.restore_id AND q.state = 'quarantined'
+          ) THEN 'review_required'
+          ELSE 'resolved'
+        END,
         closed_at = COALESCE(s.closed_at, pg_catalog.clock_timestamp()),
         last_activity_at = pg_catalog.clock_timestamp()
     WHERE s.user_id = v_user_id
