@@ -342,7 +342,8 @@ BEGIN
     AND o.name = v_object.object_path;
 
   IF NOT FOUND THEN
-    RETURN false;
+    RAISE EXCEPTION 'Storage object disappeared during restore conflict resolution'
+      USING ERRCODE = 'P0002';
   END IF;
 
   IF COALESCE(v_metadata->>'bizmind_restore_id', '') = p_restore_id::text
