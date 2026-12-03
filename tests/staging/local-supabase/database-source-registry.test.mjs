@@ -100,8 +100,12 @@ test('production registry records applied PR165 migrations and thirteen pending 
       assert.equal(migration.productionApplied, false);
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261203060000') {
-      assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeRunId, 47042923622);
+      assert.equal(migration.localRuntimeCommit, '5821970fda3cc0c8634ba752d47b8ceaae16bced');
+      assert.equal(migration.localRuntimeSqlFilesExecuted, 102);
       assert.equal(migration.productionApplied, false);
+      assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261202090000') {
       assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
