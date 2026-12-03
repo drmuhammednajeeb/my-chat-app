@@ -431,6 +431,15 @@ try {
     bizmind_restore_object_id: retained.objectId,
     bizmind_restore_sha256: retained.sha
   };
+  const retainedMarkerProbe = () => psql(
+    "SELECT pg_catalog.jsonb_build_object(" +
+    "'trigger_enabled', (SELECT t.tgenabled FROM pg_catalog.pg_trigger t WHERE t.tgrelid = 'storage.objects'::regclass AND t.tgname = 'guard_backup_restore_storage_write'), " +
+    "'trigger_definition', (SELECT pg_catalog.pg_get_triggerdef(t.oid) FROM pg_catalog.pg_trigger t WHERE t.tgrelid = 'storage.objects'::regclass AND t.tgname = 'guard_backup_restore_storage_write'), " +
+    "'journal_state', (SELECT o.state FROM app_private.backup_restore_objects o WHERE o.object_id = " + sqlLiteral(retained.objectId) + "::uuid), " +
+    "'stored_user_metadata', (SELECT o.user_metadata FROM storage.objects o WHERE o.bucket_id = 'avatars' AND o.name = " + sqlLiteral(avatarPath) + ") " +
+    ")::text;"
+  );
+  console.log("BACKUP_RESTORE_RETAINED_MARKER_BEFORE=" + retainedMarkerProbe());
   const retainedMarkerUpload = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(avatarPath), api.origin), {
     method: "POST",
     headers: {
@@ -442,8 +451,10 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const retainedMarkerBody = await retainedMarkerUpload.text();
+  console.log("BACKUP_RESTORE_RETAINED_MARKER_AFTER=" + retainedMarkerProbe());
+  console.log("BACKUP_RESTORE_RETAINED_MARKER_RESPONSE=" + JSON.stringify({ status: retainedMarkerUpload.status, body: retainedMarkerBody.slice(0, 500) }));
   if (retainedMarkerUpload.ok || !/eligible journal object/i.test(retainedMarkerBody)) {
-    fail("a retained journal marker was accepted for a new Storage write");
+    fail("a retained journal marker was accepted for a new Storage write; before=" + retainedMarkerProbe());
   }
   const quarantinedPath = userA + "/quarantined-marker";
   const quarantinedObject = await prepareObject({
