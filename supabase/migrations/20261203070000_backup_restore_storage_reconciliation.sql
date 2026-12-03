@@ -204,6 +204,52 @@ BEGIN
       END IF;
     END IF;
 
+    -- Permit an immediate retry after a provably stale session whose object never reached Storage.
+    -- A late upload carrying the retired journal marker is rejected by the Storage write trigger.
+    UPDATE app_private.backup_restore_objects o
+    SET state = 'deleted',
+        claim_token = NULL,
+        locked_until = NULL,
+        last_error = 'Retired during a retry because the stale journal object is absent from Storage',
+        updated_at = pg_catalog.clock_timestamp()
+    FROM app_private.backup_restore_sessions s
+    WHERE o.restore_id = s.restore_id
+      AND o.user_id = v_user_id
+      AND o.bucket_id = v_item.bucket_id
+      AND o.object_path = v_item.object_path
+      AND o.state = 'pending'
+      AND s.user_id = v_user_id
+      AND (
+        s.status = 'committed'
+        OR (s.status = 'aborted' AND s.closed_at <= pg_catalog.clock_timestamp() - interval '15 minutes')
+        OR (s.status = 'active' AND s.last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours')
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM storage.objects so
+        WHERE so.bucket_id = o.bucket_id
+          AND so.name = o.object_path
+      );
+
+    UPDATE app_private.backup_restore_sessions s
+    SET status = 'resolved',
+        closed_at = COALESCE(s.closed_at, pg_catalog.clock_timestamp()),
+        last_activity_at = pg_catalog.clock_timestamp()
+    WHERE s.user_id = v_user_id
+      AND s.status IN ('active', 'committed', 'aborted')
+      AND EXISTS (
+        SELECT 1 FROM app_private.backup_restore_objects o
+        WHERE o.restore_id = s.restore_id
+          AND o.bucket_id = v_item.bucket_id
+          AND o.object_path = v_item.object_path
+          AND o.state = 'deleted'
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM app_private.backup_restore_objects o
+        WHERE o.restore_id = s.restore_id
+          AND o.state IN ('pending', 'deleting')
+      );
+
     INSERT INTO app_private.backup_restore_objects(
       object_id, restore_id, user_id, bucket_id, object_path,
       expected_sha256, expected_size_bytes, state
