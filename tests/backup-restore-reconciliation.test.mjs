@@ -141,6 +141,8 @@ test("restore source journals eligible objects before upload and leaves chat-med
   assert.doesNotMatch(module, /backupCleanupStagedObjects/);
   assert.match(migration, /guard_backup_restore_storage_write/);
   assert.match(migration, /v_restore_id_text/);
+  assert.match(migration, /Storage path is reserved by an active backup restore session/);
+  assert.match(migration, /lease_s\.last_activity_at > pg_catalog\.clock_timestamp\(\) - interval '2 hours'/);
   assert.match(migration, /NEW\.user_metadata/);
   assert.match(migration, /A profile avatar or conversation document must exist in Storage before it can be referenced/);
   assert.match(migration, /backup_restore_path_is_referenced/);
