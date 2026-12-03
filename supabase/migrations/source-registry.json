@@ -60,7 +60,7 @@
     "Folded historical versions remain explicit no-op migrations with provenance notes.",
     "No real administrator identity is hardcoded or seeded; synthetic admin seed exists only in a test fixture.",
     "Pending migrations remain gated until their own clean disposable replay, catalog parity review, and explicit approval; PR #165 is the explicitly approved exception recorded in productionMigrations.",
-    "The 79-file CLI stream contains 65 mapped production-ledger migrations, 12 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
+    "The 79-file CLI stream contains 65 mapped production-ledger migrations, 13 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
   ],
   "productionMigrations": [
     {
