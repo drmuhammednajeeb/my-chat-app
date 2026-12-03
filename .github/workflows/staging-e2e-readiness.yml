@@ -1,37 +1,33 @@
-name: Staging E2E readiness gate
+name: Isolated E2E safety and readiness gate
 
 on:
-  push:
+  pull_request:
     branches:
-      - "engineering/stability-css-extraction-20261109"
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: staging-readiness-${{ github.ref }}
+  group: isolated-e2e-readiness-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  safe-preflight-and-simulation:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL }}
-      STAGING_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
-      STAGING_TEST_USER_EMAIL: ${{ secrets.STAGING_TEST_USER_EMAIL }}
-      STAGING_TEST_USER_PASSWORD: ${{ secrets.STAGING_TEST_USER_PASSWORD }}
-      STAGING_TEST_PEER_EMAIL: ${{ secrets.STAGING_TEST_PEER_EMAIL }}
-      STAGING_TEST_PEER_PASSWORD: ${{ secrets.STAGING_TEST_PEER_PASSWORD }}
+  local-only-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
     steps:
-      - name: Check out source
+      - name: Check out reviewed source
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate staging configuration (no network calls)
-        run: node tests/staging/preflight.mjs
-      - name: Run isolated concurrency simulations only
-        run: node --test tests/staging/*.test.mjs
+      - name: Validate isolated browser runner syntax
+        run: |
+          node --check tests/staging/local-supabase/supabase-network-boundary.mjs
+          node --check tests/staging/local-supabase/local-browser-e2e.mjs
+      - name: Run staging and local Supabase safety contracts
+        run: node --test tests/staging/*.test.mjs tests/staging/local-supabase/*.test.mjs
