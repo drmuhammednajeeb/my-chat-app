@@ -91,10 +91,10 @@ test('cloud Supabase HTTP and Realtime destinations are classified for pre-netwo
 
 test('readiness workflow is local-only, secret-free and runs on main pull requests', async () => {
   const workflow = await read('.github/workflows/staging-e2e-readiness.yml');
-  assert.match(workflow, /pull_request:[\\s\\S]*branches:\\s*\\n\\s*- main/);
-  assert.match(workflow, /local-supabase\\/\\*\\.test\\.mjs/);
-  assert.match(workflow, /contents:\\s*read/);
-  assert.doesNotMatch(workflow, /secrets\\./);
+  assert.match(workflow, /pull_request:[\s\S]*branches:\s*\n\s*- main/);
+  assert.match(workflow, /local-supabase\/\*\.test\.mjs/);
+  assert.match(workflow, /contents:\s*read/);
+  assert.doesNotMatch(workflow, /secrets\./);
   assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY|STAGING_SUPABASE_URL/);
 });
 
