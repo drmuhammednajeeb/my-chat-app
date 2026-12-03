@@ -19,10 +19,15 @@ test('message preview and bubble rendering delegate to the extracted renderer',(
  assert.doesNotMatch(html,/t\.className='message-content';t\.textContent=m\.content/);
 });
 test('service worker precaches the renderer under a new shell cache version',()=>{
- assert.match(worker,/CACHE_VERSION = "v71"/);
+ assert.match(worker,/CACHE_VERSION = "v72"/);
  assert.match(worker,/new URL\("\.\/modules\/message-text-sticker-renderer\.js", base\)\.href/);
 });
 
 test('legacy sticker token format is handled by the shared renderer and never shown raw in previews',()=>{
  assert.match(html,/messageTextStickerRenderer\.preview\(m\.content\)/);
+});
+
+test('conversation sidebar preview uses the shared message preview formatter instead of raw message content',()=>{
+ assert.match(html,/function convPreview\(c\)\{[\s\S]*?return c\.last_message\?messagePreview\(c\.last_message\)/);
+ assert.doesNotMatch(html,/function convPreview\(c\)\{[\s\S]*?return c\.last_message\?\.content/);
 });
