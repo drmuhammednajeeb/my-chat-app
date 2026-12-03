@@ -2819,6 +2819,26 @@
     [
       "security.backup-restore-reconciliation-forward",
       "test-fixture.backup-restore-reconciliation"
+    ],
+    [
+      "platform.auth",
+      "security.backup-restore-reconciliation-forward"
+    ],
+    [
+      "platform.storage",
+      "security.backup-restore-reconciliation-forward"
+    ],
+    [
+      "platform.pg_cron",
+      "security.backup-restore-reconciliation-forward"
+    ],
+    [
+      "platform.pg_net",
+      "security.backup-restore-reconciliation-forward"
+    ],
+    [
+      "platform.vault",
+      "security.backup-restore-reconciliation-forward"
     ]
   ],
   "blockers": [
