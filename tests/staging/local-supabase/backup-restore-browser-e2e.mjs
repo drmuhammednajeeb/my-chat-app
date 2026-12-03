@@ -97,6 +97,47 @@ async function seedAttachment(page, userId, conversationId) {
   }, fixture);
 }
 
+async function seedAvatar(page, userId) {
+  const fixture = {
+    userId,
+    path: userId + '/backup-restore-' + randomUUID() + '.png',
+    bytes: [137,80,78,71,13,10,26,10,0,0,0,0]
+  };
+  return page.evaluate(async fixture => {
+    const client = eval('supabaseClient');
+    const { data: profile, error: profileError } = await client.from('profiles')
+      .select('avatar_url').eq('id', fixture.userId).single();
+    if (profileError) throw new Error('Could not read avatar profile fixture: ' + profileError.message);
+    const bytes = new Uint8Array(fixture.bytes);
+    const { error: uploadError } = await client.storage.from('avatars')
+      .upload(fixture.path, new Blob([bytes], { type: 'image/png' }), { upsert: false, contentType: 'image/png' });
+    if (uploadError) throw new Error('Could not seed local avatar object: ' + uploadError.message);
+    const publicUrl = client.storage.from('avatars').getPublicUrl(fixture.path).data.publicUrl;
+    const { error: updateError } = await client.from('profiles').update({ avatar_url: publicUrl }).eq('id', fixture.userId);
+    if (updateError) {
+      await client.storage.from('avatars').remove([fixture.path]);
+      throw new Error('Could not link local avatar fixture: ' + updateError.message);
+    }
+    return { ...fixture, originalAvatarUrl: profile.avatar_url, publicUrl };
+  }, fixture);
+}
+
+async function assertAvatarRestored(page, fixture) {
+  const result = await page.evaluate(async fixture => {
+    const client = eval('supabaseClient');
+    const { data, error } = await client.storage.from('avatars').download(fixture.path);
+    if (error || !data) return { found: false, error: error?.message || 'missing avatar' };
+    const bytes = Array.from(new Uint8Array(await data.arrayBuffer()));
+    const { data: profile, error: profileError } = await client.from('profiles').select('avatar_url').single();
+    if (profileError) throw new Error('Could not verify restored avatar URL: ' + profileError.message);
+    return { found: true, bytes, avatarUrl: profile.avatar_url };
+  }, fixture);
+  assert.equal(result.found, true, 'Restore must recreate the profile avatar object.');
+  assert.deepEqual(result.bytes, fixture.bytes, 'Restored avatar bytes must exactly match the encrypted backup.');
+  assert.equal(result.avatarUrl, fixture.publicUrl, 'The profile must retain the restored avatar URL.');
+  console.log('BACKUP_RESTORE_AVATAR_INTEGRITY=PASSED');
+}
+
 async function assertAttachmentRestored(page, fixture) {
   const result = await page.evaluate(async fixture => {
     const client = eval('supabaseClient');
@@ -197,12 +238,14 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
   const listName = 'B43-list-' + randomUUID().slice(0, 8);
   const originalA = await seedRule(accountA.page, userA, nameA);
   let attachmentFixture = null;
+  let avatarFixture = null;
   const originalList = await seedList(accountA.page, userA, conversationId, listName);
   await seedRule(accountB.page, userB, nameB);
 
   const tempDir = await mkdtemp(path.join(tmpdir(), 'bizmindmakers-backup-restore-'));
   try {
     attachmentFixture = await seedAttachment(accountA.page, userA, conversationId);
+    avatarFixture = await seedAvatar(accountA.page, userA);
     console.log('BACKUP_RESTORE_E2E_STEP=create an encrypted backup through the real application UI');
     await accountA.page.locator('#backupRestoreOpenBtn').waitFor({ state: 'visible', timeout: 15000 });
     await accountA.page.locator('#backupRestoreOpenBtn').click();
@@ -239,6 +282,13 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
       return true;
     }, attachmentFixture.path);
     assert.equal(removedAttachment, true);
+    const removedAvatar = await accountA.page.evaluate(async path => {
+      const client = eval('supabaseClient');
+      const { error } = await client.storage.from('avatars').remove([path]);
+      if (error) throw new Error('Could not remove local avatar restore fixture: ' + error.message);
+      return true;
+    }, avatarFixture.path);
+    assert.equal(removedAvatar, true);
 
     console.log('BACKUP_RESTORE_E2E_STEP=reject cross-account restore before any database write');
     const foreignStatus = await restoreFile(accountB.page, backupPath, { expectedStatus: 'مرتبطة بحساب آخر', apply: false });
@@ -264,15 +314,26 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     });
     assert.ok(failedRestoreStatus.includes('تم فك التشفير'));
     await accountA.page.unroute(restoreRpcPattern, failRestoreRpc);
-    const orphanAfterCompensation = await accountA.page.evaluate(async path => {
+    const avatarAfterCompensation = await accountA.page.evaluate(async path => {
       const client = eval('supabaseClient');
       const parts = path.split('/');
       const fileName = parts.pop();
-      const { data, error } = await client.storage.from('chat-media').list(parts.join('/'), { search: fileName });
-      if (error) throw new Error('Could not inspect compensation result: ' + error.message);
+      const { data, error } = await client.storage.from('avatars').list(parts.join('/'), { search: fileName });
+      if (error) throw new Error('Could not inspect avatar compensation result: ' + error.message);
       return (data || []).some(item => item.name === fileName);
-    }, attachmentFixture.path);
-    assert.equal(orphanAfterCompensation, false, 'A handled RPC failure must remove the newly uploaded provisional object.');
+    }, avatarFixture.path);
+    assert.equal(avatarAfterCompensation, false, 'A handled RPC failure must remove a newly uploaded, unreferenced avatar.');
+    const referencedMediaAfterFailure = await accountA.page.evaluate(async ({ path, messageId }) => {
+      const client = eval('supabaseClient');
+      const { data: message, error: messageError } = await client.from('chat_messages').select('id,attachment_path').eq('id', messageId).single();
+      if (messageError) throw new Error('Could not verify pre-existing media reference: ' + messageError.message);
+      const parts = path.split('/');
+      const fileName = parts.pop();
+      const { data, error } = await client.storage.from('chat-media').list(parts.join('/'), { search: fileName });
+      if (error) throw new Error('Could not inspect referenced media after rollback: ' + error.message);
+      return message.attachment_path === path && (data || []).some(item => item.name === fileName);
+    }, { path: attachmentFixture.path, messageId: attachmentFixture.messageId });
+    assert.equal(referencedMediaAfterFailure, true, 'Media restored for an already-existing message must remain attached, not be deleted as an orphan.');
     console.log('BACKUP_RESTORE_STORAGE_COMPENSATION=PASSED');
 
     console.log('BACKUP_RESTORE_E2E_STEP=force a late SQL constraint failure and prove transaction rollback');
@@ -306,6 +367,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.equal(restoredList[0].chat_list_items[0].conversation_id, conversationId, 'Restored relation must point to the original accessible conversation.');
     console.log('BACKUP_RESTORE_DATA_RECOVERY=PASSED');
     await assertAttachmentRestored(accountA.page, attachmentFixture);
+    await assertAvatarRestored(accountA.page, avatarFixture);
 
     console.log('BACKUP_RESTORE_E2E_STEP=reject a tampered encrypted payload without changing restored data');
     const tamperedEnvelope = JSON.parse(await readFile(backupPath, 'utf8'));
@@ -335,6 +397,13 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
         await client.from('chat_messages').delete().eq('id', fixture.messageId);
         await client.storage.from('chat-media').remove([fixture.path]);
       }, attachmentFixture).catch(() => {});
+    }
+    if (avatarFixture) {
+      await accountA.page.evaluate(async fixture => {
+        const client = eval('supabaseClient');
+        await client.storage.from('avatars').remove([fixture.path]);
+        await client.from('profiles').update({ avatar_url: fixture.originalAvatarUrl }).eq('id', fixture.userId);
+      }, avatarFixture).catch(() => {});
     }
     await rm(tempDir, { recursive: true, force: true });
     await accountA.page.locator('#backupRestoreClose').click().catch(() => {});
