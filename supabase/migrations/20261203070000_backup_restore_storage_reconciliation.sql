@@ -62,7 +62,7 @@ SET search_path = ''
 AS $function$
   SELECT CASE
     WHEN p_url IS NULL THEN NULL
-    ELSE pg_catalog.substring(p_url FROM '/storage/v1/object/public/avatars/([^?]+)')
+    ELSE pg_catalog.substring(p_url, '/storage/v1/object/public/avatars/([^?]+)')
   END;
 $function$;
 
