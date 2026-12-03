@@ -12,6 +12,26 @@ This is a source-level review of the backup/restore path, Storage bucket referen
 
 No application code, SQL migration, production database, hosted Storage object, Vault secret, cron job, Edge Function deployment, or hosted setting was changed during this review.
 
+## 1A. Implementation status after the source audit
+
+The audit above records the pre-change `main` baseline at `bc349af5`. The following implementation has since been authored on the isolated review branch only; it has not been merged, deployed, or applied to a hosted database.
+
+| Deliverable | Current branch state |
+|---|---|
+| Private restore journal | Added `app_private.backup_restore_sessions` and `app_private.backup_restore_objects` |
+| Authenticated lifecycle RPCs | Added prepare, touch, finish, and upload-conflict retention |
+| Worker control plane | Added service-role-only claim/complete RPCs with expiring claim tokens |
+| Path fencing | Added advisory-lock coordination for profile avatar references, document references, and Storage writes |
+| Provenance | Uploads carry restore/session/object IDs and expected SHA-256 in Storage user metadata |
+| Reconciliation worker | Added `supabase/functions/backup-restore-reconcile`; it downloads and verifies exact bytes before Storage API removal |
+| Backup client | `modules/backup-restore.js` now journals eligible missing avatars/documents before upload and closes the journal around the atomic RPC result |
+| Retry/crash handling | Stale sessions with no Storage object can be safely retired on a later retry; stale upload markers are fenced |
+| Existing message cleanup | Unchanged; `chat-media` remains under the existing 100-hour worker |
+| Scheduler | Owner-only explicit configuration function added; it is not called by the migration and uses a dedicated Vault project-URL secret |
+| Production | No migration applied, no Vault secret written, no cron job scheduled, no Edge Function deployed, and no hosted Storage/database touched |
+
+The implementation remains **runtime-validation pending**. The disposable-local SQL replay, Storage API lifecycle tests, path-race tests, crash-after-delete recovery, browser regression, and GitHub Actions must all pass on the final PR head before the phase can be accepted.
+
 ## 2. Storage bucket inventory and ownership map
 
 The existing Storage audit records six buckets:
@@ -91,14 +111,14 @@ A separate restore journal is therefore justified for the two relevant buckets. 
 
 ## 5. Confirmed crash window
 
-The current implementation stages missing Storage objects before calling `backup_restore_atomic`. PostgreSQL changes are atomic, but Storage is a separate service.
+The pre-change `main` implementation staged missing Storage objects before calling `backup_restore_atomic`. PostgreSQL changes are atomic, but Storage is a separate service. The isolated STABILITY-4.5 branch now adds the durable journal described in section 1A.
 
 The current behavior is intentionally conservative:
 - definitive SQLSTATE/PostgREST failure: client attempts compensating removal of newly uploaded unreferenced avatar/document objects;
 - ambiguous RPC outcome or process/network interruption: uploaded objects are preserved to avoid deleting assets after a commit that may have succeeded;
 - message media referenced by an existing message is preserved even after a definitive relational failure.
 
-Consequently, an interrupted restore can leave an unreferenced avatar or conversation-document object without a durable server-side record of the restore attempt. This is the gap STABILITY-4.5 should close.
+Consequently, the pre-change baseline could leave an unreferenced avatar or conversation-document object without a durable server-side record of the restore attempt. The branch implementation adds that record and a reconciliation worker; its behavior is not accepted until the pending runtime tests pass.
 
 ## 6. Design constraints for STABILITY-4.5
 
@@ -135,15 +155,15 @@ The implementation is not complete until disposable-local tests prove:
 - cross-account journal access and RPC denial;
 - no cleanup of `chat-media`, `conversation-avatars`, `profile-status-media`, or `channel-avatars`.
 
-## 8. Implementation plan
+## 8. Implementation plan and completion state
 
-1. Add the source audit and design record (this document).
-2. Add a private restore journal, authenticated prepare/finalize/abort RPCs, service-role-only claim/complete/retry RPCs, and path-fencing triggers.
-3. Update `modules/backup-restore.js` to register eligible objects before upload, attach provenance metadata, and close the journal around the atomic restore result.
-4. Add a dedicated server-side reconciliation worker and documented activation order. Do not alter the existing message-cleanup worker or its 100-hour policy.
-5. Add SQL contract tests, worker unit tests, disposable-local Storage runtime tests, and browser crash-window E2E coverage.
-6. Register the forward migration in the canonical migration source registry, replay manifest, and reviewed dependency DAG; update all regression expectations.
-7. Run the disposable local Supabase replay and all affected GitHub Actions. Review the exact final head SHA before opening a non-draft PR.
+1. Add the source audit and design record — **complete**.
+2. Add the private journal, authenticated lifecycle RPCs, service-role-only claim/complete RPCs, and path-fencing triggers — **implemented on the branch; runtime pending**.
+3. Update `modules/backup-restore.js` to register eligible objects before upload, attach provenance metadata, and close the journal around the atomic restore result — **implemented on the branch; browser validation pending**.
+4. Add a dedicated server-side reconciliation worker and documented activation order — **implemented on the branch; deployment and scheduling intentionally not performed**.
+5. Add SQL contract tests, worker unit tests, disposable-local Storage runtime tests, and browser crash-window E2E coverage — **authored; execution pending**.
+6. Register the forward migration in the canonical migration source registry, replay manifest, and reviewed dependency DAG; update regression expectations — **complete on the branch**.
+7. Run the disposable local Supabase replay and all affected GitHub Actions. Review the exact final head SHA before opening a non-draft PR — **pending**.
 
 ## 9. Known coordination note
 
@@ -151,6 +171,6 @@ At the time of this review, PR #244 is an open draft concerning mixed-batch retr
 
 ## 10. Review conclusion
 
-The source review confirms that the correct target is **crash recovery for unreferenced restore-created profile avatars and conversation documents**, not a generic sweep of all Storage buckets. Existing message media already has a distinct ownership/reference-aware cleanup lifecycle and must remain outside this new journal.
+The source review and branch implementation confirm that the correct target is **crash recovery for unreferenced restore-created profile avatars and conversation documents**, not a generic sweep of all Storage buckets. Existing message media already has a distinct ownership/reference-aware cleanup lifecycle and remains outside this new journal.
 
-The remaining implementation must be reference-aware, metadata-proven, path-fenced, lease-fenced, idempotent, and limited to disposable-local validation until separately approved for production.
+The source implementation is now present on the isolated branch, but STABILITY-4.5 is not complete until the final disposable-local SQL replay, Storage API runtime, concurrency/path-fencing, crash-recovery, and browser checks pass on the exact PR head. Production migration execution, Vault setup, cron scheduling, Edge Function deployment, and hosted Storage changes remain unauthorized.
