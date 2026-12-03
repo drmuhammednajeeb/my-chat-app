@@ -14,8 +14,8 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 12,
-    "canonicalCliMigrationFiles": 78,
+    "forwardReconciliationMigrations": 13,
+    "canonicalCliMigrationFiles": 79,
     "testOnlyFixtureCount": 25,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
@@ -1740,6 +1740,24 @@
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
       "blockedBy": []
+    },
+    {
+      "id": "security.backup-restore-atomic-rpc",
+      "source": [
+        "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
+      ],
+      "provides": [
+        "public.backup_restore_atomic(jsonb) authenticated RLS-invoker all-or-nothing relational restore"
+      ],
+      "requires": [
+        "security.stage3-acl-reconciliation"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
+      ],
+      "blockedBy": [],
+      "note": "Applies the approved account-scoped restore payload in one PostgreSQL transaction. Storage objects are provisionally uploaded and SHA-256 verified before the RPC; handled RPC failures trigger compensating Storage deletion. Disposable local replay and browser rollback/attachment tests are required. Production execution remains unauthorized."
     }
   ],
   "explicitEdges": [
@@ -2742,6 +2760,10 @@
     [
       "test-fixture.direct-chat-runtime",
       "test-fixture.self-chat-runtime"
+    ],
+    [
+      "security.stage3-acl-reconciliation",
+      "security.backup-restore-atomic-rpc"
     ]
   ],
   "blockers": [
@@ -2990,7 +3012,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 12,
+    "forwardReconciliationMigrations": 13,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
