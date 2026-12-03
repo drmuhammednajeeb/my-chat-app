@@ -671,7 +671,7 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const staleUploadBody = await staleUpload.text();
-  if (staleUpload.ok || !/eligible journal object/i.test(staleUploadBody)) fail("a late Storage upload reused a completed restore journal marker");
+  if (staleUpload.ok || !/eligible journal object/i.test(staleUploadBody)) fail("late Storage upload rejection mismatch: HTTP " + staleUpload.status + "; body=" + staleUploadBody.slice(0, 600));
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_STALE_UPLOAD_FENCING=PASSED");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_DANGLING_REFERENCE_REJECTION=PASSED");
 
