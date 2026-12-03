@@ -1,0 +1,114 @@
+/* BizmindMakers responsive RTL, layering and modal-spacing correction */
+
+html,body,button,input,textarea,select{font-family:var(--chat-font)}
+#app,#sidebar,.sidebar,.sidebar-tabs,.sidebar-tab,.sectionhead,.directory-list,.conversation-list{min-width:0}
+html[dir="rtl"] .sidebar,html[dir="rtl"] #sidebar{direction:rtl}
+.sidebar-tabs{
+ display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,68px),1fr));
+ align-items:stretch;gap:6px;width:100%;min-width:0;padding:9px clamp(8px,2vw,12px) 8px;overflow:hidden;
+}
+.sidebar-tab{
+ min-width:0;min-height:48px;padding:7px 3px;gap:4px;white-space:normal;
+ flex-direction:column;justify-content:center;text-align:center;line-height:1.2;
+ font-size:clamp(9px,2.6vw,11px);overflow-wrap:anywhere;
+}
+.sidebar-tab i{flex:none;font-size:17px;line-height:1}
+.sidebar-tab:focus-visible{outline-offset:-2px}
+.sidebar-tabs .sidebar-tab.hidden{display:none!important}
+.sectionhead{gap:8px;min-width:0;flex-wrap:wrap}
+.sectionhead>span{min-width:0;flex:1 1 auto;text-align:start}
+.sectionhead>button{flex:0 0 auto}
+.directory-back-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:32px;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font:inherit;font-size:12px;white-space:nowrap}
+.directory-back-btn:hover{background:var(--panel3)}
+.conversation{min-width:0}
+.conv-top{align-items:center;min-width:0}
+.conv-top strong{min-width:0;text-align:start}
+.conv-top time,.conv-time{flex:none;direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.conv-last,.profile-info,.chat-title,.sectionhead>span{overflow-wrap:anywhere}
+.day-divider{direction:rtl;text-align:center;unicode-bidi:plaintext}
+.message .meta{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+.message-options-menu{z-index:1200;max-width:calc(100vw - 16px);max-height:min(70dvh,520px);overflow-y:auto;overscroll-behavior:contain}
+.message-options-menu[role="menu"]{direction:rtl;text-align:right}
+.message-menu-option{direction:rtl;text-align:start;justify-content:flex-start;min-height:40px}
+.message-menu-option i{flex:none}
+.messages{isolation:auto}
+.group-modal,.group-management-modal,.starred-modal,.custom-list-modal,.workspace-modal{z-index:1300}
+#profileModal,.message-detail-overlay{z-index:1300}
+.group-modal{padding:clamp(8px,3vw,18px)}
+.group-dialog{width:min(100%,540px);max-height:min(90dvh,780px)}
+.group-dialog-head{gap:12px;padding:clamp(13px,3vw,18px) clamp(14px,4vw,20px)}
+.group-dialog-head h2{min-width:0;line-height:1.45;text-align:start}
+.group-dialog-body{padding:clamp(13px,3.5vw,20px);gap:14px}
+.group-dialog-foot{gap:10px;padding:13px clamp(13px,3.5vw,20px) max(13px,env(safe-area-inset-bottom))}
+.group-dialog-foot button{min-width:0;min-height:42px;padding:10px 14px;white-space:normal}
+.group-cancel,.group-create{display:inline-flex;align-items:center;justify-content:center}
+.custom-list-modal,.starred-modal,.group-management-modal{padding:clamp(8px,3vw,16px)}
+.custom-list-dialog,.starred-dialog,.group-management-dialog{width:min(100%,560px);max-height:min(90dvh,760px)}
+.custom-list-head,.starred-head,.group-management-head{padding:14px clamp(13px,3.5vw,18px);gap:10px}
+.custom-list-body,.starred-body,.group-management-body{padding:clamp(12px,3vw,18px)}
+.custom-list-option{width:100%;min-height:44px;gap:10px;padding:9px 10px;text-align:start}
+.custom-list-option input{flex:none}
+.workspace-modal{padding:clamp(8px,3vw,16px)}
+.workspace-dialog{width:min(100%,720px);max-height:min(92dvh,820px)}
+.workspace-head{position:sticky;top:0;z-index:3;align-items:center;gap:12px;padding:12px clamp(12px,3vw,18px)}
+.workspace-body{padding:clamp(10px,3vw,16px)}
+.workspace-body section{min-width:0;padding:clamp(10px,2.8vw,14px)}
+.workspace-body button{min-height:38px}
+.workspace-actions{align-items:stretch}
+.workspace-actions button{flex:1 1 auto}
+@media(max-width:760px){
+ .sidebar-tabs{gap:5px;padding-inline:8px}
+ .sidebar-tab{min-height:46px;font-size:9.5px}
+ .group-dialog{max-height:94dvh}
+ .group-dialog-foot button{min-height:44px}
+ .message-options-menu{min-width:156px}
+}
+@media(max-width:360px){
+ .sidebar-tabs{grid-template-columns:repeat(auto-fit,minmax(62px,1fr));gap:4px;padding-inline:6px}
+ .sidebar-tab{padding-inline:2px;font-size:9px}
+ .sectionhead{padding-inline:12px}
+ .group-dialog-foot{gap:7px;padding-inline:10px}
+ .group-dialog-foot button{padding-inline:8px;font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){
+ .sidebar-tab,.group-dialog,.custom-list-dialog,.message-options-menu{transition:none!important}
+}
+
+
+/* Authentication viewport: make the auth layer itself the scroll owner.
+   The document is intentionally locked (html/body overflow:hidden), so a
+   normal-flow, fixed-height grid can leave a long signup form unreachable.
+   A fixed flex scrollport with a non-shrinking form works with mouse, touch,
+   keyboard and mobile safe areas. */
+#auth.auth-screen{
+  position:fixed;
+  inset:0;
+  z-index:1000;
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:flex-start;
+  width:100%;
+  height:auto;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:scroll;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  padding:max(20px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));
+}
+#authForm.auth-card{
+  flex:0 0 auto;
+  width:min(100%,440px);
+  margin:auto;
+}
+#authSubmit{
+  position:relative;
+  bottom:auto;
+  z-index:auto;
+  width:100%;
+}
+
+
