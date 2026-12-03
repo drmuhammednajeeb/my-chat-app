@@ -4,6 +4,11 @@ on:
     branches: [main]
     paths:
       - index.html
+      - index.template.html
+      - partials/profile-modal.html
+      - scripts/assemble-html.mjs
+      - tests/html-partials.test.mjs
+      - docs/HTML_EXTRACTION_CONTRACT.md
       - modules/password-strength.js
       - modules/signup-name-validation.js
       - modules/conversation-search.js
@@ -35,6 +40,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node scripts/assemble-html.mjs
+      - run: node --test tests/html-partials.test.mjs
       - run: node scripts/audit-index-architecture.mjs index.html
       - run: node --test scripts/audit-index-architecture.test.mjs
       - run: node --test tests/index-architecture.test.mjs tests/signup-name-validation.test.mjs tests/conversation-search.test.mjs
