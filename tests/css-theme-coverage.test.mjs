@@ -120,7 +120,7 @@ test("all local CSS files have balanced rule blocks", () => {
 });
 
 test("boot and custom-list styles are extracted without changing their cascade position", () => {
-  const blocks = [...html.matchAll(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi)];
+  const blocks = [...html.matchAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi)];
   assert.equal(blocks.length, 0, "inline stylesheet remains in index.html");
   const bootLink = '<link rel="stylesheet" href="./modules/boot-screen.css">';
   const listLink = '<link rel="stylesheet" href="./modules/custom-list-editor.css">';
@@ -135,9 +135,9 @@ test("boot and custom-list styles are extracted without changing their cascade p
   const boot = read("modules/boot-screen.css");
   const customList = read("modules/custom-list-editor.css");
   assert.match(boot, /#boot-screen/);
-  assert.match(boot, /@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)/);
-  assert.match(customList, /\\.custom-list-editor-modal/);
-  assert.match(customList, /@media\\s*\\(max-width:\\s*480px\\)/);
+  assert.match(boot, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(customList, /\.custom-list-editor-modal/);
+  assert.match(customList, /@media\s*\(max-width:\s*480px\)/);
 });
 
 test("static style attributes match the reviewed index.html baseline", () => {
