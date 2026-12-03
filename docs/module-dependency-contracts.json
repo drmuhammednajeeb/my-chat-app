@@ -364,6 +364,24 @@
         "deps.console"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/user-directory-view-controller.js",
+      "loadOrder": 34,
+      "dependsOn": [
+        "deps.state",
+        "deps.supabaseClient",
+        "deps.document",
+        "deps.$",
+        "deps.renderAvatar",
+        "deps.formatDirectoryMembershipNumber",
+        "deps.directoryMembershipDigits",
+        "deps.openDirectConversation",
+        "deps.showListSkeleton",
+        "deps.loadDirectory",
+        "deps.console"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

@@ -1,7 +1,86 @@
 # Architecture & Dependency Map
 
-> Reviewed branch: `main` (baseline refreshed 2026-12-03)
-> Source snapshot: commit `0f9687f47f307dafa9c09f0ceee4d70a5302f739`
+> Reviewed branch: `engineering/wave-user-directory-presence-20261203` (User Directory Presentation & Presence Wave)
+> Source snapshot: base `main` commit `b5deb7730cff8f5165f85e8bbb5a3bac445fa6d1` (pre-wave)
+> `index.html` blob reviewed: `ec80903206b83663d3ceeb0613ffbf3de51ffda0`
+> Scope: documentation only. No runtime code, database schema, RLS policy, or deployment configuration is changed by this document.
+
+## 1. Executive assessment
+
+The frontend is a static, Arabic-first single-page application. Its current runtime is concentrated in `index.html`, with a separate membership controller and stylesheet, plus a service worker. The main architectural risk is not file size by itself; it is shared mutable state and cross-module calls through browser globals.
+
+The safest migration is incremental and behavior-preserving:
+1. establish repeatable checks and a dependency inventory;
+2. extract styles without changing selectors or values;
+3. isolate infrastructure and shared state behind stable interfaces;
+4. extract low-coupling features;
+5. extract chat, messages, realtime, and media last.
+
+Do not combine extraction with feature changes, database changes, permission changes, or UI redesign.
+
+## 2. Verified repository baseline
+
+**Current snapshot:** `main` at `0f9687f47f307dafa9c09f0ceee4d70a5302f739` (2026-12-03). Exact measurements and the full deployment evidence matrix are maintained in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
+
+| Area | Current verified state |
+|---|---|
+| Main frontend | `index.html`: 2539 lines, 254098 Unicode characters, 269831 bytes |
+| Main inline application controller | 4 inline script blocks; 223,822 total inline-script characters; largest block 220,576 characters |
+| Script loading | 37 external script references: 34 extracted modules, runtime config, Supabase UMD CDN, and `membership.js` |
+| Styling | 22 CSS files; no inline `<style>` blocks; CSS-3 split is present |
+| DOM/event wiring | 214 static IDs, no duplicate IDs, and no inline HTML event-handler attributes |
+| Extracted JavaScript | 33 modules under `modules/`, 277,719 blob bytes |
+| Dependency contracts | 34 modules; 18 use injected dependencies and 16 retain legacy ambient/global contracts |
+| Implicit globals | Six modules are explicitly recorded in the architecture-safety inventory |
+| PWA | `service-worker.js` cache version `v74`; shell assets are precached and runtime config is network-only |
+| Runtime config | `deployment-config.js` declares `pages-production`; `modules/runtime-config.js` validates the target, host and public browser key |
+| Hosting workflow | Pages artifact workflow exists, but prepares a review-only artifact and does not deploy |
+| Hosted backend verification | Real authenticated Supabase E2E remains blocked/not executed |
+
+Counts are snapshot-specific. The inline script and DOM scans are source measurements, not AST-based call-graph analysis. The repository does not expose live Pages source settings, protected Environment values, or Supabase Auth dashboard configuration; those remain owner-side verification items.
+
+## 3. Current runtime and global contracts
+
+### 3.1 Core globals
+
+| Global | Role | Consumers / risk |
+|---|---|---|
+| `supabaseClient` | Single Supabase JS client configured with the project URL and publishable browser key | Auth, profiles, conversations, messages, groups, channels, storage, notifications, workspace, membership. Critical shared dependency |
+| `state` | Shared mutable application state: user/profile, conversations, active conversation, messages, presence, notifications, team and workspace data, media/recording state, request versions | Nearly every feature. Critical shared dependency |
+| `$` | `getElementById` shorthand | Nearly all UI code; depends on stable DOM IDs |
+| `toast` | Shared transient feedback UI | Membership and feature modules |
+| `esc`, `initials`, `time` | Formatting / escaping helpers | Rendering and UI modules |
+| `SUPABASE_URL`, `SUPABASE_ANON_KEY` | Browser connection configuration | Client initialization; publishable key only, never service-role credentials |
+| Theme / performance globals | Theme preference, media query, performance sample buffer and persistence timer | Theme and diagnostics; currently browser-local |
+
+### 3.2 State domains that should become explicit interfaces
+
+- Identity: `user`, `profile`, `userSettings`, membership state and admin flag.
+- Navigation: `sidebarView`, `conversationFilter`, `active`.
+- Conversations: `conversations`, `conversationsLoading`, direct-conversation promises and per-conversation preferences.
+- Messages: `messages`, `messageIds`, `messageLoadVersion`, reply/edit targets, pins, stars and selections.
+- Realtime/presence: channel subscriptions, online users, typing, realtime status and polling lifecycle.
+- Media: attachment/upload state and voice recorder/stream/timers/chunks.
+- Notifications: list, unread count, filter and subscription.
+- Team/admin: team dashboard data, member lists, selection and loading flags.
+- Workspace: classifications, labels, rules, private notes, documents and private-reply context.
+
+Do not split the state object mechanically at first. Define ownership and permitted mutations before changing its shape.
+
+## 4. Feature dependency map
+
+Risk scale: **Critical** = shared lifecycle, auth, security-sensitive or realtime; **High** = cross-feature state or complex persistence; **Medium** = mostly bounded UI/data flow; **Low** = isolated presentation/helper code. Risk describes extraction risk, not feature importance.
+
+| Target unit | Current functions / entry points observed | Shared globals / dependencies | Related files / backend | Risk |
+|---|---|---|---|---|
+| App bootstrap, theme and PWA | `applyAppTheme`, `loadUserSettings`, `saveUserSetting`, `toggleAppTheme`; install prompt and service-worker registration | `state`, `supabaseClient`, `$`, theme globals, browser storage and media-query APIs | `index.html`, `service-worker.js`, `manifest.json`, icons | High |
+| Authentication and profile | `setAuthMode`, `authError`, `authProgress`, password-reset helpers, `withAuthTimeout`, `ensureProfile`, `enterApp`, `enterAppInternal`, avatar/profile helpers, `uploadProfileAvatar`, profile modal open/close | `state.user`, `state.profile`, `supabaseClient.auth`, `$`, `toast`, profile lifecycle and membership validation | `index.html`; Supabase Auth, `profiles`, Storage and membership RPCs | Critical |
+| Shared UI and formatting | `$`, `esc`, `initials`, `time`, `toast`, avatar rendering, skeleton helpers, modal helpers | DOM IDs, theme tokens, shared state, browser DOM | `index.html`, `membership.css` | Medium |
+| User directory data | `normalizeDirectoryDigits`, `normalizeDirectorySearch`, `directoryMembershipDigits`, `formatDirectoryMembershipNumber`, `buildDirectoryQuery`, `loadDirectory` | Injected `state`, `supabaseClient`, DOM accessor, `renderDirectory`, performance and skeleton callbacks | `modules/user-directory-data-controller.js`; `profiles` | High |
+| Directory presentation and presence | `renderDirectory`, `startPresence`, `stopPresence` | Injected `state`, `document`, `# Architecture & Dependency Map
+
+> Reviewed branch: `engineering/wave-user-directory-presence-20261203` (User Directory Presentation & Presence Wave)
+> Source snapshot: base `main` commit `b5deb7730cff8f5165f85e8bbb5a3bac445fa6d1` (pre-wave)
 > `index.html` blob reviewed: `ec80903206b83663d3ceeb0613ffbf3de51ffda0`
 > Scope: documentation only. No runtime code, database schema, RLS policy, or deployment configuration is changed by this document.
 
@@ -77,7 +156,7 @@ Risk scale: **Critical** = shared lifecycle, auth, security-sensitive or realtim
 | Authentication and profile | `setAuthMode`, `authError`, `authProgress`, password-reset helpers, `withAuthTimeout`, `ensureProfile`, `enterApp`, `enterAppInternal`, avatar/profile helpers, `uploadProfileAvatar`, profile modal open/close | `state.user`, `state.profile`, `supabaseClient.auth`, `$`, `toast`, profile lifecycle and membership validation | `index.html`; Supabase Auth, `profiles`, Storage and membership RPCs | Critical |
 | Shared UI and formatting | `$`, `esc`, `initials`, `time`, `toast`, avatar rendering, skeleton helpers, modal helpers | DOM IDs, theme tokens, shared state, browser DOM | `index.html`, `membership.css` | Medium |
 | User directory data | `normalizeDirectoryDigits`, `normalizeDirectorySearch`, `directoryMembershipDigits`, `formatDirectoryMembershipNumber`, `buildDirectoryQuery`, `loadDirectory` | Injected `state`, `supabaseClient`, DOM accessor, `renderDirectory`, performance and skeleton callbacks | `modules/user-directory-data-controller.js`; `profiles` | High |
-| Directory presentation and presence | `renderDirectory`, `startPresence`, `setSidebarView` | `state.directoryUsers`, `state.onlineUsers`, DOM, Supabase Realtime Presence; directory data controller facade | `index.html`, `modules/conversation-navigation-controller.js`; `profiles`, Supabase Realtime presence | High |
+, Supabase client, avatar/formatting and direct-message callbacks; directory data controller facade | `modules/user-directory-view-controller.js`, `index.html` compatibility wrappers, `modules/user-directory-data-controller.js`, `modules/conversation-navigation-controller.js`; `profiles`, Supabase Realtime Presence | High |
 | Conversation list and direct chats | `isSelfConversation`, `ensureSelfConversation`, `otherMember`, `convName`, `convPreview`, `renderConversations`, `bindConversationSwipe`, `loadConversations`, `findDirectConversation`, `openDirectConversation`, direct-chat preference and archive/clear helpers, `openConversation` | `state.conversations`, `state.active`, `state.user`, `state.chatPrefs`, `supabaseClient`, DOM IDs, message lifecycle | `index.html`; `conversations`, `conversation_members`, `user_settings` / preference data | Critical |
 | Message lifecycle and rendering | `renderMessage`, `loadMessages`, `loadOlderMessages`, `sendMessage`, `editMessage`, `deleteMessage`, `messagePreview`, composer reply/edit helpers, read receipts, typing | `state.active`, `state.messages`, `state.messageIds`, `state.replyTarget`, `state.editTarget`, `state.messageLoadVersion`, `supabaseClient`, `toast`, DOM | `index.html`; `chat_messages`, receipts, typing and related RPC/RLS | Critical |
 | Realtime and polling | `subscribeConversation`, `subscribeProfileUpdates`, `subscribeNotifications`, `subscribePersonalChatData`, `handleMessageUpdateRealtime`, `handlePinRealtime`, `handleMembershipRealtime`, `startMessagePolling`, `stopMessagePolling`, `pollMessagesFallback` | `state.channel`, `state.profileChannel`, `state.notificationChannel`, `state.typingChannel`, request/version flags, `supabaseClient` | `index.html`; Supabase Realtime channels and Postgres changes | Critical |
@@ -114,7 +193,7 @@ The current page loads the Supabase UMD client before the main inline controller
 
 ### PWA cache contract
 
-The current `service-worker.js` uses cache version `v74`. Its shell precache includes the local HTML dependencies and extracted assets, with `deployment-config.js` deliberately excluded and fetched network-only using `cache: "no-store"`. Navigation falls back to the cached `index.html` and then the application root. Do not cache authenticated API, Realtime, message, upload, or private-document data. The complete current asset and hosting evidence is recorded in `docs/STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md`.
+The current `service-worker.js` uses cache version `v76`. Its shell precache includes the local HTML dependencies and extracted assets, with `deployment-config.js` deliberately excluded and fetched network-only using `cache: "no-store"`. Navigation falls back to the cached `index.html` and then the application root. Do not cache authenticated API, Realtime, message, upload, or private-document data. The complete current asset and hosting evidence is recorded in `docs/STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md`.
 
 ## 6. Recommended extraction order
 
@@ -197,7 +276,7 @@ Use two separately authenticated test accounts, Account A and Account B, in sepa
 
 1. The current main inline application script remains approximately 220,576 characters; size reduction must be incremental and guarded by behavior tests.
 2. Six extracted modules retain documented implicit-global dependencies; see `docs/architecture-safety-module-inventory.json`.
-3. The module contract registry covers all 33 extracted JavaScript modules, but it is a classic-script ordering/dependency contract rather than a complete AST call graph.
+3. The module contract registry covers all 34 extracted JavaScript modules, but it is a classic-script ordering/dependency contract rather than a complete AST call graph.
 4. The repository identifies GitHub Pages as the production target and includes a review-only artifact workflow. The live Pages source mode, protected Environment configuration, and currently published commit require owner-side verification.
 5. Supabase Auth Site URL and Redirect URLs are dashboard settings and cannot be verified from Git files alone.
 6. Hosted authenticated Supabase E2E remains blocked/not executed until a separate isolated non-production backend and reviewed full-app runner are available.
@@ -239,3 +318,14 @@ The earlier phase tables in this document are historical planning records. For c
 3. Keep authentication, conversation switching, message lifecycle, Realtime and media extraction at the end of the sequence.
 4. Build an AST-backed call/dependency graph before changing shared mutable state ownership.
 5. Preserve classic-script order until a dedicated migration plan and startup regression gate are approved.
+
+
+## 12. Wave — User Directory Presentation & Presence
+
+- Extracted directory card rendering and Supabase Realtime Presence lifecycle into `modules/user-directory-view-controller.js`.
+- Kept query construction, normalization, pagination, stale-request fencing and query performance measurement in `modules/user-directory-data-controller.js`.
+- Kept `index.html` compatibility facades for `renderDirectory()`, `startPresence()` and `stopPresence()`; the existing navigation controller continues to use the facade without owning directory UI.
+- Presence callbacks verify both channel identity and authenticated user identity before mutating online state. Sign-out delegates channel cleanup to the extracted controller.
+- Registered the module in the classic-script dependency contract, safety inventory, HTML load order and service-worker shell cache. Cache version advances to `v76`.
+- Added isolated tests for rendering, verified membership display, direct-message delegation, Presence subscription/track/sync/error/cleanup and stale-callback fencing.
+- No Supabase schema, RLS, Storage, production data, deployment settings or existing pull requests were changed.
