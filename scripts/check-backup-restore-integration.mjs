@@ -63,6 +63,8 @@ assert.match(browserHarness,/BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_TAMPER_REJECTION=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_ATTACHMENT_INTEGRITY=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_AVATAR_INTEGRITY=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_STORAGE_COMPENSATION=PASSED/);
 assert.match(browserHarness,/tamperedEnvelope\.ciphertext/);
 assert.match(browserHarness,/chat_lists/);
 assert.match(browserHarness,/chat_list_items/);
