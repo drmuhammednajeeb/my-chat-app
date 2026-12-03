@@ -39,7 +39,6 @@ if (!["postgres:", "postgresql:"].includes(database.protocol) || !loopback(datab
 const trackedObjects = [];
 const trackedDocs = [];
 const userIds = [users.direct_a, users.direct_b];
-const userProfiles = new Set();
 
 function sqlLiteral(value) {
   return "'" + String(value).replaceAll("'", "''") + "'";
@@ -365,7 +364,7 @@ try {
   await insertDocument(tokenA, userA, conversationId, referencedDocumentPath, documentBytes.byteLength);
   await finish(tokenA, referencedDocument.restoreId, "committed");
   await runWorker();
-  if (!(await storageExists("conversation-documents", referencedDocumentPath)) {
+  if (!(await storageExists("conversation-documents", referencedDocumentPath))) {
     fail("document metadata reference did not retain the Storage object");
   }
   await assertState(referencedDocument.objectId, "retained");
