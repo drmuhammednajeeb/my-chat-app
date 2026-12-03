@@ -125,7 +125,8 @@ async function assertAtomicRollback(page, userId, conversationId) {
         profile: { display_name: 'ROLLBACK-MUST-NOT-COMMIT-' + fixtureId },
         user_classification_rules: [{
           id: fixtureId, name: 'atomic-rollback-' + fixtureId,
-          enabled: true, priority: 11, conditions: {}, action: {}
+          enabled: true, priority: 11, conditions: {}, action: {},
+          created_at: new Date().toISOString(), updated_at: new Date().toISOString()
         }],
         private_conversation_notes: [{
           id: crypto.randomUUID(), conversation_id: conversationId,
