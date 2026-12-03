@@ -169,7 +169,7 @@ BEGIN
        OR v_item.object_path IS NULL
        OR v_item.object_path = ''
        OR pg_catalog.left(v_item.object_path, 1) = '/'
-       OR pg_catalog.position('\\' IN v_item.object_path) > 0
+       OR pg_catalog.strpos(v_item.object_path, pg_catalog.chr(92)) > 0
        OR pg_catalog.strpos(v_item.object_path, '..') > 0
        OR pg_catalog.strpos(v_item.object_path, '//') > 0
        OR v_item.expected_sha256 IS NULL
