@@ -42,3 +42,14 @@ test('empty picker offers list creation and rerenders after creation',async()=>{
 test('view module does not own persistence or database access',()=>{
  assert.doesNotMatch(source,/supabaseClient|\.from\(|\.insert\(|\.delete\(|\.update\(/);assert.match(html,/async function loadCustomLists/);assert.match(html,/async function toggleConversationInList/);
 });
+
+test('custom list create and management use an in-app editor instead of native prompts',()=>{
+ assert.match(html,/function ensureCustomListEditor\\(/);
+ assert.match(html,/function openCustomListEditor\\(/);
+ assert.match(html,/function confirmDeleteCustomList\\(/);
+ const functions=html.slice(html.indexOf('function ensureCustomListEditor'),html.indexOf('async function openCustomListPicker'));
+ assert.doesNotMatch(functions,/\\bprompt\\s*\\(/);
+ assert.doesNotMatch(functions,/\\bconfirm\\s*\\(/);
+ assert.match(html,/custom-list-editor-modal/);
+ assert.match(html,/لن تُحذف أي محادثة/);
+});
