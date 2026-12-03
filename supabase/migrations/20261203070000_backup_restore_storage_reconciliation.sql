@@ -182,7 +182,7 @@ BEGIN
     END IF;
 
     IF v_item.bucket_id = 'avatars' THEN
-      IF v_item.object_path <> v_user_id::text || '/avatar'
+      IF v_item.object_path NOT LIKE v_user_id::text || '/%'
          OR v_item.expected_size_bytes > 3145728
          OR v_item.conversation_id IS NOT NULL THEN
         RAISE EXCEPTION 'Profile avatar path or size is outside the authenticated account scope'
@@ -331,6 +331,10 @@ BEGIN
   IF NOT FOUND OR v_object.user_id IS DISTINCT FROM v_user_id THEN
     RAISE EXCEPTION 'Restore journal object does not belong to the authenticated account'
       USING ERRCODE = '42501';
+  END IF;
+  IF v_object.state NOT IN ('pending', 'retained') THEN
+    RAISE EXCEPTION 'Restore journal object is no longer eligible for upload-conflict resolution'
+      USING ERRCODE = '55000';
   END IF;
 
   PERFORM app_private.backup_restore_lock_path(v_object.bucket_id, v_object.object_path);
