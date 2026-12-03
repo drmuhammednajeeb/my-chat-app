@@ -339,5 +339,5 @@ The earlier phase tables in this document are historical planning records. For c
 - Presence callbacks verify both channel identity and authenticated user identity before mutating online state. Sign-out delegates channel cleanup to the extracted controller.
 - Registered the module in the classic-script dependency contract, safety inventory, HTML load order and service-worker shell cache. Cache version advances to `v76`.
 - Added isolated tests for rendering, verified membership display, direct-message delegation, Presence subscription/track/sync/error/cleanup and stale-callback fencing.
-- Post-wave snapshot: `index.html` 2539 lines / 254098 Unicode characters / 269831 bytes; main inline controller 216457 characters; 34 extracted modules (291580 bytes); 18 injected dependency contracts; Service Worker `v76`.
+- Post-wave snapshot: `index.html` 2539 lines / 254098 Unicode characters / 269831 bytes; main inline controller 216457 characters; 34 extracted modules (284112 bytes); 18 injected dependency contracts; Service Worker `v76`.
 - No Supabase schema, RLS, Storage, production data, deployment settings or existing pull requests were changed.
