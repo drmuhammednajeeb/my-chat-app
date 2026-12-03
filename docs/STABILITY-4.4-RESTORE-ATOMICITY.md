@@ -1,20 +1,27 @@
-# STABILITY-4.4 — Restore atomicity and attachment integrity
+# STABILITY-4.4 — Atomic relational restore and attachment integrity
 
-## Implemented in this branch
+## Implemented on this branch
 
-- Backup schema v4 records a SHA-256 digest for each exported binary attachment.
-- The parser validates the digest field shape for schema v4 while retaining compatibility with backup schema v1–v3.
-- Restore performs a full eligible-attachment preflight before the first database write:
-  - decoded byte length must equal the manifest size;
-  - SHA-256 must match the manifest;
-  - if the destination object already exists, its bytes are downloaded and compared by size and SHA-256;
-  - a conflicting existing object causes a fail-closed abort; it is never overwritten.
-- Source integration checks assert that preflight precedes database writes.
+- Backup schema v4 records a SHA-256 digest for each exported binary attachment. Import continues to accept schema v1–v3.
+- Restore validates the backup checksum, attachment byte length, v4 SHA-256 digest, ownership/path scope, and any pre-existing destination object's bytes before writing.
+- All approved relational restore operations now execute through one authenticated `public.backup_restore_atomic(jsonb)` RPC. It is `SECURITY INVOKER`, uses `auth.uid()`, and retains the existing table grants and RLS policies. Profile fields, account settings, personal preferences, labels, classifications, notes, stars, lists, list items, and document metadata are applied within one PostgreSQL transaction.
+- Restore remains merge-only. It does not delete or truncate current rows. Conversation-scoped records are restored only when the authenticated user is still a member of the destination conversation. Label/list child references are remapped to existing same-name destination objects.
+- Eligible missing Storage objects are provisionally uploaded with `upsert:false` before the relational RPC, then downloaded and checked against their expected size and SHA-256. Existing identical objects are preserved; conflicting objects are rejected. If the database RPC fails, newly uploaded objects are removed. Any cleanup failure is included in the surfaced error instead of being hidden.
+- The disposable browser E2E now forces a late database constraint failure and verifies that an earlier rule insert and profile change both roll back. It also removes a synthetic chat-media object after export, restores through the real UI, and compares the restored bytes exactly.
 
-## Atomicity boundary — explicit non-claim
+## Transaction boundary and remaining distributed-systems limitation
 
-This branch does **not** yet claim fully atomic restore. The current application writes multiple relational tables through separate PostgREST requests, while Storage uploads are separate operations. A browser-side sequence cannot turn those requests into one PostgreSQL transaction.
+PostgreSQL relational writes are atomic: the RPC commits all included database changes or rolls them all back. Storage is a separate service and cannot join the PostgreSQL transaction. The client therefore uses pre-commit provisional uploads and compensating deletion for handled RPC/upload failures.
 
-True database atomicity requires one narrowly scoped authenticated PostgreSQL RPC that validates the caller and applies the complete prepared relational restore payload in a single transaction. Storage still needs a two-phase/compensating protocol: upload and verify staged objects first, execute the DB RPC, then clean staged objects on DB failure; cleanup failures must be surfaced as incomplete compensation. The reverse ordering risks committed DB references to missing objects.
+This is not a distributed ACID transaction. A browser/process crash or network loss after an object upload but before the RPC response can leave a provisional object behind; a later reconciliation/sweeper would be needed to guarantee crash-window cleanup. The implementation does not claim that cross-service crash window is eliminated. Existing objects are never overwritten, and failed compensation is explicitly reported.
 
-No production database, hosted Storage, migrations, or credentials were changed by this branch. The SQL RPC must be implemented and replay-tested only against disposable local Supabase before this phase can be called complete. Existing v1–v3 backups remain readable; their binary content is verified against the decoded backup bytes and existing destination objects, but cannot be checked against a historical per-object manifest digest because those versions did not store one.
+## Migration and production safety
+
+- The SQL migration is part of this isolated PR branch and is registered as a pending forward migration.
+- It is intended for disposable local Supabase replay and runtime tests only.
+- No production database, hosted Storage, migration ledger, credentials, or hosted settings were changed.
+- The migration is not authorized for production execution by this PR or by local test evidence.
+
+## Compatibility
+
+Existing v1–v3 backups remain readable. Those versions do not contain historical per-object SHA-256 values, so the importer verifies their decoded byte length and compares existing destination objects against the decoded backup bytes; it cannot compare against a digest that was never recorded.
