@@ -357,7 +357,8 @@ try {
     body: bytes,
     signal: AbortSignal.timeout(20000)
   });
-  if (blockedOverwrite.ok) fail("a normal Storage overwrite bypassed an active restore path lease");
+  const blockedOverwriteBody = await blockedOverwrite.text();
+  if (blockedOverwrite.ok || !/active backup restore session/i.test(blockedOverwriteBody)) fail("a normal Storage overwrite bypassed the active restore path trigger");
   await assertState(oldAttempt.objectId, "pending");
   await finish(tokenA, leaseRestoreId, "aborted");
   const releasedBatch = await runWorker();
@@ -407,7 +408,7 @@ try {
   const claim = await rpc("claim_backup_restore_reconciliation_batch", { p_limit: 1 }, { key: serviceKey, token: serviceKey });
   if (claim.error || !Array.isArray(claim.data) || claim.data.length !== 1) fail("worker did not claim the expected avatar object");
   const blockedReference = await profileAvatar(userA, tokenA, avatarReferenceUrl);
-  if (!blockedReference.error) fail("profile avatar reference bypassed the active cleanup fence");
+  if (!blockedReference.error || !/reserved for backup restore reconciliation/i.test(blockedReference.error)) fail("profile avatar reference bypassed the active cleanup trigger");
   const blockedUpload = await fetch(new URL("/storage/v1/object/" + "avatars/" + encodeURIComponent(avatarPath), api.origin), {
     method: "POST",
     headers: {
@@ -417,7 +418,8 @@ try {
     body: bytes,
     signal: AbortSignal.timeout(20000)
   });
-  if (blockedUpload.ok) fail("Storage upload bypassed the active cleanup fence");
+  const blockedUploadBody = await blockedUpload.text();
+  if (blockedUpload.ok || !/reserved for backup restore reconciliation/i.test(blockedUploadBody)) fail("Storage upload bypassed the active cleanup trigger");
   await storageRemove("avatars", [avatarPath]);
   const expiredClaim = psql(
     "UPDATE app_private.backup_restore_objects SET locked_until = pg_catalog.clock_timestamp() - interval '1 second' " +
@@ -480,7 +482,7 @@ try {
   await assertState(crashObject.objectId, "deleted");
 
   const missingAvatarReference = await profileAvatar(userA, tokenA, avatarReferenceUrl);
-  if (!missingAvatarReference.error) fail("a profile reference to a missing Storage object was accepted");
+  if (!missingAvatarReference.error || !/must exist in Storage/i.test(missingAvatarReference.error)) fail("a profile reference to a missing Storage object bypassed the reference trigger");
 
   const staleMarker = {
     bizmind_restore_id: crashObject.restoreId,
@@ -500,7 +502,8 @@ try {
     body: documentBytes,
     signal: AbortSignal.timeout(20000)
   });
-  if (staleUpload.ok) fail("a late Storage upload reused a completed restore journal marker");
+  const staleUploadBody = await staleUpload.text();
+  if (staleUpload.ok || !/eligible journal object/i.test(staleUploadBody)) fail("a late Storage upload reused a completed restore journal marker");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_STALE_UPLOAD_FENCING=PASSED");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_DANGLING_REFERENCE_REJECTION=PASSED");
 
