@@ -36,9 +36,9 @@
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
-    "executedMappedSources": 77,
+    "executedMappedSources": 76,
     "executedTestOnlySqlFixtures": 25,
-    "executedSqlFiles": 102,
+    "executedSqlFiles": 101,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "candidateMappedSources": 77,
     "candidateTestOnlySqlFixtures": 25,
