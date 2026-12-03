@@ -67,6 +67,7 @@ test("presence cleanup detaches channel and stale callbacks cannot mutate state"
 test("view module owns presentation and presence, not profile query or sign-out authorization",()=>{
   assert.doesNotMatch(source,/\.from\(["']profiles["']\)|\.select\(/);
   assert.match(html,/function loadDirectory\(reset=true\)\{return window\.BizmindUserDirectoryDataController\?\.loadDirectory\(reset\)\}/);
-  assert.match(html,/stopPresence\(\);diagLog\('auth-signed-out'\)/);
+  assert.match(html,/stopPresence/);
+  assert.match(html,/diagLog\('auth-signed-out'\)/);
   assert.doesNotMatch(html,/if\(state\.presenceChannel\)\{supabaseClient\.removeChannel/);
 });

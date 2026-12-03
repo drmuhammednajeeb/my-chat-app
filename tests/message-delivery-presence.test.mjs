@@ -4,16 +4,17 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const viewSource = await readFile(new URL('../modules/user-directory-view-controller.js', import.meta.url), 'utf8');
 
-function extractFunction(name) {
+function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
-  const match = pattern.exec(source);
+  const match = pattern.exec(input);
   assert.ok(match, 'Function not found: ' + name);
   const start = match.index;
-  const open = source.indexOf('{', start);
+  const open = input.indexOf('{', start);
   let depth = 0, quote = null, escaped = false, lineComment = false, blockComment = false;
-  for (let i = open; i < source.length; i += 1) {
-    const char = source[i], next = source[i + 1];
+  for (let i = open; i < input.length; i += 1) {
+    const char = input[i], next = input[i + 1];
     if (lineComment) { if (char === '\n') lineComment = false; continue; }
     if (blockComment) { if (char === '*' && next === '/') { blockComment = false; i += 1; } continue; }
     if (quote) { if (escaped) { escaped = false; continue; } if (char === '\\') { escaped = true; continue; } if (char === quote) quote = null; continue; }
@@ -21,7 +22,7 @@ function extractFunction(name) {
     if (char === '/' && next === '*') { blockComment = true; i += 1; continue; }
     if (char === "'" || char === '"' || char === '`') { quote = char; continue; }
     if (char === '{') depth += 1;
-    if (char === '}') { depth -= 1; if (depth === 0) return source.slice(start, i + 1); }
+    if (char === '}') { depth -= 1; if (depth === 0) return input.slice(start, i + 1); }
   }
   throw new Error('Unbalanced function: ' + name);
 }
@@ -57,11 +58,12 @@ test('receipt writes are independently monotonic at the database filter boundary
 });
 
 test('presence snapshots and async track completions are fenced by channel and authenticated user', () => {
-  const fn = extractFunction('startPresence');
-  assert.match(fn, /state\.presenceChannel!==channel\|\|state\.user\?\.id!==userId/);
-  assert.match(fn, /status==='CHANNEL_ERROR'\|\|status==='TIMED_OUT'\|\|status==='CLOSED'/);
-  assert.match(fn, /channel\.track\(\{user_id:userId,online_at:new Date\(\)\.toISOString\(\)\}\)/);
-  assert.match(fn, /state\.onlineUsers=new Set\(\)/);
+  const fn = extractFunction('startPresence', viewSource);
+  assert.match(source, /function startPresence\(\)\{return window\.BizmindUserDirectoryViewController/);
+  assert.match(fn, /state\.presenceChannel === channel && state\.user\?\.id === userId/);
+  assert.match(fn, /status === 'CHANNEL_ERROR' \|\| status === 'TIMED_OUT' \|\| status === 'CLOSED'/);
+  assert.match(fn, /channel\.track\(\{ user_id: userId, online_at: new Date\(\)\.toISOString\(\) \}\)/);
+  assert.match(fn, /state\.onlineUsers = new Set\(\)/);
 });
 
 test('typing state is cleared on channel loss and callbacks are fenced to the active conversation', () => {
