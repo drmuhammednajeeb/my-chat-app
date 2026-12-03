@@ -1,17 +1,17 @@
 # GitHub Pages Protected Production Migration Runbook
 
-**Prepared:** 2026-11-22  
-**Target:** GitHub Pages as canonical production; Vercel remains approval-gated standby.  
-**Safety state:** Preparation only. This runbook and its artifact builder do not deploy, change Pages settings, alter DNS, or modify Supabase.
+**Prepared:** 2026-11-22; repository evidence refreshed 2026-12-03  
+**Target:** GitHub Pages only, consistent with the current owner-directed operational scope.  
+**Safety state:** Artifact preparation only. This runbook does not deploy, change Pages settings, alter DNS, or modify Supabase.
 
 ## 1. Findings from the repository review
 
-- The policy documented in PR #160 designates GitHub Pages as canonical production and Vercel as standby.
-- The current \`main\` README still describes Vercel as canonical production and explicitly says GitHub Pages is not the production path. This must be reconciled before the cutover.
-- The current \`main\` application embeds the Supabase URL and browser publishable key directly in \`index.html\`.
-- PR #161 moves the browser client to \`deployment-config.js\` plus \`modules/runtime-config.js\`, and pins production to the approved Supabase project. Its checked-in config is a compatibility source file, not yet a protected Pages build pipeline.
-- The repository's current \`.github/workflows\` tree has no GitHub Pages build/deploy workflow. The repository Pages settings/source mode could not be independently verified through the available read-only GitHub connection. Do not assume whether Pages currently deploys from a branch or Actions.
-- PR #161 already makes Vercel fail closed when required environment values or explicit standby approval are absent. This is independent of Pages activation.
+- The current README designates GitHub Pages as the production target and the public project URL as \`https://drmuhammednajeeb.github.io/my-chat-app/\`.
+- The checked-in \`deployment-config.js\` declares target \`pages-production\` and uses a public browser-safe Supabase publishable key; the application loads it before the Supabase client.
+- \`.github/workflows/pages-production-artifact.yml\` exists. It runs contract checks on relevant pull requests and can prepare a review-only candidate artifact from \`main\` after manual confirmation and the \`production-pages\` Environment gate.
+- The workflow deliberately has no Pages deployment step and does not grant \`pages: write\` or \`id-token: write\`. Artifact preparation is not publication.
+- The repository's live Pages source mode, Environment protection/values, active published commit, and Supabase Auth Site URL/Redirect URLs cannot be verified from Git files alone. The owner must confirm these in GitHub and Supabase settings before any cutover.
+- Vercel is excluded from the current operational workflow and is not a review, CI, release, or recovery gate for this project.
 
 ## 2. What this preparation adds
 
@@ -77,7 +77,7 @@ Do not switch the GitHub Pages source setting until all gates below are evidence
 This preparation does not:
 - change GitHub Pages source settings or repository environments;
 - create or modify GitHub secrets/variables;
-- deploy to Pages or Vercel;
+- deploy to Pages or any other hosting platform;
 - merge PR #160 or PR #161;
 - modify Supabase Auth, RLS, Storage, SQL, migrations, or production data;
 - change DNS, domains, repository visibility, or rulesets.
