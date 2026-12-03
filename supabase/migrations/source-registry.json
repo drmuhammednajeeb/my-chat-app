@@ -2101,7 +2101,7 @@
       "version": "20261203070000",
       "name": "backup_restore_storage_reconciliation",
       "path": "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
-      "gitBlobSha": "ea439c702329e03ad5331e6d0c8e925af6f381fb",
+      "gitBlobSha": "cd3e60166f6d5e4229a64903f072c3992c6b897c",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Add a private per-account restore journal and a server-side, path-fenced reconciler for unreferenced backup-created avatars and conversation documents. Require matching Storage user-metadata provenance and byte length/SHA-256 before removal; retain referenced assets; leave chat-media under its existing 100-hour worker.",
