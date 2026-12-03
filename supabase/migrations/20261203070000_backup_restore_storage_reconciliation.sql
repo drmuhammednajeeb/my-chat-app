@@ -605,6 +605,16 @@ BEGIN
       USING ERRCODE = '55000';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1
+    FROM storage.objects o
+    WHERE o.bucket_id = v_bucket
+      AND o.name = v_path
+  ) THEN
+    RAISE EXCEPTION 'A profile avatar or conversation document must exist in Storage before it can be referenced'
+      USING ERRCODE = '55000';
+  END IF;
+
   RETURN NEW;
 END;
 $function$;
@@ -615,6 +625,12 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $function$
+DECLARE
+  v_restore_id_text text := NEW.user_metadata->>'bizmind_restore_id';
+  v_object_id_text text := NEW.user_metadata->>'bizmind_restore_object_id';
+  v_sha256 text := NEW.user_metadata->>'bizmind_restore_sha256';
+  v_restore_id uuid;
+  v_object_id uuid;
 BEGIN
   IF NEW.bucket_id NOT IN ('avatars', 'conversation-documents') THEN
     RETURN NEW;
@@ -631,6 +647,31 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'Storage path is reserved for backup restore reconciliation'
       USING ERRCODE = '55000';
+  END IF;
+
+  IF v_restore_id_text IS NOT NULL OR v_object_id_text IS NOT NULL OR v_sha256 IS NOT NULL THEN
+    BEGIN
+      v_restore_id := v_restore_id_text::uuid;
+      v_object_id := v_object_id_text::uuid;
+    EXCEPTION WHEN invalid_text_representation THEN
+      RAISE EXCEPTION 'Backup restore Storage provenance metadata is malformed'
+        USING ERRCODE = '22023';
+    END;
+
+    IF v_restore_id IS NULL OR v_object_id IS NULL OR v_sha256 IS NULL
+       OR NOT EXISTS (
+         SELECT 1
+         FROM app_private.backup_restore_objects o
+         WHERE o.restore_id = v_restore_id
+           AND o.object_id = v_object_id
+           AND o.bucket_id = NEW.bucket_id
+           AND o.object_path = NEW.name
+           AND o.expected_sha256 = v_sha256
+           AND o.state = 'pending'
+       ) THEN
+      RAISE EXCEPTION 'Storage restore provenance does not match a pending journal object'
+        USING ERRCODE = '55000';
+    END IF;
   END IF;
 
   RETURN NEW;
