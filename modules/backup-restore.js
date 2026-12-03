@@ -431,17 +431,24 @@ async function backupRestore(backup){
   chat_list_items:personal.chat_list_items||[],
   documents:staged.documents
  };
+ let rpcResult;
  try{
-  const {data,error}=await supabaseClient.rpc('backup_restore_atomic',{p_payload:payload});
-  if(error)throw new Error('رفضت قاعدة البيانات إتمام الاستعادة الذرّية: '+error.message);
-  const results=Object.entries(data||{}).map(([name,count])=>({name,restored:Number(count)||0,skipped:0}));
-  results.push({name:'storage_attachments',restored:staged.restored,skipped:staged.skipped});
-  return results;
+  rpcResult=await supabaseClient.rpc('backup_restore_atomic',{p_payload:payload});
  }catch(error){
-  const failures=await backupCleanupStagedObjects(staged.staged);
-  if(failures.length)throw new Error(error.message+'؛ فشل التنظيف التعويضي للمرفقات المرحلية: '+failures.join(' | '));
-  throw error;
+  throw new Error('انقطع الاتصال قبل تأكيد نتيجة معاملة الاستعادة؛ أبقينا المرفقات المرفوعة لتجنب حذف ملفات ربما أصبحت مرتبطة ببيانات معتمدة. '+(error?.message||'تعذر تأكيد نتيجة الطلب.'));
  }
+ const {data,error}=rpcResult||{};
+ if(error){
+  const code=String(error.code||'');
+  const definiteRollback=/^[0-9A-Z]{5}$/.test(code)||/^PGRST[0-9]{3}$/.test(code);
+  if(!definiteRollback)throw new Error('تعذر تأكيد نتيجة معاملة قاعدة البيانات؛ احتفظنا بالمرفقات الجديدة احتياطياً لأن حالة الاعتماد غير مؤكدة. '+(error.message||''));
+  const failures=await backupCleanupStagedObjects(staged.staged);
+  if(failures.length)throw new Error('رفضت قاعدة البيانات الاستعادة وتم التراجع عن المعاملة؛ لكن فشل التنظيف التعويضي لبعض المرفقات: '+failures.join(' | '));
+  throw new Error('رفضت قاعدة البيانات إتمام الاستعادة الذرّية وتم التراجع عن معاملة البيانات: '+error.message);
+ }
+ const results=Object.entries(data||{}).map(([name,count])=>({name,restored:Number(count)||0,skipped:0}));
+ results.push({name:'storage_attachments',restored:staged.restored,skipped:staged.skipped});
+ return results;
 }
 function backupSetBusy(value){
  busy=value;
@@ -525,7 +532,7 @@ function backupOpenModal(){
    const results=await backupRestore(selectedBackup);
    backupSetStatus('اكتملت الاستعادة. '+results.map(row=>row.name+': '+row.restored+' مستعاد، '+row.skipped+' متجاوز').join(' | '));
    selectedBackup=null;modal.querySelector('#backupRestoreFile').value='';modal.querySelector('#backupRestoreApply').disabled=true;backupToast('اكتملت استعادة البيانات الشخصية. حدّث الصفحة لتحديث الواجهات.');
-  }catch(error){console.error('Backup restore failed:',error);backupSetStatus('لم يتم اعتماد تغييرات قاعدة البيانات؛ '+(error.message||'توقفت الاستعادة وتم التراجع عن المعاملة.'),true)}
+  }catch(error){console.error('Backup restore failed:',error);backupSetStatus('توقفت الاستعادة: '+(error.message||'تعذر تأكيد النتيجة؛ راجع حالة البيانات قبل إعادة المحاولة.'),true)}
   finally{backupSetBusy(false)}
  });
  document.body.append(modal);modal.classList.add('open');
