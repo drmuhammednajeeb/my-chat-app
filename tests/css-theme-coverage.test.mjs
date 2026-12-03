@@ -23,7 +23,9 @@ function walkCss(directory = root) {
 }
 
 function attribute(tag, name) {
-  return tag.match(new RegExp("\\b" + name + "\\s*=\\s*([\\"'])(.*?)\\1", "i"))?.[2] ?? null;
+  const pattern = new RegExp("\\b" + name + "\\s*=\\s*(?:'([^']*)'|\"([^\"]*)\")", "i");
+  const match = tag.match(pattern);
+  return match?.[1] ?? match?.[2] ?? null;
 }
 
 function localPath(value) {
