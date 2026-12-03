@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS app_private.backup_restore_objects (
   expected_sha256 text NOT NULL
     CHECK (expected_sha256 ~ '^[a-f0-9]{64}$'),
   expected_size_bytes bigint NOT NULL
-    CHECK (expected_size_bytes BETWEEN 1 AND 26214400),
+    CHECK (expected_size_bytes BETWEEN 0 AND 26214400),
   state text NOT NULL DEFAULT 'pending'
     CHECK (state IN ('pending', 'deleting', 'deleted', 'retained', 'quarantined')),
   attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
@@ -175,7 +175,7 @@ BEGIN
        OR v_item.expected_sha256 IS NULL
        OR v_item.expected_sha256 !~ '^[a-f0-9]{64}$'
        OR v_item.expected_size_bytes IS NULL
-       OR v_item.expected_size_bytes < 1
+       OR v_item.expected_size_bytes < 0
        OR v_item.expected_size_bytes > 26214400 THEN
       RAISE EXCEPTION 'Restore journal object descriptor is invalid'
         USING ERRCODE = '22023';
