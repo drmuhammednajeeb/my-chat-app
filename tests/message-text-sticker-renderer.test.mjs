@@ -50,3 +50,16 @@ test('empty content is omitted and sticker previews remain consistent',()=>{
 test('requires an injected document',()=>{
  assert.throws(()=>sandbox.BizmindMessageTextStickerRenderer.create({}),/requires document/);
 });
+
+test('decodes legacy sticker tokens used by earlier application versions',()=>{
+ const renderer=setup();
+ assert.equal(renderer.decodeSticker('[[😎:bizmind-sticker]]'),'😎');
+ assert.equal(renderer.preview('[[😎:bizmind-sticker]]'),'ملصق 😎');
+ const node=renderer.renderContent('[[😎:bizmind-sticker]]');
+ assert.equal(node.className,'message-sticker');assert.equal(node.textContent,'😎');
+});
+test('never leaks malformed sticker markup into conversation previews',()=>{
+ const renderer=setup();
+ assert.equal(renderer.preview('[[unknown:bizmind-sticker]]'),'[ملصق]');
+ assert.equal(renderer.renderContent('[[unknown:bizmind-sticker]]').textContent,'[ملصق]');
+});
