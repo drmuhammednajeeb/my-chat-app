@@ -43,6 +43,8 @@ assert.match(moduleSource,/upload\(item\.path/);
 assert.match(moduleSource,/upsert:false/);
 assert.match(moduleSource,/backupVerifyStorageBytes/);
 assert.match(moduleSource,/backupCleanupStagedObjects/);
+assert.match(moduleSource,/compensate:item\.bucket!==\x27chat-media\x27/);
+assert.match(moduleSource,/definiteRollback/);
 assert.doesNotMatch(moduleSource,/\.truncate\(/);
 assert.doesNotMatch(moduleSource,/localStorage|sessionStorage|refresh_token|access_token/);
 assert.match(restoreMigration,/CREATE OR REPLACE FUNCTION public\.backup_restore_atomic/);
