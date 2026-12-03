@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "modules/backup-restore.js"
+      - "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
       - "scripts/check-backup-restore-integration.mjs"
       - "index.html"
       - "service-worker.js"
