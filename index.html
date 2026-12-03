@@ -2243,7 +2243,7 @@ function ensureCustomListEditor(){
  head.append(title,close);
  const description=document.createElement('p');description.className='custom-list-editor-description';description.textContent='نظّم محادثاتك في قوائم يسهل الوصول إليها.';
  const label=document.createElement('label');label.className='custom-list-editor-label';label.htmlFor='customListEditorName';label.textContent='اسم القائمة';
- const input=document.createElement('input');input.id='customListEditorName';input.type='text';input.maxLength=40;input.autocomplete='off';input.placeholder='مثال: فريق المبيعات';input.className='custom-list-editor-input';
+ const input=document.createElement('input');input.id='customListEditorName';input.type='text';input.maxLength=40;input.autocomplete='off';input.placeholder='مثال: فريق المبيعات';input.className='custom-list-editor-input';input.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();saveCustomListEditor()}});
  const hint=document.createElement('small');hint.className='custom-list-editor-hint';hint.textContent='حتى 40 حرفاً';
  const error=document.createElement('p');error.id='customListEditorError';error.className='custom-list-editor-error';error.setAttribute('aria-live','polite');
  const actions=document.createElement('div');actions.className='custom-list-editor-actions';
@@ -2253,13 +2253,13 @@ function ensureCustomListEditor(){
  actions.append(remove,cancel,save);dialog.append(head,description,label,input,hint,error,actions);modal.append(dialog);modal.addEventListener('click',event=>{if(event.target===modal)closeCustomListEditor()});document.body.append(modal);return modal;
 }
 let customListEditorTarget=null,customListEditorBusy=false;
-function closeCustomListEditor(){const modal=$('customListEditorModal');if(!modal)return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');customListEditorTarget=null;customListEditorBusy=false}
+function closeCustomListEditor(){const modal=$('customListEditorModal');if(!modal)return;modal.classList.remove('open');modal.setAttribute('aria-hidden','true');modal.querySelector('.custom-list-editor-dialog')?.classList.remove('confirm-delete');$('customListEditorDelete').dataset.confirm='';$('customListEditorDelete').textContent='حذف القائمة';customListEditorTarget=null;customListEditorBusy=false}
 function openCustomListEditor(list=null){
  if(!state.user)return toast('سجّل الدخول أولاً');
  const modal=ensureCustomListEditor(),editing=!!list;customListEditorTarget=list;
  $('customListEditorTitle').textContent=editing?'تعديل اسم القائمة':'إنشاء قائمة جديدة';
  $('customListEditorName').value=editing?list.name:'';$('customListEditorName').setAttribute('aria-invalid','false');
- $('customListEditorError').textContent='';$('customListEditorDelete').hidden=!editing;
+ $('customListEditorError').textContent='';$('customListEditorDelete').dataset.confirm='';$('customListEditorDelete').textContent='حذف القائمة';modal.querySelector('.custom-list-editor-dialog')?.classList.remove('confirm-delete');$('customListEditorDelete').hidden=!editing;
  $('customListEditorSave').textContent=editing?'حفظ التغييرات':'إنشاء القائمة';
  modal.classList.add('open');modal.setAttribute('aria-hidden','false');
  requestAnimationFrame(()=>$('customListEditorName').focus());
