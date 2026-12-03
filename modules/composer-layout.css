@@ -1,0 +1,45 @@
+/* Persistent composer layout: the message list scrolls independently; the composer stays in the chat flow. */
+html,body{height:100%;min-height:100%;overflow:hidden}
+#app.app{height:100dvh;min-height:0;overflow:hidden}
+#chat.chat{height:100%;min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column}
+#chat>.chat-head{flex:0 0 auto;min-height:66px}
+#chat>#chatSearchPanel,#chat>#pinnedBanner,#chat>#diagnosticsPanel{flex:0 0 auto}
+#chat>#messages.messages{flex:1 1 0%;min-height:0;max-height:none;overscroll-behavior:contain;padding-bottom:max(80px,env(safe-area-inset-bottom))}
+#chat>#typing.typing{flex:0 0 23px;min-height:23px}
+#chat>.composer-wrap{
+ position:sticky;
+ bottom:0;
+ z-index:6;
+ flex:0 0 auto;
+ width:100%;
+ min-width:0;
+ padding:10px clamp(12px,4vw,58px) calc(8px + env(safe-area-inset-bottom));
+ background:var(--bg);
+ border-top:1px solid var(--line);
+ box-shadow:var(--shadow);
+}
+#chat .composer{width:100%;min-width:0}
+#chat .composer textarea{min-width:0;flex:1 1 auto}
+#chat .composer-hint{margin-top:5px;line-height:1.35}
+#chat .new-messages-jump{bottom:calc(138px + env(safe-area-inset-bottom))}
+#chat.team-mode>.composer-wrap{display:none!important}
+@media(max-width:760px){
+ #app.app{height:100dvh;height:100svh;height:100dvh;min-height:0}
+ #chat.chat{min-height:0;height:100%;padding-bottom:0}
+ #chat>#messages.messages{padding:14px 12px max(80px,env(safe-area-inset-bottom))}
+ #chat>.composer-wrap{padding:8px 10px calc(8px + env(safe-area-inset-bottom));}
+ #chat .composer{gap:7px;padding:7px;border-radius:16px}
+ #chat .composer textarea{min-height:40px;max-height:120px;padding:8px 6px}
+ #chat .attach{width:36px;min-width:36px;height:40px}
+ #chat .send{width:40px;min-width:40px;height:40px}
+ #chat .composer-hint{font-size:9px}
+ #chat .new-messages-jump{bottom:calc(126px + env(safe-area-inset-bottom))}
+}
+@media(max-height:560px) and (max-width:760px){
+ #chat>.chat-head{min-height:54px;height:54px}
+ #chat>.composer-wrap{padding-top:5px;padding-bottom:calc(5px + env(safe-area-inset-bottom))}
+ #chat .composer-hint{display:none}
+ #chat .composer textarea{max-height:82px;min-height:36px}
+}
+
+
