@@ -53,6 +53,12 @@ BEGIN
     RAISE EXCEPTION 'Authenticated restore journal RPC must pin an empty search_path';
   END IF;
 
+  IF has_function_privilege('anon', 'app_private.configure_backup_restore_reconciliation(text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'app_private.configure_backup_restore_reconciliation(text)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'app_private.configure_backup_restore_reconciliation(text)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'Backup restore scheduler configuration must remain owner-only';
+  END IF;
+
   IF EXISTS (
     SELECT 1
     FROM pg_catalog.pg_proc p
