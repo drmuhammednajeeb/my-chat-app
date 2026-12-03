@@ -162,7 +162,7 @@ test("app.css is split into responsibility modules without changing its cascade 
   assert.equal(existsSync(join(root, "app.css")), false, "the monolithic app.css must be removed");
   const combined = appStyleModules.map(read).join("");
   assert.equal(combined.length, 60382, "the extracted stylesheet content length must match the reviewed app.css baseline");
-  const ruleCount = [...combined.matchAll(/([^{}]+)\{([^{}]*)\\}/g)]
+  const ruleCount = [...combined.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(match => !match[1].trim().startsWith("@")).length;
   assert.equal(ruleCount, 649, "the extracted stylesheet rule inventory must match the reviewed app.css baseline");
 });
