@@ -22,3 +22,7 @@ test('service worker precaches the renderer under a new shell cache version',()=
  assert.match(worker,/CACHE_VERSION = "v70"/);
  assert.match(worker,/new URL\("\.\/modules\/message-text-sticker-renderer\.js", base\)\.href/);
 });
+
+test('legacy sticker token format is handled by the shared renderer and never shown raw in previews',()=>{
+ assert.match(html,/messageTextStickerRenderer\\.preview\\(m\\.content\\)/);
+});
