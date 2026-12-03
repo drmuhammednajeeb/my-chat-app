@@ -1,8 +1,8 @@
 # Architecture & Dependency Map
 
-> Status: discovery baseline for the gradual modularization plan  
-> Reviewed branch: `main`  
-> Source snapshot: commit `7b417f81800c388dbb209086c5df895fc53abee5`  
+> Reviewed branch: `main` (baseline refreshed 2026-12-03)
+> Source snapshot: commit `0f9687f47f307dafa9c09f0ceee4d70a5302f739`
+> `index.html` blob reviewed: `ec80903206b83663d3ceeb0613ffbf3de51ffda0`
 > `index.html` blob reviewed: `0eeadc10a8ce6c93ab4dff3434ab7a965d17c33d`  
 > Scope: documentation only. No runtime code, database schema, RLS policy, or deployment configuration is changed by this document.
 
@@ -115,7 +115,7 @@ The current page loads the Supabase UMD client before the main inline controller
 
 ### PWA cache contract
 
-The current service worker precaches the app root, manifest, icons, `membership.js` and `membership.css`; navigation fallback uses cached `index.html`. New static files need an explicit cache policy. Do not cache authenticated API, Realtime, private documents, or message data.
+The current `service-worker.js` uses cache version `v74`. Its shell precache includes the local HTML dependencies and extracted assets, with `deployment-config.js` deliberately excluded and fetched network-only using `cache: "no-store"`. Navigation falls back to the cached `index.html` and then the application root. Do not cache authenticated API, Realtime, message, upload, or private-document data. The complete current asset and hosting evidence is recorded in `docs/STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md`.
 
 ## 6. Recommended extraction order
 
@@ -196,12 +196,15 @@ Use two separately authenticated test accounts, Account A and Account B, in sepa
 
 ## 9. Known uncertainties / work required before code extraction
 
-1. The repository snapshot contains no root `package.json`, Vite config or `vercel.json`; current deployment behavior is therefore controlled by external Vercel project settings unless configured elsewhere.
-2. Confirm Vercel Production Branch, Root Directory, Framework Preset, Build Command, Output Directory and Install Command in the Vercel project dashboard. The production URL documented in the README should be checked against the active project domain.
-3. Confirm Supabase Auth Site URL and Redirect URLs use the production Vercel domain; preview URLs should be added deliberately, not with an unnecessarily broad wildcard.
-4. Reconcile `supabase/migrations/` with `database/` and the live schema before database-related work.
-5. Produce an AST-backed import/call graph once a test/tooling environment is selected. The current function list is a manual/regex inventory, not a complete dependency graph.
-6. Establish baseline authenticated E2E tests; none are asserted as already passing by this document.
+1. The current main inline application script remains approximately 220,576 characters; size reduction must be incremental and guarded by behavior tests.
+2. Six extracted modules retain documented implicit-global dependencies; see `docs/architecture-safety-module-inventory.json`.
+3. The module contract registry covers all 33 extracted JavaScript modules, but it is a classic-script ordering/dependency contract rather than a complete AST call graph.
+4. The repository identifies GitHub Pages as the production target and includes a review-only artifact workflow. The live Pages source mode, protected Environment configuration, and currently published commit require owner-side verification.
+5. Supabase Auth Site URL and Redirect URLs are dashboard settings and cannot be verified from Git files alone.
+6. Hosted authenticated Supabase E2E remains blocked/not executed until a separate isolated non-production backend and reviewed full-app runner are available.
+7. Reconcile `supabase/migrations/` with `database/` and the live schema before any database-related work; this frontend baseline does not authorize SQL or schema changes.
+8. Produce an AST-backed dependency/call graph before changing ownership of shared mutable state.
+9. The complete current measurements and release-evidence boundaries are maintained in `docs/STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md`.
 
 ## 10. Definition of done for each extraction phase
 
