@@ -116,9 +116,20 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     await accountA.page.locator('#backupRestoreOpenBtn').click();
     await accountA.page.locator('#backupExportPassword').fill(PASSWORD);
     await accountA.page.locator('#backupExportPasswordConfirm').fill(PASSWORD);
-    const downloadPromise = accountA.page.waitForEvent('download', { timeout: 90000 });
+    const downloadPromise = accountA.page.waitForEvent('download', { timeout: 90000 })
+      .then(download => ({ download }));
+    const exportFailurePromise = accountA.page.waitForFunction(
+      () => {
+        const status = document.getElementById('backupRestoreStatus');
+        return status?.dataset.state === 'error' ? status.textContent : false;
+      },
+      null,
+      { timeout: 90000 }
+    ).then(error => ({ error }));
     await accountA.page.locator('#backupCreateBtn').click();
-    const download = await downloadPromise;
+    const exportOutcome = await Promise.race([downloadPromise, exportFailurePromise]);
+    if (exportOutcome.error) throw new Error('Application backup export failed: ' + exportOutcome.error);
+    const download = exportOutcome.download;
     const backupPath = path.join(tempDir, 'account-a-backup.json');
     await download.saveAs(backupPath);
     await accountA.page.waitForFunction(
