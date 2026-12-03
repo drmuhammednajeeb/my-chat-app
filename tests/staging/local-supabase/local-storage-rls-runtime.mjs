@@ -42,6 +42,7 @@ const nonce = randomUUID();
 const uploaded = [];
 let documentId = null;
 let statusId = null;
+let chatMediaMessageId = null;
 const imageConversations = [];
 let conversationId = null;
 let tokenA = null;
@@ -154,6 +155,16 @@ async function rest(path, token, method = 'GET', body, prefer = null) {
   });
 }
 async function cleanup() {
+  if (chatMediaMessageId && tokenA) {
+    const result = await rest('rpc/delete_message_secure', tokenA, 'POST', {
+      p_message_id: chatMediaMessageId
+    }).catch(() => null);
+    if (!result?.response?.ok) {
+      console.warn('Scoped cleanup did not detach the synthetic chat-media message reference');
+    } else {
+      chatMediaMessageId = null;
+    }
+  }
   if (statusId && tokenA) {
     await rest('profile_statuses?id=eq.' + encodeURIComponent(statusId), tokenA, 'DELETE').catch(() => {});
   }
@@ -321,6 +332,7 @@ ROLLBACK;`);
   if (!chatMediaMessage?.id || chatMediaMessage.attachment_path !== chatPath) {
     throw new Error('chat-media read-policy message was not persisted with its Storage path');
   }
+  chatMediaMessageId = chatMediaMessage.id;
   assertSigned(await sign('chat-media', chatPath, tokenB),
     'conversation member signed read of chat media with live message reference');
   const spoofPath = conversationId + '/' + userA.id + '/spoof-' + nonce + '.bin';

@@ -34,6 +34,7 @@ jobs:
       - name: Validate browser Realtime E2E contract
         run: |
           node --check tests/staging/local-supabase/local-browser-e2e.mjs
+          node --check tests/staging/local-supabase/backup-restore-browser-e2e.mjs
           node --test tests/staging/local-supabase/local-browser-e2e.test.mjs
 
       - name: Install pinned Playwright browser test dependency

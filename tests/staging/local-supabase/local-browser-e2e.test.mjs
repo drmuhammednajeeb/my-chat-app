@@ -75,6 +75,49 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
   assert.doesNotMatch(runner, /SUPABASE_SERVICE_ROLE_KEY/);
 });
 
+test('backup restore browser E2E performs real local export, delete, restore, isolation and idempotency', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  const harness = await read('tests/staging/local-supabase/backup-restore-browser-e2e.mjs');
+  assert.match(runner, /runBackupRestoreBrowserE2E/);
+  assert.match(runner, /BROWSER_E2E_STEP=exercise encrypted backup and real restore/);
+  for (const token of [
+    'BACKUP_RESTORE_ENCRYPTED_EXPORT=PASSED',
+    'BACKUP_RESTORE_DATA_RECOVERY=PASSED',
+    'BACKUP_RESTORE_IDEMPOTENCY=PASSED',
+    'BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED',
+    'BACKUP_RESTORE_TAMPER_REJECTION=PASSED',
+    'BACKUP_RESTORE_RESULT=PASSED'
+  ]) assert.ok(harness.includes(token), 'missing backup/restore runtime assertion: ' + token);
+  for (const token of [
+    "waitForEvent('download',",
+    'exportFailurePromise',
+    'Application backup export failed:',
+    'Promise.race',
+    'backupCreateBtn',
+    'backupValidateFile',
+    'backupRestoreApply',
+    'user_classification_rules',
+    'delete().eq(\'id\', ruleId)',
+    'originalA.id',
+    'preserve unrelated existing rows',
+    'repeat restore',
+    'tampered encrypted payload',
+    'tamperedEnvelope.ciphertext',
+    'writeFile(tamperedPath',
+    'chat_lists',
+    'chat_list_items',
+    'seedList',
+    'readListItems',
+    'dependent list item',
+    'originalList.list.id',
+    'مرتبطة بحساب آخر',
+    'account B unchanged',
+    'mkdtemp',
+    'rm(tempDir'
+  ]) assert.ok(harness.includes(token), 'missing real restore test step: ' + token);
+  assert.doesNotMatch(harness, /SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
+});
+
 test('cloud Supabase HTTP and Realtime destinations are classified for pre-network blocking', () => {
   assert.equal(isCloudSupabaseHost('lvkeohpuucuklagvwpnq.supabase.co'), true);
   assert.equal(isCloudSupabaseHost('another-project.supabase.co'), true);
