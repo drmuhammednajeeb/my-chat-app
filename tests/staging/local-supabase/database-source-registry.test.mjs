@@ -9,15 +9,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const registryPath = path.join(root, 'supabase/migrations/source-registry.json');
 const blobSha = buffer => createHash('sha1').update(`blob ${buffer.length}\0`).update(buffer).digest('hex');
 
-test('production registry records applied PR165 migrations and twelve pending forward migrations', async () => {
+test('production registry records applied PR165 migrations and thirteen pending forward migrations', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.schemaVersion, 3);
   assert.equal(registry.registryStatus, 'CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED');
   assert.equal(registry.productionDatabase.migrationCount, 67);
   assert.equal(registry.productionMigrations.length, 65);
   assert.equal(registry.sourceSets.productionLedgerMigrations, 65);
-  assert.equal(registry.sourceSets.canonicalCliMigrationFiles, 78);
-  assert.equal(registry.sourceSets.forwardReconciliationMigrations, 12);
+  assert.equal(registry.sourceSets.canonicalCliMigrationFiles, 79);
+  assert.equal(registry.sourceSets.forwardReconciliationMigrations, 13);
   assert.equal(registry.sourceSets.stage3RemediationMigrationCount, 1);
   assert.equal(registry.stage3RemediationMigrations.length, 1);
   const stage3 = registry.stage3RemediationMigrations[0];
@@ -25,9 +25,9 @@ test('production registry records applied PR165 migrations and twelve pending fo
   assert.equal(stage3.status, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
   const stage3Bytes = await readFile(path.join(root, stage3.path));
   assert.equal(blobSha(stage3Bytes), stage3.gitBlobSha, 'Stage 3 remediation blob mismatch');
-  assert.equal(registry.forwardMigrations.length, 12);
+  assert.equal(registry.forwardMigrations.length, 13);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 12);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
   assert.equal(registry.forwardMigrationPolicy.executionAuthorized, false);
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
@@ -45,7 +45,7 @@ test('production registry records applied PR165 migrations and twelve pending fo
   assert.deepEqual(new Set(registry.sourceFiles.map(item => item.path)), new Set(paths));
 
   const migrationDirectory = await readdir(path.join(root, 'supabase/migrations'));
-  assert.equal(migrationDirectory.filter(name => name.endsWith('.sql')).length, 78);
+  assert.equal(migrationDirectory.filter(name => name.endsWith('.sql')).length, 79);
   for (const migration of registry.productionMigrations) {
     assert.match(migration.version, /^\d{14}$/);
     assert.equal(migration.path, `supabase/migrations/${migration.version}_${migration.name}.sql`);
@@ -99,6 +99,14 @@ test('production registry records applied PR165 migrations and twelve pending fo
       assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(migration.productionApplied, false);
       assert.deepEqual(migration.blockedBy, []);
+    } else if (migration.version === '20261203060000') {
+      assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeRunId, 47042923622);
+      assert.equal(migration.localRuntimeCommit, '5821970fda3cc0c8634ba752d47b8ceaae16bced');
+      assert.equal(migration.localRuntimeSqlFilesExecuted, 102);
+      assert.equal(migration.productionApplied, false);
+      assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
+      assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261202090000') {
       assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(migration.localRuntimeRunId, 46762876207);
@@ -150,7 +158,7 @@ test('production registry records applied PR165 migrations and twelve pending fo
 test('every canonical migration closes every explicit transaction block', async () => {
   const directory = path.join(root, 'supabase/migrations');
   const files = (await readdir(directory)).filter(name => name.endsWith('.sql'));
-  assert.equal(files.length, 78);
+  assert.equal(files.length, 79);
   for (const name of files) {
     const source = await readFile(path.join(directory, name), 'utf8');
     const begins = (source.match(/^\s*BEGIN\s*;\s*$/gim) ?? []).length;

@@ -14,8 +14,8 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 12,
-    "canonicalCliMigrationFiles": 78,
+    "forwardReconciliationMigrations": 13,
+    "canonicalCliMigrationFiles": 79,
     "testOnlyFixtureCount": 25,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
@@ -1740,6 +1740,24 @@
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
       "blockedBy": []
+    },
+    {
+      "id": "security.backup-restore-atomic-rpc",
+      "source": [
+        "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
+      ],
+      "provides": [
+        "public.backup_restore_atomic(jsonb) authenticated RLS-invoker all-or-nothing relational restore"
+      ],
+      "requires": [
+        "security.stage3-acl-reconciliation"
+      ],
+      "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE_FORWARD_ONLY_NOT_PRODUCTION",
+      "testSource": [
+        "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
+      ],
+      "blockedBy": [],
+      "note": "The 102-file disposable replay and browser E2E passed: authenticated RLS-invoker transaction rollback after a late notes-section UUID failure, exact-byte message media and avatar recovery, reference-aware compensation, cross-account isolation, tamper rejection, and idempotency. Production execution remains unauthorized."
     }
   ],
   "explicitEdges": [
@@ -2742,6 +2760,10 @@
     [
       "test-fixture.direct-chat-runtime",
       "test-fixture.self-chat-runtime"
+    ],
+    [
+      "security.stage3-acl-reconciliation",
+      "security.backup-restore-atomic-rpc"
     ]
   ],
   "blockers": [
@@ -2990,7 +3012,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 12,
+    "forwardReconciliationMigrations": 13,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
@@ -3058,17 +3080,18 @@
   "runtimeEvidence": {
     "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "workflow": "Disposable local Supabase runtime verification",
-    "workflowRunId": 46762876207,
-    "commit": "068f516633abd656b9c5e04cdb9940c454beee89",
-    "completedAt": "2026-12-01T22:46:19Z",
+    "workflowRunId": 47042923622,
+    "commit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
+    "completedAt": "2026-12-03T05:31:53Z",
     "localOnly": true,
-    "sqlFilesExecuted": 101,
+    "sqlFilesExecuted": 102,
     "checks": [
-      "The complete 101-file SQL replay passed in an isolated disposable local Supabase stack.",
-      "The self-chat SECURITY DEFINER migration and rollback-only authenticated RLS fixture executed successfully; the fixture verified idempotency, caller ownership, denial of suspended/unverified/unconfirmed callers, unauthenticated denial, and authenticated-only EXECUTE ACL.",
-      "All 25 test-only SQL fixtures were executed; the self-chat fixture ended with ROLLBACK.",
-      "Browser E2E passed for authenticated two-user message delivery, persistence, and cross-conversation event isolation; production requests: 0.",
-      "The disposable Supabase stack was stopped and destroyed. No production database was accessed or modified."
+      "All 102 selected SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+      "The STABILITY-4.4 backup_restore_atomic(jsonb) migration executed successfully as a forward-only source; no production migration ledger was changed.",
+      "The browser E2E forced a late UUID decoding failure in the notes section and verified that earlier classification-rule and profile writes rolled back.",
+      "Encrypted backup restore passed exact-byte verification for a message attachment and profile avatar; a definitive RPC failure removed the newly uploaded unreferenced avatar while preserving message-referenced media.",
+      "Cross-account restore rejection, tampered encrypted backup rejection, merge-only behavior, and repeat-restore idempotency passed.",
+      "The disposable Supabase stack was stopped and destroyed. No production database or hosted Storage was accessed or modified."
     ],
     "result": "PASSED_DISPOSABLE_LOCAL_SUPABASE"
   },

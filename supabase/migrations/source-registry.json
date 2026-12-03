@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "registryStatus": "CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED",
-  "generatedAt": "2026-12-02",
+  "generatedAt": "2026-12-03",
   "repository": {
     "fullName": "drmuhammednajeeb/my-chat-app",
     "baseBranch": "main",
@@ -16,7 +16,7 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 78,
+    "canonicalCliMigrationFiles": 79,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
     "testOnlyFixtureCount": 25,
@@ -47,7 +47,7 @@
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
     ],
-    "forwardReconciliationMigrations": 12,
+    "forwardReconciliationMigrations": 13,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1
   },
@@ -60,7 +60,7 @@
     "Folded historical versions remain explicit no-op migrations with provenance notes.",
     "No real administrator identity is hardcoded or seeded; synthetic admin seed exists only in a test fixture.",
     "Pending migrations remain gated until their own clean disposable replay, catalog parity review, and explicit approval; PR #165 is the explicitly approved exception recorded in productionMigrations.",
-    "The 78-file CLI stream contains 65 mapped production-ledger migrations, 12 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
+    "The 79-file CLI stream contains 65 mapped production-ledger migrations, 13 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
   ],
   "productionMigrations": [
     {
@@ -2079,35 +2079,53 @@
       "localRuntimeCommit": "068f516633abd656b9c5e04cdb9940c454beee89",
       "localRuntimeCompletedAt": "2026-12-01T22:46:19Z",
       "localRuntimeSqlFilesExecuted": 101
+    },
+    {
+      "version": "20261203060000",
+      "name": "atomic_personal_backup_restore",
+      "path": "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql",
+      "gitBlobSha": "07fa5a54b0b4828d03148d337bcf458472d440dc",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Apply the authenticated account's approved backup restore sections in one RLS-respecting PostgreSQL transaction. Storage objects are provisionally uploaded and SHA-256 verified; definitive rollback removes unreferenced assets, preserves message-referenced media, and ambiguous RPC outcomes avoid destructive compensation.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false,
+      "localRuntimeRunId": 47042923622,
+      "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
+      "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
+      "localRuntimeSqlFilesExecuted": 102
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Twelve forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Thirteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 12,
+    "pendingForwardCount": 13,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
-    "localRuntimeRunId": 46762876207,
-    "localRuntimeCommit": "068f516633abd656b9c5e04cdb9940c454beee89",
-    "localRuntimeCompletedAt": "2026-12-01T22:46:19Z",
-    "localRuntimeSqlFilesExecuted": 101,
+    "localRuntimeRunId": 47042923622,
+    "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
+    "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
+    "localRuntimeSqlFilesExecuted": 102,
     "pendingCurrentMainlineValidation": []
   },
   "validationEvidence": {
     "runtime": {
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "workflow": "Disposable local Supabase runtime verification",
-      "workflowRunId": 45720775547,
-      "commit": "c599a9455e2a2e226c4fadc4a40c1a5c1710dcf9",
-      "completedAt": "2026-11-25T23:24:08Z",
+      "workflowRunId": 47042923622,
+      "commit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
+      "completedAt": "2026-12-03T05:31:53Z",
       "localOnly": true,
-      "sqlFilesExecuted": 97,
+      "sqlFilesExecuted": 102,
       "checks": [
-        "All 97 selected SQL migration and test-fixture sources replayed successfully in an isolated disposable Supabase stack.",
-        "Per-user hidden-message and conversation-pin RLS, secure 15-minute author-only deletion, Storage access policy, and the three FK-leading indexes passed catalog assertions.",
-        "The SECURITY INVOKER latest-visible-conversation RPC passed ACL and two-user runtime probes: a user's hidden message is omitted from that user's preview and remains visible to another active member.",
-        "The disposable Supabase stack was stopped and destroyed; this validation did not access or modify production."
+        "All 102 selected SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+        "The STABILITY-4.4 backup_restore_atomic(jsonb) migration executed successfully as a forward-only source; no production migration ledger was changed.",
+        "The browser E2E forced a late UUID decoding failure in the notes section and verified that earlier classification-rule and profile writes rolled back.",
+        "Encrypted backup restore passed exact-byte verification for a message attachment and profile avatar; a definitive RPC failure removed the newly uploaded unreferenced avatar while preserving message-referenced media.",
+        "Cross-account restore rejection, tampered encrypted backup rejection, merge-only behavior, and repeat-restore idempotency passed.",
+        "The disposable Supabase stack was stopped and destroyed. No production database or hosted Storage was accessed or modified."
       ]
     },
     "audit": {
