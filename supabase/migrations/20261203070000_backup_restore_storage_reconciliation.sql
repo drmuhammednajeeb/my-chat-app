@@ -132,7 +132,7 @@ BEGIN
   IF p_restore_id IS NULL
      OR p_objects IS NULL
      OR pg_catalog.jsonb_typeof(p_objects) <> 'array'
-     OR pg_catalog.jsonb_array_length(p_objects) > 100 THEN
+     OR pg_catalog.jsonb_array_length(p_objects) > 1000 THEN
     RAISE EXCEPTION 'Restore journal payload is invalid or too large'
       USING ERRCODE = '22023';
   END IF;
