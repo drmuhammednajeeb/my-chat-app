@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 
 const [html, css, sw, versionJson] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
-  readFile(new URL("../app.css", import.meta.url), "utf8"),
+  readFile(new URL("../modules/responsive-layout.css", import.meta.url), "utf8"),
   readFile(new URL("../service-worker.js", import.meta.url), "utf8"),
   readFile(new URL("../version.json", import.meta.url), "utf8")
 ]);
@@ -42,7 +42,7 @@ test("submit button is a normal full-width control, not a sticky overlay", () =>
 });
 
 test("service worker cache is invalidated for the corrected auth stylesheet", () => {
-  assert.match(sw, /const CACHE_VERSION = "v73";/);
+  assert.match(sw, /const CACHE_VERSION = "v74";/);
   assert.match(html, new RegExp('app-version" content="' + release.version.split(".").join("\\.") + '"'));
 });
 

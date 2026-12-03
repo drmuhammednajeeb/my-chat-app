@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const tokens = readFileSync(new URL('../styles/theme-tokens.css', import.meta.url), 'utf8');
-const appCss = readFileSync(new URL('../app.css', import.meta.url), 'utf8');
+const appStylePaths = ["modules/app-shell.css","modules/loading-diagnostics.css","modules/interface-polish.css","modules/user-directory-dashboard.css","modules/message-interactions.css","modules/notifications-center.css","modules/composer-layout.css","modules/theme-and-workspace.css","modules/responsive-layout.css","modules/directory-identity.css"];
+const appCss = appStylePaths.map(path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')).join('');
 const overrides = readFileSync(new URL('../app-overrides.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 
@@ -84,7 +85,7 @@ test('central token stylesheet loads exactly once in the intended cascade order'
   const links = [...html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*>/g)].map(match => match[0]);
   const indexOf = path => links.findIndex(link => link.includes('href="./' + path + '"'));
   assert.equal(links.filter(link => link.includes('href="./styles/theme-tokens.css"')).length, 1);
-  assert.ok(indexOf('styles/theme-tokens.css') > indexOf('app.css'));
+  assert.ok(indexOf('styles/theme-tokens.css') > indexOf(appStylePaths[appStylePaths.length - 1]));
   assert.ok(indexOf('modules/voice-recorder.css') > indexOf('styles/theme-tokens.css'));
   assert.ok(indexOf('app-overrides.css') > indexOf('styles/theme-tokens.css'));
   assert.ok(!html.includes(String.fromCharCode(92) + 'n<link'));
@@ -106,7 +107,7 @@ test('focus visibility and reduced-motion protections remain enabled', () => {
 });
 
 test('legacy application stylesheets do not hard-code UI colors outside semantic tokens', () => {
-  for (const [name, css] of [['app.css', appCss], ['app-overrides.css', overrides]]) {
+  for (const [name, css] of [['ordered app style modules', appCss], ['app-overrides.css', overrides]]) {
     const hardCoded = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
       .flatMap(match => match[2].split(';'))
       .filter(declaration => /#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})\b|rgba?\(|hsla?\(/i.test(declaration));

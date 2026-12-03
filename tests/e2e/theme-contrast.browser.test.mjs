@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const [appCss, themeTokens, overrides] = await Promise.all([
-  readFile(new URL('../../app.css', import.meta.url), 'utf8'),
+const appStylePaths = ["modules/app-shell.css","modules/loading-diagnostics.css","modules/interface-polish.css","modules/user-directory-dashboard.css","modules/message-interactions.css","modules/notifications-center.css","modules/composer-layout.css","modules/theme-and-workspace.css","modules/responsive-layout.css","modules/directory-identity.css"];
+const [appStyles, themeTokens, overrides] = await Promise.all([
+  Promise.all(appStylePaths.map(path => readFile(new URL('../../' + path, import.meta.url), 'utf8'))),
   readFile(new URL('../../styles/theme-tokens.css', import.meta.url), 'utf8'),
   readFile(new URL('../../app-overrides.css', import.meta.url), 'utf8')
 ]);
+const appCss = appStyles.join('');
 
 let browser;
 before(async () => { browser = await chromium.launch({ headless: true }); });

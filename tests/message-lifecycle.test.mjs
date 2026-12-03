@@ -14,7 +14,6 @@ const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const loaderSource = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
-const appCss = await readFile(new URL('../app.css', import.meta.url), 'utf8');
 const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
@@ -1103,7 +1102,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v73"/);
+  assert.match(worker, /CACHE_VERSION = "v74"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
