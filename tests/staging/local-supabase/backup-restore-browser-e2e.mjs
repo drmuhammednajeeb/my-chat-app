@@ -69,6 +69,47 @@ async function readRules(page, userId, name) {
   }, { userId, name });
 }
 
+async function seedAttachment(page, userId, conversationId) {
+  const fixture = {
+    userId,
+    conversationId,
+    path: conversationId + '/' + userId + '/backup-restore-' + randomUUID() + '.png',
+    bytes: [137,80,78,71,13,10,26,10,0,0,0,0]
+  };
+  return page.evaluate(async fixture => {
+    const client = eval('supabaseClient');
+    const bytes = new Uint8Array(fixture.bytes);
+    const { error: uploadError } = await client.storage.from('chat-media')
+      .upload(fixture.path, new Blob([bytes], { type: 'image/png' }), { upsert: false, contentType: 'image/png' });
+    if (uploadError) throw new Error('Could not seed local attachment object: ' + uploadError.message);
+    const { data, error } = await client.from('chat_messages').insert({
+      conversation_id: fixture.conversationId,
+      sender_id: fixture.userId,
+      content: 'STABILITY-4.4 attachment fixture',
+      attachment_path: fixture.path,
+      attachment_type: 'image/png'
+    }).select('id').single();
+    if (error) {
+      await client.storage.from('chat-media').remove([fixture.path]);
+      throw new Error('Could not seed local attachment message: ' + error.message);
+    }
+    return { ...fixture, messageId: data.id };
+  }, fixture);
+}
+
+async function assertAttachmentRestored(page, fixture) {
+  const result = await page.evaluate(async fixture => {
+    const client = eval('supabaseClient');
+    const { data, error } = await client.storage.from('chat-media').download(fixture.path);
+    if (error || !data) return { found: false, error: error?.message || 'missing object' };
+    const bytes = Array.from(new Uint8Array(await data.arrayBuffer()));
+    return { found: true, bytes };
+  }, fixture);
+  assert.equal(result.found, true, 'Restore must recreate the deleted attachment object.');
+  assert.deepEqual(result.bytes, fixture.bytes, 'Restored attachment bytes must exactly match the encrypted backup.');
+  console.log('BACKUP_RESTORE_ATTACHMENT_INTEGRITY=PASSED');
+}
+
 async function assertAtomicRollback(page, userId, conversationId) {
   const fixtureId = randomUUID();
   const originalProfile = await page.evaluate(async () => {
@@ -146,6 +187,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
   const sentinelName = PREFIX + 'preserved-existing-' + randomUUID();
   const listName = 'B43-list-' + randomUUID().slice(0, 8);
   const originalA = await seedRule(accountA.page, userA, nameA);
+  let attachmentFixture = null;
   const originalList = await seedList(accountA.page, userA, conversationId, listName);
   await seedRule(accountB.page, userB, nameB);
 
@@ -178,6 +220,15 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
       { timeout: 30000 }
     );
     console.log('BACKUP_RESTORE_ENCRYPTED_EXPORT=PASSED');
+
+    console.log('BACKUP_RESTORE_E2E_STEP=remove the source object and verify restore recreates its exact bytes');
+    const removedAttachment = await accountA.page.evaluate(async path => {
+      const client = eval('supabaseClient');
+      const { error } = await client.storage.from('chat-media').remove([path]);
+      if (error) throw new Error('Could not remove local attachment restore fixture: ' + error.message);
+      return true;
+    }, attachmentFixture.path);
+    assert.equal(removedAttachment, true);
 
     console.log('BACKUP_RESTORE_E2E_STEP=reject cross-account restore before any database write');
     const foreignStatus = await restoreFile(accountB.page, backupPath, { expectedStatus: 'مرتبطة بحساب آخر', apply: false });
@@ -216,6 +267,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.equal(restoredList[0].chat_list_items.length, 1, 'Restore must recreate the dependent list item.');
     assert.equal(restoredList[0].chat_list_items[0].conversation_id, conversationId, 'Restored relation must point to the original accessible conversation.');
     console.log('BACKUP_RESTORE_DATA_RECOVERY=PASSED');
+    await assertAttachmentRestored(accountA.page, attachmentFixture);
 
     console.log('BACKUP_RESTORE_E2E_STEP=reject a tampered encrypted payload without changing restored data');
     const tamperedEnvelope = JSON.parse(await readFile(backupPath, 'utf8'));
@@ -239,6 +291,13 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     console.log('BACKUP_RESTORE_TAMPER_REJECTION=PASSED');
     console.log('BACKUP_RESTORE_RESULT=PASSED');
   } finally {
+    if (attachmentFixture) {
+      await accountA.page.evaluate(async fixture => {
+        const client = eval('supabaseClient');
+        await client.from('chat_messages').delete().eq('id', fixture.messageId);
+        await client.storage.from('chat-media').remove([fixture.path]);
+      }, attachmentFixture).catch(() => {});
+    }
     await rm(tempDir, { recursive: true, force: true });
     await accountA.page.locator('#backupRestoreClose').click().catch(() => {});
     await accountB.page.locator('#backupRestoreClose').click().catch(() => {});
