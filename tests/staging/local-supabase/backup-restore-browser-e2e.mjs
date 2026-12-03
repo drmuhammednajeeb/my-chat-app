@@ -151,7 +151,7 @@ async function assertAtomicRollback(page, userId, conversationId) {
   console.log('BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED');
 }
 
-async function restoreFile(page, filePath, { expectedStatus, apply = true, passphrase = PASSWORD } = {}) {
+async function restoreFile(page, filePath, { expectedStatus, apply = true, passphrase = PASSWORD, expectFailure = false } = {}) {
   if (!(await page.locator('#backupRestoreModal').isVisible().catch(() => false))) {
     await page.locator('#backupRestoreOpenBtn').click();
   }
@@ -173,11 +173,19 @@ async function restoreFile(page, filePath, { expectedStatus, apply = true, passp
     assert.equal(await page.locator('#backupRestoreApply').isEnabled(), true, 'Validated backup must enable restore.');
     page.once('dialog', dialog => dialog.accept());
     await page.locator('#backupRestoreApply').click();
-    await page.waitForFunction(
-      () => (document.getElementById('backupRestoreStatus')?.textContent || '').includes('اكتملت الاستعادة'),
-      null,
-      { timeout: 45000 }
-    );
+    if (expectFailure) {
+      await page.waitForFunction(
+        () => document.getElementById('backupRestoreStatus')?.dataset.state === 'error',
+        null,
+        { timeout: 45000 }
+      );
+    } else {
+      await page.waitForFunction(
+        () => (document.getElementById('backupRestoreStatus')?.textContent || '').includes('اكتملت الاستعادة'),
+        null,
+        { timeout: 45000 }
+      );
+    }
   }
   return status;
 }
@@ -238,6 +246,34 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.equal((await readRules(accountB.page, userB, nameB)).length, 1, 'Foreign restore must leave account B unchanged.');
     assert.equal((await readRules(accountB.page, userB, nameA)).length, 0, 'Account A data must not leak into account B.');
     await accountB.page.locator('#backupRestoreClose').click();
+
+    console.log('BACKUP_RESTORE_E2E_STEP=force the restore RPC to fail and verify provisional attachment cleanup');
+    const restoreRpcPattern = '**/rest/v1/rpc/backup_restore_atomic';
+    const failRestoreRpc = async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      return route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'P0001', message: 'Synthetic forced restore RPC failure', details: null, hint: null })
+      });
+    };
+    await accountA.page.route(restoreRpcPattern, failRestoreRpc);
+    const failedRestoreStatus = await restoreFile(accountA.page, backupPath, {
+      expectedStatus: 'تم فك التشفير',
+      expectFailure: true
+    });
+    assert.ok(failedRestoreStatus.includes('تم فك التشفير'));
+    await accountA.page.unroute(restoreRpcPattern, failRestoreRpc);
+    const orphanAfterCompensation = await accountA.page.evaluate(async path => {
+      const client = eval('supabaseClient');
+      const parts = path.split('/');
+      const fileName = parts.pop();
+      const { data, error } = await client.storage.from('chat-media').list(parts.join('/'), { search: fileName });
+      if (error) throw new Error('Could not inspect compensation result: ' + error.message);
+      return (data || []).some(item => item.name === fileName);
+    }, attachmentFixture.path);
+    assert.equal(orphanAfterCompensation, false, 'A handled RPC failure must remove the newly uploaded provisional object.');
+    console.log('BACKUP_RESTORE_STORAGE_COMPENSATION=PASSED');
 
     console.log('BACKUP_RESTORE_E2E_STEP=force a late SQL constraint failure and prove transaction rollback');
     await assertAtomicRollback(accountA.page, userA, conversationId);
