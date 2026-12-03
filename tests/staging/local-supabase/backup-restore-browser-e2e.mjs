@@ -70,7 +70,9 @@ async function readRules(page, userId, name) {
 }
 
 async function restoreFile(page, filePath, { expectedStatus, apply = true } = {}) {
-  await page.locator('#backupRestoreOpenBtn').click();
+  if (!(await page.locator('#backupRestoreModal').isVisible().catch(() => false))) {
+    await page.locator('#backupRestoreOpenBtn').click();
+  }
   await page.locator('#backupRestoreModal').waitFor({ state: 'visible' });
   await page.locator('#backupRestoreFile').setInputFiles(filePath);
   await page.locator('#backupImportPassword').fill(PASSWORD);
