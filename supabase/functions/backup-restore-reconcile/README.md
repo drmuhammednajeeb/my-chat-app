@@ -21,7 +21,7 @@ After separate production approval only:
 4. As the database owner, explicitly schedule it with:
    `select app_private.configure_backup_restore_reconciliation('https://<project-ref>.supabase.co');`
 
-The scheduler is not invoked by the migration. It reuses the existing Vault-backed project URL, backend key, and invocation token. The job runs every ten minutes.
+The scheduler is not invoked by the migration. It writes a dedicated `backup_restore_reconciliation_project_url` Vault secret so the existing message-cleanup scheduler is not redirected, and reuses only the existing backend key and invocation token. The job runs every ten minutes.
 
 ## Safety contract
 
