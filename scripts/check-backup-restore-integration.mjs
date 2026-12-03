@@ -2,12 +2,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const [moduleSource,index,worker,browserHarness,browserRunner] = await Promise.all([
+const [moduleSource,index,worker,browserHarness,browserRunner,restoreMigration] = await Promise.all([
   readFile("modules/backup-restore.js","utf8"),
   readFile("index.html","utf8"),
   readFile("service-worker.js","utf8"),
   readFile("tests/staging/local-supabase/backup-restore-browser-e2e.mjs","utf8"),
-  readFile("tests/staging/local-supabase/local-browser-e2e.mjs","utf8")
+  readFile("tests/staging/local-supabase/local-browser-e2e.mjs","utf8"),
+  readFile("supabase/migrations/20261203060000_atomic_personal_backup_restore.sql","utf8")
 ]);
 
 assert.match(moduleSource,/BACKUP_FORMAT='bizmindmakers-chat-backup'/);
@@ -36,9 +37,22 @@ assert.doesNotMatch(moduleSource,/from\(['"]message_reactions['"]\)/);
 assert.doesNotMatch(moduleSource,/summary\.archive\.reactions|archive\.reactions/);
 assert.match(moduleSource,/!\[1,2,3,4\]\.includes\(value\.schemaVersion\)/);
 assert.doesNotMatch(moduleSource,/reaction/i);
-assert.match(moduleSource,/backupRestoreAttachments/);
+assert.match(moduleSource,/backupStageRestoreAttachments/);
+assert.match(moduleSource,/backup_restore_atomic/);
+assert.match(moduleSource,/\.move\(stagePath,item\.path\)/);
+assert.match(moduleSource,/backupVerifyStorageBytes/);
+assert.match(moduleSource,/backupCleanupStagedObjects/);
 assert.doesNotMatch(moduleSource,/\.truncate\(/);
 assert.doesNotMatch(moduleSource,/localStorage|sessionStorage|refresh_token|access_token/);
+assert.match(restoreMigration,/CREATE OR REPLACE FUNCTION public\.backup_restore_atomic/);
+assert.match(restoreMigration,/SECURITY INVOKER/);
+assert.match(restoreMigration,/auth\.uid\(\)/);
+assert.match(restoreMigration,/patch_my_user_settings/);
+assert.match(restoreMigration,/ON COMMIT DROP/);
+assert.match(restoreMigration,/REVOKE ALL ON FUNCTION public\.backup_restore_atomic/);
+assert.match(restoreMigration,/GRANT EXECUTE ON FUNCTION public\.backup_restore_atomic\(jsonb\) TO authenticated/);
+assert.doesNotMatch(restoreMigration,/DELETE FROM public\.|TRUNCATE/);
+assert.ok(restoreMigration.indexOf("INSERT INTO public.user_classification_rules") < restoreMigration.indexOf("INSERT INTO public.private_conversation_notes"), "Rollback test must fail after an earlier relational write.");
 
 assert.match(browserRunner,/runBackupRestoreBrowserE2E/);
 assert.match(browserHarness,/BACKUP_RESTORE_ENCRYPTED_EXPORT=PASSED/);
@@ -46,6 +60,7 @@ assert.match(browserHarness,/BACKUP_RESTORE_DATA_RECOVERY=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_IDEMPOTENCY=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED/);
 assert.match(browserHarness,/BACKUP_RESTORE_TAMPER_REJECTION=PASSED/);
+assert.match(browserHarness,/BACKUP_RESTORE_ATOMIC_ROLLBACK=PASSED/);
 assert.match(browserHarness,/tamperedEnvelope\.ciphertext/);
 assert.match(browserHarness,/chat_lists/);
 assert.match(browserHarness,/chat_list_items/);
