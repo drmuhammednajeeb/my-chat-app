@@ -3,8 +3,8 @@
   "mode": "DESIGN_ONLY",
   "status": "BLOCKED",
   "sourceCoverage": {
-    "sqlFiles": 78,
-    "mappedSources": 78,
+    "sqlFiles": 79,
+    "mappedSources": 79,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
     "testOnlySqlFixtures": 25,
@@ -36,13 +36,13 @@
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
-    "executedMappedSources": 76,
+    "executedMappedSources": 77,
     "executedTestOnlySqlFixtures": 25,
-    "executedSqlFiles": 101,
+    "executedSqlFiles": 102,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
-    "candidateMappedSources": 76,
+    "candidateMappedSources": 77,
     "candidateTestOnlySqlFixtures": 25,
-    "candidateSqlFiles": 101,
+    "candidateSqlFiles": 102,
     "localRuntimeRunId": 46762876207,
     "localRuntimeCommit": "068f516633abd656b9c5e04cdb9940c454beee89",
     "testOnlyFixtureCount": 25
@@ -906,6 +906,15 @@
       ],
       "blockedBy": [],
       "parityNote": "Isolated ACL remediation candidate executed successfully in the disposable CI replay; 98 candidate SQL files were executed. This remains review-only and production execution is not authorized."
+    },
+    {
+      "nodeId": "security.backup-restore-atomic-rpc",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Adds the authenticated RLS-invoker transaction RPC for account-scoped restore. The disposable browser E2E must prove late-failure rollback and byte-identical attachment recovery."
     }
   ],
   "duplicateSelection": {
@@ -1229,6 +1238,12 @@
     {
       "path": "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
       "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }
