@@ -1777,7 +1777,8 @@
         "platform.storage",
         "platform.pg_cron",
         "platform.pg_net",
-        "platform.vault"
+        "platform.vault",
+        "platform.auth"
       ],
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSource": [
