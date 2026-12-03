@@ -63,7 +63,9 @@ const expectedColorBaseline = {
   "modules/status-workspace.css": 16,
   "app-overrides.css": 0,
   "modules/auth-light.css": 19,
-  "modules/app-updater.css": 2
+  "modules/app-updater.css": 2,
+  "modules/boot-screen.css": 6,
+  "modules/custom-list-editor.css": 11
 };
 
 const expectedInlineStyleAttributes = [
@@ -117,15 +119,25 @@ test("all local CSS files have balanced rule blocks", () => {
   }
 });
 
-test("the inline style block has a stable identity and covers only the reviewed boot and custom-list surfaces", () => {
-  const blocks = [...html.matchAll(/<style\b([^>]*)>([\s\S]*?)<\/style>/gi)];
-  assert.equal(blocks.length, 1, "inline stylesheet inventory changed; review before extracting or adding a block");
-  const [, attrs, css] = blocks[0];
-  const id = attrs.match(/\bid=["']([^"']+)["']/i)?.[1];
-  assert.equal(id, "boot-screen-styles");
-  assert.match(css, /#boot-screen/);
-  assert.match(css, /\.custom-list-editor-modal/);
-  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+test("boot and custom-list styles are extracted without changing their cascade position", () => {
+  const blocks = [...html.matchAll(/<style\\b[^>]*>[\\s\\S]*?<\\/style>/gi)];
+  assert.equal(blocks.length, 0, "inline stylesheet remains in index.html");
+  const bootLink = '<link rel="stylesheet" href="./modules/boot-screen.css">';
+  const listLink = '<link rel="stylesheet" href="./modules/custom-list-editor.css">';
+  const previousLink = '<link rel="stylesheet" href="./modules/status-workspace.css">';
+  const nextLink = '<link rel="stylesheet" href="./app-overrides.css">';
+  const previousIndex = html.indexOf(previousLink);
+  const bootIndex = html.indexOf(bootLink);
+  const listIndex = html.indexOf(listLink);
+  const nextIndex = html.indexOf(nextLink);
+  assert.ok(previousIndex >= 0 && previousIndex < bootIndex, "boot styles must follow status-workspace.css");
+  assert.ok(bootIndex < listIndex && listIndex < nextIndex, "extracted styles must retain the former inline block position before app-overrides.css");
+  const boot = read("modules/boot-screen.css");
+  const customList = read("modules/custom-list-editor.css");
+  assert.match(boot, /#boot-screen/);
+  assert.match(boot, /@media\\s*\\(prefers-reduced-motion:\\s*reduce\\)/);
+  assert.match(customList, /\\.custom-list-editor-modal/);
+  assert.match(customList, /@media\\s*\\(max-width:\\s*480px\\)/);
 });
 
 test("static style attributes match the reviewed index.html baseline", () => {
