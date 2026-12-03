@@ -156,9 +156,11 @@ async function rest(path, token, method = 'GET', body, prefer = null) {
 }
 async function cleanup() {
   if (chatMediaMessageId && tokenA) {
-    const result = await rest('chat_messages?id=eq.' + encodeURIComponent(chatMediaMessageId), tokenA, 'DELETE').catch(() => null);
+    const result = await rest('rpc/delete_message_secure', tokenA, 'POST', {
+      p_message_id: chatMediaMessageId
+    }).catch(() => null);
     if (!result?.response?.ok) {
-      console.warn('Scoped cleanup did not remove the synthetic chat-media message reference');
+      console.warn('Scoped cleanup did not detach the synthetic chat-media message reference');
     } else {
       chatMediaMessageId = null;
     }
