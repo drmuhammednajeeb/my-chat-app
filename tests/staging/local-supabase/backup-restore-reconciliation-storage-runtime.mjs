@@ -500,17 +500,6 @@ try {
     token: tokenA, userId: userA, bucket: "avatars", path: quarantinedPath, bytes
   });
   await finish(tokenA, quarantinedObject.restoreId, "aborted");
-  const quarantineSeed = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(quarantinedPath), api.origin), {
-    method: "POST",
-    headers: {
-      apikey: anonKey, Authorization: "Bearer " + tokenA,
-      "Content-Type": "image/png"
-    },
-    body: bytes,
-    signal: AbortSignal.timeout(20000)
-  });
-  const quarantineSeedBody = await quarantineSeed.text();
-  if (!quarantineSeed.ok) fail("could not seed unmarked quarantine fixture: " + quarantineSeedBody.slice(0, 300));
   psql(
     "UPDATE app_private.backup_restore_objects SET state = 'quarantined' WHERE object_id = " +
     sqlLiteral(quarantinedObject.objectId) + "::uuid;"
