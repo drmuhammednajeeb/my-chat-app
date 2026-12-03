@@ -924,8 +924,7 @@
       "nodeId": "security.backup-restore-reconciliation-forward",
       "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION",
       "testSources": [
-        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql",
-        "tests/staging/local-supabase/fixtures/backup-restore-reconciliation.assert.sql"
+        "supabase/migrations/20261203070000_backup_restore_storage_reconciliation.sql"
       ],
       "parityNote": "Forward migration and post-forward SQL assertion passed in disposable local Supabase on PR #261. Storage runtime confirmed stale-upload fencing, terminal marker rejection, reference retention, path fencing, document/avatar cleanup, cross-account isolation, and crash recovery. Production execution remains unauthorized."
     },
