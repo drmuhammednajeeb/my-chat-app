@@ -123,7 +123,7 @@ BEGIN
       AS x(id uuid,name text,color text,icon text,created_at timestamptz,updated_at timestamptz)
   LOOP
     SELECT l.id INTO v_existing_id FROM public.user_conversation_labels l
-     WHERE l.user_id=v_user_id AND (l.name=v_row.name OR (v_row.folder_type IN ('personal','work') AND l.folder_type=v_row.folder_type)) LIMIT 1;
+     WHERE l.user_id=v_user_id AND l.name=v_row.name LIMIT 1;
     IF v_existing_id IS NULL THEN
       INSERT INTO public.user_conversation_labels(id,user_id,name,color,icon,created_at,updated_at)
       VALUES (coalesce(v_row.id,gen_random_uuid()),v_user_id,v_row.name,v_row.color,
@@ -194,7 +194,7 @@ BEGIN
            updated_at timestamptz,folder_type text,color text)
   LOOP
     SELECT l.id INTO v_existing_id FROM public.chat_lists l
-     WHERE l.user_id=v_user_id AND l.name=v_row.name LIMIT 1;
+     WHERE l.user_id=v_user_id AND (l.name=v_row.name OR (v_row.folder_type IN ('personal','work') AND l.folder_type=v_row.folder_type)) LIMIT 1;
     IF v_existing_id IS NULL THEN
       INSERT INTO public.chat_lists(id,user_id,name,sort_order,created_at,updated_at,folder_type,color)
       VALUES(coalesce(v_row.id,gen_random_uuid()),v_user_id,v_row.name,coalesce(v_row.sort_order,0),
