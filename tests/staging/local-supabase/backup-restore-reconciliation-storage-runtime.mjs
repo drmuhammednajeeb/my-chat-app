@@ -316,6 +316,46 @@ try {
   await assertState(retry.objectId, "deleted");
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_RETRY_AFTER_STALE_SESSION=PASSED");
 
+  // An existing object is leased by a new restore attempt so an older aborted journal cannot delete it mid-retry.
+  const oldAttempt = await prepareObject({
+    token: tokenA, userId: userA, bucket: "avatars", path: avatarPath, bytes
+  });
+  await finish(tokenA, oldAttempt.restoreId, "aborted");
+  psql(
+    "UPDATE app_private.backup_restore_sessions SET closed_at = pg_catalog.clock_timestamp() - interval '20 minutes' " +
+    "WHERE restore_id = " + sqlLiteral(oldAttempt.restoreId) + "::uuid;"
+  );
+  const leaseRestoreId = randomUUID();
+  const leaseObjectId = randomUUID();
+  const leasePrepare = await rpc("backup_restore_prepare", {
+    p_restore_id: leaseRestoreId,
+    p_objects: [{
+      object_id: leaseObjectId,
+      bucket_id: "avatars",
+      object_path: avatarPath,
+      expected_sha256: createHash("sha256").update(bytes).digest("hex"),
+      expected_size_bytes: bytes.byteLength,
+      conversation_id: null
+    }]
+  }, { token: tokenA });
+  if (leasePrepare.error || leasePrepare.data !== 1) fail("could not create existing-object restore lease");
+  const leaseTouch = await rpc("backup_restore_touch", { p_restore_id: leaseRestoreId }, { token: tokenA });
+  if (leaseTouch.error || leaseTouch.data !== true) fail("existing-object restore lease could not be refreshed");
+  await assertState(leaseObjectId, "retained");
+  const protectedBatch = await runWorker();
+  if (protectedBatch.claimed !== 0 || !(await storageExists("avatars", avatarPath))) {
+    fail("an older restore journal deleted an object leased by a newer active restore");
+  }
+  await assertState(oldAttempt.objectId, "pending");
+  await finish(tokenA, leaseRestoreId, "aborted");
+  const releasedBatch = await runWorker();
+  if (releasedBatch.deleted !== 1 || await storageExists("avatars", avatarPath)) {
+    fail("the older orphan was not cleaned after the newer restore lease ended");
+  }
+  await assertState(oldAttempt.objectId, "deleted");
+  await assertState(leaseObjectId, "deleted");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_ACTIVE_RETRY_LEASE=PASSED");
+
   // Crash/abort after upload: the durable marker lets the server worker find and remove it.
   const aborted = await prepareObject({
     token: tokenA, userId: userA, bucket: "avatars", path: avatarPath, bytes
