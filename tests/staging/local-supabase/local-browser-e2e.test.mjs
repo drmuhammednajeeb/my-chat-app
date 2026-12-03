@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isCloudSupabaseHost, isCloudSupabaseUrl, isProductionSupabaseUrl } from './supabase-network-boundary.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const read = file => readFile(path.join(root, file), 'utf8');
@@ -62,12 +63,39 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
     "observer?.event?.conversationId, conversation",
     'BROWSER_E2E_CROSS_SESSION_DELIVERY=PASSED',
     'BROWSER_E2E_MESSAGE_PERSISTENCE=PASSED',
-    'BROWSER_E2E_PRODUCTION_REQUESTS=0'
+    'BROWSER_E2E_PRODUCTION_REQUESTS=0',
+    'BROWSER_E2E_CLOUD_SUPABASE_REQUESTS=0',
+    "serviceWorkers: 'block'",
+    'context.routeWebSocket',
+    'cloudSupabaseRequests'
   ]) assert.ok(runner.includes(token), 'missing browser E2E requirement: ' + token);
   assert.match(runner, /Refusing non-local E2E API target/);
   assert.match(runner, /productionRequests/);
   assert.match(runner, /pageErrors/);
   assert.doesNotMatch(runner, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test('cloud Supabase HTTP and Realtime destinations are classified for pre-network blocking', () => {
+  assert.equal(isCloudSupabaseHost('lvkeohpuucuklagvwpnq.supabase.co'), true);
+  assert.equal(isCloudSupabaseHost('another-project.supabase.co'), true);
+  assert.equal(isCloudSupabaseHost('another-project.supabase.in'), true);
+  assert.equal(isCloudSupabaseHost('supabase.com'), true);
+  assert.equal(isCloudSupabaseUrl('https://lvkeohpuucuklagvwpnq.supabase.co/auth/v1'), true);
+  assert.equal(isCloudSupabaseUrl('wss://another-project.supabase.co/realtime/v1/websocket'), true);
+  assert.equal(isCloudSupabaseUrl('http://127.0.0.1:54321/auth/v1'), false);
+  assert.equal(isCloudSupabaseUrl('http://localhost:54321/rest/v1'), false);
+  assert.equal(isCloudSupabaseUrl('https://cdn.jsdelivr.net/npm/@supabase/supabase-js'), false);
+  assert.equal(isProductionSupabaseUrl('https://lvkeohpuucuklagvwpnq.supabase.co'), true);
+  assert.equal(isProductionSupabaseUrl('https://another-project.supabase.co'), false);
+});
+
+test('readiness workflow is local-only, secret-free and runs on main pull requests', async () => {
+  const workflow = await read('.github/workflows/staging-e2e-readiness.yml');
+  assert.match(workflow, /pull_request:[\\s\\S]*branches:\\s*\\n\\s*- main/);
+  assert.match(workflow, /local-supabase\\/\\*\\.test\\.mjs/);
+  assert.match(workflow, /contents:\\s*read/);
+  assert.doesNotMatch(workflow, /secrets\\./);
+  assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY|STAGING_SUPABASE_URL/);
 });
 
 test('disposable replay invokes browser E2E before destroying local Supabase', async () => {
