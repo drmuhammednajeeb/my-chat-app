@@ -847,10 +847,8 @@ BEGIN
       AND o.object_id = v_object_id
       AND o.bucket_id = NEW.bucket_id
       AND o.object_path = NEW.name
-      AND (
-        (o.state = 'pending' AND o.expected_sha256 = v_sha256)
-        OR o.state IN ('retained', 'quarantined')
-      );
+      AND o.state = 'pending'
+      AND o.expected_sha256 = v_sha256;
 
     IF v_journal_state IS NULL THEN
       RAISE EXCEPTION 'Storage restore provenance does not match an eligible journal object'
