@@ -728,7 +728,7 @@ test('chat composer media allowlists are checked against the archived proposal, 
 });
 
 
-test('twelve forward migrations remain outside the production ledger and record explicit runtime status', async () => {
+test('thirteen forward migrations remain outside the production ledger and record explicit runtime status', async () => {
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
@@ -778,6 +778,10 @@ test('twelve forward migrations remain outside the production ledger and record 
       assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.localRuntimeRunId, 44040777235);
       assert.equal(forward?.localRuntimeCommit, 'ee5d57ebea388beb5280e01c0af518b5a36c1ddd');
+    } else if (name === '20261203060000_atomic_personal_backup_restore.sql') {
+      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.productionApplied, false);
+      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
