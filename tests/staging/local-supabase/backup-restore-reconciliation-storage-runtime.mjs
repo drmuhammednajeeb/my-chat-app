@@ -283,6 +283,39 @@ try {
   await storageRemove("avatars", [avatarPath]);
   const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]);
 
+  // A retry can retire a stale journal whose upload never created a Storage object.
+  const staleRestoreId = randomUUID();
+  const staleObjectId = randomUUID();
+  const staleSha = createHash("sha256").update(bytes).digest("hex");
+  const stalePrepare = await rpc("backup_restore_prepare", {
+    p_restore_id: staleRestoreId,
+    p_objects: [{
+      object_id: staleObjectId,
+      bucket_id: "avatars",
+      object_path: avatarPath,
+      expected_sha256: staleSha,
+      expected_size_bytes: bytes.byteLength,
+      conversation_id: null
+    }]
+  }, { token: tokenA });
+  if (stalePrepare.error || stalePrepare.data !== 1) fail("could not create stale pre-upload journal fixture");
+  psql(
+    "UPDATE app_private.backup_restore_sessions SET last_activity_at = pg_catalog.clock_timestamp() - interval '3 hours' " +
+    "WHERE restore_id = " + sqlLiteral(staleRestoreId) + "::uuid;"
+  );
+  const retry = await prepareObject({
+    token: tokenA, userId: userA, bucket: "avatars", path: avatarPath, bytes
+  });
+  await assertState(staleObjectId, "deleted");
+  await finish(tokenA, retry.restoreId, "aborted");
+  psql(
+    "UPDATE app_private.backup_restore_sessions SET closed_at = pg_catalog.clock_timestamp() - interval '20 minutes' " +
+    "WHERE restore_id = " + sqlLiteral(retry.restoreId) + "::uuid;"
+  );
+  await runWorker();
+  await assertState(retry.objectId, "deleted");
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_RETRY_AFTER_STALE_SESSION=PASSED");
+
   // Crash/abort after upload: the durable marker lets the server worker find and remove it.
   const aborted = await prepareObject({
     token: tokenA, userId: userA, bucket: "avatars", path: avatarPath, bytes
