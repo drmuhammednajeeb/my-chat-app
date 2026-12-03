@@ -93,7 +93,7 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'backupValidateFile',
     'backupRestoreApply',
     'user_classification_rules',
-    'delete().eq(\'id\', id)',
+    'delete().eq(\'id\', ruleId)',
     'originalA.id',
     'preserve unrelated existing rows',
     'repeat restore',
