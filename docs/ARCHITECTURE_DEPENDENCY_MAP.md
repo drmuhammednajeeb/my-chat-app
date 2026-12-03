@@ -3,7 +3,6 @@
 > Reviewed branch: `main` (baseline refreshed 2026-12-03)
 > Source snapshot: commit `0f9687f47f307dafa9c09f0ceee4d70a5302f739`
 > `index.html` blob reviewed: `ec80903206b83663d3ceeb0613ffbf3de51ffda0`
-> `index.html` blob reviewed: `0eeadc10a8ce6c93ab4dff3434ab7a965d17c33d`  
 > Scope: documentation only. No runtime code, database schema, RLS policy, or deployment configuration is changed by this document.
 
 ## 1. Executive assessment
@@ -122,7 +121,7 @@ The current `service-worker.js` uses cache version `v74`. Its shell precache inc
 | Phase | Scope | Why this order | Gate before proceeding |
 |---|---|---|---|
 | 0 | Baseline inventory, test checklist, deployment confirmation | Establish a known-good reference | Record current commit, deployed URL/build and smoke-test results |
-| 1 | CSS only: move the seven inline style blocks into ordered files | Lowest logic coupling; still affects every screen visually | Compare desktop/mobile, RTL, dark/light, dialogs, channel/group layouts; check offline cache |
+| 1 | CSS-3 extraction | Completed on main: monolithic app.css split into ordered responsibility modules; cascade position and PWA precache guarded by tests | Keep the extracted order stable; future CSS changes require regression checks |
 | 2 | Small pure utilities and UI primitives | Reduces duplication without changing data flow | Unit/snapshot checks for escaping, formatting and DOM helpers |
 | 3 | Supabase client/config and explicit service adapters | Centralizes infrastructure before feature movement | Auth, RPC, Storage, RLS and Realtime smoke tests |
 | 4 | Diagnostics, theme/settings and notifications | More bounded than chat lifecycle | Persistence, multi-tab theme sync and notification receipt tests |
