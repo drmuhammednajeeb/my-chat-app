@@ -445,16 +445,26 @@ try {
   if (retainedMarkerUpload.ok || !/eligible journal object/i.test(retainedMarkerBody)) {
     fail("a retained journal marker was accepted for a new Storage write");
   }
+  const quarantinedPath = userA + "/quarantined-marker";
+  const quarantinedObject = await prepareObject({
+    token: tokenA, userId: userA, bucket: "avatars", path: quarantinedPath, bytes
+  });
+  await finish(tokenA, quarantinedObject.restoreId, "aborted");
   psql(
     "UPDATE app_private.backup_restore_objects SET state = 'quarantined' WHERE object_id = " +
-    sqlLiteral(retained.objectId) + "::uuid;"
+    sqlLiteral(quarantinedObject.objectId) + "::uuid;"
   );
-  const quarantinedMarkerUpload = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(avatarPath), api.origin), {
+  const quarantinedMarker = {
+    bizmind_restore_id: quarantinedObject.restoreId,
+    bizmind_restore_object_id: quarantinedObject.objectId,
+    bizmind_restore_sha256: quarantinedObject.sha
+  };
+  const quarantinedMarkerUpload = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(quarantinedPath), api.origin), {
     method: "POST",
     headers: {
       apikey: anonKey, Authorization: "Bearer " + tokenA,
       "Content-Type": "image/png", "x-upsert": "true",
-      "x-metadata": Buffer.from(JSON.stringify(retainedMarker), "utf8").toString("base64")
+      "x-metadata": Buffer.from(JSON.stringify(quarantinedMarker), "utf8").toString("base64")
     },
     body: bytes,
     signal: AbortSignal.timeout(20000)
