@@ -16,7 +16,7 @@ class FakeElement{
 }
 function harness(){
  const els=Object.fromEntries(['diagnosticsPanel','diagnosticsOutput','debugBtn','testComposerFocus','messageInput','messages'].map(k=>[k,new FakeElement()]));
- const document={activeElement:null,visibilityState:'visible',listeners:{},addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)},removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(x=>x!==fn)},getElementById:id=>els[id]||null,querySelector:()=>null,elementFromPoint:()=>null};
+ const document={activeElement:null,visibilityState:'visible',listeners:{},addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)},removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(x=>x!==fn)},getElementById:id=>els[id]||null,querySelector:selector=>selector==='.composer-wrap'?{contains:target=>target===els.messageInput}:null,elementFromPoint:()=>null};
  const window={listeners:{},addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)},removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(x=>x!==fn)},MutationObserver:class{observe(){}disconnect(){}},getComputedStyle:()=>({display:'block',visibility:'visible',pointerEvents:'auto',zIndex:'auto'})};
  const state={diagnostics:{events:[],composerInteractions:[],lastHitTest:null},active:null,user:null,messages:[],messageIds:new Set(),realtimeStatus:'idle',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0};
  const sandbox={window,document,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
@@ -38,4 +38,19 @@ test('controller init is idempotent and dispose removes listeners',()=>{
  const h=harness();assert.equal(h.controller.init(),true);assert.equal(h.controller.init(),false);
  assert.equal((h.document.listeners.pointerdown||[]).length,1);
  h.controller.dispose();assert.equal((h.document.listeners.pointerdown||[]).length,0);
+});
+
+test('composer diagnostics never retain literal keys typed into the message field',()=>{
+ const h=harness();h.els.diagnosticsPanel.hidden=false;h.controller.init();
+ const typedSecret='SecretDraftKey';
+ for(const key of typedSecret){
+  for(const handler of h.document.listeners.keydown||[])handler({type:'keydown',target:h.els.messageInput,key});
+ }
+ const serialized=JSON.stringify(h.state.diagnostics.composerInteractions);
+ assert.equal(h.state.diagnostics.composerInteractions.length,typedSecret.length);
+ assert.doesNotMatch(serialized,/SecretDraftKey/);
+ assert.ok(h.state.diagnostics.composerInteractions.every(item=>item.keyCategory==='character-or-other'));
+ assert.ok(h.state.diagnostics.composerInteractions.every(item=>!Object.hasOwn(item,'key')),'raw key values must never be retained');
+ assert.doesNotMatch(h.els.diagnosticsOutput.textContent,/SecretDraftKey/);
+ h.controller.dispose();
 });
