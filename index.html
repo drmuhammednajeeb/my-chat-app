@@ -38,40 +38,8 @@
 
 
 
-<style id="boot-screen-styles">
-#boot-screen{display:none}
-html.auth-booting #boot-screen{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) 20px max(24px,env(safe-area-inset-bottom));background:radial-gradient(ellipse at 18% 18%,rgba(69,197,176,.16),transparent 42%),radial-gradient(ellipse at 82% 85%,rgba(54,105,190,.17),transparent 44%),#0b1220;color:#edf3fb;text-align:center}
-#boot-screen .boot-card{width:min(100%,360px);display:flex;flex-direction:column;align-items:center;gap:13px}
-#boot-screen .boot-mark{width:66px;height:66px;display:grid;place-items:center;border:1px solid rgba(112,220,199,.35);border-radius:21px;background:linear-gradient(145deg,#1d766d,#18344b);box-shadow:0 12px 36px rgba(0,0,0,.28);color:#fff;font:900 23px/1 Arial,sans-serif;letter-spacing:-1px}
-#boot-screen .boot-title{margin:3px 0 0;font:800 20px/1.4 "Tajawal","Cairo",sans-serif}
-#boot-screen .boot-subtitle{margin:0;color:#a8b8cb;font:500 13px/1.8 "Tajawal","Cairo",sans-serif}
-#boot-screen .boot-spinner{width:27px;height:27px;margin-top:9px;border:3px solid rgba(237,243,251,.18);border-top-color:#55cdb8;border-radius:50%;animation:boot-spin .85s linear infinite}
-#boot-screen .boot-status{min-height:24px;margin:0;color:#b7c8d9;font:500 12px/1.8 "Tajawal","Cairo",sans-serif}
-@keyframes boot-spin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){#boot-screen .boot-spinner{animation:none;border-top-color:#55cdb8}}
-
-.custom-list-editor-modal{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,10,18,.68);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
-.custom-list-editor-modal.open{display:flex}
-.custom-list-editor-dialog{width:min(100%,440px);padding:22px;border:1px solid var(--border-color,rgba(255,255,255,.12));border-radius:24px;background:var(--panel-bg,#20242d);color:var(--text-primary,#fff);box-shadow:0 24px 80px rgba(0,0,0,.38);direction:rtl}
-.custom-list-editor-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.custom-list-editor-head h2{margin:0;font-size:20px;font-weight:800}
-.custom-list-editor-description{margin:8px 0 22px;color:var(--text-secondary,#aeb8c5);font-size:13px;line-height:1.7}
-.custom-list-editor-label{display:block;margin-bottom:8px;font-size:14px;font-weight:700}
-.custom-list-editor-input{display:block;width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--border-color,rgba(255,255,255,.18));border-radius:14px;background:var(--input-bg,rgba(255,255,255,.06));color:inherit;font:inherit;font-size:16px;outline:none}
-.custom-list-editor-input:focus{border-color:var(--accent,#36b7a2);box-shadow:0 0 0 3px rgba(54,183,162,.16)}
-.custom-list-editor-input[aria-invalid=true]{border-color:#e66b72}
-.custom-list-editor-hint,.custom-list-editor-error{display:block;min-height:20px;margin-top:7px;font-size:12px;color:var(--text-secondary,#aeb8c5)}
-.custom-list-editor-error{color:#f08b91;line-height:1.6}
-.custom-list-editor-actions{display:flex;align-items:center;gap:9px;margin-top:20px}
-.custom-list-editor-actions button{min-height:44px;padding:0 16px;border:0;border-radius:12px;font:inherit;font-weight:700;cursor:pointer}
-.custom-list-editor-save{margin-inline-start:auto;background:var(--accent,#36b7a2);color:#062a27}
-.custom-list-editor-cancel{background:rgba(255,255,255,.08);color:inherit}
-.custom-list-editor-delete{background:rgba(220,70,80,.13);color:#f08b91}
-.custom-list-editor-actions button:disabled{opacity:.55;cursor:wait}
-.custom-list-editor-dialog.confirm-delete .custom-list-editor-delete{background:#b93443;color:#fff}
-@media(max-width:480px){.custom-list-editor-modal{align-items:flex-end;padding:12px}.custom-list-editor-dialog{width:100%;padding:20px 17px calc(20px + env(safe-area-inset-bottom));border-radius:24px 24px 18px 18px}.custom-list-editor-actions button{flex:1;padding:0 10px}}
-
-</style>
+<link rel="stylesheet" href="./modules/boot-screen.css">
+<link rel="stylesheet" href="./modules/custom-list-editor.css">
 <link rel="stylesheet" href="./app-overrides.css">
 <link rel="stylesheet" href="./modules/auth-light.css">
 <link rel="stylesheet" href="./modules/app-updater.css">
