@@ -16,7 +16,7 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 78,
+    "canonicalCliMigrationFiles": 79,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
     "testOnlyFixtureCount": 25,
@@ -47,7 +47,7 @@
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
     ],
-    "forwardReconciliationMigrations": 12,
+    "forwardReconciliationMigrations": 13,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1
   },
@@ -2079,12 +2079,24 @@
       "localRuntimeCommit": "068f516633abd656b9c5e04cdb9940c454beee89",
       "localRuntimeCompletedAt": "2026-12-01T22:46:19Z",
       "localRuntimeSqlFilesExecuted": 101
+    },
+    {
+      "version": "20261203060000",
+      "name": "atomic_personal_backup_restore",
+      "path": "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql",
+      "gitBlobSha": "07fa5a54b0b4828d03148d337bcf458472d440dc",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Apply the authenticated account's approved backup restore sections in one RLS-respecting PostgreSQL transaction; Storage objects are provisionally uploaded and verified before the RPC and removed on handled database failure.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Twelve forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Thirteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 12,
+    "pendingForwardCount": 13,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
