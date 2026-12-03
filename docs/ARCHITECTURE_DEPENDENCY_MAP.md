@@ -3,7 +3,7 @@
 > Reviewed branch: `engineering/wave-user-directory-presence-20261203` (User Directory Presentation & Presence Wave)
 > Source snapshot: base `main` commit `b5deb7730cff8f5165f85e8bbb5a3bac445fa6d1` (pre-wave)
 > `index.html` blob reviewed: `ec80903206b83663d3ceeb0613ffbf3de51ffda0`
-> Scope: documentation only. No runtime code, database schema, RLS policy, or deployment configuration is changed by this document.
+> Scope: behavior-preserving frontend extraction and architecture record. No database schema, RLS, production data, secrets, or deployment settings are changed by this wave.
 
 ## 1. Executive assessment
 
@@ -20,17 +20,17 @@ Do not combine extraction with feature changes, database changes, permission cha
 
 ## 2. Verified repository baseline
 
-**Current snapshot:** `main` at `0f9687f47f307dafa9c09f0ceee4d70a5302f739` (2026-12-03). Exact measurements and the full deployment evidence matrix are maintained in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
+**Pre-wave baseline:** `main` at `b5deb7730cff8f5165f85e8bbb5a3bac445fa6d1` (2026-12-03). The Wave result is recorded in Section 12.
 
 | Area | Current verified state |
 |---|---|
 | Main frontend | `index.html`: 2539 lines, 254098 Unicode characters, 269831 bytes |
 | Main inline application controller | 4 inline script blocks; 223,822 total inline-script characters; largest block 220,576 characters |
-| Script loading | 37 external script references: 34 extracted modules, runtime config, Supabase UMD CDN, and `membership.js` |
+| Script loading | 36 external script references: 33 extracted modules, runtime config, Supabase UMD CDN, and `membership.js` |
 | Styling | 22 CSS files; no inline `<style>` blocks; CSS-3 split is present |
 | DOM/event wiring | 214 static IDs, no duplicate IDs, and no inline HTML event-handler attributes |
 | Extracted JavaScript | 33 modules under `modules/`, 277,719 blob bytes |
-| Dependency contracts | 34 modules; 18 use injected dependencies and 16 retain legacy ambient/global contracts |
+| Dependency contracts | 33 modules; 17 use injected dependencies and 16 retain legacy ambient/global contracts |
 | Implicit globals | Six modules are explicitly recorded in the architecture-safety inventory |
 | PWA | `service-worker.js` cache version `v74`; shell assets are precached and runtime config is network-only |
 | Runtime config | `deployment-config.js` declares `pages-production`; `modules/runtime-config.js` validates the target, host and public browser key |
@@ -82,7 +82,7 @@ Risk scale: **Critical** = shared lifecycle, auth, security-sensitive or realtim
 > Reviewed branch: `engineering/wave-user-directory-presence-20261203` (User Directory Presentation & Presence Wave)
 > Source snapshot: base `main` commit `b5deb7730cff8f5165f85e8bbb5a3bac445fa6d1` (pre-wave)
 > `index.html` blob reviewed: `ec80903206b83663d3ceeb0613ffbf3de51ffda0`
-> Scope: documentation only. No runtime code, database schema, RLS policy, or deployment configuration is changed by this document.
+> Scope: behavior-preserving frontend extraction and architecture record. No database schema, RLS, production data, secrets, or deployment settings are changed by this wave.
 
 ## 1. Executive assessment
 
@@ -99,7 +99,7 @@ Do not combine extraction with feature changes, database changes, permission cha
 
 ## 2. Verified repository baseline
 
-**Current snapshot:** `main` at `0f9687f47f307dafa9c09f0ceee4d70a5302f739` (2026-12-03). Exact measurements and the full deployment evidence matrix are maintained in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
+**Pre-wave baseline:** `main` at `b5deb7730cff8f5165f85e8bbb5a3bac445fa6d1` (2026-12-03). The Wave result is recorded in Section 12.
 
 | Area | Current verified state |
 |---|---|
@@ -276,7 +276,7 @@ Use two separately authenticated test accounts, Account A and Account B, in sepa
 
 1. The current main inline application script remains approximately 220,576 characters; size reduction must be incremental and guarded by behavior tests.
 2. Six extracted modules retain documented implicit-global dependencies; see `docs/architecture-safety-module-inventory.json`.
-3. The module contract registry covers all 34 extracted JavaScript modules, but it is a classic-script ordering/dependency contract rather than a complete AST call graph.
+3. The module contract registry covers all 33 extracted JavaScript modules, but it is a classic-script ordering/dependency contract rather than a complete AST call graph.
 4. The repository identifies GitHub Pages as the production target and includes a review-only artifact workflow. The live Pages source mode, protected Environment configuration, and currently published commit require owner-side verification.
 5. Supabase Auth Site URL and Redirect URLs are dashboard settings and cannot be verified from Git files alone.
 6. Hosted authenticated Supabase E2E remains blocked/not executed until a separate isolated non-production backend and reviewed full-app runner are available.
@@ -328,4 +328,16 @@ The earlier phase tables in this document are historical planning records. For c
 - Presence callbacks verify both channel identity and authenticated user identity before mutating online state. Sign-out delegates channel cleanup to the extracted controller.
 - Registered the module in the classic-script dependency contract, safety inventory, HTML load order and service-worker shell cache. Cache version advances to `v76`.
 - Added isolated tests for rendering, verified membership display, direct-message delegation, Presence subscription/track/sync/error/cleanup and stale-callback fencing.
+- No Supabase schema, RLS, Storage, production data, deployment settings or existing pull requests were changed.
+
+
+## 12. Wave — User Directory Presentation & Presence
+
+- Extracted directory card rendering and Supabase Realtime Presence lifecycle into `modules/user-directory-view-controller.js`.
+- Kept query construction, normalization, pagination, stale-request fencing and query performance measurement in `modules/user-directory-data-controller.js`.
+- Kept `index.html` compatibility facades for `renderDirectory()`, `startPresence()` and `stopPresence()`; the existing navigation controller continues to use the facade without owning directory UI.
+- Presence callbacks verify both channel identity and authenticated user identity before mutating online state. Sign-out delegates channel cleanup to the extracted controller.
+- Registered the module in the classic-script dependency contract, safety inventory, HTML load order and service-worker shell cache. Cache version advances to `v76`.
+- Added isolated tests for rendering, verified membership display, direct-message delegation, Presence subscription/track/sync/error/cleanup and stale-callback fencing.
+- Post-wave snapshot: `index.html` 2539 lines / 254098 Unicode characters / 269831 bytes; main inline controller 216457 characters; 34 extracted modules (291580 bytes); 18 injected dependency contracts; Service Worker `v76`.
 - No Supabase schema, RLS, Storage, production data, deployment settings or existing pull requests were changed.

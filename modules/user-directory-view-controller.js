@@ -13,7 +13,7 @@
       const list = $('directoryList'); if (!list) return;
       if (state.directoryLoading && !state.directoryUsers.length) { if (typeof deps?.showListSkeleton === 'function') deps.showListSkeleton(list, 5); return; }
       list.replaceChildren();
-      const rows = state.directoryUsers.slice(), onlineUsers = state.onlineUsers instanceof Set ? state.onlineUsers : new Set();
+      const rows = state.directoryUsers.slice(), onlineUsers = state.onlineUsers && typeof state.onlineUsers.has === 'function' ? state.onlineUsers : new Set();
       const onlineCount = rows.filter(profile => onlineUsers.has(profile.id)).length;
       const filterLabel = state.directoryFilter === 'online' ? ' · المتصلون فقط' : '', summary = $('directorySummary');
       if (summary) summary.textContent = (state.directoryHasMore ? 'عرض ' + rows.length + ' نتيجة' : ' ' + rows.length + ' نتيجة') + filterLabel + ' · ' + onlineCount + ' متصل الآن';
