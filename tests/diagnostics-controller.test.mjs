@@ -42,7 +42,7 @@ test('controller init is idempotent and dispose removes listeners',()=>{
 
 test('composer diagnostics never retain literal keys typed into the message field',()=>{
  const h=harness();h.els.diagnosticsPanel.hidden=false;h.controller.init();
- const typedSecret='SensitiveDraftCharacter';
+ const typedSecret='SecretDraftKey';
  for(const key of typedSecret){
   for(const handler of h.document.listeners.keydown||[])handler({type:'keydown',target:h.els.messageInput,key});
  }
