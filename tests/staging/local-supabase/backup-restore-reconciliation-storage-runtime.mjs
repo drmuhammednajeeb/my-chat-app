@@ -358,8 +358,8 @@ try {
     signal: AbortSignal.timeout(20000)
   });
   const blockedOverwriteBody = await blockedOverwrite.text();
-  if (blockedOverwrite.ok || !/active backup restore session/i.test(blockedOverwriteBody)) {
-    fail("normal Storage overwrite was not rejected by the active restore path fence (HTTP " +
+  if (blockedOverwrite.ok || !/55000/.test(blockedOverwriteBody)) {
+    fail("normal Storage overwrite was not rejected with the active restore path lock SQLSTATE (HTTP " +
       blockedOverwrite.status + "): " + blockedOverwriteBody.slice(0, 500));
   }
   await assertState(oldAttempt.objectId, "pending");
