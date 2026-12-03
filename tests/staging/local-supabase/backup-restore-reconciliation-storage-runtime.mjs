@@ -551,6 +551,9 @@ try {
   await finish(tokenA, fenced.restoreId, "committed");
   const claim = await rpc("claim_backup_restore_reconciliation_batch", { p_limit: 1 }, { key: serviceKey, token: serviceKey });
   if (claim.error || !Array.isArray(claim.data) || claim.data.length !== 1) fail("worker did not claim the expected avatar object");
+  if (claim.data[0].object_id !== fenced.objectId || claim.data[0].bucket_id !== "avatars" || claim.data[0].object_path !== avatarPath) {
+    fail("worker claimed a different journal object than the active Storage path-fencing fixture: " + JSON.stringify({ expected_object_id: fenced.objectId, claimed: claim.data[0] }));
+  }
   const blockedReference = await profileAvatar(userA, tokenA, avatarReferenceUrl);
   if (!blockedReference.error || !/reserved for backup restore reconciliation/i.test(blockedReference.error)) fail("profile avatar reference bypassed the active cleanup trigger");
   const blockedUpload = await fetch(new URL("/storage/v1/object/" + "avatars/" + encodeURIComponent(avatarPath), api.origin), {
