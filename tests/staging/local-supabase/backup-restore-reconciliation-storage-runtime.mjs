@@ -125,15 +125,31 @@ async function storageRemove(bucket, paths) {
   if (!response.ok && response.status !== 404 && !/not found|does not exist|object not found/i.test(body)) fail("synthetic Storage cleanup failed: HTTP " + response.status + ": " + body.slice(0, 300));
 }
 
+function isExplicitMissingStorageObject(status, body) {
+  if (status === 404) return true;
+  if (status < 400) return false;
+  let payload = null;
+  try { payload = JSON.parse(body); } catch {}
+  const details = payload && typeof payload === "object"
+    ? [payload.error, payload.message, payload.msg, payload.code, payload.statusCode]
+      .filter(value => typeof value === "string").join(" ")
+    : String(body || "");
+  return /(?:object|file|resource)\s+(?:was\s+)?(?:not found|does not exist)|(?:not found|does not exist)\s+(?:for|:)?\s*(?:object|file|resource)|object_not_found/i.test(details);
+}
+
 async function storageExists(bucket, objectPath) {
   const encodedPath = objectPath.split("/").map(encodeURIComponent).join("/");
   const response = await fetch(new URL("/storage/v1/object/authenticated/" + bucket + "/" + encodedPath, api.origin), {
     headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
     signal: AbortSignal.timeout(20000)
   });
-  if (response.status === 404) return false;
-  if (!response.ok) fail("Storage existence probe failed: HTTP " + response.status);
-  return true;
+  if (response.ok) {
+    await response.arrayBuffer();
+    return true;
+  }
+  const body = await response.text();
+  if (isExplicitMissingStorageObject(response.status, body)) return false;
+  fail("Storage existence probe failed: HTTP " + response.status + ": " + body.slice(0, 400));
 }
 
 function serviceClient() {
@@ -150,8 +166,16 @@ function serviceClient() {
               headers: { apikey: serviceKey, Authorization: "Bearer " + serviceKey },
               signal: AbortSignal.timeout(20000)
             });
-            if (response.status === 404) return { data: null, error: { statusCode: "404", message: "Object not found" } };
-            if (!response.ok) return { data: null, error: { statusCode: String(response.status), message: "HTTP " + response.status } };
+            if (!response.ok) {
+              const body = await response.text();
+              if (isExplicitMissingStorageObject(response.status, body)) {
+                return { data: null, error: { statusCode: "404", message: "Object not found" } };
+              }
+              return {
+                data: null,
+                error: { statusCode: String(response.status), message: "HTTP " + response.status + ": " + body.slice(0, 250) }
+              };
+            }
             return { data: await response.blob(), error: null };
           },
           async remove(paths) {
@@ -400,6 +424,46 @@ try {
     fail("referenced avatar was not retained");
   }
   await assertState(retained.objectId, "retained");
+
+  // Terminal journal states are historical evidence, never authority for a new upload.
+  const retainedMarker = {
+    bizmind_restore_id: retained.restoreId,
+    bizmind_restore_object_id: retained.objectId,
+    bizmind_restore_sha256: retained.sha
+  };
+  const retainedMarkerUpload = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(avatarPath), api.origin), {
+    method: "POST",
+    headers: {
+      apikey: anonKey, Authorization: "Bearer " + tokenA,
+      "Content-Type": "image/png", "x-upsert": "true",
+      "x-metadata": Buffer.from(JSON.stringify(retainedMarker), "utf8").toString("base64")
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(20000)
+  });
+  const retainedMarkerBody = await retainedMarkerUpload.text();
+  if (retainedMarkerUpload.ok || !/eligible journal object/i.test(retainedMarkerBody)) {
+    fail("a retained journal marker was accepted for a new Storage write");
+  }
+  psql(
+    "UPDATE app_private.backup_restore_objects SET state = 'quarantined' WHERE object_id = " +
+    sqlLiteral(retained.objectId) + "::uuid;"
+  );
+  const quarantinedMarkerUpload = await fetch(new URL("/storage/v1/object/avatars/" + encodeURIComponent(avatarPath), api.origin), {
+    method: "POST",
+    headers: {
+      apikey: anonKey, Authorization: "Bearer " + tokenA,
+      "Content-Type": "image/png", "x-upsert": "true",
+      "x-metadata": Buffer.from(JSON.stringify(retainedMarker), "utf8").toString("base64")
+    },
+    body: bytes,
+    signal: AbortSignal.timeout(20000)
+  });
+  const quarantinedMarkerBody = await quarantinedMarkerUpload.text();
+  if (quarantinedMarkerUpload.ok || !/eligible journal object/i.test(quarantinedMarkerBody)) {
+    fail("a quarantined journal marker was accepted for a new Storage write");
+  }
+  console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_TERMINAL_MARKER_REJECTION=PASSED");
 
   // A deleting claim fences both reference writes and new Storage writes on the same path.
   await profileAvatar(userA, tokenA, null);
