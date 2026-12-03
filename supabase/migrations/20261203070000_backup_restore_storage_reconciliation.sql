@@ -496,7 +496,7 @@ BEGIN
   LOOP
     UPDATE app_private.backup_restore_sessions
     SET status = 'aborted',
-        closed_at = COALESCE(closed_at, pg_catalog.clock_timestamp())
+        closed_at = COALESCE(closed_at, pg_catalog.clock_timestamp() - interval '15 minutes')
     WHERE restore_id = v_row.restore_id
       AND status = 'active'
       AND last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours';
