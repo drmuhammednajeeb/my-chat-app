@@ -315,7 +315,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     });
     assert.ok(failedRestoreStatus.includes('تم فك التشفير'));
     await accountA.page.unroute(restoreRpcPattern, failRestoreRpc);
-    const avatarAfterCompensation = await accountA.page.evaluate(async path => {
+    const avatarAfterFailure = await accountA.page.evaluate(async path => {
       const client = eval('supabaseClient');
       const parts = path.split('/');
       const fileName = parts.pop();
@@ -323,7 +323,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
       if (error) throw new Error('Could not inspect avatar compensation result: ' + error.message);
       return (data || []).some(item => item.name === fileName);
     }, avatarFixture.path);
-    assert.equal(avatarAfterCompensation, false, 'A handled RPC failure must remove a newly uploaded, unreferenced avatar.');
+    assert.equal(avatarAfterFailure, true, 'A failed restore must retain an avatar while the existing profile row still references its path.');
     const referencedMediaAfterFailure = await accountA.page.evaluate(async ({ path, messageId }) => {
       const client = eval('supabaseClient');
       const { data: message, error: messageError } = await client.from('chat_messages').select('id,attachment_path').eq('id', messageId).single();
@@ -335,7 +335,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
       return message.attachment_path === path && (data || []).some(item => item.name === fileName);
     }, { path: attachmentFixture.path, messageId: attachmentFixture.messageId });
     assert.equal(referencedMediaAfterFailure, true, 'Media restored for an already-existing message must remain attached, not be deleted as an orphan.');
-    console.log('BACKUP_RESTORE_STORAGE_COMPENSATION=PASSED');
+    console.log('BACKUP_RESTORE_STORAGE_REFERENCE_RETENTION=PASSED');
 
     console.log('BACKUP_RESTORE_E2E_STEP=force a late SQL conversion failure and prove transaction rollback');
     await assertAtomicRollback(accountA.page, userA, conversationId);
