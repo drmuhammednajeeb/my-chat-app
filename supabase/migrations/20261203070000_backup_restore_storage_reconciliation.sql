@@ -819,9 +819,9 @@ BEGIN
   END IF;
 
   PERFORM app_private.set_message_cleanup_vault_secret(
-    'message_cleanup_project_url',
+    'backup_restore_reconciliation_project_url',
     v_project_url,
-    'Project URL used by the Vault-backed backup restore reconciliation worker'
+    'Dedicated project URL used by the Vault-backed backup restore reconciliation worker'
   );
 
   FOR v_old_job_id IN
@@ -839,7 +839,7 @@ BEGIN
         url := (
           SELECT s.decrypted_secret
           FROM vault.decrypted_secrets s
-          WHERE s.name = 'message_cleanup_project_url'
+          WHERE s.name = 'backup_restore_reconciliation_project_url'
         ) || '/functions/v1/backup-restore-reconcile',
         headers := jsonb_build_object(
           'Content-Type', 'application/json',
