@@ -118,6 +118,8 @@ test('backup restore browser E2E performs real local export, delete, restore, is
     'backup_restore_atomic',
     'invalid-restore-state',
     'chat-media',
+    'delete_message_secure',
+    'p_message_id',
     'readListItems',
     'dependent list item',
     'originalList.list.id',
