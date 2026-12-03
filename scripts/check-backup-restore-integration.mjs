@@ -47,6 +47,8 @@ assert.match(browserHarness,/chat_list_items/);
 assert.match(browserHarness,/dependent list item/);
 assert.match(browserHarness,/delete\(\)\.eq\('id', ruleId\)/);
 assert.match(browserHarness,/waitForEvent\('download',/);
+assert.match(browserHarness,/exportFailurePromise/);
+assert.match(browserHarness,/Application backup export failed/);
 assert.doesNotMatch(browserHarness,/SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
 
 
