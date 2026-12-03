@@ -9,6 +9,19 @@ const read = path => readFileSync(join(root, path), "utf8");
 const html = read("index.html");
 const worker = read("service-worker.js");
 
+const appStyleModules = [
+  "modules/app-shell.css",
+  "modules/loading-diagnostics.css",
+  "modules/interface-polish.css",
+  "modules/user-directory-dashboard.css",
+  "modules/message-interactions.css",
+  "modules/notifications-center.css",
+  "modules/composer-layout.css",
+  "modules/theme-and-workspace.css",
+  "modules/responsive-layout.css",
+  "modules/directory-identity.css"
+];
+
 function walkCss(directory = root) {
   const found = [];
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -54,7 +67,16 @@ function hardcodedColorDeclarationCount(css) {
 
 const expectedColorBaseline = {
   "membership.css": 4,
-  "app.css": 0,
+  "modules/app-shell.css": 0,
+  "modules/loading-diagnostics.css": 0,
+  "modules/interface-polish.css": 0,
+  "modules/user-directory-dashboard.css": 0,
+  "modules/message-interactions.css": 0,
+  "modules/notifications-center.css": 0,
+  "modules/composer-layout.css": 0,
+  "modules/theme-and-workspace.css": 0,
+  "modules/responsive-layout.css": 0,
+  "modules/directory-identity.css": 0,
   "styles/theme-tokens.css": 0,
   "modules/voice-recorder.css": 8,
   "modules/audio-player.css": 2,
@@ -117,6 +139,32 @@ test("all local CSS files have balanced rule blocks", () => {
     const closes = (css.match(/}/g) || []).length;
     assert.equal(opens, closes, path + " has unbalanced CSS blocks");
   }
+});
+
+test("app.css is split into responsibility modules without changing its cascade order or rule inventory", () => {
+  const ordered = [...html.matchAll(/<link\\b[^>]*>/gi)]
+    .map(([tag]) => /stylesheet/i.test(attribute(tag, "rel") || "") ? localPath(attribute(tag, "href")) : null)
+    .filter(path => path && path.endsWith(".css"));
+  const positions = appStyleModules.map(path => ordered.indexOf(path));
+  assert.ok(positions.every(index => index >= 0), "every app stylesheet module must be linked");
+  assert.equal(ordered.filter(path => appStyleModules.includes(path)).length, appStyleModules.length,
+    "each app stylesheet module must be linked exactly once");
+  assert.deepEqual(positions, [...positions].sort((a, b) => a - b),
+    "app stylesheet modules must retain their original source order");
+  assert.deepEqual(ordered.slice(positions[0], positions[0] + appStyleModules.length), appStyleModules,
+    "app stylesheet modules must remain contiguous at the former app.css position");
+  assert.equal(ordered[positions[0] - 1], "membership.css",
+    "the extracted modules must retain the original position after membership.css");
+  assert.equal(ordered[positions[positions.length - 1] + 1], "styles/theme-tokens.css",
+    "the extracted modules must remain before theme tokens, as app.css did");
+  assert.ok(ordered.indexOf("app-overrides.css") > positions[positions.length - 1],
+    "app-overrides.css must remain after all extracted app styles");
+  assert.equal(existsSync(join(root, "app.css")), false, "the monolithic app.css must be removed");
+  const combined = appStyleModules.map(read).join("");
+  assert.equal(combined.length, 60382, "the extracted stylesheet content length must match the reviewed app.css baseline");
+  const ruleCount = [...combined.matchAll(/([^{}]+)\\{([^{}]*)\\}/g)]
+    .filter(match => !match[1].trim().startsWith("@")).length;
+  assert.equal(ruleCount, 649, "the extracted stylesheet rule inventory must match the reviewed app.css baseline");
 });
 
 test("boot and custom-list styles are extracted without changing their cascade position", () => {
