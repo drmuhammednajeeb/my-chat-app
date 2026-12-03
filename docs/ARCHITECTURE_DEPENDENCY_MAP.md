@@ -1,9 +1,8 @@
 # Architecture & Dependency Map
 
-> Status: discovery baseline for the gradual modularization plan  
-> Reviewed branch: `main`  
-> Source snapshot: commit `7b417f81800c388dbb209086c5df895fc53abee5`  
-> `index.html` blob reviewed: `0eeadc10a8ce6c93ab4dff3434ab7a965d17c33d`  
+> Reviewed branch: `main` (baseline refreshed 2026-12-03)
+> Source snapshot: commit `0f9687f47f307dafa9c09f0ceee4d70a5302f739`
+> `index.html` blob reviewed: `ec80903206b83663d3ceeb0613ffbf3de51ffda0`
 > Scope: documentation only. No runtime code, database schema, RLS policy, or deployment configuration is changed by this document.
 
 ## 1. Executive assessment
@@ -21,19 +20,24 @@ Do not combine extraction with feature changes, database changes, permission cha
 
 ## 2. Verified repository baseline
 
-| Area | Observed state |
-|---|---|
-| Main frontend | `index.html`, approximately 3,049 lines / 369 KB in the reviewed snapshot |
-| Script loading | Supabase JS UMD CDN, inline scripts, then `membership.js` |
-| Styling | Seven inline `<style>` blocks plus `membership.css` |
-| Membership | `membership.js`, approximately 301 lines; `membership.css`, approximately 40 lines |
-| PWA | `service-worker.js`, cache version `v14`; `manifest.json` and root icon assets |
-| Backend | Supabase Auth, Postgres, RLS, Realtime and Storage; SQL changes tracked under `supabase/` and legacy/change material under `database/` |
-| Build tooling | No root `package.json`, Vite config, or `vercel.json` was found in the reviewed root |
-| DOM/event wiring | The reviewed `index.html` has many direct DOM lookups and event bindings; an initial scan counted 213 IDs and no duplicate ID values, and no inline HTML event attributes in that snapshot |
-| Runtime state | One broad `state` object is declared in the main inline script and consumed by multiple feature areas |
+**Current snapshot:** `main` at `0f9687f47f307dafa9c09f0ceee4d70a5302f739` (2026-12-03). Exact measurements and the full deployment evidence matrix are maintained in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
 
-Counts are snapshot-specific and should be regenerated after changes. Regex-based function inventories are useful for orientation but are not a complete AST or call-graph analysis.
+| Area | Current verified state |
+|---|---|
+| Main frontend | `index.html`: 2,599 lines, 258,149 Unicode characters, 274,107 blob bytes |
+| Main inline application controller | 4 inline script blocks; 223,822 total inline-script characters; largest block 220,576 characters |
+| Script loading | 36 external script references: 33 extracted modules, runtime config, Supabase UMD CDN, and `membership.js` |
+| Styling | 22 CSS files; no inline `<style>` blocks; CSS-3 split is present |
+| DOM/event wiring | 220 static IDs, no duplicate IDs, and no inline HTML event-handler attributes |
+| Extracted JavaScript | 33 modules under `modules/`, 277,719 blob bytes |
+| Dependency contracts | 33 modules; 17 use injected dependencies and 16 retain legacy ambient/global contracts |
+| Implicit globals | Six modules are explicitly recorded in the architecture-safety inventory |
+| PWA | `service-worker.js` cache version `v74`; shell assets are precached and runtime config is network-only |
+| Runtime config | `deployment-config.js` declares `pages-production`; `modules/runtime-config.js` validates the target, host and public browser key |
+| Hosting workflow | Pages artifact workflow exists, but prepares a review-only artifact and does not deploy |
+| Hosted backend verification | Real authenticated Supabase E2E remains blocked/not executed |
+
+Counts are snapshot-specific. The inline script and DOM scans are source measurements, not AST-based call-graph analysis. The repository does not expose live Pages source settings, protected Environment values, or Supabase Auth dashboard configuration; those remain owner-side verification items.
 
 ## 3. Current runtime and global contracts
 
@@ -110,14 +114,14 @@ The current page loads the Supabase UMD client before the main inline controller
 
 ### PWA cache contract
 
-The current service worker precaches the app root, manifest, icons, `membership.js` and `membership.css`; navigation fallback uses cached `index.html`. New static files need an explicit cache policy. Do not cache authenticated API, Realtime, private documents, or message data.
+The current `service-worker.js` uses cache version `v74`. Its shell precache includes the local HTML dependencies and extracted assets, with `deployment-config.js` deliberately excluded and fetched network-only using `cache: "no-store"`. Navigation falls back to the cached `index.html` and then the application root. Do not cache authenticated API, Realtime, message, upload, or private-document data. The complete current asset and hosting evidence is recorded in `docs/STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md`.
 
 ## 6. Recommended extraction order
 
 | Phase | Scope | Why this order | Gate before proceeding |
 |---|---|---|---|
 | 0 | Baseline inventory, test checklist, deployment confirmation | Establish a known-good reference | Record current commit, deployed URL/build and smoke-test results |
-| 1 | CSS only: move the seven inline style blocks into ordered files | Lowest logic coupling; still affects every screen visually | Compare desktop/mobile, RTL, dark/light, dialogs, channel/group layouts; check offline cache |
+| 1 | CSS-3 extraction | Completed on main: monolithic app.css split into ordered responsibility modules; cascade position and PWA precache guarded by tests | Keep the extracted order stable; future CSS changes require regression checks |
 | 2 | Small pure utilities and UI primitives | Reduces duplication without changing data flow | Unit/snapshot checks for escaping, formatting and DOM helpers |
 | 3 | Supabase client/config and explicit service adapters | Centralizes infrastructure before feature movement | Auth, RPC, Storage, RLS and Realtime smoke tests |
 | 4 | Diagnostics, theme/settings and notifications | More bounded than chat lifecycle | Persistence, multi-tab theme sync and notification receipt tests |
@@ -191,12 +195,15 @@ Use two separately authenticated test accounts, Account A and Account B, in sepa
 
 ## 9. Known uncertainties / work required before code extraction
 
-1. The repository snapshot contains no root `package.json`, Vite config or `vercel.json`; current deployment behavior is therefore controlled by external Vercel project settings unless configured elsewhere.
-2. Confirm Vercel Production Branch, Root Directory, Framework Preset, Build Command, Output Directory and Install Command in the Vercel project dashboard. The production URL documented in the README should be checked against the active project domain.
-3. Confirm Supabase Auth Site URL and Redirect URLs use the production Vercel domain; preview URLs should be added deliberately, not with an unnecessarily broad wildcard.
-4. Reconcile `supabase/migrations/` with `database/` and the live schema before database-related work.
-5. Produce an AST-backed import/call graph once a test/tooling environment is selected. The current function list is a manual/regex inventory, not a complete dependency graph.
-6. Establish baseline authenticated E2E tests; none are asserted as already passing by this document.
+1. The current main inline application script remains approximately 220,576 characters; size reduction must be incremental and guarded by behavior tests.
+2. Six extracted modules retain documented implicit-global dependencies; see `docs/architecture-safety-module-inventory.json`.
+3. The module contract registry covers all 33 extracted JavaScript modules, but it is a classic-script ordering/dependency contract rather than a complete AST call graph.
+4. The repository identifies GitHub Pages as the production target and includes a review-only artifact workflow. The live Pages source mode, protected Environment configuration, and currently published commit require owner-side verification.
+5. Supabase Auth Site URL and Redirect URLs are dashboard settings and cannot be verified from Git files alone.
+6. Hosted authenticated Supabase E2E remains blocked/not executed until a separate isolated non-production backend and reviewed full-app runner are available.
+7. Reconcile `supabase/migrations/` with `database/` and the live schema before any database-related work; this frontend baseline does not authorize SQL or schema changes.
+8. Produce an AST-backed dependency/call graph before changing ownership of shared mutable state.
+9. The complete current measurements and release-evidence boundaries are maintained in `docs/STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md`.
 
 ## 10. Definition of done for each extraction phase
 
@@ -217,3 +224,18 @@ This document is an engineering plan and inventory. It does not itself authorize
 
 - Emoji message reactions have been removed from the client runtime, message rendering, composer/menu entry points, gesture handlers, CSS, and Realtime subscriptions.
 - Historical SQL migration files that originally created or constrained `public.message_reactions` are intentionally retained as immutable migration history. The existing database table and historical rows are left untouched; no production schema change or data deletion is performed by this UI removal.
+
+
+## 11. Current post-CSS-3 module inventory and architecture baseline
+
+The CSS-3 split is complete on the reviewed `main` snapshot. The exact 10-file extraction order is enforced in `index.html` and covered by the CSS source-contract test. The full current measurements, largest modules, and module contract counts are recorded in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
+
+The earlier phase tables in this document are historical planning records. For current source state, use Section 2 and the STABILITY-4.1 baseline rather than treating the original pre-extraction counts or CSS phases as current.
+
+### Current extraction priorities
+
+1. Reduce ambient dependencies in the six explicitly inventoried modules only after their ownership/callback contracts are documented.
+2. Keep `backup-restore.js` as a separately reviewed security/data-integrity unit; do not combine it with general extraction.
+3. Keep authentication, conversation switching, message lifecycle, Realtime and media extraction at the end of the sequence.
+4. Build an AST-backed call/dependency graph before changing shared mutable state ownership.
+5. Preserve classic-script order until a dedicated migration plan and startup regression gate are approved.

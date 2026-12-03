@@ -95,3 +95,21 @@ Score is an evidence-weighted engineering rubric, not a reliability metric. Phas
 - Added focused tests for in-memory reply resolution, scoped reply-parent reads, cache ownership, private-reply data, Storage URL expiry/error handling, stale-request cancellation, and module/contract/precache wiring.
 - Registered the module at script load order 31, updated the architecture inventory and dependency contract, included the test in CI, and advanced the Service Worker shell cache from v66 to v67.
 - Development remains isolated on `engineering/wave7-message-render-preparation-20261203`; no merge, deployment, or database changes.
+
+
+## Current status after CSS-3 and STABILITY-4.1 baseline (2026-12-03)
+
+The historical counts above describe the Phase 2 snapshot and must not be read as current measurements. The current `main` snapshot is `0f9687f47f307dafa9c09f0ceee4d70a5302f739`.
+
+Current measured values:
+- `index.html`: 2,599 lines / 258,149 Unicode characters / 274,107 blob bytes.
+- Main inline application script: 220,576 characters; four inline script blocks total 223,822 characters.
+- Extracted JavaScript modules: 33; module dependency registry: 33 entries.
+- Injected dependency contracts: 17; legacy ambient/global contracts: 16.
+- Explicitly inventoried implicit-global modules: six.
+- Current Service Worker cache version: `v74`.
+- Static IDs: 220, no duplicates; no inline HTML event-handler attributes; no inline style blocks.
+
+CSS-3 is complete on `main`; the original monolithic `app.css` has been split into the ordered module files. This phase-2 document remains a historical record of the JavaScript decomposition waves and does not supersede the current measurements in [STABILITY-4.1 Engineering Baseline](STABILITY_4_1_ENGINEERING_BASELINE_2026-12-03.md).
+
+The next JavaScript decomposition must be driven by dependency ownership and regression coverage, not file size alone. Do not extract authentication, message lifecycle, Realtime, or media in the same change as any feature modification.
