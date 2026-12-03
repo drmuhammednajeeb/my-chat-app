@@ -36,6 +36,8 @@ BEGIN
   IF has_function_privilege('anon', 'public.backup_restore_prepare(uuid,jsonb)', 'EXECUTE')
      OR has_function_privilege('service_role', 'public.backup_restore_prepare(uuid,jsonb)', 'EXECUTE')
      OR NOT has_function_privilege('authenticated', 'public.backup_restore_prepare(uuid,jsonb)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.backup_restore_retain_object(uuid,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.backup_restore_retain_object(uuid,uuid)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.claim_backup_restore_reconciliation_batch(integer)', 'EXECUTE')
      OR NOT has_function_privilege('service_role', 'public.claim_backup_restore_reconciliation_batch(integer)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.complete_backup_restore_reconciliation(uuid,uuid,text,text)', 'EXECUTE')
@@ -57,6 +59,7 @@ BEGIN
       'public.backup_restore_prepare(uuid,jsonb)'::regprocedure,
       'public.backup_restore_touch(uuid)'::regprocedure,
       'public.backup_restore_finish(uuid,text,text)'::regprocedure,
+      'public.backup_restore_retain_object(uuid,uuid)'::regprocedure,
       'public.backup_restore_retain_object(uuid,uuid)'::regprocedure,
       'public.claim_backup_restore_reconciliation_batch(integer)'::regprocedure,
       'public.complete_backup_restore_reconciliation(uuid,uuid,text,text)'::regprocedure
