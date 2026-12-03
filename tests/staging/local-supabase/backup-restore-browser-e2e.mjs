@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Exercises the real encrypted backup/restore UI against the disposable local Supabase stack.
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -69,13 +69,13 @@ async function readRules(page, userId, name) {
   }, { userId, name });
 }
 
-async function restoreFile(page, filePath, { expectedStatus, apply = true } = {}) {
+async function restoreFile(page, filePath, { expectedStatus, apply = true, passphrase = PASSWORD } = {}) {
   if (!(await page.locator('#backupRestoreModal').isVisible().catch(() => false))) {
     await page.locator('#backupRestoreOpenBtn').click();
   }
   await page.locator('#backupRestoreModal').waitFor({ state: 'visible' });
   await page.locator('#backupRestoreFile').setInputFiles(filePath);
-  await page.locator('#backupImportPassword').fill(PASSWORD);
+  await page.locator('#backupImportPassword').fill(passphrase);
   await page.locator('#backupValidateFile').click();
   await page.waitForFunction(
     () => {
@@ -163,6 +163,17 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.equal(restoredList[0].chat_list_items[0].conversation_id, conversationId, 'Restored relation must point to the original accessible conversation.');
     console.log('BACKUP_RESTORE_DATA_RECOVERY=PASSED');
 
+    console.log('BACKUP_RESTORE_E2E_STEP=reject a tampered encrypted payload without changing restored data');
+    const tamperedEnvelope = JSON.parse(await readFile(backupPath, 'utf8'));
+    tamperedEnvelope.ciphertext = (tamperedEnvelope.ciphertext[0] === 'A' ? 'B' : 'A') + tamperedEnvelope.ciphertext.slice(1);
+    const tamperedPath = path.join(tempDir, 'tampered-backup.json');
+    await writeFile(tamperedPath, JSON.stringify(tamperedEnvelope), 'utf8');
+    const tamperStatus = await restoreFile(accountA.page, tamperedPath, { expectedStatus: 'تعذر فك تشفير النسخة', apply: false });
+    assert.ok(tamperStatus.includes('تعذر فك تشفير النسخة'));
+    assert.equal((await readRules(accountA.page, userA, nameA)).length, 1, 'A tampered file must not alter restored database rows.');
+    assert.equal((await readListItems(accountA.page, userA, listName))[0].chat_list_items.length, 1, 'A tampered file must not alter restored relationships.');
+    console.log('BACKUP_RESTORE_TAMPER_REJECTION=PASSED');
+
     console.log('BACKUP_RESTORE_E2E_STEP=repeat restore and verify idempotency');
     await restoreFile(accountA.page, backupPath, { expectedStatus: 'تم فك التشفير' });
     assert.equal((await readRules(accountA.page, userA, nameA)).length, 1, 'Repeated restore must not duplicate the row.');
@@ -171,6 +182,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.equal((await readRules(accountB.page, userB, nameB)).length, 1, 'Restore must not mutate another account.');
     console.log('BACKUP_RESTORE_IDEMPOTENCY=PASSED');
     console.log('BACKUP_RESTORE_CROSS_ACCOUNT_ISOLATION=PASSED');
+    console.log('BACKUP_RESTORE_TAMPER_REJECTION=PASSED');
     console.log('BACKUP_RESTORE_RESULT=PASSED');
   } finally {
     await rm(tempDir, { recursive: true, force: true });
