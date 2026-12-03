@@ -1,6 +1,9 @@
 name: Isolated E2E safety and readiness gate
 
 on:
+  push:
+    branches:
+      - engineering/stability-4-2-e2e-isolation-20261203
   pull_request:
     branches:
       - main
