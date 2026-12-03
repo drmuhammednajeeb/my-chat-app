@@ -796,7 +796,10 @@ test('fourteen forward migrations remain outside the production ledger and recor
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261203070000_backup_restore_storage_reconciliation.sql') {
-      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.localRuntimeRunId, 47165332034);
+      assert.equal(forward?.localRuntimeCommit, '4b4a3b3339bc62d2a38f609366af8f8e0389af93');
+      assert.equal(forward?.localRuntimeSqlFilesExecuted, 104);
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
