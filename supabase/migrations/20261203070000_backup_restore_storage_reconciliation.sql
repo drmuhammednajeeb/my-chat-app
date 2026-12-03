@@ -410,8 +410,8 @@ BEGIN
         OR (s.status = 'active' AND s.last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours')
       )
     ORDER BY o.created_at, o.object_id
-    FOR UPDATE OF o SKIP LOCKED
     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
+    FOR UPDATE OF o SKIP LOCKED
   LOOP
     UPDATE app_private.backup_restore_sessions
     SET status = 'aborted',
