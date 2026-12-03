@@ -27,7 +27,7 @@
       }
       // Backward compatibility for the legacy token emitted by earlier app builds:
       // [[😎:bizmind-sticker]]
-      const legacyMatch = value.match(/^\\[\\[([\\s\\S]+):bizmind-sticker\\]\\]$/);
+      const legacyMatch = value.match(/^\[\[([\s\\S]+):bizmind-sticker\]\]$/);
       if (legacyMatch && STICKERS.includes(legacyMatch[1])) return legacyMatch[1];
       return null;
     }
@@ -35,7 +35,7 @@
     function isStickerToken(content) {
       const value = String(content || '').trim();
       return value.startsWith(PREFIX) && value.endsWith(SUFFIX)
-        || /^\\[\\[[\\s\\S]+:bizmind-sticker\\]\\]$/.test(value);
+        || /^\[\[[\s\\S]+:bizmind-sticker\]\]$/.test(value);
     }
 
     function renderContent(content) {
