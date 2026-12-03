@@ -15,7 +15,7 @@ async function createFixture() {
   await mkdir(join(root, "docs"), { recursive: true });
   await mkdir(join(root, "partials"), { recursive: true });
   await writeFile(join(root, "index.template.html"), "<!-- build-time HTML source -->");
-  await writeFile(join(root, "partials", "profile-modal.html"), "<div id=\\"profileModal\\"></div>");
+  await writeFile(join(root, "partials", "profile-modal.html"), '<div id="profileModal"></div>');
   await writeFile(join(root, "index.html"), '<script src="./deployment-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./modules/runtime-config.js"></script><script>const SUPABASE_ANON_KEY=window.__BIZMIND_DEPLOYMENT_CONFIG__.supabaseAnonKey; window.supabase.createClient();</script>');
   await writeFile(join(root, "manifest.json"), JSON.stringify({ start_url: "./", scope: "./" }));
   await writeFile(join(root, "service-worker.js"), 'await cache.addAll(["./index.html"]); if (url.pathname.endsWith("/deployment-config.js")) fetch(request, { cache: "no-store" });');
