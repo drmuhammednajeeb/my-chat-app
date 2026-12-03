@@ -1,6 +1,6 @@
 function isMissingStorageObject(error) {
   const status = String(error?.statusCode ?? error?.status ?? error?.status_code ?? "");
-  return status === "404" || /\b404\b|not found|object not found/i.test(String(error?.message || ""));
+  return status === "404" || /\bobject\s+(?:was\s+)?(?:not found|does not exist)\b|\bobject_not_found\b/i.test(String(error?.message || ""));
 }
 
 function bytesToHex(bytes) {
