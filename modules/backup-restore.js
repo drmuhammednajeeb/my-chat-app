@@ -355,6 +355,9 @@ async function backupBuildRestoreJournalPlan(backup,user,available,restoreId){
   const bytes=backupFromBase64(item.data);
   const digest=backupHex(await crypto.subtle.digest('SHA-256',bytes));
   if(bytes.byteLength!==item.sizeBytes||(backup.schemaVersion>=4&&digest!==item.sha256))throw new Error('فشل التحقق من سلامة المرفق قبل تسجيله للاستعادة: '+item.path);
+  const key=item.bucket+':'+item.path;
+  if(byKey.has(key))throw new Error('تحتوي النسخة على مسار مرفق مكرر: '+item.path);
+  if(objects.length>=1000)throw new Error('تتجاوز النسخة الحد الآمن البالغ 1000 مرفق قابل للاستعادة في العملية الواحدة.');
   const descriptor={
    object_id:crypto.randomUUID(),
    bucket_id:item.bucket,
@@ -364,7 +367,7 @@ async function backupBuildRestoreJournalPlan(backup,user,available,restoreId){
    conversation_id:conversationId
   };
   objects.push(descriptor);
-  byKey.set(item.bucket+':'+item.path,descriptor);
+  byKey.set(key,descriptor);
  }
  return {restoreId,objects,byKey};
 }
