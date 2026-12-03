@@ -78,10 +78,10 @@ test('chat-media fixture removes its database reference before deleting the temp
   assert.match(source, /let chatMediaMessageId = null/);
   assert.match(source, /chatMediaMessageId = chatMediaMessage\.id/);
   const cleanupAt = source.indexOf('async function cleanup()');
-  const rowDeleteAt = source.indexOf("rest('chat_messages?id=eq.'", cleanupAt);
+  const secureDetachAt = source.indexOf("rest('rpc/delete_message_secure'", cleanupAt);
   const objectCleanupAt = source.indexOf('for (const item of uploaded.reverse())', cleanupAt);
-  assert.ok(cleanupAt >= 0 && rowDeleteAt > cleanupAt && objectCleanupAt > rowDeleteAt,
-    'remove the probe message reference before deleting its Storage object');
+  assert.ok(cleanupAt >= 0 && secureDetachAt > cleanupAt && objectCleanupAt > secureDetachAt,
+    'detach the probe message with the authorized secure-delete RPC before deleting its Storage object');
 });
 
 test('Storage runtime probe checks uploader ownership, private/shared reads, upsert, and cleanup', async () => {
