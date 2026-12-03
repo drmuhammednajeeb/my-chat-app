@@ -153,13 +153,13 @@ async function assertAttachmentRestored(page, fixture) {
 
 async function assertAtomicRollback(page, userId, conversationId) {
   const fixtureId = randomUUID();
-  const originalProfile = await page.evaluate(async () => {
+  const originalProfile = await page.evaluate(async userId => {
     const client = eval('supabaseClient');
-    const { data, error } = await client.from('profiles').select('display_name').single();
+    const { data, error } = await client.from('profiles').select('display_name').eq('id', userId).single();
     if (error) throw new Error('Could not read profile before rollback test: ' + error.message);
     return data.display_name;
-  });
-  const outcome = await page.evaluate(async ({ fixtureId, conversationId }) => {
+  }, userId);
+  const outcome = await page.evaluate(async ({ fixtureId, conversationId, userId }) => {
     const client = eval('supabaseClient');
     const { error } = await client.rpc('backup_restore_atomic', {
       p_payload: {
@@ -182,10 +182,10 @@ async function assertAtomicRollback(page, userId, conversationId) {
       .select('id').eq('id', fixtureId);
     if (readError) throw new Error('Could not verify rollback fixture: ' + readError.message);
     const { data: profile, error: profileError } = await client.from('profiles')
-      .select('display_name').single();
+      .select('display_name').eq('id', userId).single();
     if (profileError) throw new Error('Could not verify profile rollback: ' + profileError.message);
     return { rpcError: error?.message || null, rules: rules || [], displayName: profile.display_name };
-  }, { fixtureId, conversationId });
+  }, { fixtureId, conversationId, userId });
   assert.ok(outcome.rpcError, 'Invalid late-stage row must abort the restore transaction.');
   assert.equal(outcome.rules.length, 0, 'A valid earlier rule must roll back after a later constraint failure.');
   assert.equal(outcome.displayName, originalProfile, 'Profile changes must roll back with relational writes.');
@@ -336,7 +336,7 @@ export async function runBackupRestoreBrowserE2E({ accountA, accountB, userA, us
     assert.equal(referencedMediaAfterFailure, true, 'Media restored for an already-existing message must remain attached, not be deleted as an orphan.');
     console.log('BACKUP_RESTORE_STORAGE_COMPENSATION=PASSED');
 
-    console.log('BACKUP_RESTORE_E2E_STEP=force a late SQL constraint failure and prove transaction rollback');
+    console.log('BACKUP_RESTORE_E2E_STEP=force a late SQL conversion failure and prove transaction rollback');
     await assertAtomicRollback(accountA.page, userA, conversationId);
 
     console.log('BACKUP_RESTORE_E2E_STEP=delete a backed-up row and prove real restore recreates it');
