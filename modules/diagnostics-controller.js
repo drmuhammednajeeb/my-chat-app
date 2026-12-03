@@ -1,6 +1,13 @@
 /* Diagnostics UI/controller. Keeps existing state and output contracts; no message content is captured. */
 (function(global){
  'use strict';
+ function classifyKey(key){
+  if(key==='Enter')return 'enter';
+  if(key==='Escape')return 'escape';
+  if(['Shift','Control','Alt','Meta'].includes(key))return 'modifier';
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab','Backspace','Delete'].includes(key))return 'navigation';
+  return 'character-or-other';
+ }
  function create({state,document,window,$,performanceSummary}){
   let initialized=false,observer=null,disposed=false;
   const listeners=[];
@@ -15,7 +22,7 @@
    const output=$('diagnosticsOutput');if(output)output.textContent=JSON.stringify(out,null,2);
   }
   function log(event,details={}){if(disposed)return;const d=state.diagnostics;d.events.push({at:new Date().toLocaleTimeString('en-GB'),event,details});if(d.events.length>18)d.events.shift();updateDiagnostics()}
-  function recordComposerInteraction(event){if($('diagnosticsPanel')?.hidden||disposed)return;const wrap=document.querySelector('.composer-wrap'),target=event.target;if(!wrap?.contains(target))return;const item={event:event.type,target:target?.id||target?.tagName||'unknown',at:new Date().toLocaleTimeString('en-GB'),activeElement:document.activeElement?.id||document.activeElement?.tagName||'unknown',key:event.type==='keydown'?event.key:undefined};state.diagnostics.composerInteractions.push(item);if(state.diagnostics.composerInteractions.length>20)state.diagnostics.composerInteractions.shift();updateDiagnostics()}
+  function recordComposerInteraction(event){if($('diagnosticsPanel')?.hidden||disposed)return;const wrap=document.querySelector('.composer-wrap'),target=event.target;if(!wrap?.contains(target))return;const item={event:event.type,target:target?.id||target?.tagName||'unknown',at:new Date().toLocaleTimeString('en-GB'),activeElement:document.activeElement?.id||document.activeElement?.tagName||'unknown',keyCategory:event.type==='keydown'?classifyKey(event.key):undefined};state.diagnostics.composerInteractions.push(item);if(state.diagnostics.composerInteractions.length>20)state.diagnostics.composerInteractions.shift();updateDiagnostics()}
   function init(){if(initialized||disposed)return false;initialized=true;
    const debug=$('debugBtn');if(debug)debug.onclick=()=>{const panel=$('diagnosticsPanel'),show=panel.hidden;panel.hidden=!show;debug.setAttribute('aria-expanded',String(show));updateDiagnostics()};
    const test=$('testComposerFocus');if(test)test.onclick=()=>{const input=$('messageInput');if(!input)return;input.focus();log('composer-focus-test',{focused:document.activeElement===input,disabled:input.disabled,readOnly:input.readOnly})};
