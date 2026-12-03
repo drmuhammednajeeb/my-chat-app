@@ -210,6 +210,28 @@ BEGIN
       END IF;
     END IF;
 
+    -- Serialize retry retirement with Storage writes, reference writes, and worker claims.
+    PERFORM app_private.backup_restore_lock_path(v_item.bucket_id, v_item.object_path);
+
+    PERFORM 1
+    FROM app_private.backup_restore_objects o
+    JOIN app_private.backup_restore_sessions s ON s.restore_id = o.restore_id
+    WHERE o.user_id = v_user_id
+      AND o.bucket_id = v_item.bucket_id
+      AND o.object_path = v_item.object_path
+      AND o.state = 'pending'
+      AND s.user_id = v_user_id
+      AND (
+        s.status = 'committed'
+        OR (s.status = 'aborted' AND s.closed_at <= pg_catalog.clock_timestamp() - interval '15 minutes')
+        OR (s.status = 'active' AND s.last_activity_at <= pg_catalog.clock_timestamp() - interval '2 hours')
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM storage.objects so
+        WHERE so.bucket_id = o.bucket_id AND so.name = o.object_path
+      )
+    FOR UPDATE OF o, s;
+
     -- Permit an immediate retry after a provably stale session whose object never reached Storage.
     -- A late upload carrying the retired journal marker is rejected by the Storage write trigger.
     UPDATE app_private.backup_restore_objects o
@@ -469,7 +491,7 @@ BEGIN
       )
     ORDER BY o.created_at, o.object_id
     LIMIT LEAST(GREATEST(COALESCE(p_limit, 50), 1), 100)
-    FOR UPDATE OF o SKIP LOCKED
+    FOR UPDATE OF o, s SKIP LOCKED
   LOOP
     UPDATE app_private.backup_restore_sessions
     SET status = 'aborted',
