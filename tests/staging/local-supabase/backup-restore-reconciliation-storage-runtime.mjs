@@ -122,7 +122,7 @@ async function storageRemove(bucket, paths) {
     signal: AbortSignal.timeout(20000)
   });
   const body = await response.text();
-  if (!response.ok && response.status !== 404) fail("synthetic Storage cleanup failed: HTTP " + response.status + ": " + body.slice(0, 300));
+  if (!response.ok && response.status !== 404 && !/not found|does not exist|object not found/i.test(body)) fail("synthetic Storage cleanup failed: HTTP " + response.status + ": " + body.slice(0, 300));
 }
 
 async function storageExists(bucket, objectPath) {
@@ -403,15 +403,21 @@ try {
   console.log("LOCAL_BACKUP_RESTORE_RECONCILIATION_CROSS_ACCOUNT_ISOLATION=PASSED");
 } finally {
   try { await profileAvatar(userA, tokenA, null); } catch {}
-  try {
-    for (const item of trackedObjects) await storageRemove(item.bucket, [item.path]);
-    await storageRemove("avatars", [avatarPath]);
-  } catch (error) {
-    console.error("LOCAL_BACKUP_RESTORE_RECONCILIATION_CLEANUP_WARNING=" + (error?.message || "unknown"));
-  }
   if (trackedDocs.length) {
     try {
       psql("DELETE FROM public.conversation_documents WHERE id IN (" + trackedDocs.map(sqlLiteral).join(",") + ");");
     } catch {}
+  }
+  try {
+    const byBucket = new Map();
+    for (const item of trackedObjects) {
+      if (!byBucket.has(item.bucket)) byBucket.set(item.bucket, new Set());
+      byBucket.get(item.bucket).add(item.path);
+    }
+    if (!byBucket.has("avatars")) byBucket.set("avatars", new Set());
+    byBucket.get("avatars").add(avatarPath);
+    for (const [bucket, paths] of byBucket) await storageRemove(bucket, [...paths]);
+  } catch (error) {
+    console.error("LOCAL_BACKUP_RESTORE_RECONCILIATION_CLEANUP_WARNING=" + (error?.message || "unknown"));
   }
 }
