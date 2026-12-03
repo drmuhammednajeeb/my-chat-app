@@ -354,11 +354,14 @@ try {
       "Content-Type": "image/png",
       "x-upsert": "true"
     },
-    body: bytes,
+    body: new Uint8Array([...bytes, 99, 98, 97]),
     signal: AbortSignal.timeout(20000)
   });
   const blockedOverwriteBody = await blockedOverwrite.text();
-  if (blockedOverwrite.ok || !/active backup restore session/i.test(blockedOverwriteBody)) fail("a normal Storage overwrite bypassed the active restore path trigger");
+  if (blockedOverwrite.ok || !/active backup restore session/i.test(blockedOverwriteBody)) {
+    fail("normal Storage overwrite was not rejected by the active restore path fence (HTTP " +
+      blockedOverwrite.status + "): " + blockedOverwriteBody.slice(0, 500));
+  }
   await assertState(oldAttempt.objectId, "pending");
   await finish(tokenA, leaseRestoreId, "aborted");
   const releasedBatch = await runWorker();
