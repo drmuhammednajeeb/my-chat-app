@@ -26,3 +26,9 @@ test('service worker precaches the renderer under a new shell cache version',()=
 test('legacy sticker token format is handled by the shared renderer and never shown raw in previews',()=>{
  assert.match(html,/messageTextStickerRenderer\.preview\(m\.content\)/);
 });
+
+test('conversation sidebar preview uses the shared message preview formatter instead of raw message content',()=>{
+ const source=html.match(/function convPreview\\(c\\)\\{[^}]+\\}/)?.[0]||'';
+ assert.match(source,/messagePreview\\(c\\.last_message\\)/);
+ assert.doesNotMatch(source,/c\\.last_message\\?\\.content/);
+});
