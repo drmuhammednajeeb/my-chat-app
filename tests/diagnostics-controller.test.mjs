@@ -48,9 +48,9 @@ test('composer diagnostics never retain literal keys typed into the message fiel
  }
  const serialized=JSON.stringify(h.state.diagnostics.composerInteractions);
  assert.equal(h.state.diagnostics.composerInteractions.length,typedSecret.length);
- assert.doesNotMatch(serialized,/SensitiveDraftCharacter/);
+ assert.doesNotMatch(serialized,/SecretDraftKey/);
  assert.ok(h.state.diagnostics.composerInteractions.every(item=>item.keyCategory==='character-or-other'));
  assert.ok(h.state.diagnostics.composerInteractions.every(item=>!Object.hasOwn(item,'key')),'raw key values must never be retained');
- assert.doesNotMatch(h.els.diagnosticsOutput.textContent,/SensitiveDraftCharacter/);
+ assert.doesNotMatch(h.els.diagnosticsOutput.textContent,/SecretDraftKey/);
  h.controller.dispose();
 });
