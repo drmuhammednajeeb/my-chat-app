@@ -54,7 +54,7 @@ export async function runBackupRestoreReconciliationBatch(client, { limit = 50 }
       || !row.object_path
       || !/^[a-f0-9]{64}$/.test(row.expected_sha256 || "")
       || !Number.isSafeInteger(Number(row.expected_size_bytes))
-      || Number(row.expected_size_bytes) < 1
+      || Number(row.expected_size_bytes) < 0
       || typeof row.claim_token !== "string"
       || !row.claim_token) {
       throw new Error("Restore reconciliation claim contains an invalid object descriptor");
