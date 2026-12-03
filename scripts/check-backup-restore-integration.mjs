@@ -39,7 +39,7 @@ assert.match(moduleSource,/!\[1,2,3,4\]\.includes\(value\.schemaVersion\)/);
 assert.doesNotMatch(moduleSource,/reaction/i);
 assert.match(moduleSource,/backupStageRestoreAttachments/);
 assert.match(moduleSource,/backup_restore_atomic/);
-assert.match(moduleSource,/\.move\(stagePath,item\.path\)/);
+assert.match(moduleSource,/upload\(item\.path/);\nassert.match(moduleSource,/upsert:false/);
 assert.match(moduleSource,/backupVerifyStorageBytes/);
 assert.match(moduleSource,/backupCleanupStagedObjects/);
 assert.doesNotMatch(moduleSource,/\.truncate\(/);
