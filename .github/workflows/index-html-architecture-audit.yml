@@ -14,6 +14,7 @@ on:
       - partials/team-dashboard.html
       - partials/diagnostics-panel.html
       - partials/status-page.html
+      - partials/pinned-banner.html
       - scripts/assemble-html.mjs
       - tests/html-partials.test.mjs
       - docs/HTML_EXTRACTION_CONTRACT.md
