@@ -6,6 +6,8 @@ on:
       - index.html
       - index.template.html
       - partials/profile-modal.html
+      - partials/group-create-modal.html
+      - partials/channel-create-modal.html
       - scripts/assemble-html.mjs
       - tests/html-partials.test.mjs
       - docs/HTML_EXTRACTION_CONTRACT.md

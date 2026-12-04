@@ -36,6 +36,6 @@ export async function assembleIndexFile(rootDirectory = resolve(dirname(fileURLT
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  try { await assembleIndexFile(); process.stdout.write("HTML_PARTIALS_ASSEMBLED=profile,group-create,channel-create\\n"); }
-  catch (error) { process.stderr.write("HTML_PARTIALS_ASSEMBLY_BLOCKED=" + error.message + "\\n"); process.exitCode = 1; }
+  try { await assembleIndexFile(); process.stdout.write("HTML_PARTIALS_ASSEMBLED=profile,group-create,channel-create\n"); }
+  catch (error) { process.stderr.write("HTML_PARTIALS_ASSEMBLY_BLOCKED=" + error.message + "\n"); process.exitCode = 1; }
 }
