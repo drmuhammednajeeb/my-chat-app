@@ -34,6 +34,22 @@
       "dependencyMode": "injected"
     },
     {
+      "path": "modules/message-bubble-structure.js",
+      "loadOrder": 3,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-text-sticker-renderer.js",
+      "loadOrder": 4,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
       "path": "modules/message-reactions.js",
       "loadOrder": 5,
       "dependsOn": [
@@ -136,191 +152,6 @@
       ]
     },
     {
-      "path": "modules/conversation-workspace.js",
-      "loadOrder": 20,
-      "dependsOn": [
-        "state",
-        "supabaseClient",
-        "toast",
-        "$",
-        "convName",
-        "convPreview",
-        "renderConversations",
-        "messagePreview",
-        "openDirectConversation",
-        "renderComposerContext",
-        "document",
-        "window",
-        "crypto",
-        "prompt",
-        "confirm",
-        "Option"
-      ]
-    },
-    {
-      "path": "modules/conversation-navigation-controller.js",
-      "loadOrder": 21,
-      "dependsOn": [
-        "deps.state",
-        "deps.document",
-        "deps.window",
-        "deps.$",
-        "deps.toast",
-        "deps.showListSkeleton",
-        "deps.isSelfConversation",
-        "deps.convName",
-        "deps.convPreview",
-        "deps.otherMember",
-        "deps.esc",
-        "deps.time",
-        "deps.initials",
-        "deps.openConversation",
-        "deps.archiveConversation",
-        "deps.renderDirectory",
-        "deps.loadDirectory",
-        "deps.renderMyChannels",
-        "deps.renderTeamDashboard",
-        "deps.showTeamDashboardSkeleton",
-        "deps.loadTeamDashboard"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/profile-status-and-conversation-images.js",
-      "loadOrder": 23,
-      "dependsOn": [
-        "state",
-        "supabaseClient",
-        "toast"
-      ]
-    },
-    {
-      "path": "modules/status-workspace.js",
-      "loadOrder": 24,
-      "dependsOn": [
-        "state",
-        "supabaseClient",
-        "toast",
-        "addEventListener",
-        "enterApp"
-      ]
-    },
-    {
-      "path": "modules/backup-restore.js",
-      "loadOrder": 25,
-      "dependsOn": [
-        "state",
-        "supabaseClient",
-        "toast",
-        "crypto"
-      ]
-    },
-    {
-      "path": "modules/conversation-composer-view.js",
-      "loadOrder": 26,
-      "dependsOn": [
-        "deps.state",
-        "deps.$",
-        "deps.messagePreview"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-bubble-structure.js",
-      "loadOrder": 3,
-      "dependsOn": [
-        "deps.document"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-text-sticker-renderer.js",
-      "loadOrder": 4,
-      "dependsOn": [
-        "deps.document"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-media-presentation.js",
-      "loadOrder": 27,
-      "dependsOn": [
-        "deps.document"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-options-presentation.js",
-      "loadOrder": 28,
-      "dependsOn": [
-        "deps.document",
-        "deps.window"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-gesture-presentation.js",
-      "loadOrder": 29,
-      "dependsOn": [
-        "deps.window"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-status-presentation.js",
-      "loadOrder": 30,
-      "dependsOn": [
-        "deps.document"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-pin-presentation.js",
-      "loadOrder": 31,
-      "dependsOn": [
-        "deps.state",
-        "deps.document",
-        "deps.$",
-        "deps.messagePreview",
-        "deps.jumpToMessage",
-        "deps.toggleMessagePin"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/custom-lists-view.js",
-      "loadOrder": 32,
-      "dependsOn": [
-        "deps.state",
-        "deps.document",
-        "deps.$",
-        "deps.renderConversations",
-        "deps.manageCustomList",
-        "deps.toggleConversationInList",
-        "deps.createCustomList"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/older-message-loader.js",
-      "loadOrder": 33,
-      "dependsOn": [
-        "deps.state",
-        "deps.$",
-        "deps.supabaseClient",
-        "deps.document",
-        "deps.loadMessagePins",
-        "deps.loadPrivateReplyContexts",
-        "deps.messageReactions",
-        "deps.renderMessage",
-        "deps.compareMessagesChronologically",
-        "deps.rollbackCancelledOlderHistory",
-        "deps.reconcileMessageTimeline",
-        "deps.toast"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
       "path": "modules/message-render-preparation.js",
       "loadOrder": 18,
       "dependsOn": [
@@ -350,8 +181,202 @@
       "dependencyMode": "injected"
     },
     {
-      "path": "modules/user-directory-data-controller.js",
+      "path": "modules/user-settings-theme-controller.js",
+      "loadOrder": 20,
+      "dependsOn": [
+        "deps.state",
+        "deps.supabaseClient",
+        "deps.document",
+        "deps.window",
+        "deps.$",
+        "deps.toast"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-workspace.js",
+      "loadOrder": 21,
+      "dependsOn": [
+        "state",
+        "supabaseClient",
+        "toast",
+        "$",
+        "convName",
+        "convPreview",
+        "renderConversations",
+        "messagePreview",
+        "openDirectConversation",
+        "renderComposerContext",
+        "document",
+        "window",
+        "crypto",
+        "prompt",
+        "confirm",
+        "Option"
+      ]
+    },
+    {
+      "path": "modules/conversation-navigation-controller.js",
+      "loadOrder": 22,
+      "dependsOn": [
+        "deps.state",
+        "deps.document",
+        "deps.window",
+        "deps.$",
+        "deps.toast",
+        "deps.showListSkeleton",
+        "deps.isSelfConversation",
+        "deps.convName",
+        "deps.convPreview",
+        "deps.otherMember",
+        "deps.esc",
+        "deps.time",
+        "deps.initials",
+        "deps.openConversation",
+        "deps.archiveConversation",
+        "deps.renderDirectory",
+        "deps.loadDirectory",
+        "deps.renderMyChannels",
+        "deps.renderTeamDashboard",
+        "deps.showTeamDashboardSkeleton",
+        "deps.loadTeamDashboard"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-image-policy.js",
+      "loadOrder": 23,
+      "dependsOn": [
+        "window"
+      ]
+    },
+    {
+      "path": "modules/profile-status-and-conversation-images.js",
+      "loadOrder": 24,
+      "dependsOn": [
+        "state",
+        "supabaseClient",
+        "toast"
+      ]
+    },
+    {
+      "path": "modules/status-workspace.js",
+      "loadOrder": 25,
+      "dependsOn": [
+        "state",
+        "supabaseClient",
+        "toast",
+        "addEventListener",
+        "enterApp"
+      ]
+    },
+    {
+      "path": "modules/backup-restore.js",
+      "loadOrder": 26,
+      "dependsOn": [
+        "state",
+        "supabaseClient",
+        "toast",
+        "crypto"
+      ]
+    },
+    {
+      "path": "modules/conversation-composer-view.js",
+      "loadOrder": 27,
+      "dependsOn": [
+        "deps.state",
+        "deps.$",
+        "deps.messagePreview"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-media-presentation.js",
+      "loadOrder": 28,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-options-presentation.js",
+      "loadOrder": 29,
+      "dependsOn": [
+        "deps.document",
+        "deps.window"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-gesture-presentation.js",
+      "loadOrder": 30,
+      "dependsOn": [
+        "deps.window"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-status-presentation.js",
+      "loadOrder": 31,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-pin-presentation.js",
+      "loadOrder": 32,
+      "dependsOn": [
+        "deps.state",
+        "deps.document",
+        "deps.$",
+        "deps.messagePreview",
+        "deps.jumpToMessage",
+        "deps.toggleMessagePin"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/custom-lists-view.js",
+      "loadOrder": 33,
+      "dependsOn": [
+        "deps.state",
+        "deps.document",
+        "deps.$",
+        "deps.renderConversations",
+        "deps.manageCustomList",
+        "deps.toggleConversationInList",
+        "deps.createCustomList"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/older-message-loader.js",
+      "loadOrder": 34,
+      "dependsOn": [
+        "deps.state",
+        "deps.$",
+        "deps.supabaseClient",
+        "deps.document",
+        "deps.loadMessagePins",
+        "deps.loadPrivateReplyContexts",
+        "deps.messageReactions",
+        "deps.renderMessage",
+        "deps.compareMessagesChronologically",
+        "deps.rollbackCancelledOlderHistory",
+        "deps.reconcileMessageTimeline",
+        "deps.toast"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/user-directory-query-policy.js",
       "loadOrder": 35,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/user-directory-data-controller.js",
+      "loadOrder": 36,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -368,7 +393,7 @@
     },
     {
       "path": "modules/user-directory-view-controller.js",
-      "loadOrder": 36,
+      "loadOrder": 37,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -383,18 +408,6 @@
         "deps.console"
       ],
       "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/conversation-image-policy.js",
-      "loadOrder": 22,
-      "dependsOn": [
-        "window"
-      ]
-    },
-    {
-      "path": "modules/user-directory-query-policy.js",
-      "loadOrder": 34,
-      "dependsOn": []
     }
   ]
 }
