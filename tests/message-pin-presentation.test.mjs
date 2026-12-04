@@ -7,6 +7,7 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const html=read('../index.html');
 const source=read('../modules/message-pin-presentation.js');
 const worker=read('../service-worker.js');
+const partial=read('../partials/pinned-banner.html');
 const contracts=JSON.parse(read('../docs/module-dependency-contracts.json'));
 const inventory=JSON.parse(read('../docs/architecture-safety-module-inventory.json'));
 
@@ -52,7 +53,9 @@ test('module is wired, contracted, inventoried and precached',()=>{
   assert.ok(contracts.modules.some(item=>item.path==='modules/message-pin-presentation.js'&&item.loadOrder===30&&item.dependencyMode==='injected'));
   assert.ok(inventory.modules.includes('message-pin-presentation.js'));
   assert.match(worker,/message-pin-presentation\.js/);
-  assert.match(worker,/CACHE_VERSION = "v80"/);
+  assert.ok(html.includes(partial));
+  assert.equal((html.match(/id="pinnedBanner"/g)||[]).length,1);
+  assert.match(worker,/CACHE_VERSION = "v81"/);
 });
 
 test('banner hides when no visible pins remain after the cleared-history cutoff',()=>{
