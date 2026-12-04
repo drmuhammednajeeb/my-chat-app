@@ -112,7 +112,7 @@ test("account settings load only applies to the same authenticated user", async 
   assert.deepEqual(JSON.parse(JSON.stringify(stale.state.userSettings)), {});
 });
 
-test("setting writes use the patch RPC and reject errors without changing the active user state", async () => {
+test("setting writes use the patch RPC and update the active user settings", async () => {
   const x = setup();
   assert.equal(await x.api.saveUserSetting("theme", "dark"), true);
   assert.deepEqual(x.calls.find(call => call[0] === "rpc"), ["rpc", "patch_my_user_settings", { p_patch: { theme: "dark" } }]);
@@ -131,6 +131,7 @@ test("system preference and cross-tab storage changes update the theme", () => {
   assert.equal(x.document.documentElement.dataset.theme, "light");
   x.listeners.get("window:storage")({ key: "bizmindmakers-chat-theme", newValue: null });
   x.mediaQuery.matches = false;
+  x.mediaListeners.get("change")();
   assert.equal(x.document.documentElement.dataset.theme, "light");
 });
 
