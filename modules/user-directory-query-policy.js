@@ -11,14 +11,14 @@
 
   function normalizeDirectorySearch(value) {
     return normalizeDirectoryDigits(value).toLocaleLowerCase('ar')
-      .replace(/[^\\p{L}\\p{M}\\p{N}\\s@_-]/gu, ' ')
-      .replace(/\\s+/g, ' ').trim().slice(0, 60);
+      .replace(/[^\p{L}\p{M}\p{N}\s@_-]/gu, ' ')
+      .replace(/\s+/g, ' ').trim().slice(0, 60);
   }
 
   function directoryMembershipDigits(value) {
     const normalized = normalizeDirectoryDigits(value).trim();
-    if (!/^[0-9\\s-]+$/.test(normalized)) return '';
-    return normalized.replace(/[\\s-]/g, '');
+    if (!/^[0-9\s-]+$/.test(normalized)) return '';
+    return normalized.replace(/[\s-]/g, '');
   }
 
   function formatDirectoryMembershipNumber(value) {
@@ -40,7 +40,7 @@
         ? query.eq('membership_number', membershipDigits)
         : query.ilike('membership_number', membershipDigits + '%');
     } else if (term) {
-      const nameTerm = term.replace(/^@/, '').replace(/[\\\\%_,()]/g, char => '\\\\' + char);
+      const nameTerm = term.replace(/^@/, '').replace(/[\\%_,()]/g, char => '\\' + char);
       if (!nameTerm) return null;
       query = query.or('display_name.ilike.%' + nameTerm + '%,username.ilike.%' + nameTerm + '%');
     }
