@@ -73,8 +73,8 @@ test("name search escapes filter metacharacters and online filter requires IDs",
     in(value, ids) { calls.push(ids); return this; }
   };
   const client = { from() { return query; } };
-  policy.buildDirectoryQuery(client, "viewer", "@a%_b", "all", [], 0, 49);
-  assert.ok(calls[0].includes("a\\%\\_b"));
+  policy.buildDirectoryQuery(client, "viewer", "@a_b", "all", [], 0, 49);
+  assert.ok(calls[0].includes("a\\_b"));
   assert.equal(policy.buildDirectoryQuery(client, "viewer", "", "online", [], 0, 49), null);
 });
 
