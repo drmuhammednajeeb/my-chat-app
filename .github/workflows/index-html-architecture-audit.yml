@@ -8,6 +8,7 @@ on:
       - partials/profile-modal.html
       - partials/group-create-modal.html
       - partials/channel-create-modal.html
+      - partials/notifications-panel.html
       - scripts/assemble-html.mjs
       - tests/html-partials.test.mjs
       - docs/HTML_EXTRACTION_CONTRACT.md
