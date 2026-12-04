@@ -8,7 +8,8 @@ const partials = {
   profileModal: read("../partials/profile-modal.html"),
   groupCreateModal: read("../partials/group-create-modal.html"),
   channelCreateModal: read("../partials/channel-create-modal.html"),
-  notificationsPanel: read("../partials/notifications-panel.html")
+  notificationsPanel: read("../partials/notifications-panel.html"),
+  userDirectoryPanel: read("../partials/user-directory-panel.html")
 };
 
 test("all extracted modal partials assemble to the checked-in entry point byte-for-byte", () => {
@@ -20,14 +21,19 @@ test("each modal partial preserves its root, accessible dialog semantics, and st
     profileModal: ["profileModal","profileModalTitle","profileModalSubtitle","profileModalClose","profileModalAvatar","profilePhotoBtn","profilePhotoStatus","profilePhotoApprove","profilePhotoCancel","profileDisplayName","profileUsername","profileBio","profileSaveBtn","profileModalCancel","profileReadOnlyNote"],
     groupCreateModal: ["groupModal","groupModalTitle","closeGroupModal","groupNameInput","groupMemberSearch","groupSelectedMembers","groupMemberResults","groupMemberCount","cancelGroupCreation","createGroupBtn"],
     channelCreateModal: ["channelModal","channelModalTitle","closeChannelModal","channelNameInput","channelDescriptionInput","cancelChannelCreation","createChannelBtn"],
-    notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"]
+    notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"],
+    userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"]
   };
   for (const [name, ids] of Object.entries(expected)) {
     const partial = partials[name];
-    assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
-    assert.match(partial, /role="dialog"/);
-    if (name === "notificationsPanel") assert.match(partial, /aria-modal="false"/); else assert.match(partial, /aria-modal="true"/);
-    assert.match(partial, /aria-labelledby=/);
+    if (name === "userDirectoryPanel") {
+      for (const fragment of HTML_PARTIALS[name].fragments) assert.match(partial, new RegExp("@html-fragment:" + fragment.name));
+    } else {
+      assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
+      assert.match(partial, /role="dialog"/);
+      if (name === "notificationsPanel") assert.match(partial, /aria-modal="false"/); else assert.match(partial, /aria-modal="true"/);
+      assert.match(partial, /aria-labelledby=/);
+    }
     for (const id of ids) assert.match(partial, new RegExp('\\bid="' + id + '"'));
   }
 });
