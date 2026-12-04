@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const client = readFileSync(new URL('../modules/profile-status-and-conversation-images.js', import.meta.url), 'utf8');
+const imagePolicy = readFileSync(new URL('../modules/conversation-image-policy.js', import.meta.url), 'utf8');
 const navigation = readFileSync(new URL('../modules/conversation-navigation-controller.js', import.meta.url), 'utf8');
 const migration = readFileSync(new URL('../supabase/migrations/20261112091557_profile_status_and_conversation_images.sql', import.meta.url), 'utf8');
 const styles = readFileSync(new URL('../modules/profile-status-and-conversation-images.css', import.meta.url), 'utf8');
@@ -16,7 +17,9 @@ test('conversation image client remains a valid standalone browser module', () =
 
 test('conversation image assets remain wired and target the correct conversations', () => {
   assert.match(html, /\.\/modules\/profile-status-and-conversation-images\.css/);
-  assert.match(html, /<script src="\.\/modules\/profile-status-and-conversation-images\.js" defer><\/script>/);
+  assert.ok(html.includes('<script src="./modules/conversation-image-policy.js" defer></script>'));
+  assert.ok(html.includes('<script src="./modules/profile-status-and-conversation-images.js" defer></script>'));
+  assert.ok(html.indexOf('./modules/conversation-image-policy.js') < html.indexOf('./modules/profile-status-and-conversation-images.js'));
   assert.match(navigation, /row\.dataset\.conversationId=c\.id/);
   assert.match(html, /card\.dataset\.conversationId=channel\.id/);
   assert.match(styles, /\.has-conversation-image/);
@@ -53,8 +56,9 @@ test('security-definer conversation image mutation paths require active membersh
 });
 
 test('conversation image uploads remain type- and size-bounded without overwrite', () => {
-  assert.match(client, /MAX_IMAGE_BYTES = 3 \* 1024 \* 1024/);
-  assert.match(client, /IMAGE_TYPES = new Set\(\['image\/jpeg', 'image\/png', 'image\/webp'\]\)/);
+  assert.ok(imagePolicy.includes("MAX_IMAGE_BYTES = 3 * 1024 * 1024"));
+  assert.ok(imagePolicy.includes("IMAGE_TYPES = Object.freeze(['image/jpeg', 'image/png', 'image/webp'])"));
+  assert.ok(client.includes("conversationImagePolicy.isSupportedImageFile(file)"));
   assert.match(client, /upsert: false/);
   assert.match(client, /createSignedUrl/);
 });

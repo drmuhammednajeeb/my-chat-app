@@ -2,8 +2,8 @@
   'use strict';
 
   const CONVERSATION_BUCKET = 'conversation-avatars';
-  const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-  const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+  const conversationImagePolicy = window.BizmindConversationImagePolicy;
+  if (!conversationImagePolicy) throw new Error('Conversation image policy module is required before its controller');
   const SIGNED_URL_TTL_SECONDS = 3600;
   const signedImageCache = new Map();
   let conversationImageChannel = null;
@@ -40,9 +40,7 @@
   }
 
   function canManageConversation(conversation) {
-    if (!conversation || !['group', 'channel'].includes(conversation.type) || !currentUserId()) return false;
-    const member = (conversation.members || []).find(item => item.user_id === currentUserId());
-    return conversation.created_by === currentUserId() || ['owner', 'admin'].includes(member?.role);
+    return conversationImagePolicy.canManageConversation(conversation, currentUserId());
   }
 
   async function getConversationImageUrl(path) {
@@ -98,7 +96,7 @@
     input.onchange = () => {
       const file = input.files?.[0];
       if (!file) return;
-      if (!IMAGE_TYPES.has(file.type) || file.size > MAX_IMAGE_BYTES) { input.value = ''; toast('الصورة غير مدعومة أو أكبر من 3 ميجابايت'); return; }
+      if (!conversationImagePolicy.isSupportedImageFile(file)) { input.value = ''; toast('الصورة غير مدعومة أو أكبر من 3 ميجابايت'); return; }
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       previewUrl = URL.createObjectURL(file);
       const image = document.createElement('img'); image.src = previewUrl; image.alt = 'معاينة صورة المحادثة';
@@ -115,7 +113,7 @@
       let newPath = null;
       try {
         const prepared = await prepareAvatarImage(file);
-        const extension = prepared.type === 'image/png' ? 'png' : prepared.type === 'image/jpeg' ? 'jpg' : 'webp';
+        const extension = conversationImagePolicy.extensionForPreparedImageType(prepared.type);
         newPath = conversation.id + '/' + currentUserId() + '/' + crypto.randomUUID() + '.' + extension;
         const { error: uploadError } = await supabaseClient.storage.from(CONVERSATION_BUCKET).upload(newPath, prepared.blob, {
           contentType: prepared.type, cacheControl: '3600', upsert: false

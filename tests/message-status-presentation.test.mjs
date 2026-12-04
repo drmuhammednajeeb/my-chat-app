@@ -49,11 +49,11 @@ function render(members,overrides={}){
 test("module is wired, contracted, inventoried and precached",function(){
   assert.match(html,/getMessageStatusPresentation\(\)\.render/);
   assert.match(html,/message-status-presentation\.js/);
-  assert.ok(contracts.modules.some(item=>item.path==="modules/message-status-presentation.js"&&item.loadOrder===29&&item.dependencyMode==="injected"));
+  assert.ok(contracts.modules.some(item=>item.path==="modules/message-status-presentation.js"&&item.loadOrder===30&&item.dependencyMode==="injected"));
   assert.ok(contracts.modules.some(item=>item.path==="modules/message-status-presentation.js"&&item.dependsOn.includes("deps.document")));
   assert.ok(inventory.modules.includes("message-status-presentation.js"));
   assert.match(worker,/message-status-presentation\.js/);
-  assert.match(worker,/CACHE_VERSION = "v81"/);
+  assert.match(worker,/CACHE_VERSION = "v82"/);
 });
 
 test("direct-message status preserves sent, delivered and read indicators",function(){

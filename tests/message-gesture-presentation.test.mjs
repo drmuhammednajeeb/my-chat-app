@@ -34,9 +34,9 @@ const event=(x,y=0,pointerId=1,target=makeTarget())=>({clientX:x,clientY:y,point
 test("gesture module is registered, inventoried, loaded and precached",()=>{
   assert.match(html,/getMessageGesturePresentation\(\)\.attach/);
   assert.match(html,/modules\/message-gesture-presentation\.js/);
-  assert.ok(contracts.modules.some(item=>item.path==="modules/message-gesture-presentation.js"&&item.loadOrder===28&&item.dependencyMode==="injected"&&item.dependsOn.includes("deps.window")));
+  assert.ok(contracts.modules.some(item=>item.path==="modules/message-gesture-presentation.js"&&item.loadOrder===29&&item.dependencyMode==="injected"&&item.dependsOn.includes("deps.window")));
   assert.ok(inventory.modules.includes("message-gesture-presentation.js"));
-  assert.match(worker,/CACHE_VERSION = "v81"/);
+  assert.match(worker,/CACHE_VERSION = "v82"/);
   assert.match(worker,/message-gesture-presentation\.js/);
 });
 
