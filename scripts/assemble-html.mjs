@@ -9,6 +9,7 @@ export const HTML_PARTIALS = Object.freeze({
   teamDashboard: { token: "<!-- @html-partial:team-dashboard -->", root: '<section id="teamDashboard"', end: "</section>" },
   notificationsPanel: { token: "<!-- @html-partial:notifications-panel -->", root: '<section id="notificationsPanel"', end: "</section>" },
   chatSearchPanel: { token: "<!-- @html-partial:chat-search-panel -->", root: '<div id="chatSearchPanel"', end: "</div>" },
+  diagnosticsPanel: { token: "<!-- @html-partial:diagnostics-panel -->", root: '<aside id="diagnosticsPanel"', end: "</aside>" },
   userDirectoryPanel: { fragments: [
     { name: "filters", token: "<!-- @html-partial:user-directory-panel:filters -->", root: '<nav id="directoryFilters"', end: "</nav>" },
     { name: "results", token: "<!-- @html-partial:user-directory-panel:results -->", root: '<div id="directoryHelp"', end: "</button>" }
@@ -139,7 +140,7 @@ export function assembleIndex(template, partials) {
 }
 
 export async function assembleIndexFile(rootDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..")) {
-  const [template, profileModal, groupCreateModal, channelCreateModal, notificationsPanel, chatSearchPanel, userDirectoryPanel, teamDashboard] = await Promise.all([
+  const [template, profileModal, groupCreateModal, channelCreateModal, notificationsPanel, chatSearchPanel, userDirectoryPanel, teamDashboard, diagnosticsPanel] = await Promise.all([
     readFile(join(rootDirectory, "index.template.html"), "utf8"),
     readFile(join(rootDirectory, "partials", "profile-modal.html"), "utf8"),
     readFile(join(rootDirectory, "partials", "group-create-modal.html"), "utf8"),
@@ -147,14 +148,15 @@ export async function assembleIndexFile(rootDirectory = resolve(dirname(fileURLT
     readFile(join(rootDirectory, "partials", "notifications-panel.html"), "utf8"),
     readFile(join(rootDirectory, "partials", "chat-search-panel.html"), "utf8"),
     readFile(join(rootDirectory, "partials", "user-directory-panel.html"), "utf8"),
-    readFile(join(rootDirectory, "partials", "team-dashboard.html"), "utf8")
+    readFile(join(rootDirectory, "partials", "team-dashboard.html"), "utf8"),
+    readFile(join(rootDirectory, "partials", "diagnostics-panel.html"), "utf8")
   ]);
-  const output = assembleIndex(template, { profileModal, groupCreateModal, channelCreateModal, notificationsPanel, chatSearchPanel, userDirectoryPanel, teamDashboard });
+  const output = assembleIndex(template, { profileModal, groupCreateModal, channelCreateModal, notificationsPanel, chatSearchPanel, userDirectoryPanel, teamDashboard, diagnosticsPanel });
   await writeFile(join(rootDirectory, "index.html"), output, "utf8");
   return output;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  try { await assembleIndexFile(); process.stdout.write("HTML_PARTIALS_ASSEMBLED=profile,group-create,channel-create,notifications-panel,chat-search-panel,user-directory-panel,team-dashboard\n"); }
+  try { await assembleIndexFile(); process.stdout.write("HTML_PARTIALS_ASSEMBLED=profile,group-create,channel-create,notifications-panel,chat-search-panel,user-directory-panel,team-dashboard,diagnostics-panel\n"); }
   catch (error) { process.stderr.write("HTML_PARTIALS_ASSEMBLY_BLOCKED=" + error.message + "\n"); process.exitCode = 1; }
 }
