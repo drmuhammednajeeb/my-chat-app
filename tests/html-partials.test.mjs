@@ -10,7 +10,8 @@ const partials = {
   channelCreateModal: read("../partials/channel-create-modal.html"),
   notificationsPanel: read("../partials/notifications-panel.html"),
   chatSearchPanel: read("../partials/chat-search-panel.html"),
-  userDirectoryPanel: read("../partials/user-directory-panel.html")
+  userDirectoryPanel: read("../partials/user-directory-panel.html"),
+  teamDashboard: read("../partials/team-dashboard.html")
 };
 
 test("all extracted HTML partials assemble to the checked-in entry point byte-for-byte", () => {
@@ -27,7 +28,8 @@ test("each extracted partial preserves its root or named fragment boundaries and
     channelCreateModal: ["channelModal","channelModalTitle","closeChannelModal","channelNameInput","channelDescriptionInput","cancelChannelCreation","createChannelBtn"],
     notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"],
     chatSearchPanel: ["chatSearchPanel","chatSearchInput","chatSearchClose","chatSearchResults"],
-    userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"]
+    userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"],
+    teamDashboard: ["teamDashboard","teamBackBtn","teamRefreshBtn","teamGeneratedAt","teamKpis","membershipAdminPanel","memberInviteEmails","createMembershipInvitesBtn","downloadMembershipInvitesBtn","membershipInviteResults","refreshMembershipAdminBtn","membershipPendingInvites","membershipMemberCount","membershipMembersList","teamDailyChart","teamMessageTotals","teamGroupSearch","teamGroupsList","teamGroupSelect","teamMemberSearch","teamActivityFilter","teamAddMemberSelect","teamAddMemberBtn","teamMembersList"]
   };
   for (const [name, ids] of Object.entries(expected)) {
     const partial = partials[name];
@@ -35,7 +37,9 @@ test("each extracted partial preserves its root or named fragment boundaries and
       for (const fragment of HTML_PARTIALS[name].fragments) assert.match(partial, new RegExp("@html-fragment:" + fragment.name));
     } else {
       assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
-      if (name === "chatSearchPanel") {
+      if (name === "teamDashboard") {
+        assert.match(partial, /aria-label="لوحة إدارة الفريق"/);
+      } else if (name === "chatSearchPanel") {
         assert.match(partial, /class="chat-search-panel hidden"/);
         assert.match(partial, /type="search"/);
       } else {
@@ -107,5 +111,5 @@ test("assembler rejects missing, duplicate, malformed, and unresolved partial ma
 
 test("assembled entry point contains no unresolved HTML partial markers", () => {
   assert.doesNotMatch(generated, /@html-partial:/);
-  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel", "chatSearchPanel"]) assert.match(generated, new RegExp('id="' + id + '"'));
+  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel", "chatSearchPanel", "teamDashboard"]) assert.match(generated, new RegExp('id="' + id + '"'));
 });
