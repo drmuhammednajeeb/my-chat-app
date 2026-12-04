@@ -410,8 +410,9 @@ Names below are literal arguments found in `supabaseClient.from(...)` and `supab
 - Focused Wave 12 test file added for factory validation, initialization idempotence, system/storage listeners, account settings read/write, stale-user fencing, dispose and registration/precache contracts.
 
 ### Not yet verified
-- A GitHub Actions source-contract run executed the existing message regression suite: 105/106 tests passed. The sole failure was an existing assertion hard-coded to service-worker cache v83 after this branch correctly advanced it to v84; the assertion was updated to v84. A post-fix rerun is not yet available.
-- The focused Wave 12 test and module dependency-contract test have now been added to the workflow command; their post-change execution remains pending.
+- GitHub Actions run #5682 executed 121 tests: 119 passed and 2 failed only in the new test harness. One assertion compared cross-realm objects directly; another matched an Error object by regex rather than its message. Both test assertions were corrected in commit `1a70ebf9e0885f42b143a80992c84437e7c5559c`.
+- The preceding run #5676 executed 106 tests: 105 passed and one failed because an existing assertion expected service-worker cache v83 after the intentional v84 bump; that assertion was updated.
+- The workflow now includes `tests/user-settings-theme-controller.test.mjs` and `tests/module-dependency-contracts.test.mjs`. A clean post-fix Actions run is still required before Wave 12 can be marked fully verified.
 - No browser smoke test has run against GitHub Pages.
 - No authenticated production Supabase request was made.
 - No AST-based analysis or complete call graph was run. Counts and line references are regex/source scans.
