@@ -10,6 +10,7 @@ const partials = {
   channelCreateModal: read("../partials/channel-create-modal.html"),
   notificationsPanel: read("../partials/notifications-panel.html"),
   chatSearchPanel: read("../partials/chat-search-panel.html"),
+  pinnedBanner: read("../partials/pinned-banner.html"),
   userDirectoryPanel: read("../partials/user-directory-panel.html"),
   teamDashboard: read("../partials/team-dashboard.html"),
   diagnosticsPanel: read("../partials/diagnostics-panel.html"),
@@ -18,6 +19,8 @@ const partials = {
 
 test("all extracted HTML partials assemble to the checked-in entry point byte-for-byte", () => {
   assert.equal(assembleIndex(template, partials), generated);
+  assert.ok(generated.indexOf('<div id="pinnedBanner"') > generated.indexOf('<div id="chatSearchPanel"'));
+  assert.ok(generated.indexOf('<div id="pinnedBanner"') < generated.indexOf('<aside id="diagnosticsPanel"'));
   for (const id of ["directoryFilters", "directoryHelp", "directorySummary", "directoryList", "loadMoreUsers"]) {
     assert.equal((generated.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must exist exactly once");
   }
@@ -30,6 +33,7 @@ test("each extracted partial preserves its root or named fragment boundaries and
     channelCreateModal: ["channelModal","channelModalTitle","closeChannelModal","channelNameInput","channelDescriptionInput","cancelChannelCreation","createChannelBtn"],
     notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"],
     chatSearchPanel: ["chatSearchPanel","chatSearchInput","chatSearchClose","chatSearchResults"],
+    pinnedBanner: ["pinnedBanner","pinnedJump","pinnedText","pinnedUnpin"],
     userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"],
     teamDashboard: ["teamDashboard","teamBackBtn","teamRefreshBtn","teamGeneratedAt","teamKpis","membershipAdminPanel","memberInviteEmails","createMembershipInvitesBtn","downloadMembershipInvitesBtn","membershipInviteResults","refreshMembershipAdminBtn","membershipPendingInvites","membershipMemberCount","membershipMembersList","teamDailyChart","teamMessageTotals","teamGroupSearch","teamGroupsList","teamGroupSelect","teamMemberSearch","teamActivityFilter","teamAddMemberSelect","teamAddMemberBtn","teamMembersList"],
     diagnosticsPanel: ["diagnosticsPanel","testComposerFocus","diagnosticsOutput"],
@@ -54,6 +58,11 @@ test("each extracted partial preserves its root or named fragment boundaries and
       } else if (name === "chatSearchPanel") {
         assert.match(partial, /class="chat-search-panel hidden"/);
         assert.match(partial, /type="search"/);
+      } else if (name === "pinnedBanner") {
+        assert.match(partial, /^<div id="pinnedBanner" class="pinned-banner hidden" aria-live="polite">/);
+        assert.match(partial, /id="pinnedJump"/);
+        assert.match(partial, /id="pinnedText"/);
+        assert.match(partial, /id="pinnedUnpin"/);
       } else {
         assert.match(partial, /role="dialog"/);
       if (name === "notificationsPanel") assert.match(partial, /aria-modal="false"/); else assert.match(partial, /aria-modal="true"/);
@@ -125,5 +134,5 @@ test("assembler rejects missing, duplicate, malformed, and unresolved partial ma
 
 test("assembled entry point contains no unresolved HTML partial markers", () => {
   assert.doesNotMatch(generated, /@html-partial:/);
-  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel", "chatSearchPanel", "teamDashboard", "diagnosticsPanel"]) assert.match(generated, new RegExp('id="' + id + '"'));
+  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel", "chatSearchPanel", "pinnedBanner", "teamDashboard", "diagnosticsPanel"]) assert.match(generated, new RegExp('id="' + id + '"'));
 });
