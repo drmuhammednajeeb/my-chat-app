@@ -74,11 +74,11 @@ function extractNamedFragments(partial, definition) {
     }
 
     let content = partial.slice(contentStart, endAt);
-    if (content.startsWith("\\r\\n")) content = content.slice(2);
-    else if (content.startsWith("\\n") || content.startsWith("\\r")) content = content.slice(1);
+    if (content.startsWith("\r\n")) content = content.slice(2);
+    else if (content.startsWith("\n") || content.startsWith("\r")) content = content.slice(1);
     else throw new Error("userDirectoryPanel fragment " + fragmentDefinition.name + " must start on the line after its marker");
-    if (content.endsWith("\\r\\n")) content = content.slice(0, -2);
-    else if (content.endsWith("\\n") || content.endsWith("\\r")) content = content.slice(0, -1);
+    if (content.endsWith("\r\n")) content = content.slice(0, -2);
+    else if (content.endsWith("\n") || content.endsWith("\r")) content = content.slice(0, -1);
     else throw new Error("userDirectoryPanel fragment " + fragmentDefinition.name + " must end on the line before its marker");
 
     if (!content.trimStart().startsWith(fragmentDefinition.root) ||
