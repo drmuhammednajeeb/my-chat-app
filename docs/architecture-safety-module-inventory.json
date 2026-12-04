@@ -33,6 +33,7 @@
     "signup-name-validation.js",
     "status-workspace.js",
     "user-directory-data-controller.js",
+    "user-directory-query-policy.js",
     "user-directory-view-controller.js",
     "voice-recorder.js"
   ],
