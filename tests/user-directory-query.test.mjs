@@ -5,9 +5,10 @@ import vm from "node:vm";
 
 const source = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const moduleSource = readFileSync(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
+const policySource = readFileSync(new URL("../modules/user-directory-query-policy.js", import.meta.url), "utf8");
 const viewSource = readFileSync(new URL("../modules/user-directory-view-controller.js", import.meta.url), "utf8");
 
-function extract(name, sourceText = moduleSource) {
+function extract(name, sourceText = policySource) {
   const start = sourceText.indexOf("function " + name + "(");
   assert.notEqual(start, -1, name + " must exist in supplied source");
   const declarationStart = sourceText.slice(Math.max(0, start - 6), start) === "async " ? start - 6 : start;
