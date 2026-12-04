@@ -115,7 +115,7 @@ test("account settings load only applies to the same authenticated user", async 
 test("setting writes use the patch RPC and update the active user settings", async () => {
   const x = setup();
   assert.equal(await x.api.saveUserSetting("theme", "dark"), true);
-  assert.deepEqual(x.calls.find(call => call[0] === "rpc"), ["rpc", "patch_my_user_settings", { p_patch: { theme: "dark" } }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.calls.find(call => call[0] === "rpc"))), ["rpc", "patch_my_user_settings", { p_patch: { theme: "dark" } }]);
   assert.deepEqual(JSON.parse(JSON.stringify(x.state.userSettings)), { theme: "dark", language: "ar" });
 });
 
@@ -157,7 +157,7 @@ test("failed account reads are contained and stale account writes do not mutate 
 
 test("account write errors are propagated to the caller", async () => {
   const x = setup({ rpcResult: { data: null, error: { message: "denied" } } });
-  await assert.rejects(() => x.api.saveUserSetting("theme", "dark"), /denied/);
+  await assert.rejects(() => x.api.saveUserSetting("theme", "dark"), error => error?.message === "denied");
 });
 
 test("theme toggle persists locally, syncs remotely, and dispose removes all listeners", async () => {
