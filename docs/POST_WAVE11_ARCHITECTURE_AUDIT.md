@@ -424,3 +424,250 @@ Names below are literal arguments found in `supabaseClient.from(...)` and `supab
 3. Browser smoke test: initial theme paint, toggle, reload persistence, system preference, cross-tab storage and account sync.
 4. Review final diff and verify cache/module load order.
 5. Keep this branch isolated. This audit does not create a PR, merge, deployment or production DB operation.
+## 11. Function call-site cross-reference (lexical)
+
+Each row lists the Core definition line, count of textual `name(` occurrences excluding the definition line, and up to ten line numbers where calls were found. This catches direct call syntax only: it does not resolve aliases, callbacks passed by reference, dynamic property calls, shadowing, or calls originating in external modules.
+
+| Function | Definition line | Direct call occurrences | Sample call lines |
+|---|---:|---:|---|
+| `showListSkeleton` | 278 | 4 | 666, 666, 1770, 1796 |
+| `showTeamDashboardSkeleton` | 282 | 1 | 1740 |
+| `isMessagesNearBottom` | 290 | 4 | 1118, 1313, 1441, 1656 |
+| `updateNewMessagesIndicator` | 291 | 4 | 292, 827, 853, 1165 |
+| `clearNewMessages` | 292 | 3 | 293, 1165, 1656 |
+| `jumpToLatestMessages` | 293 | 0 | — |
+| `scheduleMessagesBottom` | 294 | 2 | 1165, 1165 |
+| `persistPerfSamples` | 304 | 0 | — |
+| `recordPerf` | 305 | 17 | 453, 459, 464, 464, 470, 475, 664, 885, 1172, 1441 |
+| `performancePercentile` | 306 | 0 | — |
+| `performanceSummary` | 307 | 0 | — |
+| `getMessageMediaPresentation` | 320 | 1 | 1135 |
+| `getMessageOptionsPresentation` | 322 | 1 | 1153 |
+| `getMessageGesturePresentation` | 324 | 1 | 899 |
+| `getMessageStatusPresentation` | 326 | 1 | 1061 |
+| `getMessagePinPresentation` | 328 | 2 | 950, 1048 |
+| `getCustomListsPresentation` | 330 | 2 | 2112, 2183 |
+| `notificationIcon` | 338 | 0 | — |
+| `renderNotificationBadge` | 339 | 1 | 1956 |
+| `renderNotifications` | 340 | 0 | — |
+| `loadNotifications` | 341 | 1 | 483 |
+| `subscribeNotifications` | 342 | 1 | 483 |
+| `markNotificationRead` | 343 | 0 | — |
+| `markAllNotificationsRead` | 344 | 0 | — |
+| `openNotification` | 345 | 0 | — |
+| `diagLog` | 348 | 13 | 858, 1169, 1236, 1248, 1261, 1266, 1323, 1324, 1325, 1434 |
+| `updateDiagnostics` | 349 | 4 | 309, 1166, 1331, 1639 |
+| `setAuthMode` | 350 | 2 | 504, 504 |
+| `normalizeSignupDisplayName` | 351 | 0 | — |
+| `validateSignupDisplayName` | 352 | 1 | 535 |
+| `updatePasswordStrength` | 353 | 1 | 350 |
+| `authError` | 361 | 12 | 432, 443, 455, 461, 462, 464, 505, 510, 516, 559 |
+| `authProgress` | 362 | 9 | 394, 400, 464, 515, 541, 544, 545, 547, 552 |
+| `resetCooldownKey` | 366 | 3 | 367, 377, 382 |
+| `readResetExpiry` | 367 | 3 | 370, 391, 519 |
+| `formatResetRemaining` | 368 | 1 | 373 |
+| `updateResetCooldown` | 369 | 4 | 350, 383, 392, 519 |
+| `startResetCooldown` | 381 | 1 | 399 |
+| `sendPasswordReset` | 387 | 1 | 505 |
+| `withAuthTimeout` | 407 | 5 | 397, 447, 464, 548, 1968 |
+| `slug` | 408 | 2 | 415, 535 |
+| `ensureProfile` | 409 | 1 | 464 |
+| `enterApp` | 429 | 3 | 544, 553, 1983 |
+| `enterAppInternal` | 442 | 1 | 439 |
+| `renderAvatar` | 566 | 11 | 472, 574, 615, 616, 1342, 1719, 2016, 2036, 2040, 2062 |
+| `renderChatAvatar` | 572 | 3 | 618, 858, 1345 |
+| `prepareAvatarImage` | 578 | 1 | 604 |
+| `withProfileTimeout` | 592 | 4 | 604, 606, 611, 2057 |
+| `uploadProfileAvatar` | 597 | 1 | 2045 |
+| `setSidebarView` | 628 | 11 | 500, 1685, 1685, 1685, 1685, 1685, 1685, 1685, 1793, 1842 |
+| `normalizeDirectoryDigits` | 629 | 0 | — |
+| `normalizeDirectorySearch` | 630 | 1 | 1663 |
+| `directoryMembershipDigits` | 631 | 0 | — |
+| `formatDirectoryMembershipNumber` | 632 | 0 | — |
+| `buildDirectoryQuery` | 633 | 0 | — |
+| `loadDirectory` | 634 | 5 | 1665, 1667, 1685, 1685, 1686 |
+| `renderDirectory` | 635 | 1 | 1346 |
+| `startPresence` | 636 | 1 | 502 |
+| `stopPresence` | 637 | 1 | 1956 |
+| `isSelfConversation` | 639 | 4 | 576, 653, 788, 883 |
+| `ensureSelfConversation` | 640 | 1 | 482 |
+| `otherMember` | 652 | 8 | 574, 618, 653, 1345, 2049, 2050, 2051, 2061 |
+| `convName` | 653 | 5 | 858, 1345, 1453, 2061, 2290 |
+| `convPreview` | 654 | 0 | — |
+| `renderConversations` | 655 | 33 | 482, 669, 674, 678, 681, 693, 701, 795, 819, 858 |
+| `loadConversations` | 658 | 17 | 474, 478, 646, 723, 730, 1373, 1415, 1450, 1451, 1671 |
+| `findDirectConversation` | 706 | 3 | 721, 725, 732 |
+| `openDirectConversation` | 709 | 1 | 2460 |
+| `loadDirectChatPreferences` | 749 | 2 | 696, 2091 |
+| `saveDirectChatPreference` | 760 | 4 | 801, 813, 826, 2364 |
+| `applyDirectChatTheme` | 768 | 5 | 499, 794, 801, 819, 852 |
+| `archiveConversation` | 786 | 1 | 797 |
+| `toggleDirectChatTheme` | 798 | 0 | — |
+| `toggleDirectChatShortcut` | 803 | 0 | — |
+| `clearDirectChatForMe` | 822 | 0 | — |
+| `renderConversationStatus` | 833 | 2 | 851, 866 |
+| `openConversation` | 842 | 6 | 715, 739, 1675, 1813, 1842, 1882 |
+| `encodeChatSticker` | 889 | 1 | 894 |
+| `decodeChatSticker` | 890 | 0 | — |
+| `openChatStickerPicker` | 891 | 0 | — |
+| `bindMessageGestures` | 897 | 1 | 1159 |
+| `showMessageDetailModal` | 902 | 3 | 895, 936, 1524 |
+| `openMessageEditHistory` | 916 | 1 | 1152 |
+| `messagePreview` | 939 | 3 | 654, 1395, 2460 |
+| `renderComposerContext` | 941 | 7 | 856, 942, 947, 949, 1621, 2460, 2460 |
+| `beginReply` | 942 | 2 | 1146, 1926 |
+| `canEditMessage` | 943 | 5 | 946, 1149, 1149, 1149, 1593 |
+| `beginEditMessage` | 944 | 2 | 1149, 1490 |
+| `cancelComposerContext` | 949 | 2 | 1509, 1643 |
+| `renderPinnedBanner` | 950 | 9 | 499, 827, 856, 1040, 1044, 1047, 1062, 1501, 2365 |
+| `searchActiveConversation` | 951 | 1 | 1652 |
+| `jumpToMessage` | 968 | 3 | 965, 1129, 2315 |
+| `loadMessagePins` | 1025 | 1 | 1005 |
+| `toggleMessagePin` | 1047 | 1 | 1147 |
+| `renderMessagePinMark` | 1048 | 3 | 1047, 1062, 1159 |
+| `latestReceiptTimestamp` | 1049 | 3 | 1057, 1058, 1082 |
+| `mergeConversationMemberReceipts` | 1055 | 2 | 1063, 1080 |
+| `renderMessageStatus` | 1061 | 3 | 1063, 1083, 1141 |
+| `handlePinRealtime` | 1062 | 2 | 1447, 1448 |
+| `handleMembershipRealtime` | 1063 | 1 | 1449 |
+| `markConversationReceipt` | 1064 | 3 | 292, 1313, 1441 |
+| `publishTyping` | 1090 | 4 | 1621, 1640, 1640, 1641 |
+| `renderMessage` | 1091 | 7 | 1013, 1103, 1295, 1303, 1371, 1441, 1630 |
+| `reconcileMessageTimeline` | 1110 | 4 | 1164, 1370, 1412, 1501 |
+| `renderMessageInternal` | 1113 | 1 | 1105 |
+| `loadMessages` | 1174 | 3 | 870, 1175, 1627 |
+| `compareMessagesChronologically` | 1184 | 4 | 1286, 1302, 1308, 1311 |
+| `rollbackCancelledOlderHistory` | 1185 | 0 | — |
+| `loadOlderMessages` | 1207 | 2 | 1208, 1658 |
+| `messagePollingDelay` | 1214 | 2 | 1223, 1266 |
+| `scheduleMessagePolling` | 1223 | 5 | 1237, 1243, 1266, 1329, 1470 |
+| `requestImmediateMessageReconciliation` | 1231 | 4 | 1242, 1252, 1254, 1469 |
+| `stopMessagePolling` | 1255 | 6 | 488, 794, 847, 1265, 1956, 2369 |
+| `startMessagePolling` | 1263 | 1 | 871 |
+| `pollMessagesFallback` | 1268 | 1 | 1228 |
+| `subscribeProfileUpdates` | 1334 | 1 | 862 |
+| `isMessageRevisionNewer` | 1351 | 2 | 1360, 1441 |
+| `handleMessageUpdateRealtime` | 1357 | 3 | 1293, 1442, 1510 |
+| `handleMessageDeleteRealtime` | 1400 | 1 | 1443 |
+| `isConversationSessionCurrent` | 1418 | 2 | 1432, 1433 |
+| `guardConversationRealtimeHandler` | 1421 | 17 | 1441, 1442, 1443, 1444, 1445, 1446, 1447, 1448, 1449, 1450 |
+| `subscribeConversation` | 1424 | 1 | 869 |
+| `editMessage` | 1490 | 0 | — |
+| `canDeleteMessageForMe` | 1491 | 1 | 1518 |
+| `canDeleteMessageForEveryone` | 1492 | 1 | 1521 |
+| `loadHiddenMessageIds` | 1493 | 1 | 864 |
+| `hideMessageForMe` | 1494 | 2 | 1520, 2351 |
+| `deleteMessageForEveryone` | 1505 | 2 | 1523, 2358 |
+| `deleteMessage` | 1513 | 1 | 1150 |
+| `showAttachmentPreview` | 1526 | 2 | 1940, 1951 |
+| `resolveChatAttachmentMime` | 1544 | 1 | 1554 |
+| `uploadAttachment` | 1550 | 1 | 1603 |
+| `isPendingMessageSendRowEquivalent` | 1559 | 1 | 1607 |
+| `isMessageComposerSnapshotCurrent` | 1563 | 1 | 1620 |
+| `sendMessage` | 1569 | 3 | 894, 1660, 1943 |
+| `resizeComposer` | 1639 | 15 | 499, 884, 942, 947, 1324, 1532, 1616, 1621, 1637, 1640 |
+| `closeChatHeaderMenu` | 1646 | 7 | 1645, 1648, 1649, 1650, 1953, 2336, 2369 |
+| `loadGroupCandidates` | 1693 | 3 | 1731, 1863, 1870 |
+| `renderGroupCandidates` | 1714 | 2 | 1711, 1724 |
+| `renderGroupSelection` | 1727 | 4 | 1724, 1731, 1863, 1884 |
+| `loadTeamDashboard` | 1738 | 2 | 484, 1789 |
+| `teamDate` | 1745 | 3 | 1761, 1761, 1783 |
+| `teamIsActive` | 1746 | 2 | 1781, 1783 |
+| `renderTeamDashboard` | 1747 | 3 | 1661, 1667, 1741 |
+| `renderTeamGroups` | 1757 | 4 | 1755, 1761, 1793, 1793 |
+| `renderTeamGroupOptions` | 1763 | 2 | 1755, 1761 |
+| `loadTeamMembers` | 1768 | 4 | 1761, 1779, 1789, 1793 |
+| `renderTeamMembers` | 1776 | 3 | 1755, 1769, 1774 |
+| `refreshTeamDashboard` | 1789 | 3 | 1790, 1791, 1792 |
+| `changeTeamMemberRole` | 1790 | 1 | 1784 |
+| `removeTeamMember` | 1791 | 1 | 1784 |
+| `addTeamMember` | 1792 | 0 | — |
+| `renderMyChannels` | 1794 | 8 | 669, 674, 678, 681, 693, 701, 1666, 1842 |
+| `openChannelModal` | 1820 | 1 | 1690 |
+| `closeChannelModal` | 1824 | 3 | 1826, 1837, 1845 |
+| `shareChannelInvite` | 1849 | 2 | 1815, 1860 |
+| `openGroupModal` | 1861 | 1 | 1692 |
+| `closeGroupModal` | 1865 | 2 | 1867, 1881 |
+| `resetProfilePhotoSelection` | 2002 | 5 | 2013, 2022, 2035, 2040, 2045 |
+| `openProfileModal` | 2011 | 7 | 624, 625, 2028, 2028, 2049, 2050, 2051 |
+| `closeProfileModal` | 2020 | 3 | 2026, 2027, 2062 |
+| `groupRole` | 2074 | 6 | 2075, 2233, 2258, 2297, 2376, 2403 |
+| `isGroupAdmin` | 2075 | 3 | 2220, 2258, 2283 |
+| `ensureGroupModal` | 2076 | 4 | 2182, 2272, 2311, 2421 |
+| `subscribePersonalChatData` | 2091 | 1 | 463 |
+| `loadCustomLists` | 2098 | 4 | 2091, 2091, 2175, 2436 |
+| `renderCustomLists` | 2112 | 4 | 2109, 2158, 2430, 2436 |
+| `ensureCustomListEditor` | 2113 | 1 | 2136 |
+| `closeCustomListEditor` | 2133 | 4 | 2130, 2158, 2175, 2422 |
+| `openCustomListEditor` | 2134 | 2 | 2179, 2180 |
+| `saveCustomListEditor` | 2144 | 1 | 2123 |
+| `confirmDeleteCustomList` | 2162 | 1 | 2127 |
+| `deleteCustomList` | 2170 | 1 | 2165 |
+| `createCustomList` | 2179 | 0 | — |
+| `manageCustomList` | 2180 | 0 | — |
+| `openCustomListPicker` | 2181 | 0 | — |
+| `toggleConversationInList` | 2186 | 0 | — |
+| `loadStarredMessageIds` | 2194 | 2 | 872, 2091 |
+| `loadGroupSettings` | 2209 | 2 | 874, 2272 |
+| `saveGroupSettings` | 2219 | 3 | 2302, 2304, 2305 |
+| `applyGroupTheme` | 2227 | 3 | 1452, 2216, 2225 |
+| `updateGroupComposerPermission` | 2231 | 3 | 1452, 2217, 2225 |
+| `loadAllUserConversationSettings` | 2238 | 1 | 2436 |
+| `loadUserConversationSettings` | 2239 | 1 | 876 |
+| `saveUserConversationSettings` | 2248 | 3 | 2384, 2389, 2396 |
+| `updateConversationMenu` | 2256 | 9 | 884, 2091, 2091, 2246, 2254, 2384, 2434, 2438, 2449 |
+| `openGroupManagement` | 2268 | 10 | 1450, 1451, 1456, 2297, 2297, 2297, 2300, 2304, 2411, 2413 |
+| `closeGroupManagement` | 2309 | 2 | 2085, 2422 |
+| `openStarredMessages` | 2310 | 0 | — |
+| `toggleMessageStar` | 2318 | 2 | 1145, 2347 |
+| `setMessageSelectionMode` | 2332 | 6 | 2087, 2347, 2350, 2352, 2359, 2409 |
+| `decorateMessageSelection` | 2338 | 3 | 2335, 2427, 2442 |
+| `selectionClick` | 2344 | 0 | — |
+| `updateMessageSelectionToolbar` | 2346 | 2 | 2336, 2342 |
+| `starSelectedMessages` | 2347 | 0 | — |
+| `deleteSelectedForMe` | 2348 | 0 | — |
+| `deleteSelectedForEveryone` | 2354 | 0 | — |
+| `clearActiveConversation` | 2361 | 0 | — |
+| `closeActiveConversation` | 2367 | 1 | 2380 |
+| `leaveActiveGroup` | 2374 | 0 | — |
+| `toggleFavoriteConversation` | 2382 | 0 | — |
+| `toggleMuteConversation` | 2386 | 0 | — |
+| `setNotificationTone` | 2391 | 0 | — |
+| `playNotificationTone` | 2398 | 1 | 2396 |
+| `applyGroupComposerOnOpen` | 2402 | 1 | 2434 |
+| `groupMenuActions` | 2407 | 1 | 2424 |
+| `replyPrivatelyToGroupMessage` | 2460 | 1 | 1151 |
+| `loadPrivateReplyContexts` | 2461 | 1 | 1006 |
+| `renderPrivateReplyQuote` | 2476 | 1 | 1455 |
+
+## 12. Core shared-global reference pressure
+
+Counts below are lexical identifier occurrences in `index.html` after Wave 12. They include declarations, comments/strings where matching, and property or callback references; they are pressure indicators, not dependency edges or proof of ownership.
+
+| Identifier | Occurrences |
+|---|---:|
+| `state` | 955 |
+| `supabaseClient` | 117 |
+| `toast` | 127 |
+| `document` | 244 |
+| `window` | 90 |
+| `localStorage` | 4 |
+| `navigator` | 4 |
+| `performance` | 33 |
+| `crypto` | 2 |
+| `setTimeout` | 13 |
+| `clearTimeout` | 13 |
+| `requestAnimationFrame` | 4 |
+| `addEventListener` | 51 |
+| `URL` | 6 |
+| `console` | 77 |
+
+## 13. Verified wrapper and global override points
+
+| Owner | Target | Observed behavior | Risk / required guard |
+|---|---|---|---|
+| `modules/status-workspace.js` | `window.enterApp` | Captures `originalEnterApp`, replaces `window.enterApp` with an async wrapper, awaits the original, then opens/subscribes/loads status workspace when the app entry succeeds | Preserve original return value and `this`/arguments forwarding; avoid multiple wrapping and ensure listener teardown on auth changes |
+| `modules/conversation-navigation-controller.js` | `root.renderConversations`, `root.setSidebarView` | Creates controller and replaces both root functions with controller methods after Core declarations | Keep script order and injected callbacks aligned; these are global ownership overrides, not merely helper exports |
+| `modules/user-settings-theme-controller.js` | `window.BizmindUserSettingsThemeController` | Adds one factory namespace; Core owns one controller instance and calls `initialize()` once | No replacement of existing Core global functions; injected dependencies only |
+
+Additional wrapper/override discovery remains incomplete for dynamic assignments and modules not inspected in this targeted pass. This table lists confirmed source points, not an exhaustive runtime mutation graph.
