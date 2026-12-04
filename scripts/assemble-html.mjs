@@ -31,6 +31,16 @@ function extractNamedFragments(partial, definition) {
     "<!-- @html-fragment:" + fragment.name + " -->",
     endMarker
   ]);
+  for (const fragmentDefinition of definition.fragments) {
+    const startMarker = "<!-- @html-fragment:" + fragmentDefinition.name + " -->";
+    if (countOccurrences(partial, startMarker) !== 1) {
+      throw new Error("userDirectoryPanel fragment " + fragmentDefinition.name + " start marker must occur exactly once");
+    }
+  }
+  if (countOccurrences(partial, endMarker) !== definition.fragments.length) {
+    throw new Error("userDirectoryPanel must contain exactly " + definition.fragments.length + " fragment end markers");
+  }
+
   let markerCursor = 0;
   for (const marker of expectedMarkers) {
     const markerAt = partial.indexOf(marker, markerCursor);
