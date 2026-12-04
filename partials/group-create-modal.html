@@ -1,0 +1,13 @@
+<div id="groupModal" class="group-modal" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
+ <section class="group-dialog">
+  <header class="group-dialog-head"><h2 id="groupModalTitle">إنشاء مجموعة جديدة</h2><button id="closeGroupModal" class="iconbtn" type="button" aria-label="إغلاق"><i class="ph ph-x"></i></button></header>
+  <div class="group-dialog-body">
+   <label class="group-field-label" for="groupNameInput">اسم المجموعة</label><input id="groupNameInput" class="group-field" maxlength="70" placeholder="مثلاً: فريق أضواء النجاح والثراء">
+   <label class="group-field-label" for="groupMemberSearch">إضافة الأعضاء</label><input id="groupMemberSearch" class="group-field" placeholder="ابحث بالاسم أو اسم المستخدم…">
+   <div id="groupSelectedMembers" class="group-selected" aria-live="polite"></div>
+   <div id="groupMemberResults" class="group-results"><div class="group-hint" style="padding:12px">جارٍ تحميل الأعضاء…</div></div>
+   <div id="groupMemberCount" class="group-hint">لم يتم اختيار أعضاء بعد. اختر عضواً واحداً على الأقل.</div>
+  </div>
+  <footer class="group-dialog-foot"><button id="cancelGroupCreation" class="group-cancel" type="button">إلغاء</button><button id="createGroupBtn" class="group-create" type="button" disabled>إنشاء المجموعة</button></footer>
+ </section>
+</div>

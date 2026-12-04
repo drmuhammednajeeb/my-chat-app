@@ -1,12 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { assembleIndex, PROFILE_MODAL_PARTIAL_TOKEN } from "../scripts/assemble-html.mjs";
+import { assembleIndex, HTML_PARTIALS } from "../scripts/assemble-html.mjs";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const template = read("../index.template.html"), partial = read("../partials/profile-modal.html"), generated = read("../index.html");
-test("profile modal partial assembles to the checked-in static entry point exactly", () => { assert.equal(template.split(PROFILE_MODAL_PARTIAL_TOKEN).length - 1, 1); assert.equal(assembleIndex(template, partial), generated); });
-test("profile modal keeps its stable root, dialog semantics, and DOM identifiers", () => {
- assert.match(partial, /^<div id="profileModal"/); assert.match(partial, /role="dialog"/); assert.match(partial, /aria-modal="true"/); assert.match(partial, /aria-labelledby="profileModalTitle"/);
- for (const id of ["profileModal","profileModalTitle","profileModalSubtitle","profileModalClose","profileModalAvatar","profilePhotoBtn","profilePhotoStatus","profilePhotoApprove","profilePhotoCancel","profileDisplayName","profileUsername","profileBio","profileSaveBtn","profileModalCancel","profileReadOnlyNote"]) assert.match(partial, new RegExp('\\bid="'+id+'"'));
+const template = read("../index.template.html"), generated = read("../index.html");
+const partials = {
+  profileModal: read("../partials/profile-modal.html"),
+  groupCreateModal: read("../partials/group-create-modal.html"),
+  channelCreateModal: read("../partials/channel-create-modal.html")
+};
+
+test("all extracted modal partials assemble to the checked-in entry point byte-for-byte", () => {
+  assert.equal(assembleIndex(template, partials), generated);
 });
-test("assembled entry point contains no unresolved HTML partial markers", () => { assert.doesNotMatch(generated, /@html-partial:/); assert.match(generated, /<div id="profileModal"/); });
+
+test("each modal partial preserves its root, accessible dialog semantics, and stable identifiers", () => {
+  const expected = {
+    profileModal: ["profileModal","profileModalTitle","profileModalSubtitle","profileModalClose","profileModalAvatar","profilePhotoBtn","profilePhotoStatus","profilePhotoApprove","profilePhotoCancel","profileDisplayName","profileUsername","profileBio","profileSaveBtn","profileModalCancel","profileReadOnlyNote"],
+    groupCreateModal: ["groupModal","groupModalTitle","closeGroupModal","groupNameInput","groupMemberSearch","groupSelectedMembers","groupMemberResults","groupMemberCount","cancelGroupCreation","createGroupBtn"],
+    channelCreateModal: ["channelModal","channelModalTitle","closeChannelModal","channelNameInput","channelDescriptionInput","cancelChannelCreation","createChannelBtn"]
+  };
+  for (const [name, ids] of Object.entries(expected)) {
+    const partial = partials[name];
+    assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
+    assert.match(partial, /role="dialog"/);
+    assert.match(partial, /aria-modal="true"/);
+    assert.match(partial, /aria-labelledby=/);
+    for (const id of ids) assert.match(partial, new RegExp('\\bid="' + id + '"'));
+  }
+});
+
+test("assembler rejects missing, duplicate, malformed, and unresolved partial markers", () => {
+  assert.throws(() => assembleIndex(template.replace(HTML_PARTIALS.groupCreateModal.token, ""), partials), /exactly once/);
+  assert.throws(() => assembleIndex(template.replace(HTML_PARTIALS.channelCreateModal.token, HTML_PARTIALS.channelCreateModal.token + HTML_PARTIALS.channelCreateModal.token), partials), /exactly once/);
+  assert.throws(() => assembleIndex(template, { ...partials, groupCreateModal: "<section></section>" }), /preserve its root/);
+  assert.throws(() => assembleIndex(template + "<!-- @html-partial:unknown -->", partials), /unresolved HTML partial/);
+});
+
+test("assembled entry point contains no unresolved HTML partial markers", () => {
+  assert.doesNotMatch(generated, /@html-partial:/);
+  for (const id of ["profileModal", "groupModal", "channelModal"]) assert.match(generated, new RegExp('id="' + id + '"'));
+});

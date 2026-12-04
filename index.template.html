@@ -175,31 +175,9 @@
 </section>
 <div id="lightbox" class="hidden" style="position:fixed;inset:0;z-index:10;background:#000e;display:grid;place-items:center;padding:20px" role="dialog" aria-modal="true"><button id="closeLightbox" class="iconbtn" style="position:absolute;top:20px;left:20px"><i class="ph ph-x"></i></button><img id="lightboxImage" alt="معاينة المرفق" style="max-width:95vw;max-height:90vh;border-radius:14px"></div>
 
-<div id="groupModal" class="group-modal" role="dialog" aria-modal="true" aria-labelledby="groupModalTitle">
- <section class="group-dialog">
-  <header class="group-dialog-head"><h2 id="groupModalTitle">إنشاء مجموعة جديدة</h2><button id="closeGroupModal" class="iconbtn" type="button" aria-label="إغلاق"><i class="ph ph-x"></i></button></header>
-  <div class="group-dialog-body">
-   <label class="group-field-label" for="groupNameInput">اسم المجموعة</label><input id="groupNameInput" class="group-field" maxlength="70" placeholder="مثلاً: فريق أضواء النجاح والثراء">
-   <label class="group-field-label" for="groupMemberSearch">إضافة الأعضاء</label><input id="groupMemberSearch" class="group-field" placeholder="ابحث بالاسم أو اسم المستخدم…">
-   <div id="groupSelectedMembers" class="group-selected" aria-live="polite"></div>
-   <div id="groupMemberResults" class="group-results"><div class="group-hint" style="padding:12px">جارٍ تحميل الأعضاء…</div></div>
-   <div id="groupMemberCount" class="group-hint">لم يتم اختيار أعضاء بعد. اختر عضواً واحداً على الأقل.</div>
-  </div>
-  <footer class="group-dialog-foot"><button id="cancelGroupCreation" class="group-cancel" type="button">إلغاء</button><button id="createGroupBtn" class="group-create" type="button" disabled>إنشاء المجموعة</button></footer>
- </section>
-</div>
+<!-- @html-partial:group-create-modal -->
 
-<div id="channelModal" class="group-modal" role="dialog" aria-modal="true" aria-labelledby="channelModalTitle">
- <section class="group-dialog">
-  <header class="group-dialog-head"><h2 id="channelModalTitle">إنشاء قناة جديدة</h2><button id="closeChannelModal" class="iconbtn" type="button" aria-label="إغلاق"><i class="ph ph-x"></i></button></header>
-  <div class="group-dialog-body">
-   <label class="group-field-label" for="channelNameInput">اسم القناة</label><input id="channelNameInput" class="group-field" maxlength="80" placeholder="مثلاً: إعلانات الفريق">
-   <label class="group-field-label" for="channelDescriptionInput">وصف القناة</label><textarea id="channelDescriptionInput" class="group-field" maxlength="500" rows="3" placeholder="ما نوع المحتوى الذي ستنشره هنا؟"></textarea>
-   <div class="group-hint">القناة خاصة بك ولا تظهر لأي مستخدم آخر. يمكنك مشاركة رابط دعوة آمن لمن تريد إضافته.</div>
-  </div>
-  <footer class="group-dialog-foot"><button id="cancelChannelCreation" class="group-cancel" type="button">إلغاء</button><button id="createChannelBtn" class="group-create" type="button" disabled>إنشاء القناة</button></footer>
- </section>
-</div>
+<!-- @html-partial:channel-create-modal -->
 
 <script src="./deployment-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
