@@ -10,15 +10,25 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: chat-regression-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   regression:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out repository
+      - name: Check out repository with history for change routing
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run regression tests
-        run: node --test tests/*.test.mjs
+      - name: Syntax-check routing scripts
+        run: node --check scripts/ci-test-routing.mjs && node --check scripts/ci-test-router.mjs
+      - name: Validate CI test routing
+        run: node --test tests/ci-test-routing.test.mjs
+      - name: Route regression tests by change scope
+        run: node scripts/ci-test-router.mjs "${{ github.event.pull_request.base.sha || github.event.before }}" "${{ github.event.pull_request.head.sha || github.sha }}"
