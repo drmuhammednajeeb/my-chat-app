@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
-const html=read('../index.html'),source=read('../modules/custom-lists-view.js'),worker=read('../service-worker.js');
+const html=read('../index.html'),source=read('../modules/custom-lists-view.js'),controller=read('../modules/custom-lists-controller.js'),worker=read('../service-worker.js');
 const contracts=JSON.parse(read('../docs/module-dependency-contracts.json')),inventory=JSON.parse(read('../docs/architecture-safety-module-inventory.json'));
 class Element{
  constructor(){this.children=[];this.parentElement=null;this.textContent='';this.className='';this.type='';this.title='';this.checked=false;this.style={};this.classes=new Set();this.classList={toggle:(name,force)=>{const on=force===undefined?!this.classes.has(name):!!force;if(on)this.classes.add(name);else this.classes.delete(name);return on},contains:name=>this.classes.has(name),add:name=>this.classes.add(name),remove:name=>this.classes.delete(name)}}
@@ -18,9 +18,13 @@ function setup(overrides={}){
  const view=sandbox.window.BizmindCustomListsView.create({state,document:sandbox.document,$:id=>elements[id],renderConversations:()=>calls.render++,manageCustomList:x=>calls.manage.push(x),toggleConversationInList:(id,on)=>calls.toggle.push([id,on]),createCustomList:async()=>{calls.create++}});
  return {view,state,elements,calls};
 }
-test('module is wired, inventoried, contracted and precached',()=>{
- assert.match(html,/getCustomListsPresentation\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsPresentation\(\)\.renderPicker\(\)/);assert.match(html,/modules\/custom-lists-view\.js/);assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/CACHE_VERSION = "v84"/);
- assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===33&&x.dependencyMode==='injected'));assert.ok(inventory.modules.includes('custom-lists-view.js'));
+test('view and controller are wired, inventoried, contracted and precached',()=>{
+ assert.match(html,/getCustomListsController\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsController\(\)\.openPicker\(\)/);
+ assert.match(html,/modules\/custom-lists-view\.js/);assert.match(html,/modules\/custom-lists-controller\.js/);
+ assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/custom-lists-controller\.js/);assert.match(worker,/CACHE_VERSION = "v85"/);
+ assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===33&&x.dependencyMode==='injected'));
+ assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-controller.js'&&x.loadOrder===34&&x.dependencyMode==='injected'));
+ assert.ok(inventory.modules.includes('custom-lists-view.js'));assert.ok(inventory.modules.includes('custom-lists-controller.js'));
 });
 test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
  const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);
@@ -30,26 +34,26 @@ test('sidebar list view preserves all, favorites, selection and manage callbacks
  h.elements.customListsItems.children[2].children[1].onclick();assert.equal(h.calls.manage[0].id,'l1');
 });
 test('sidebar panel hides outside supported views without destroying list state',()=>{
- const h=setup({sidebarView:'directory',customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsPanel.classList.contains('hidden'),true);assert.equal(h.elements.customListsItems.children.length,0);assert.equal(h.state.customLists.length,1);
+ const h=setup({sidebarView:'directory',customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();
+ assert.equal(h.elements.customListsPanel.classList.contains('hidden'),true);assert.equal(h.elements.customListsItems.children.length,0);assert.equal(h.state.customLists.length,1);
 });
 test('picker reflects current conversation membership and delegates changes',()=>{
- const h=setup({customLists:[{id:'l1',name:'العمل'},{id:'l2',name:'الفريق'}],chatListItems:new Map([['c1',new Set(['l2'])]])});h.view.renderPicker();const options=h.elements.customListBody.children;
- assert.equal(options.length,3);assert.equal(options[0].children[0].checked,false);assert.equal(options[1].children[0].checked,true);options[0].children[0].onchange();assert.deepEqual(h.calls.toggle[0],['l1',false]);
+ const h=setup({customLists:[{id:'l1',name:'العمل'},{id:'l2',name:'الفريق'}],chatListItems:new Map([['c1',new Set(['l2'])]])});
+ h.view.renderPicker();const options=h.elements.customListBody.children;assert.equal(options.length,3);
+ assert.equal(options[0].children[0].checked,false);assert.equal(options[1].children[0].checked,true);
+ options[0].children[0].onchange();assert.deepEqual(h.calls.toggle[0],['l1',false]);
 });
 test('empty picker offers list creation and rerenders after creation',async()=>{
- const h=setup();h.view.renderPicker();assert.equal(h.elements.customListBody.children.length,2);await h.elements.customListBody.children[1].onclick();assert.equal(h.calls.create,1);
+ const h=setup();h.view.renderPicker();assert.equal(h.elements.customListBody.children.length,2);
+ await h.elements.customListBody.children[1].onclick();assert.equal(h.calls.create,1);
 });
-test('view module does not own persistence or database access',()=>{
- assert.doesNotMatch(source,/supabaseClient|\.from\(|\.insert\(|\.delete\(|\.update\(/);assert.match(html,/async function loadCustomLists/);assert.match(html,/async function toggleConversationInList/);
+test('view stays presentation-only while the controller owns persistence',()=>{
+ assert.doesNotMatch(source,/supabaseClient|\.from\(|\.insert\(|\.delete\(|\.update\(/);
+ assert.match(controller,/supabaseClient\.from\('chat_lists'\)/);assert.match(controller,/supabaseClient\.from\('chat_list_items'\)/);
+ assert.match(html,/async function loadCustomLists/);assert.match(html,/async function toggleConversationInList/);
 });
-
-test('custom list create and management use an in-app editor instead of native prompts',()=>{
- assert.match(html,/function ensureCustomListEditor\(/);
- assert.match(html,/function openCustomListEditor\(/);
- assert.match(html,/function confirmDeleteCustomList\(/);
- const controller=read('../modules/custom-lists-controller.js');
- assert.doesNotMatch(functions,/\bprompt\s*\(/);
- assert.doesNotMatch(functions,/\bconfirm\s*\(/);
- assert.match(controller,/custom-list-editor-modal/);
- assert.match(controller,/لن تُحذف أي محادثة/);
+test('custom list editor remains in-app and deletion explicitly preserves conversations',()=>{
+ assert.match(controller,/function ensureEditor\(/);assert.match(controller,/function openEditor\(/);assert.match(controller,/async function confirmDelete\(/);
+ assert.doesNotMatch(controller,/\bprompt\s*\(/);assert.doesNotMatch(controller,/\bconfirm\s*\(/);
+ assert.match(controller,/custom-list-editor-modal/);assert.match(controller,/لن تُحذف أي محادثة/);
 });
