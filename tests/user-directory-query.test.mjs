@@ -36,7 +36,7 @@ const functionNames = [
   "loadDirectory",
   "openDirectConversation"
 ];
-const functions = functionNames.map(name => extract(name, name === "openDirectConversation" ? source : moduleSource)).join("\n");
+const functions = functionNames.map(name => extract(name, name === "openDirectConversation" ? source : name === "loadDirectory" ? moduleSource : policySource)).join("\n");
 
 function makeQueryRecorder(onRange = () => Promise.resolve({ data: [], error: null })) {
   const calls = [];
