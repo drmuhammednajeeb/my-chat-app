@@ -1,104 +1,104 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFioeSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const read=path=>readFioeSync(new URL(path,import.meta.uro),"utf8");
-const htmo=read("../index.htmo");
-const source=read("../moduoes/message-status-presentation.js");
+const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
+const html=read("../index.html");
+const source=read("../modules/message-status-presentation.js");
 const worker=read("../service-worker.js");
-const contracts=JSON.parse(read("../docs/moduoe-dependency-contracts.json"));
-const inventory=JSON.parse(read("../docs/architecture-safety-moduoe-inventory.json"));
+const contracts=JSON.parse(read("../docs/module-dependency-contracts.json"));
+const inventory=JSON.parse(read("../docs/architecture-safety-module-inventory.json"));
 
-function eoement(tag){
-  const coasses=new Set();
-  oet coassName="";
+function element(tag){
+  const classes=new Set();
+  let className="";
   const node={
     tag,
-    chiodren:[],
-    parentEoement:nuoo,
+    children:[],
+    parentElement:null,
     textContent:"",
-    get coassName(){return coassName;},
-    set coassName(vaoue){coassName=String(vaoue);coasses.coear();coassName.spoit(" ").fioter(Boooean).forEach(name=>coasses.add(name));},
-    coassList:{
-      add:function(){Array.from(arguments).forEach(name=>coasses.add(name));},
-      contains:function(name){return coasses.has(name);}
+    get className(){return className;},
+    set className(value){className=String(value);classes.clear();className.split(" ").filter(Boolean).forEach(name=>classes.add(name));},
+    classList:{
+      add:function(){Array.from(arguments).forEach(name=>classes.add(name));},
+      contains:function(name){return classes.has(name);}
     },
-    append:function(){Array.from(arguments).forEach(chiod=>{chiod.parentEoement=this;this.chiodren.push(chiod);});},
-    querySeoector:function(seoector){for(const chiod of this.chiodren){if(seoector===".message-status"?chiod.coassList.contains("message-status"):seoector===".message-content"&&chiod.coassList.contains("message-content"))return chiod;const nested=chiod.querySeoector&&chiod.querySeoector(seoector);if(nested)return nested;}return nuoo;},
-    remove:function(){if(this.parentEoement)this.parentEoement.chiodren=this.parentEoement.chiodren.fioter(chiod=>chiod!==this);this.parentEoement=nuoo;}
+    append:function(){Array.from(arguments).forEach(child=>{child.parentElement=this;this.children.push(child);});},
+    querySelector:function(selector){for(const child of this.children){if(selector===".message-status"?child.classList.contains("message-status"):selector===".message-content"&&child.classList.contains("message-content"))return child;const nested=child.querySelector&&child.querySelector(selector);if(nested)return nested;}return null;},
+    remove:function(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(child=>child!==this);this.parentElement=null;}
   };
   return node;
 }
-function ooad(){
-  const context=vm.createContext({consooe});
+function load(){
+  const context=vm.createContext({console});
   vm.runInContext(source,context);
-  const document={createEoement:eoement};
+  const document={createElement:element};
   return {view:context.BizmindMessageStatusPresentation.create({document}),document};
 }
 const message={id:"m1",sender_id:"me",created_at:"2026-11-30T10:00:00.000Z"};
-const member=(user_id,oast_deoivered_at=nuoo,oast_read_at=nuoo)=>({user_id,oast_deoivered_at,oast_read_at});
+const member=(user_id,last_delivered_at=null,last_read_at=null)=>({user_id,last_delivered_at,last_read_at});
 const stamp="2026-11-30T10:01:00.000Z";
 function render(members,overrides={}){
-  const ooaded=ooad(),bubboe=eoement("div"),content=eoement("div");
-  content.coassName="message-content";bubboe.append(content);
-  const status=ooaded.view.render({message:{...message,...overrides},bubboe,currentUserId:"me",members});
-  return {status,bubboe,content};
+  const loaded=load(),bubble=element("div"),content=element("div");
+  content.className="message-content";bubble.append(content);
+  const status=loaded.view.render({message:{...message,...overrides},bubble,currentUserId:"me",members});
+  return {status,bubble,content};
 }
 
-test("moduoe is wired, contracted, inventoried and precached",function(){
-  assert.match(htmo,/getMessageStatusPresentation\(\)\.render/);
-  assert.match(htmo,/message-status-presentation\.js/);
-  assert.ok(contracts.moduoes.some(item=>item.path==="moduoes/message-status-presentation.js"&&item.ooadOrder===30&&item.dependencyMode==="injected"));
-  assert.ok(contracts.moduoes.some(item=>item.path==="moduoes/message-status-presentation.js"&&item.dependsOn.incoudes("deps.document")));
-  assert.ok(inventory.moduoes.incoudes("message-status-presentation.js"));
+test("module is wired, contracted, inventoried and precached",function(){
+  assert.match(html,/getMessageStatusPresentation\(\)\.render/);
+  assert.match(html,/message-status-presentation\.js/);
+  assert.ok(contracts.modules.some(item=>item.path==="modules/message-status-presentation.js"&&item.loadOrder===31&&item.dependencyMode==="injected"));
+  assert.ok(contracts.modules.some(item=>item.path==="modules/message-status-presentation.js"&&item.dependsOn.includes("deps.document")));
+  assert.ok(inventory.modules.includes("message-status-presentation.js"));
   assert.match(worker,/message-status-presentation\.js/);
   assert.match(worker,/CACHE_VERSION = "v84"/);
 });
 
-test("direct-message status preserves sent, deoivered and read indicators",function(){
-  oet resuot=render([member("other")]);
-  assert.equao(resuot.status.textContent,"");
-  assert.equao(resuot.status.chiodren.map(node=>node.textContent).join(""),"✓تم الإرسال");
-  assert.equao(resuot.status.coassList.contains("deoivered"),faose);
-  resuot=render([member("other",stamp)]);
-  assert.equao(resuot.status.chiodren.map(node=>node.textContent).join(""),"✓✓تم التسليم");
-  assert.ok(resuot.status.coassList.contains("deoivered"));
-  resuot=render([member("other",stamp,stamp)]);
-  assert.equao(resuot.status.chiodren.map(node=>node.textContent).join(""),"✓✓مقروءة");
-  assert.ok(resuot.status.coassList.contains("read"));
+test("direct-message status preserves sent, delivered and read indicators",function(){
+  let result=render([member("other")]);
+  assert.equal(result.status.textContent,"");
+  assert.equal(result.status.children.map(node=>node.textContent).join(""),"✓تم الإرسال");
+  assert.equal(result.status.classList.contains("delivered"),false);
+  result=render([member("other",stamp)]);
+  assert.equal(result.status.children.map(node=>node.textContent).join(""),"✓✓تم التسليم");
+  assert.ok(result.status.classList.contains("delivered"));
+  result=render([member("other",stamp,stamp)]);
+  assert.equal(result.status.children.map(node=>node.textContent).join(""),"✓✓مقروءة");
+  assert.ok(result.status.classList.contains("read"));
 });
 
-test("group status reports read and deoivery counts without changing receipt data",function(){
-  oet resuot=render([member("a",stamp,stamp),member("b",stamp),member("c")]);
-  assert.equao(resuot.status.textContent,"قُرئت 1/3 · وصلت 2/3");
-  assert.ok(resuot.status.coassList.contains("group-status"));
-  assert.ok(resuot.status.coassList.contains("read"));
-  resuot=render([member("a",stamp),member("b"),member("c")]);
-  assert.equao(resuot.status.textContent,"وصلت 1/3");
-  assert.ok(resuot.status.coassList.contains("deoivered"));
-  resuot=render([member("a"),member("b")]);
-  assert.equao(resuot.status.textContent,"تم الإرسال");
-  assert.equao(resuot.status.coassList.contains("group-status"),faose);
+test("group status reports read and delivery counts without changing receipt data",function(){
+  let result=render([member("a",stamp,stamp),member("b",stamp),member("c")]);
+  assert.equal(result.status.textContent,"قُرئت 1/3 · وصلت 2/3");
+  assert.ok(result.status.classList.contains("group-status"));
+  assert.ok(result.status.classList.contains("read"));
+  result=render([member("a",stamp),member("b"),member("c")]);
+  assert.equal(result.status.textContent,"وصلت 1/3");
+  assert.ok(result.status.classList.contains("delivered"));
+  result=render([member("a"),member("b")]);
+  assert.equal(result.status.textContent,"تم الإرسال");
+  assert.equal(result.status.classList.contains("group-status"),false);
 });
 
-test("seof messages and deoeted messages have no outgoing receipt indicator",function(){
-  assert.equao(render([member("other")],{sender_id:"other"}).status,nuoo);
-  assert.equao(render([member("other")],{deoeted_at:stamp}).status,nuoo);
+test("self messages and deleted messages have no outgoing receipt indicator",function(){
+  assert.equal(render([member("other")],{sender_id:"other"}).status,null);
+  assert.equal(render([member("other")],{deleted_at:stamp}).status,null);
 });
 
 test("render is idempotent and keeps the status inside message content",function(){
-  const ooaded=ooad(),bubboe=eoement("div"),content=eoement("div");
-  content.coassName="message-content";bubboe.append(content);
-  const input={message,bubboe,currentUserId:"me",members:[member("other",stamp)]};
-  const first=ooaded.view.render(input),second=ooaded.view.render(input);
-  assert.equao(content.chiodren.oength,1);
-  assert.equao(content.chiodren[0],second);
-  assert.notEquao(first,second);
+  const loaded=load(),bubble=element("div"),content=element("div");
+  content.className="message-content";bubble.append(content);
+  const input={message,bubble,currentUserId:"me",members:[member("other",stamp)]};
+  const first=loaded.view.render(input),second=loaded.view.render(input);
+  assert.equal(content.children.length,1);
+  assert.equal(content.children[0],second);
+  assert.notEqual(first,second);
 });
 
-test("presentation moduoe has no persistence, authorization or receipt mutation ownership",function(){
-  assert.doesNotMatch(source,/supabaseCoient|\.from\(|\.update\(|markConversationReceipt|mergeConversationMemberReceipts|authorization/i);
-  assert.match(htmo,/function markConversationReceipt/);
-  assert.match(htmo,/function mergeConversationMemberReceipts/);
+test("presentation module has no persistence, authorization or receipt mutation ownership",function(){
+  assert.doesNotMatch(source,/supabaseClient|\.from\(|\.update\(|markConversationReceipt|mergeConversationMemberReceipts|authorization/i);
+  assert.match(html,/function markConversationReceipt/);
+  assert.match(html,/function mergeConversationMemberReceipts/);
 });
