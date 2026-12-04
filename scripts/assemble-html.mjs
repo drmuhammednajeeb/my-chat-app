@@ -31,6 +31,15 @@ function extractNamedFragments(partial, definition) {
     "<!-- @html-fragment:" + fragment.name + " -->",
     endMarker
   ]);
+  let markerCursor = 0;
+  for (const marker of expectedMarkers) {
+    const markerAt = partial.indexOf(marker, markerCursor);
+    if (markerAt < 0) {
+      throw new Error("userDirectoryPanel fragment markers are missing or out of order");
+    }
+    markerCursor = markerAt + marker.length;
+  }
+
   let cursor = 0;
   const extracted = new Map();
 
