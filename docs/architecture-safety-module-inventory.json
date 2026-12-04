@@ -10,6 +10,7 @@
     "conversation-navigation-controller.js",
     "conversation-search.js",
     "conversation-workspace.js",
+    "custom-lists-controller.js",
     "custom-lists-view.js",
     "diagnostics-controller.js",
     "message-bubble-structure.js",
