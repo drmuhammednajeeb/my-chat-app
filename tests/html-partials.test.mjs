@@ -7,7 +7,8 @@ const template = read("../index.template.html"), generated = read("../index.html
 const partials = {
   profileModal: read("../partials/profile-modal.html"),
   groupCreateModal: read("../partials/group-create-modal.html"),
-  channelCreateModal: read("../partials/channel-create-modal.html")
+  channelCreateModal: read("../partials/channel-create-modal.html"),
+  notificationsPanel: read("../partials/notifications-panel.html")
 };
 
 test("all extracted modal partials assemble to the checked-in entry point byte-for-byte", () => {
@@ -18,13 +19,14 @@ test("each modal partial preserves its root, accessible dialog semantics, and st
   const expected = {
     profileModal: ["profileModal","profileModalTitle","profileModalSubtitle","profileModalClose","profileModalAvatar","profilePhotoBtn","profilePhotoStatus","profilePhotoApprove","profilePhotoCancel","profileDisplayName","profileUsername","profileBio","profileSaveBtn","profileModalCancel","profileReadOnlyNote"],
     groupCreateModal: ["groupModal","groupModalTitle","closeGroupModal","groupNameInput","groupMemberSearch","groupSelectedMembers","groupMemberResults","groupMemberCount","cancelGroupCreation","createGroupBtn"],
-    channelCreateModal: ["channelModal","channelModalTitle","closeChannelModal","channelNameInput","channelDescriptionInput","cancelChannelCreation","createChannelBtn"]
+    channelCreateModal: ["channelModal","channelModalTitle","closeChannelModal","channelNameInput","channelDescriptionInput","cancelChannelCreation","createChannelBtn"],
+    notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"]
   };
   for (const [name, ids] of Object.entries(expected)) {
     const partial = partials[name];
     assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
     assert.match(partial, /role="dialog"/);
-    assert.match(partial, /aria-modal="true"/);
+    if (name === "notificationsPanel") assert.match(partial, /aria-modal="false"/); else assert.match(partial, /aria-modal="true"/);
     assert.match(partial, /aria-labelledby=/);
     for (const id of ids) assert.match(partial, new RegExp('\\bid="' + id + '"'));
   }
@@ -39,5 +41,5 @@ test("assembler rejects missing, duplicate, malformed, and unresolved partial ma
 
 test("assembled entry point contains no unresolved HTML partial markers", () => {
   assert.doesNotMatch(generated, /@html-partial:/);
-  for (const id of ["profileModal", "groupModal", "channelModal"]) assert.match(generated, new RegExp('id="' + id + '"'));
+  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel"]) assert.match(generated, new RegExp('id="' + id + '"'));
 });

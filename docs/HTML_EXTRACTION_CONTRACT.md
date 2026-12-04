@@ -8,6 +8,7 @@ This wave establishes the first file boundary for static HTML without changing t
 
 - `index.template.html` is the HTML composition source.
 - `partials/profile-modal.html` owns the profile dialog markup.
+- `partials/notifications-panel.html` owns the notification-center panel markup.
 - `scripts/assemble-html.mjs` performs deterministic, dependency-free composition.
 - `index.html` remains the checked-in, fully assembled static entry point consumed by the existing GitHub Pages path.
 
@@ -18,12 +19,13 @@ node scripts/assemble-html.mjs
 node --test tests/html-partials.test.mjs
 ```
 
-The assembler replaces exactly one explicit marker and writes the assembled output to `index.html`. The test requires generated output to match the checked-in entry point exactly. This keeps the browser-facing document stable and prevents an unassembled source template from becoming the deployed entry point.
+The assembler replaces exactly one explicit marker per partial and writes the assembled output to `index.html`. The test requires generated output to match the checked-in entry point exactly. This keeps the browser-facing document stable and prevents an unassembled source template from becoming the deployed entry point.
 
 ## Runtime invariants
 
 - No runtime fetch, XHR, iframe, custom-element registration, or asynchronous fragment insertion is introduced.
-- The final profile dialog remains at the same document position.
+- Each extracted root remains at the same document position, with its original root tag and stable DOM IDs.
+- The notification panel retains its existing non-modal dialog semantics (`aria-modal="false"`) and controller bindings.
 - The profile dialog root ID, child IDs, roles, labels, and attributes are preserved.
 - Existing inline controller code and event wiring remain unchanged.
 - No script load order, CSS selector, Service Worker cache version, backend call, database object, or deployment setting is changed.
@@ -35,4 +37,4 @@ The `partials/` directory and `index.template.html` are build-time source files 
 
 ## Next candidates
 
-No additional markup is moved in this wave. Each future partial must have a bounded root, documented DOM/event ownership, a deterministic assembly test, and evidence that moving it does not alter runtime ordering or DOM identity. Authentication, conversation, message, and realtime markup are not eligible for mechanical extraction until their lifecycle contracts are mapped.
+The notification panel is extracted as one bounded section because `modules/notifications-controller.js` owns its behavior and binds to its stable IDs. The lightbox and dynamically-created dialogs remain untouched. Each future partial must have a bounded root, documented DOM/event ownership, a deterministic assembly test, and evidence that moving it does not alter runtime ordering or DOM identity. Authentication, conversation, message, and realtime markup are not eligible for mechanical extraction until their lifecycle contracts are mapped.
