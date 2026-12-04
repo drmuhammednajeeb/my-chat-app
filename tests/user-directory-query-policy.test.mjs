@@ -78,8 +78,8 @@ test("name search escapes filter metacharacters and online filter requires IDs",
   assert.equal(policy.buildDirectoryQuery(client, "viewer", "", "online", [], 0, 49), null);
 });
 
-test("data controller consumes the policy facade instead of redefining its rules", () => {
+test("data controller consumes the policy facade through compatibility delegates", () => {
   assert.match(controller, /root\.BizmindUserDirectoryQueryPolicy/);
-  assert.match(controller, /policy\.buildDirectoryQuery\(/);
-  assert.match(controller, /function normalizeDirectoryDigits\\(value\\) \\{ return policy\\.normalizeDirectoryDigits\\(value\\); \\}/);\n  assert.match(controller, /function buildDirectoryQuery\\(\\.\\.\\.args\\) \\{ return policy\\.buildDirectoryQuery\\(\\.\\.\\.args\\); \\}/);
+  assert.ok(controller.includes("function normalizeDirectoryDigits(value) { return policy.normalizeDirectoryDigits(value); }"));
+  assert.ok(controller.includes("function buildDirectoryQuery(...args) { return policy.buildDirectoryQuery(...args); }"));
 });
