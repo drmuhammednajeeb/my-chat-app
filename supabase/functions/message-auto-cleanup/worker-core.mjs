@@ -24,6 +24,11 @@ export async function runMessageCleanupBatch(client, { limit = 100 } = {}) {
   }
   const claimToken = claimTokens[0];
 
+  // A reclaimed batch may legitimately mix rows whose Storage deletion was
+  // checkpointed by an earlier attempt with rows still awaiting Storage.
+  const storagePendingQueueIds = rows
+    .filter(row => row.storage_deleted !== true)
+    .map(row => Number(row.queue_id));
   const paths = [...new Set(
     rows
       .filter(row => row.storage_deleted !== true && typeof row.attachment_path === "string" && row.attachment_path.length > 0)
@@ -33,16 +38,19 @@ export async function runMessageCleanupBatch(client, { limit = 100 } = {}) {
   if (paths.length) {
     const { error: storageError } = await client.storage.from("chat-media").remove(paths);
     if (storageError) {
+      // SQL release intentionally resets only processing rows. Already
+      // storage_deleted rows retain their checkpoint and must not be counted
+      // as failed releases; they will be reclaimed after their lease expires.
       const { data: released, error: releaseError } = await client.rpc("release_message_cleanup_batch", {
-        p_queue_ids: queueIds,
+        p_queue_ids: storagePendingQueueIds,
         p_error: String(storageError.message || "Storage API removal failed").slice(0, 500),
         p_claim_token: claimToken
       });
       if (releaseError) {
         throw new Error("Storage removal failed and queue release failed: " + releaseError.message);
       }
-      if (Number(released) !== queueIds.length) {
-        throw new Error("Storage removal failed; cleanup claim expired or was replaced before release");
+      if (Number(released) !== storagePendingQueueIds.length) {
+        throw new Error("Storage removal failed; active processing claims expired or were replaced before release");
       }
       return {
         claimed: rows.length,
