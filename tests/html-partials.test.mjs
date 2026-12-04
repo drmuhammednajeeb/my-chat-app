@@ -51,13 +51,11 @@ test("named fragment extraction preserves every boundary newline and indentation
     const to = source.indexOf(end, from);
     const exactSourceSlice = source.slice(from, to);
     const assembled = assembleIndex(template, partials);
-    const token = fragment.token;
     const templatePosition = template.indexOf(token);
-    const nextMarker = definition.fragments.find(item => item.name !== fragment.name)?.token;
     assert.ok(templatePosition >= 0, "template marker exists");
     assert.ok(assembled.includes(exactSourceSlice), fragment.name + " fragment retains exact whitespace");
-    assert.ok(exactSourceSlice.startsWith("\\n"), fragment.name + " leading newline is retained");
-    assert.ok(exactSourceSlice.endsWith("\\n"), fragment.name + " trailing newline is retained");
+    assert.ok(exactSourceSlice.startsWith("\n"), fragment.name + " leading newline is retained");
+    assert.ok(exactSourceSlice.endsWith("\n"), fragment.name + " trailing newline is retained");
   }
 });
 
