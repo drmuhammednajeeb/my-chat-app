@@ -19,6 +19,7 @@ async function createFixture() {
   await writeFile(join(root, "partials", "group-create-modal.html"), '<div id="groupModal"></div>');
   await writeFile(join(root, "partials", "channel-create-modal.html"), '<div id="channelModal"></div>');
   await writeFile(join(root, "partials", "notifications-panel.html"), '<section id="notificationsPanel"></section>');
+  await writeFile(join(root, "partials", "chat-search-panel.html"), '<div id="chatSearchPanel"></div>');
   await writeFile(join(root, "partials", "user-directory-panel.html"), '<nav id="directoryFilters"></nav><div id="directoryHelp"></div><div id="directorySummary"></div><div id="directoryList"></div><button id="loadMoreUsers"></button>');
   await writeFile(join(root, "index.html"), '<script src="./deployment-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="./modules/runtime-config.js"></script><script>const SUPABASE_ANON_KEY=window.__BIZMIND_DEPLOYMENT_CONFIG__.supabaseAnonKey; window.supabase.createClient();</script>');
   await writeFile(join(root, "manifest.json"), JSON.stringify({ start_url: "./", scope: "./" }));
@@ -57,6 +58,7 @@ test("Pages artifact replaces checked-in config and excludes source-only files",
     await assert.rejects(readFile(join(output, "partials", "group-create-modal.html")));
     await assert.rejects(readFile(join(output, "partials", "channel-create-modal.html")));
     await assert.rejects(readFile(join(output, "partials", "notifications-panel.html")));
+    await assert.rejects(readFile(join(output, "partials", "chat-search-panel.html")));
     await assert.rejects(readFile(join(output, "partials", "user-directory-panel.html")));
     await assert.rejects(readFile(join(output, "scripts", "generate-deployment-config.mjs")));
     const metadata = JSON.parse(await readFile(join(output, "release-metadata.json"), "utf8"));

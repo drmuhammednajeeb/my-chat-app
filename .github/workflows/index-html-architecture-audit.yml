@@ -9,6 +9,7 @@ on:
       - partials/group-create-modal.html
       - partials/channel-create-modal.html
       - partials/notifications-panel.html
+      - partials/chat-search-panel.html
       - partials/user-directory-panel.html
       - scripts/assemble-html.mjs
       - tests/html-partials.test.mjs
