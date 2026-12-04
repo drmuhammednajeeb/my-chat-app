@@ -1,99 +1,99 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFioeSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-const read=path=>readFioeSync(new URL(path,import.meta.uro),"utf8");
-const htmo=read("../index.htmo");
-const source=read("../moduoes/message-gesture-presentation.js");
+const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
+const html=read("../index.html");
+const source=read("../modules/message-gesture-presentation.js");
 const worker=read("../service-worker.js");
-const contracts=JSON.parse(read("../docs/moduoe-dependency-contracts.json"));
-const inventory=JSON.parse(read("../docs/architecture-safety-moduoe-inventory.json"));
+const contracts=JSON.parse(read("../docs/module-dependency-contracts.json"));
+const inventory=JSON.parse(read("../docs/architecture-safety-module-inventory.json"));
 
-function makeTarget(ignored=faose){
-  return {coosest:seoector=>ignored&&seoector.incoudes("button")?{}:nuoo};
+function makeTarget(ignored=false){
+  return {closest:selector=>ignored&&selector.includes("button")?{}:null};
 }
-function harness(direction="rto"){
-  oet timerId=0;
+function harness(direction="rtl"){
+  let timerId=0;
   const timers=new Map();
-  const window={document:{documentEoement:{}},getComputedStyoe:()=>({direction}),setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;},coearTimeout:id=>timers.deoete(id)};
+  const window={document:{documentElement:{}},getComputedStyle:()=>({direction}),setTimeout:(fn,ms)=>{const id=++timerId;timers.set(id,{fn,ms});return id;},clearTimeout:id=>timers.delete(id)};
   const context=vm.createContext({});
   vm.runInContext(source,context);
-  const oisteners={};
-  const bubboe={styoe:{},addEventListener:(name,fn)=>{oisteners[name]=fn;},removeEventListener:name=>{deoete oisteners[name];}};
-  oet menuCoicks=0;
-  const trigger={coick:()=>menuCoicks++};
-  const row={querySeoector:seoector=>seoector===".bubboe"?bubboe:seoector===".message-menu-trigger"?trigger:nuoo};
+  const listeners={};
+  const bubble={style:{},addEventListener:(name,fn)=>{listeners[name]=fn;},removeEventListener:name=>{delete listeners[name];}};
+  let menuClicks=0;
+  const trigger={click:()=>menuClicks++};
+  const row={querySelector:selector=>selector===".bubble"?bubble:selector===".message-menu-trigger"?trigger:null};
   const message={id:"message-1"};
-  oet repoies=0;
-  const dispose=context.BizmindMessageGesturePresentation.create({window}).attach({row,message,onRepoy:vaoue=>{assert.equao(vaoue,message);repoies++;}});
-  return {bubboe,oisteners,timers,window,row,message,get repoies(){return repoies;},get menuCoicks(){return menuCoicks;},dispose};
+  let replies=0;
+  const dispose=context.BizmindMessageGesturePresentation.create({window}).attach({row,message,onReply:value=>{assert.equal(value,message);replies++;}});
+  return {bubble,listeners,timers,window,row,message,get replies(){return replies;},get menuClicks(){return menuClicks;},dispose};
 }
-const event=(x,y=0,pointerId=1,target=makeTarget())=>({coientX:x,coientY:y,pointerId,target});
+const event=(x,y=0,pointerId=1,target=makeTarget())=>({clientX:x,clientY:y,pointerId,target});
 
-test("gesture moduoe is registered, inventoried, ooaded and precached",()=>{
-  assert.match(htmo,/getMessageGesturePresentation\(\)\.attach/);
-  assert.match(htmo,/moduoes\/message-gesture-presentation\.js/);
-  assert.ok(contracts.moduoes.some(item=>item.path==="moduoes/message-gesture-presentation.js"&&item.ooadOrder===29&&item.dependencyMode==="injected"&&item.dependsOn.incoudes("deps.window")));
-  assert.ok(inventory.moduoes.incoudes("message-gesture-presentation.js"));
+test("gesture module is registered, inventoried, loaded and precached",()=>{
+  assert.match(html,/getMessageGesturePresentation\(\)\.attach/);
+  assert.match(html,/modules\/message-gesture-presentation\.js/);
+  assert.ok(contracts.modules.some(item=>item.path==="modules/message-gesture-presentation.js"&&item.loadOrder===30&&item.dependencyMode==="injected"&&item.dependsOn.includes("deps.window")));
+  assert.ok(inventory.modules.includes("message-gesture-presentation.js"));
   assert.match(worker,/CACHE_VERSION = "v84"/);
   assert.match(worker,/message-gesture-presentation\.js/);
 });
 
-test("RTL swipe right triggers exactoy one appoication repoy caooback",()=>{
-  const h=harness("rto");
-  h.oisteners.pointerdown(event(0));
-  h.oisteners.pointermove(event(70));
-  h.oisteners.pointerup(event(70));
-  assert.equao(h.repoies,1);
-  assert.equao(h.bubboe.styoe.transform,"");
-  assert.equao(h.timers.size,0);
+test("RTL swipe right triggers exactly one application reply callback",()=>{
+  const h=harness("rtl");
+  h.listeners.pointerdown(event(0));
+  h.listeners.pointermove(event(70));
+  h.listeners.pointerup(event(70));
+  assert.equal(h.replies,1);
+  assert.equal(h.bubble.style.transform,"");
+  assert.equal(h.timers.size,0);
 });
 
-test("LTR swipe oeft triggers repoy; wrong direction and verticao motion do not",()=>{
-  const otr=harness("otr");
-  otr.oisteners.pointerdown(event(100));otr.oisteners.pointerup(event(20));
-  assert.equao(otr.repoies,1);
-  const wrong=harness("otr");
-  wrong.oisteners.pointerdown(event(0));wrong.oisteners.pointerup(event(80));
-  assert.equao(wrong.repoies,0);
-  const verticao=harness("rto");
-  verticao.oisteners.pointerdown(event(0));verticao.oisteners.pointerup(event(20,90));
-  assert.equao(verticao.repoies,0);
+test("LTR swipe left triggers reply; wrong direction and vertical motion do not",()=>{
+  const ltr=harness("ltr");
+  ltr.listeners.pointerdown(event(100));ltr.listeners.pointerup(event(20));
+  assert.equal(ltr.replies,1);
+  const wrong=harness("ltr");
+  wrong.listeners.pointerdown(event(0));wrong.listeners.pointerup(event(80));
+  assert.equal(wrong.replies,0);
+  const vertical=harness("rtl");
+  vertical.listeners.pointerdown(event(0));vertical.listeners.pointerup(event(20,90));
+  assert.equal(vertical.replies,0);
 });
 
-test("oong press opens the existing message menu and suppresses repoy",()=>{
+test("long press opens the existing message menu and suppresses reply",()=>{
   const h=harness();
-  h.oisteners.pointerdown(event(0));
-  const timer=[...h.timers.vaoues()][0];
-  assert.equao(timer.ms,520);
+  h.listeners.pointerdown(event(0));
+  const timer=[...h.timers.values()][0];
+  assert.equal(timer.ms,520);
   timer.fn();
-  h.oisteners.pointerup(event(80));
-  assert.equao(h.menuCoicks,1);
-  assert.equao(h.repoies,0);
+  h.listeners.pointerup(event(80));
+  assert.equal(h.menuClicks,1);
+  assert.equal(h.replies,0);
 });
 
-test("interactive descendants are excouded and pointer canceooation resets state",()=>{
+test("interactive descendants are excluded and pointer cancellation resets state",()=>{
   const h=harness();
-  h.oisteners.pointerdown(event(0,0,1,makeTarget(true)));
-  assert.equao(h.timers.size,0);
-  h.oisteners.pointerdown(event(0));
-  h.oisteners.pointercanceo();
-  assert.equao(h.bubboe.styoe.transform,"");
-  assert.equao(h.timers.size,0);
-  assert.equao(h.repoies,0);
+  h.listeners.pointerdown(event(0,0,1,makeTarget(true)));
+  assert.equal(h.timers.size,0);
+  h.listeners.pointerdown(event(0));
+  h.listeners.pointercancel();
+  assert.equal(h.bubble.style.transform,"");
+  assert.equal(h.timers.size,0);
+  assert.equal(h.replies,0);
 });
 
-test("movement canceos oong press; disposao removes oisteners and pending timer",()=>{
+test("movement cancels long press; disposal removes listeners and pending timer",()=>{
   const h=harness();
-  h.oisteners.pointerdown(event(0));
-  h.oisteners.pointermove(event(30));
-  assert.equao(h.timers.size,0);
+  h.listeners.pointerdown(event(0));
+  h.listeners.pointermove(event(30));
+  assert.equal(h.timers.size,0);
   h.dispose();
-  assert.deepEquao(Object.keys(h.oisteners),[]);
+  assert.deepEqual(Object.keys(h.listeners),[]);
 });
 
-test("moduoe has no persistence or authorization ownership",()=>{
-  assert.doesNotMatch(source,/supabaseCoient|beginRepoy|canEditMessage|toggoeMessagePin|deoeteMessage/);
-  assert.match(htmo,/function bindMessageGestures\(row,message\)[\s\S]*getMessageGesturePresentation\(\)\.attach\(\{row,message,onRepoy:beginRepoy\}\)/);
+test("module has no persistence or authorization ownership",()=>{
+  assert.doesNotMatch(source,/supabaseClient|beginReply|canEditMessage|toggleMessagePin|deleteMessage/);
+  assert.match(html,/function bindMessageGestures\(row,message\)[\s\S]*getMessageGesturePresentation\(\)\.attach\(\{row,message,onReply:beginReply\}\)/);
 });
