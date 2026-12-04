@@ -9,6 +9,7 @@ This wave establishes the first file boundary for static HTML without changing t
 - `index.template.html` is the HTML composition source.
 - `partials/profile-modal.html` owns the profile dialog markup.
 - `partials/notifications-panel.html` owns the notification-center panel markup.
+- `partials/user-directory-panel.html` owns directory filter and result fragments; named fragments preserve their original document positions.
 - `scripts/assemble-html.mjs` performs deterministic, dependency-free composition.
 - `index.html` remains the checked-in, fully assembled static entry point consumed by the existing GitHub Pages path.
 
@@ -26,6 +27,8 @@ The assembler replaces exactly one explicit marker per partial and writes the as
 - No runtime fetch, XHR, iframe, custom-element registration, or asynchronous fragment insertion is introduced.
 - Each extracted root remains at the same document position, with its original root tag and stable DOM IDs.
 - The notification panel retains its existing non-modal dialog semantics (`aria-modal="false"`) and controller bindings.
+- Directory fragments preserve their original positions and stable IDs (`directoryFilters`, `directoryHelp`, `directorySummary`, `directoryList`, `loadMoreUsers`); shared search, section-header, back, browse, and refresh controls remain in the template.
+- Directory data/view controllers, search normalization, Supabase query contract, presence subscription, and direct-message action remain unchanged.
 - The profile dialog root ID, child IDs, roles, labels, and attributes are preserved.
 - Existing inline controller code and event wiring remain unchanged.
 - No script load order, CSS selector, Service Worker cache version, backend call, database object, or deployment setting is changed.
@@ -37,4 +40,4 @@ The `partials/` directory and `index.template.html` are build-time source files 
 
 ## Next candidates
 
-The notification panel is extracted as one bounded section because `modules/notifications-controller.js` owns its behavior and binds to its stable IDs. The lightbox and dynamically-created dialogs remain untouched. Each future partial must have a bounded root, documented DOM/event ownership, a deterministic assembly test, and evidence that moving it does not alter runtime ordering or DOM identity. Authentication, conversation, message, and realtime markup are not eligible for mechanical extraction until their lifecycle contracts are mapped.
+The notification panel is extracted as one bounded section because `modules/notifications-controller.js` owns its behavior and binds to its stable IDs. The directory partial uses named fragments because filters and results are separated by shared workspace controls and the conversation list; each is reinserted at its original DOM position. Shared sidebar controls are not extracted. The lightbox and dynamically-created dialogs remain untouched. Each future partial must have a bounded root, documented DOM/event ownership, a deterministic assembly test, and evidence that moving it does not alter runtime ordering or DOM identity. Authentication, conversation, message, and realtime markup are not eligible for mechanical extraction until their lifecycle contracts are mapped.
