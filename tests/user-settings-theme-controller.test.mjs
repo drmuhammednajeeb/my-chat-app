@@ -29,6 +29,11 @@ function setup({ theme = "light", userId = "u1", settingsResult, rpcResult } = {
     }
   };
   const document = { documentElement: rootElement };
+  const mediaQuery = {
+    matches: false,
+    addEventListener(type, fn) { mediaListeners.set(type, fn); },
+    removeEventListener(type, fn) { if (mediaListeners.get(type) === fn) mediaListeners.delete(type); }
+  };
   const window = {
     __BIZMIND_THEME_PREFERENCE__: "system",
     localStorage: {
@@ -36,13 +41,7 @@ function setup({ theme = "light", userId = "u1", settingsResult, rpcResult } = {
       setItem(key, value) { this.values.set(key, value); },
       removeItem(key) { this.values.delete(key); }
     },
-    matchMedia() {
-      return {
-        matches: false,
-        addEventListener(type, fn) { mediaListeners.set(type, fn); },
-        removeEventListener(type, fn) { if (mediaListeners.get(type) === fn) mediaListeners.delete(type); }
-      };
-    },
+    matchMedia() { return mediaQuery; },
     addEventListener(type, fn) { listeners.set("window:" + type, fn); },
     removeEventListener(type, fn) { if (listeners.get("window:" + type) === fn) listeners.delete("window:" + type); }
   };
@@ -68,7 +67,7 @@ function setup({ theme = "light", userId = "u1", settingsResult, rpcResult } = {
   const api = context.window.BizmindUserSettingsThemeController.create({
     state, supabaseClient, document, window, $: id => id === "appThemeToggle" ? button : null, toast: message => calls.push(["toast", message])
   });
-  return { api, state, window, document, button, listeners, mediaListeners, classes, attributes, calls };
+  return { api, state, window, document, button, listeners, mediaListeners, mediaQuery, classes, attributes, calls };
 }
 
 test("factory requires explicit injected dependencies and exports a narrow controller", () => {
@@ -118,6 +117,46 @@ test("setting writes use the patch RPC and reject errors without changing the ac
   assert.equal(await x.api.saveUserSetting("theme", "dark"), true);
   assert.deepEqual(x.calls.find(call => call[0] === "rpc"), ["rpc", "patch_my_user_settings", { p_patch: { theme: "dark" } }]);
   assert.deepEqual(JSON.parse(JSON.stringify(x.state.userSettings)), { theme: "dark", language: "ar" });
+});
+
+test("system preference and cross-tab storage changes update the theme", () => {
+  const x = setup();
+  x.api.initialize();
+  x.mediaQuery.matches = true;
+  x.mediaListeners.get("change")();
+  assert.equal(x.document.documentElement.dataset.theme, "dark");
+  x.listeners.get("window:storage")({ key: "bizmindmakers-chat-theme", newValue: "light" });
+  assert.equal(x.document.documentElement.dataset.theme, "light");
+  x.listeners.get("window:storage")({ key: "unrelated-key", newValue: "dark" });
+  assert.equal(x.document.documentElement.dataset.theme, "light");
+  x.listeners.get("window:storage")({ key: "bizmindmakers-chat-theme", newValue: null });
+  x.mediaQuery.matches = false;
+  assert.equal(x.document.documentElement.dataset.theme, "light");
+});
+
+test("failed account reads are contained and stale account writes do not mutate new-user state", async () => {
+  const failed = setup({ settingsResult: { data: null, error: { message: "offline" } } });
+  assert.equal(await failed.api.loadUserSettings(), false);
+  assert.deepEqual(JSON.parse(JSON.stringify(failed.state.userSettings)), {});
+
+  const x = setup();
+  let resolveRpc;
+  const client = { rpc() { return new Promise(resolve => { resolveRpc = resolve; }); } };
+  const context = vm.createContext({ window: x.window, console, TypeError });
+  vm.runInContext(source, context);
+  const api = context.window.BizmindUserSettingsThemeController.create({
+    state: x.state, supabaseClient: client, document: x.document, window: x.window, $: () => x.button
+  });
+  const pending = api.saveUserSetting("theme", "dark");
+  x.state.user.id = "u2";
+  resolveRpc({ data: { theme: "dark" }, error: null });
+  assert.equal(await pending, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.state.userSettings)), {});
+});
+
+test("account write errors are propagated to the caller", async () => {
+  const x = setup({ rpcResult: { data: null, error: { message: "denied" } } });
+  await assert.rejects(() => x.api.saveUserSetting("theme", "dark"), /denied/);
 });
 
 test("theme toggle persists locally, syncs remotely, and dispose removes all listeners", async () => {
