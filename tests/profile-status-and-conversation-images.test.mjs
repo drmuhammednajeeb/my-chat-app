@@ -17,7 +17,9 @@ test('conversation image client remains a valid standalone browser module', () =
 
 test('conversation image assets remain wired and target the correct conversations', () => {
   assert.match(html, /\.\/modules\/profile-status-and-conversation-images\.css/);
-  assert.match(html, /<script src="\.\/modules\/profile-status-and-conversation-images\.js" defer><\/script>/);
+  assert.match(html, /<script src="\\.\\/modules\\/conversation-image-policy\\.js" defer><\\/script>/);
+  assert.match(html, /<script src="\\.\\/modules\\/profile-status-and-conversation-images\\.js" defer><\\/script>/);
+  assert.ok(html.indexOf('./modules/conversation-image-policy.js') < html.indexOf('./modules/profile-status-and-conversation-images.js'));
   assert.match(navigation, /row\.dataset\.conversationId=c\.id/);
   assert.match(html, /card\.dataset\.conversationId=channel\.id/);
   assert.match(styles, /\.has-conversation-image/);
@@ -54,8 +56,9 @@ test('security-definer conversation image mutation paths require active membersh
 });
 
 test('conversation image uploads remain type- and size-bounded without overwrite', () => {
-  assert.match(client, /MAX_IMAGE_BYTES = 3 \* 1024 \* 1024/);
-  assert.match(client, /IMAGE_TYPES = new Set\(\['image\/jpeg', 'image\/png', 'image\/webp'\]\)/);
+  assert.match(imagePolicy, /MAX_IMAGE_BYTES = 3 \\* 1024 \\* 1024/);
+  assert.match(imagePolicy, /IMAGE_TYPES = Object.freeze\\(\\['image\\/jpeg', 'image\\/png', 'image\\/webp'\\]\\)/);
+  assert.match(client, /conversationImagePolicy\\.isSupportedImageFile\\(file\\)/);
   assert.match(client, /upsert: false/);
   assert.match(client, /createSignedUrl/);
 });
