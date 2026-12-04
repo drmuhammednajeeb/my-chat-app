@@ -11,6 +11,7 @@ on:
       - partials/notifications-panel.html
       - partials/chat-search-panel.html
       - partials/user-directory-panel.html
+      - partials/team-dashboard.html
       - scripts/assemble-html.mjs
       - tests/html-partials.test.mjs
       - docs/HTML_EXTRACTION_CONTRACT.md
