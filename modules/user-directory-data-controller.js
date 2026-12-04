@@ -2,6 +2,12 @@
   'use strict';
   const policy = root.BizmindUserDirectoryQueryPolicy;
   if (!policy) throw new Error('UserDirectoryDataController requires user-directory-query-policy.js first');
+  // Preserve the existing controller facade while delegating all deterministic rules.
+  function normalizeDirectoryDigits(value) { return policy.normalizeDirectoryDigits(value); }
+  function normalizeDirectorySearch(value) { return policy.normalizeDirectorySearch(value); }
+  function directoryMembershipDigits(value) { return policy.directoryMembershipDigits(value); }
+  function formatDirectoryMembershipNumber(value) { return policy.formatDirectoryMembershipNumber(value); }
+  function buildDirectoryQuery(...args) { return policy.buildDirectoryQuery(...args); }
   function create(deps) {
     const state = deps?.state, client = deps?.supabaseClient, $ = deps?.$;
     const showListSkeleton = deps?.showListSkeleton || (() => {});
@@ -22,7 +28,7 @@
       $('loadMoreUsers').textContent = 'جارٍ تحميل المستخدمين…';
       if (reset) showListSkeleton($('directoryList'), 5);
       const from = state.directoryOffset, to = from + 49;
-      const query = policy.buildDirectoryQuery(client, state.user.id, state.directorySearch, state.directoryFilter, state.onlineUsers, from, to);
+      const query = buildDirectoryQuery(client, state.user.id, state.directorySearch, state.directoryFilter, state.onlineUsers, from, to);
       if (!query) {
         if (requestId === state.directoryRequestId) {
           state.directoryLoading = false; state.directoryUsers = []; state.directoryHasMore = false;
@@ -63,7 +69,7 @@
     }
     return Object.freeze({ loadDirectory });
   }
-  const api = Object.freeze({ create, normalizeDirectoryDigits: policy.normalizeDirectoryDigits, normalizeDirectorySearch: policy.normalizeDirectorySearch, directoryMembershipDigits: policy.directoryMembershipDigits, formatDirectoryMembershipNumber: policy.formatDirectoryMembershipNumber, buildDirectoryQuery: policy.buildDirectoryQuery });
+  const api = Object.freeze({ create, normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, formatDirectoryMembershipNumber, buildDirectoryQuery });
   root.BizmindUserDirectoryData = api;
   // The inline application script owns state and UI; this controller owns directory data operations.
   if (root.document && typeof state !== 'undefined' && typeof supabaseClient !== 'undefined' && typeof $ === 'function' && typeof renderDirectory === 'function') {
