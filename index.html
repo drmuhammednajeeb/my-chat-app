@@ -97,11 +97,17 @@
    <button type="button" id="teamTab" class="sidebar-tab hidden" role="tab" aria-selected="false"><i class="ph ph-chart-line-up"></i> إدارة الفريق</button>
   </div>
   <div class="searchbox"><i class="ph ph-magnifying-glass"></i><input id="search" placeholder="ابحث في المحادثات…" aria-label="بحث المحادثات"></div>
-<!-- @html-partial:user-directory-panel:filters -->
+  <nav id="directoryFilters" class="directory-filters hidden" aria-label="تصفية المستخدمين">
+   <button type="button" class="directory-filter active" data-directory-filter="all" aria-pressed="true">الكل</button>
+   <button type="button" class="directory-filter" data-directory-filter="online" aria-pressed="false"><span class="filter-online-dot"></span> المتصلون الآن</button>
+  </nav>
   <nav id="workspaceInboxTabs" class="workspace-inbox-tabs"><button type="button" data-workspace-category="all" class="active">الكل</button><button type="button" data-workspace-category="personal">شخصي</button><button type="button" data-workspace-category="work">عمل</button></nav><nav id="chatFilters" class="chat-filters" aria-label="تصفية المحادثات"><button type="button" class="chat-filter active" data-filter="all" aria-pressed="true">الكل</button><button type="button" class="chat-filter" data-filter="unread" aria-pressed="false">غير المقروءة</button><button type="button" class="chat-filter" data-filter="favorites" aria-pressed="false">المفضلة</button><button type="button" class="chat-filter" data-filter="groups" aria-pressed="false">المجموعات</button><button type="button" class="chat-filter" data-filter="archived" aria-pressed="false"><i class="ph ph-archive-box"></i> المؤرشفة</button></nav>
   <div class="sectionhead"><button id="directoryBackBtn" class="directory-back-btn hidden" type="button" title="العودة إلى القسم السابق" aria-label="الرجوع إلى القسم السابق"><i class="ph ph-arrow-right" aria-hidden="true"></i><span>الرجوع</span></button><span id="sidebarSectionTitle">المحادثات</span><button id="browseUsersBtn" class="new-group-btn" type="button" title="فتح دليل المستخدمين"><i class="ph ph-user-plus"></i><span>مستخدمون</span></button><button id="newChat" class="new-group-btn hidden" type="button" title="إنشاء مجموعة جديدة"><i class="ph ph-users-three"></i><span>مجموعة جديدة</span></button><button id="createChannelOpen" class="new-group-btn hidden" type="button" title="إنشاء قناة"><i class="ph ph-megaphone"></i><span>قناة جديدة</span></button><button id="refreshDirectory" class="hidden" type="button" title="تحديث دليل المستخدمين" aria-label="تحديث دليل المستخدمين"><i class="ph ph-arrows-clockwise"></i></button></div>
   <nav id="customListsPanel" class="custom-lists-panel hidden" aria-label="قوائم المحادثات"><div class="custom-lists-heading"><strong>قوائمي</strong><button id="createCustomListBtn" type="button" aria-label="إنشاء قائمة جديدة"><i class="ph ph-plus"></i></button></div><div id="customListsItems" class="custom-lists-items"></div></nav><div id="conversationList" class="conversation-list"></div>
-<!-- @html-partial:user-directory-panel:results -->
+  <div id="directoryHelp" class="directory-help hidden">ابحث بالاسم أو اسم المستخدم أو رقم العضوية الرسمية. يمكنك إدخال الرقم بالأرقام العربية أو الإنجليزية.</div>
+  <div id="directorySummary" class="directory-summary hidden"></div>
+  <div id="directoryList" class="directory-list hidden" aria-live="polite"></div>
+  <button id="loadMoreUsers" class="sidebar-tab hidden" type="button" style="margin:0 12px 12px">عرض المزيد من المستخدمين</button>
   <div class="sidebar-foot"><span>BizmindMakers Chat Pro 2.0</span><span id="connectionState">جارٍ الاتصال</span></div>
  </aside>
  <main id="chat" class="chat">

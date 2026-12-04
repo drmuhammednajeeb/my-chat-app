@@ -12,11 +12,14 @@ const partials = {
   userDirectoryPanel: read("../partials/user-directory-panel.html")
 };
 
-test("all extracted modal partials assemble to the checked-in entry point byte-for-byte", () => {
+test("all extracted HTML partials assemble to the checked-in entry point byte-for-byte", () => {
   assert.equal(assembleIndex(template, partials), generated);
+  for (const id of ["directoryFilters", "directoryHelp", "directorySummary", "directoryList", "loadMoreUsers"]) {
+    assert.equal((generated.match(new RegExp('\\\\bid="' + id + '"', "g")) || []).length, 1, id + " must exist exactly once");
+  }
 });
 
-test("each modal partial preserves its root, accessible dialog semantics, and stable identifiers", () => {
+test("each extracted partial preserves its root or named fragment boundaries and stable identifiers", () => {
   const expected = {
     profileModal: ["profileModal","profileModalTitle","profileModalSubtitle","profileModalClose","profileModalAvatar","profilePhotoBtn","profilePhotoStatus","profilePhotoApprove","profilePhotoCancel","profileDisplayName","profileUsername","profileBio","profileSaveBtn","profileModalCancel","profileReadOnlyNote"],
     groupCreateModal: ["groupModal","groupModalTitle","closeGroupModal","groupNameInput","groupMemberSearch","groupSelectedMembers","groupMemberResults","groupMemberCount","cancelGroupCreation","createGroupBtn"],

@@ -17,6 +17,7 @@ function extractNamedFragment(partial, name) {
   const start = "<!-- @html-fragment:" + name + " -->";
   const end = "<!-- @html-fragment:end -->";
   if (partial.split(start).length - 1 !== 1) throw new Error("userDirectoryPanel fragment " + name + " must occur exactly once");
+  if (partial.split(end).length - 1 !== 2) throw new Error("userDirectoryPanel must contain exactly two fragment end markers");
   const startAt = partial.indexOf(start) + start.length;
   const endAt = partial.indexOf(end, startAt);
   if (endAt < 0) throw new Error("userDirectoryPanel fragment " + name + " is missing its end marker");
