@@ -51,7 +51,7 @@ test("named fragment extraction preserves every boundary newline and indentation
     const to = source.indexOf(end, from);
     const exactSourceSlice = source.slice(from, to);
     const assembled = assembleIndex(template, partials);
-    const templatePosition = template.indexOf(token);
+    const templatePosition = template.indexOf(fragment.token);
     assert.ok(templatePosition >= 0, "template marker exists");
     assert.ok(assembled.includes(exactSourceSlice), fragment.name + " fragment retains exact whitespace");
     assert.ok(exactSourceSlice.startsWith("\n"), fragment.name + " leading newline is retained");
