@@ -51,14 +51,14 @@ test("named fragment extraction preserves every boundary newline and indentation
     const to = source.indexOf(end, from);
     const exactSourceSlice = source.slice(from, to);
     const expectedFragment = exactSourceSlice
-      .replace(/^\\r\\n|^[\\r\\n]/, "")
-      .replace(/\\r\\n$|[\\r\\n]$/, "");
+      .replace(/^\r\n|^[\r\n]/, "")
+      .replace(/\r\n$|[\r\n]$/, "");
     const assembled = assembleIndex(template, partials);
     const templatePosition = template.indexOf(fragment.token);
     assert.ok(templatePosition >= 0, "template marker exists");
     assert.ok(assembled.includes(expectedFragment), fragment.name + " fragment retains all content and indentation bytes");
     assert.ok(expectedFragment.startsWith("  "), fragment.name + " original indentation is retained");
-    assert.ok(!assembled.includes("\\n\\n  " + fragment.root.slice(1)), fragment.name + " marker lines do not introduce blank lines");
+    assert.ok(!assembled.includes("\n\n  " + fragment.root.slice(1)), fragment.name + " marker lines do not introduce blank lines");
   }
 });
 
