@@ -15,7 +15,7 @@ const partials = {
 test("all extracted HTML partials assemble to the checked-in entry point byte-for-byte", () => {
   assert.equal(assembleIndex(template, partials), generated);
   for (const id of ["directoryFilters", "directoryHelp", "directorySummary", "directoryList", "loadMoreUsers"]) {
-    assert.equal((generated.match(new RegExp('\\\\bid="' + id + '"', "g")) || []).length, 1, id + " must exist exactly once");
+    assert.equal((generated.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must exist exactly once");
   }
 });
 
