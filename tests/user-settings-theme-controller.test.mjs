@@ -65,7 +65,7 @@ function setup({ theme = "light", userId = "u1", settingsResult, rpcResult } = {
   const state = { user: { id: userId }, userSettings: {} };
   const context = vm.createContext({ window, console, TypeError });
   vm.runInContext(source, context);
-  const api = context.BizmindUserSettingsThemeController.create({
+  const api = context.window.BizmindUserSettingsThemeController.create({
     state, supabaseClient, document, window, $: id => id === "appThemeToggle" ? button : null, toast: message => calls.push(["toast", message])
   });
   return { api, state, window, document, button, listeners, mediaListeners, classes, attributes, calls };
@@ -74,7 +74,7 @@ function setup({ theme = "light", userId = "u1", settingsResult, rpcResult } = {
 test("factory requires explicit injected dependencies and exports a narrow controller", () => {
   const context = vm.createContext({ window: {}, console, TypeError });
   vm.runInContext(source, context);
-  assert.throws(() => context.BizmindUserSettingsThemeController.create({}), /requires state, supabaseClient, document and \$/);
+  assert.throws(() => context.window.BizmindUserSettingsThemeController.create({}), /requires state, supabaseClient, document and \$/);
   const { api } = setup();
   assert.deepEqual(Object.keys(api).sort(), ["applyAppTheme", "dispose", "initialize", "loadUserSettings", "saveUserSetting", "toggleAppTheme"].sort());
 });
@@ -105,7 +105,7 @@ test("account settings load only applies to the same authenticated user", async 
   vm.runInContext(source, context);
   let resolveQuery;
   const client = { from() { return { select() { return this; }, eq() { return this; }, maybeSingle() { return new Promise(resolve => { resolveQuery = resolve; }); } }; } };
-  const api = context.BizmindUserSettingsThemeController.create({ state: stale.state, supabaseClient: client, document: stale.document, window: stale.window, $: () => stale.button });
+  const api = context.window.BizmindUserSettingsThemeController.create({ state: stale.state, supabaseClient: client, document: stale.document, window: stale.window, $: () => stale.button });
   const pending = api.loadUserSettings();
   stale.state.user.id = "other-user";
   resolveQuery({ data: { settings: { theme: "light" } }, error: null });
