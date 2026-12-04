@@ -26,7 +26,7 @@ test("each modal partial preserves its root, accessible dialog semantics, and st
     assert.match(partial, /role="dialog"/);
     assert.match(partial, /aria-modal="true"/);
     assert.match(partial, /aria-labelledby=/);
-    for (const id of ids) assert.match(partial, new RegExp('\\\\bid="' + id + '"'));
+    for (const id of ids) assert.match(partial, new RegExp('\\bid="' + id + '"'));
   }
 });
 
