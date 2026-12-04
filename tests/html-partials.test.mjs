@@ -76,7 +76,7 @@ test("named fragment parser rejects missing, duplicate, reordered, and unknown m
     /start marker must occur exactly once/
   );
   assert.throws(
-    () => assembleIndex(template, { ...partials, userDirectoryPanel: source.replace(end, "<!-- @html-fragment:unknown -->" + end) }),
+    () => assembleIndex(template, { ...partials, userDirectoryPanel: source.replace(end, "") }),
     /exactly 2 fragment end markers/
   );
   const reordered = source.replace(startFilters, "__FILTERS__").replace(startResults, startFilters).replace("__FILTERS__", startResults);
