@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+const source=readFileSync(new URL('../modules/custom-lists-controller.js',import.meta.url),'utf8');
+function makeController({state,rows={},client,viewCalls={}}={}){
+ const runtimeState=state||{user:{id:'u1'},customLists:[],chatListItems:new Map(),activeListId:'missing',active:{id:'c1'}};
+ const calls={render:0,picker:0,toast:[],...viewCalls};
+ const database=client||{from(table){const result={data:rows[table]||[],error:null};const q={select(){return q},eq(){return q},order(){return q},insert(){return q},update(){return q},delete(){return q},upsert(){return q},single(){return Promise.resolve({data:{id:'created',name:'New',sort_order:0},error:null})},then(resolve,reject){return Promise.resolve(result).then(resolve,reject)}};return q}};
+ const window={requestAnimationFrame:fn=>fn()};
+ const elements={};
+ const $=id=>elements[id]||null;
+ const sandbox={window,console,Date,Map,Set,Object,Array,String,Promise};
+ vm.runInNewContext(source,sandbox);
+ const customListsView={create(options){calls.viewOptions=options;return {renderLists(){calls.render++},renderPicker(){calls.picker++}}}};
+ const controller=sandbox.window.BizmindCustomListsController.create({state:runtimeState,supabaseClient:database,document:{},window,$,toast:message=>calls.toast.push(message),renderConversations:()=>calls.render++,ensureGroupModal(){},customListsView});
+ return {controller,state:runtimeState,calls,database,elements};
+}
+test('controller requires explicit dependencies',()=>{
+ const sandbox={window:{},console};vm.runInNewContext(source,sandbox);
+ assert.throws(()=>sandbox.window.BizmindCustomListsController.create({}),/requires state/);
+});
+test('loads user lists and maps conversation membership without retaining stale selection',async()=>{
+ const h=makeController({rows:{chat_lists:[{id:'l1',name:'Work',sort_order:0}],chat_list_items:[{list_id:'l1',conversation_id:'c1'},{list_id:'l1',conversation_id:'c2'}]}});
+ assert.equal(await h.controller.loadLists(),true);
+ assert.deepEqual(Array.from(h.state.customLists,x=>x.id),['l1']);
+ assert.deepEqual(Array.from(h.state.chatListItems.get('c1')),['l1']);
+ assert.equal(h.state.activeListId,null);assert.equal(h.calls.render,1);
+});
+test('does not hydrate data after the authenticated account changes during loading',async()=>{
+ let resolveLists,resolveItems;
+ const client={from(table){const q={select(){return q},eq(){return q},order(){return q},then(resolve){return new Promise(done=>{if(table==='chat_lists')resolveLists=()=>done(resolve({data:[{id:'foreign',name:'Foreign'}],error:null}));else resolveItems=()=>done(resolve({data:[],error:null}))})}};return q}};
+ const state={user:{id:'u1'},customLists:[{id:'existing',name:'Existing'}],chatListItems:new Map(),activeListId:null};
+ const h=makeController({state,client});const pending=h.controller.loadLists();
+ await Promise.resolve();state.user={id:'u2'};resolveLists();resolveItems();assert.equal(await pending,false);
+ assert.equal(state.customLists[0].id,'existing');
+});
+test('membership updates use the authenticated user and update local state only after success',async()=>{
+ const operations=[];
+ const client={from(table){let op='select',filters=[];const q={select(){return q},eq(k,v){filters.push([k,v]);return q},order(){return q},upsert(row,opts){op='upsert';operations.push({table,op,row,opts});return q},delete(){op='delete';return q},then(resolve){operations.push({table,op,filters});return Promise.resolve({data:null,error:null}).then(resolve)}};return q}};
+ const h=makeController({client,rows:{}});h.state.customLists=[{id:'l1',name:'Work'}];
+ assert.equal(await h.controller.toggleConversation('l1',true),true);
+ assert.equal(h.state.chatListItems.get('c1').has('l1'),true);
+ assert.equal(operations[0].row.user_id,'u1');assert.equal(operations[0].opts.onConflict,'user_id,list_id,conversation_id');
+ assert.equal(await h.controller.toggleConversation('l1',false),true);
+ assert.equal(h.state.chatListItems.get('c1').has('l1'),false);
+});
+test('membership mutation refuses a list outside the loaded account state',async()=>{
+ const h=makeController();assert.equal(await h.controller.toggleConversation('not-owned',true),false);
+ assert.deepEqual(h.calls.toast,['القائمة غير متاحة']);
+});
