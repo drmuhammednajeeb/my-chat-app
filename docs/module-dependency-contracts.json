@@ -351,7 +351,7 @@
     },
     {
       "path": "modules/user-directory-data-controller.js",
-      "loadOrder": 34,
+      "loadOrder": 35,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -361,13 +361,14 @@
         "deps.recordPerf",
         "deps.performance",
         "deps.document",
-        "deps.console"
+        "deps.console",
+        "window.BizmindUserDirectoryQueryPolicy"
       ],
       "dependencyMode": "injected"
     },
     {
       "path": "modules/user-directory-view-controller.js",
-      "loadOrder": 35,
+      "loadOrder": 36,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -389,6 +390,11 @@
       "dependsOn": [
         "window"
       ]
+    },
+    {
+      "path": "modules/user-directory-query-policy.js",
+      "loadOrder": 34,
+      "dependsOn": []
     }
   ]
 }
