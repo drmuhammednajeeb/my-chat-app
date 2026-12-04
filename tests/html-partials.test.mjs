@@ -12,7 +12,8 @@ const partials = {
   chatSearchPanel: read("../partials/chat-search-panel.html"),
   userDirectoryPanel: read("../partials/user-directory-panel.html"),
   teamDashboard: read("../partials/team-dashboard.html"),
-  diagnosticsPanel: read("../partials/diagnostics-panel.html")
+  diagnosticsPanel: read("../partials/diagnostics-panel.html"),
+  statusPage: read("../partials/status-page.html")
 };
 
 test("all extracted HTML partials assemble to the checked-in entry point byte-for-byte", () => {
@@ -31,7 +32,8 @@ test("each extracted partial preserves its root or named fragment boundaries and
     chatSearchPanel: ["chatSearchPanel","chatSearchInput","chatSearchClose","chatSearchResults"],
     userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"],
     teamDashboard: ["teamDashboard","teamBackBtn","teamRefreshBtn","teamGeneratedAt","teamKpis","membershipAdminPanel","memberInviteEmails","createMembershipInvitesBtn","downloadMembershipInvitesBtn","membershipInviteResults","refreshMembershipAdminBtn","membershipPendingInvites","membershipMemberCount","membershipMembersList","teamDailyChart","teamMessageTotals","teamGroupSearch","teamGroupsList","teamGroupSelect","teamMemberSearch","teamActivityFilter","teamAddMemberSelect","teamAddMemberBtn","teamMembersList"],
-    diagnosticsPanel: ["diagnosticsPanel","testComposerFocus","diagnosticsOutput"]
+    diagnosticsPanel: ["diagnosticsPanel","testComposerFocus","diagnosticsOutput"],
+    statusPage: ["statusPage","statusPagePublish","statusPageBack","statusOwnHeading","statusOwnCard","statusFeedHeading","statusFeed","statusPageMessage"]
   };
   for (const [name, ids] of Object.entries(expected)) {
     const partial = partials[name];
@@ -39,7 +41,11 @@ test("each extracted partial preserves its root or named fragment boundaries and
       for (const fragment of HTML_PARTIALS[name].fragments) assert.match(partial, new RegExp("@html-fragment:" + fragment.name));
     } else {
       assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
-      if (name === "diagnosticsPanel") {
+      if (name === "statusPage") {
+        assert.match(partial, /^<section id="statusPage" class="status-page hidden" aria-label="مساحة الحالة" aria-hidden="true" aria-busy="false">/);
+        assert.match(partial, /<button id="statusPagePublish" type="button"/);
+        assert.match(partial, /<button id="statusPageBack" type="button"/);
+      } else if (name === "diagnosticsPanel") {
         assert.match(partial, /^<aside id="diagnosticsPanel" hidden aria-live="polite">/);
         assert.match(partial, /<button id="testComposerFocus"/);
         assert.match(partial, /<pre id="diagnosticsOutput">/);
