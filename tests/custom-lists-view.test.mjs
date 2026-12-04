@@ -47,9 +47,9 @@ test('custom list create and management use an in-app editor instead of native p
  assert.match(html,/function ensureCustomListEditor\(/);
  assert.match(html,/function openCustomListEditor\(/);
  assert.match(html,/function confirmDeleteCustomList\(/);
- const functions=html.slice(html.indexOf('function ensureCustomListEditor'),html.indexOf('async function openCustomListPicker'));
+ const controller=read('../modules/custom-lists-controller.js');
  assert.doesNotMatch(functions,/\bprompt\s*\(/);
  assert.doesNotMatch(functions,/\bconfirm\s*\(/);
- assert.match(html,/custom-list-editor-modal/);
- assert.match(html,/لن تُحذف أي محادثة/);
+ assert.match(controller,/custom-list-editor-modal/);
+ assert.match(controller,/لن تُحذف أي محادثة/);
 });
