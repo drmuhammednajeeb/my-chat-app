@@ -5,7 +5,7 @@ import { buildDeploymentConfig, renderDeploymentConfig, PRODUCTION_SUPABASE_HOST
 
 const EXCLUDED_TOP_LEVEL = new Set([
   ".git", ".github", ".vercel", "node_modules", "dist", "supabase",
-  "database", "docs", "tests", "scripts"
+  "database", "docs", "tests", "scripts", "partials", "index.template.html"
 ]);
 
 function shouldCopyStaticFile(source, rootDirectory) {
