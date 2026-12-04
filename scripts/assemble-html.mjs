@@ -13,15 +13,67 @@ export const HTML_PARTIALS = Object.freeze({
   ] }
 });
 
-function extractNamedFragment(partial, name) {
-  const start = "<!-- @html-fragment:" + name + " -->";
-  const end = "<!-- @html-fragment:end -->";
-  if (partial.split(start).length - 1 !== 1) throw new Error("userDirectoryPanel fragment " + name + " must occur exactly once");
-  if (partial.split(end).length - 1 !== 2) throw new Error("userDirectoryPanel must contain exactly two fragment end markers");
-  const startAt = partial.indexOf(start) + start.length;
-  const endAt = partial.indexOf(end, startAt);
-  if (endAt < 0) throw new Error("userDirectoryPanel fragment " + name + " is missing its end marker");
-  return partial.slice(startAt, endAt).trim();
+function countOccurrences(source, token) {
+  return source.split(token).length - 1;
+}
+
+function replaceExactlyOnce(source, token, replacement, label) {
+  const occurrences = countOccurrences(source, token);
+  if (occurrences !== 1) throw new Error(label + " must occur exactly once (found " + occurrences + ")");
+  const index = source.indexOf(token);
+  return source.slice(0, index) + replacement + source.slice(index + token.length);
+}
+
+function extractNamedFragments(partial, definition) {
+  if (typeof partial !== "string") throw new Error("userDirectoryPanel partial is missing");
+  const endMarker = "<!-- @html-fragment:end -->";
+  const expectedMarkers = definition.fragments.flatMap(fragment => [
+    "<!-- @html-fragment:" + fragment.name + " -->",
+    endMarker
+  ]);
+  let cursor = 0;
+  const extracted = new Map();
+
+  for (const fragmentDefinition of definition.fragments) {
+    const startMarker = "<!-- @html-fragment:" + fragmentDefinition.name + " -->";
+    const startCount = countOccurrences(partial, startMarker);
+    if (startCount !== 1) {
+      throw new Error("userDirectoryPanel fragment " + fragmentDefinition.name + " start marker must occur exactly once");
+    }
+    if (countOccurrences(partial, endMarker) !== definition.fragments.length) {
+      throw new Error("userDirectoryPanel must contain exactly " + definition.fragments.length + " fragment end markers");
+    }
+
+    const startAt = partial.indexOf(startMarker);
+    if (startAt < cursor) {
+      throw new Error("userDirectoryPanel fragment markers are out of order");
+    }
+    const contentStart = startAt + startMarker.length;
+    const endAt = partial.indexOf(endMarker, contentStart);
+    if (endAt < 0) {
+      throw new Error("userDirectoryPanel fragment " + fragmentDefinition.name + " is missing its end marker");
+    }
+
+    const content = partial.slice(contentStart, endAt);
+    if (!content.trimStart().startsWith(fragmentDefinition.root) ||
+        !content.trimEnd().endsWith(fragmentDefinition.end)) {
+      throw new Error("userDirectoryPanel fragment " + fragmentDefinition.name + " has an invalid root boundary");
+    }
+    extracted.set(fragmentDefinition.name, content);
+    cursor = endAt + endMarker.length;
+  }
+
+  const allowedMarkers = new Set(expectedMarkers);
+  const markerPattern = /<!-- @html-fragment:[^>]+ -->/g;
+  for (const match of partial.matchAll(markerPattern)) {
+    if (!allowedMarkers.has(match[0])) {
+      throw new Error("userDirectoryPanel contains an unknown fragment marker");
+    }
+  }
+  if (countOccurrences(partial, "<!-- @html-fragment:") !== expectedMarkers.length) {
+    throw new Error("userDirectoryPanel contains missing or duplicate fragment markers");
+  }
+  return extracted;
 }
 
 export function assembleIndex(template, partials) {
@@ -29,21 +81,32 @@ export function assembleIndex(template, partials) {
   for (const [name, definition] of Object.entries(HTML_PARTIALS)) {
     const partial = partials?.[name];
     if (definition.fragments) {
-      if (typeof partial !== "string") throw new Error(name + " partial is missing");
-      for (const item of definition.fragments) {
-        const fragment = extractNamedFragment(partial, item.name);
-        if (!fragment.startsWith(item.root) || !fragment.endsWith(item.end)) throw new Error(name + " fragment " + item.name + " has an invalid root boundary");
-        if (output.split(item.token).length - 1 !== 1) throw new Error(name + " fragment token " + item.name + " must occur exactly once");
-        output = output.replace(item.token, fragment);
+      const fragments = extractNamedFragments(partial, definition);
+      for (const fragmentDefinition of definition.fragments) {
+        const fragment = fragments.get(fragmentDefinition.name);
+        const token = fragmentDefinition.token;
+        output = replaceExactlyOnce(
+          output,
+          token,
+          fragment,
+          name + " fragment token " + fragmentDefinition.name
+        );
       }
-      if (/<!-- @html-fragment:/.test(partial.replace(/<!-- @html-fragment:(?:filters|results|end) -->/g, ""))) throw new Error(name + " contains an unresolved fragment marker");
       continue;
     }
-    if (typeof partial !== "string" || !partial.trim().startsWith(definition.root) || !partial.trim().endsWith(definition.end || "</div>")) throw new Error(name + " partial is missing or does not preserve its root element");
-    if (output.split(definition.token).length - 1 !== 1) throw new Error(name + " partial token must occur exactly once");
-    output = output.replace(definition.token, partial);
+
+    const expectedEnd = definition.end || "</div>";
+    if (typeof partial !== "string" ||
+        !partial.trimStart().startsWith(definition.root) ||
+        !partial.trimEnd().endsWith(expectedEnd)) {
+      throw new Error(name + " partial is missing or does not preserve its root element");
+    }
+    output = replaceExactlyOnce(output, definition.token, partial, name + " partial token");
   }
-  if (/@html-partial:/.test(output)) throw new Error("unresolved HTML partial marker");
+
+  if (/@html-(?:partial|fragment):/.test(output)) {
+    throw new Error("unresolved HTML partial or fragment marker");
+  }
   return output;
 }
 
