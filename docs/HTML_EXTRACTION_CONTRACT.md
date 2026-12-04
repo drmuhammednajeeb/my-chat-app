@@ -10,6 +10,7 @@ This wave establishes the first file boundary for static HTML without changing t
 - `partials/profile-modal.html` owns the profile dialog markup.
 - `partials/notifications-panel.html` owns the notification-center panel markup.
 - `partials/user-directory-panel.html` owns directory filter and result fragments; named fragments preserve their original document positions.
+- `partials/team-dashboard.html` owns the team-management dashboard section and its existing nested panels.
 - `scripts/assemble-html.mjs` performs deterministic, dependency-free composition.
 - `index.html` remains the checked-in, fully assembled static entry point consumed by the existing GitHub Pages path.
 
@@ -31,7 +32,8 @@ The assembler replaces exactly one explicit marker per partial and writes the as
 - Directory data/view controllers, search normalization, Supabase query contract, presence subscription, and direct-message action remain unchanged.
 - The profile dialog root ID, child IDs, roles, labels, and attributes are preserved.
 - Existing inline controller code and event wiring remain unchanged.
-- No script load order, CSS selector, Service Worker cache version, backend call, database object, or deployment setting is changed.
+- The team dashboard keeps its existing visibility, nested sections, stable IDs, labels, and location inside `#chat`; no controller, permission check, backend call, or database object is moved.
+- Service Worker cache version advances from v77 to v78 so clients refresh the regenerated application shell.
 - `index.html` remains a complete standalone document; the build does not depend on GitHub Pages supporting HTML includes.
 
 ## Artifact boundary
@@ -40,4 +42,4 @@ The `partials/` directory and `index.template.html` are build-time source files 
 
 ## Next candidates
 
-The notification panel is extracted as one bounded section because `modules/notifications-controller.js` owns its behavior and binds to its stable IDs. The directory partial uses named fragments because filters and results are separated by shared workspace controls and the conversation list; each is reinserted at its original DOM position. Shared sidebar controls are not extracted. The lightbox and dynamically-created dialogs remain untouched. Each future partial must have a bounded root, documented DOM/event ownership, a deterministic assembly test, and evidence that moving it does not alter runtime ordering or DOM identity. Authentication, conversation, message, and realtime markup are not eligible for mechanical extraction until their lifecycle contracts are mapped.
+The notification panel is extracted as one bounded section because `modules/notifications-controller.js` owns its behavior and binds to its stable IDs. The directory partial uses named fragments because filters and results are separated by shared workspace controls and the conversation list; each is reinserted at its original DOM position. Wave 6 extracts the bounded `#teamDashboard` section while leaving its controller behavior and authorization flow untouched. Shared sidebar controls are not extracted. The lightbox and dynamically-created dialogs remain untouched. Each future partial must have a bounded root, documented DOM/event ownership, a deterministic assembly test, and evidence that moving it does not alter runtime ordering or DOM identity. Authentication, conversation, message, and realtime markup are not eligible for mechanical extraction until their lifecycle contracts are mapped.
