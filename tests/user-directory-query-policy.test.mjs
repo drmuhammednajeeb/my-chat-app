@@ -81,5 +81,5 @@ test("name search escapes filter metacharacters and online filter requires IDs",
 test("data controller consumes the policy facade instead of redefining its rules", () => {
   assert.match(controller, /root\.BizmindUserDirectoryQueryPolicy/);
   assert.match(controller, /policy\.buildDirectoryQuery\(/);
-  assert.doesNotMatch(controller, /function normalizeDirectoryDigits|function buildDirectoryQuery/);
+  assert.match(controller, /function normalizeDirectoryDigits\\(value\\) \\{ return policy\\.normalizeDirectoryDigits\\(value\\); \\}/);\n  assert.match(controller, /function buildDirectoryQuery\\(\\.\\.\\.args\\) \\{ return policy\\.buildDirectoryQuery\\(\\.\\.\\.args\\); \\}/);
 });
