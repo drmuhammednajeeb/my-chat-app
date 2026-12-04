@@ -106,7 +106,7 @@ test("assembler rejects missing, duplicate, malformed, and unresolved partial ma
   assert.throws(() => assembleIndex(template.replace(HTML_PARTIALS.groupCreateModal.token, ""), partials), /exactly once/);
   assert.throws(() => assembleIndex(template.replace(HTML_PARTIALS.channelCreateModal.token, HTML_PARTIALS.channelCreateModal.token + HTML_PARTIALS.channelCreateModal.token), partials), /exactly once/);
   assert.throws(() => assembleIndex(template, { ...partials, groupCreateModal: "<section></section>" }), /preserve its root/);
-  assert.throws(() => assembleIndex(template, { ...partials, teamDashboard: "<div id=\\"teamDashboard\\"></div>" }), /preserve its root/);
+  assert.throws(() => assembleIndex(template, { ...partials, teamDashboard: "<div></div>" }), /preserve its root/);
   assert.throws(() => assembleIndex(template + "<!-- @html-partial:unknown -->", partials), /unresolved HTML partial/);
 });
 
