@@ -9,6 +9,7 @@ const partials = {
   groupCreateModal: read("../partials/group-create-modal.html"),
   channelCreateModal: read("../partials/channel-create-modal.html"),
   notificationsPanel: read("../partials/notifications-panel.html"),
+  chatSearchPanel: read("../partials/chat-search-panel.html"),
   userDirectoryPanel: read("../partials/user-directory-panel.html")
 };
 
@@ -25,6 +26,7 @@ test("each extracted partial preserves its root or named fragment boundaries and
     groupCreateModal: ["groupModal","groupModalTitle","closeGroupModal","groupNameInput","groupMemberSearch","groupSelectedMembers","groupMemberResults","groupMemberCount","cancelGroupCreation","createGroupBtn"],
     channelCreateModal: ["channelModal","channelModalTitle","closeChannelModal","channelNameInput","channelDescriptionInput","cancelChannelCreation","createChannelBtn"],
     notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"],
+    chatSearchPanel: ["chatSearchPanel","chatSearchInput","chatSearchClose","chatSearchResults"],
     userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"]
   };
   for (const [name, ids] of Object.entries(expected)) {
@@ -33,9 +35,14 @@ test("each extracted partial preserves its root or named fragment boundaries and
       for (const fragment of HTML_PARTIALS[name].fragments) assert.match(partial, new RegExp("@html-fragment:" + fragment.name));
     } else {
       assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
-      assert.match(partial, /role="dialog"/);
+      if (name === "chatSearchPanel") {
+        assert.match(partial, /class="chat-search-panel hidden"/);
+        assert.match(partial, /type="search"/);
+      } else {
+        assert.match(partial, /role="dialog"/);
       if (name === "notificationsPanel") assert.match(partial, /aria-modal="false"/); else assert.match(partial, /aria-modal="true"/);
-      assert.match(partial, /aria-labelledby=/);
+        assert.match(partial, /aria-labelledby=/);
+      }
     }
     for (const id of ids) assert.match(partial, new RegExp('\\bid="' + id + '"'));
   }
@@ -100,5 +107,5 @@ test("assembler rejects missing, duplicate, malformed, and unresolved partial ma
 
 test("assembled entry point contains no unresolved HTML partial markers", () => {
   assert.doesNotMatch(generated, /@html-partial:/);
-  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel"]) assert.match(generated, new RegExp('id="' + id + '"'));
+  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel", "chatSearchPanel"]) assert.match(generated, new RegExp('id="' + id + '"'));
 });
