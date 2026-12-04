@@ -11,7 +11,8 @@ const partials = {
   notificationsPanel: read("../partials/notifications-panel.html"),
   chatSearchPanel: read("../partials/chat-search-panel.html"),
   userDirectoryPanel: read("../partials/user-directory-panel.html"),
-  teamDashboard: read("../partials/team-dashboard.html")
+  teamDashboard: read("../partials/team-dashboard.html"),
+  diagnosticsPanel: read("../partials/diagnostics-panel.html")
 };
 
 test("all extracted HTML partials assemble to the checked-in entry point byte-for-byte", () => {
@@ -29,7 +30,8 @@ test("each extracted partial preserves its root or named fragment boundaries and
     notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"],
     chatSearchPanel: ["chatSearchPanel","chatSearchInput","chatSearchClose","chatSearchResults"],
     userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"],
-    teamDashboard: ["teamDashboard","teamBackBtn","teamRefreshBtn","teamGeneratedAt","teamKpis","membershipAdminPanel","memberInviteEmails","createMembershipInvitesBtn","downloadMembershipInvitesBtn","membershipInviteResults","refreshMembershipAdminBtn","membershipPendingInvites","membershipMemberCount","membershipMembersList","teamDailyChart","teamMessageTotals","teamGroupSearch","teamGroupsList","teamGroupSelect","teamMemberSearch","teamActivityFilter","teamAddMemberSelect","teamAddMemberBtn","teamMembersList"]
+    teamDashboard: ["teamDashboard","teamBackBtn","teamRefreshBtn","teamGeneratedAt","teamKpis","membershipAdminPanel","memberInviteEmails","createMembershipInvitesBtn","downloadMembershipInvitesBtn","membershipInviteResults","refreshMembershipAdminBtn","membershipPendingInvites","membershipMemberCount","membershipMembersList","teamDailyChart","teamMessageTotals","teamGroupSearch","teamGroupsList","teamGroupSelect","teamMemberSearch","teamActivityFilter","teamAddMemberSelect","teamAddMemberBtn","teamMembersList"],
+    diagnosticsPanel: ["diagnosticsPanel","testComposerFocus","diagnosticsOutput"]
   };
   for (const [name, ids] of Object.entries(expected)) {
     const partial = partials[name];
@@ -37,7 +39,11 @@ test("each extracted partial preserves its root or named fragment boundaries and
       for (const fragment of HTML_PARTIALS[name].fragments) assert.match(partial, new RegExp("@html-fragment:" + fragment.name));
     } else {
       assert.ok(partial.trim().startsWith(HTML_PARTIALS[name].root));
-      if (name === "teamDashboard") {
+      if (name === "diagnosticsPanel") {
+        assert.match(partial, /^<aside id="diagnosticsPanel" hidden aria-live="polite">/);
+        assert.match(partial, /<button id="testComposerFocus"/);
+        assert.match(partial, /<pre id="diagnosticsOutput">/);
+      } else if (name === "teamDashboard") {
         assert.match(partial, /aria-label="لوحة إدارة الفريق"/);
       } else if (name === "chatSearchPanel") {
         assert.match(partial, /class="chat-search-panel hidden"/);
@@ -107,10 +113,11 @@ test("assembler rejects missing, duplicate, malformed, and unresolved partial ma
   assert.throws(() => assembleIndex(template.replace(HTML_PARTIALS.channelCreateModal.token, HTML_PARTIALS.channelCreateModal.token + HTML_PARTIALS.channelCreateModal.token), partials), /exactly once/);
   assert.throws(() => assembleIndex(template, { ...partials, groupCreateModal: "<section></section>" }), /preserve its root/);
   assert.throws(() => assembleIndex(template, { ...partials, teamDashboard: "<div></div>" }), /preserve its root/);
+  assert.throws(() => assembleIndex(template, { ...partials, diagnosticsPanel: "<aside></aside>" }), /preserve its root/);
   assert.throws(() => assembleIndex(template + "<!-- @html-partial:unknown -->", partials), /unresolved HTML partial/);
 });
 
 test("assembled entry point contains no unresolved HTML partial markers", () => {
   assert.doesNotMatch(generated, /@html-partial:/);
-  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel", "chatSearchPanel", "teamDashboard"]) assert.match(generated, new RegExp('id="' + id + '"'));
+  for (const id of ["profileModal", "groupModal", "channelModal", "notificationsPanel", "chatSearchPanel", "teamDashboard", "diagnosticsPanel"]) assert.match(generated, new RegExp('id="' + id + '"'));
 });
