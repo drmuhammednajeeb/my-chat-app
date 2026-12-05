@@ -56,7 +56,7 @@ test('conversation realtime callbacks are fenced by open generation, user, activ
 });
 
 test('opening a conversation passes its immutable session identity into realtime and async hydration', () => {
-  const open = source.slice(source.indexOf('async function openConversation('), source.indexOf('\nconst CHAT_STICKERS'));
+  const open = source.slice(source.indexOf('async function performOpenConversation(c,lifecycle)'), source.indexOf('\nconst CHAT_STICKERS'));
   assert.ok(open.includes('const userId=state.user.id'));
   assert.ok(open.includes('const {openToken,isCurrentOpen}=lifecycle;'));
   assert.ok(lifecycleSource.includes('isCurrentOpen: () => isCurrent(openToken, conversation.id, userId)'));
