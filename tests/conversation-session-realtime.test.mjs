@@ -121,7 +121,18 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
     };
     const supabaseClient = { from(name) { assert.equal(name, table); return query; } };
     const context = { state, supabaseClient, console, applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
-    const load = vm.runInNewContext('(' + extractFunction(name) + ')', context);
+    let load;
+    if (name === 'loadUserConversationSettings') {
+      const organizationContext = vm.createContext({ console });
+      vm.runInContext(organizationSource, organizationContext);
+      const controller = organizationContext.BizmindConversationOrganization.create({
+        state, supabaseClient, toast() {}, renderConversations() {}, applyDirectChatTheme() {},
+        updateConversationMenu() {}, onActiveArchived() {}, isSelfConversation: () => false
+      });
+      load = controller.loadUserConversationSettings;
+    } else {
+      load = vm.runInNewContext('(' + extractFunction(name) + ')', context);
+    }
     const operation = load('conversation-1', 7, 'user-1');
     state.conversationOpenVersion = 8;
     state.user.id = 'user-2';
