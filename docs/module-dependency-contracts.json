@@ -439,6 +439,22 @@
         "deps.isSelfConversation"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-lifecycle-controller.js",
+      "loadOrder": 40,
+      "dependsOn": [
+        "deps.state",
+        "deps.performOpenConversation",
+        "deps.performCloseActiveConversation",
+        "deps.findDirectConversation",
+        "deps.loadConversations",
+        "deps.supabaseClient",
+        "deps.toast",
+        "deps.console",
+        "deps.canClose"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
