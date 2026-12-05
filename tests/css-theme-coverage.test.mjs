@@ -161,10 +161,10 @@ test("app.css is split into responsibility modules without changing its cascade 
     "app-overrides.css must remain after all extracted app styles");
   assert.equal(existsSync(join(root, "app.css")), false, "the monolithic app.css must be removed");
   const combined = appStyleModules.map(read).join("");
-  assert.equal(combined.length, 60382, "the extracted stylesheet content length must match the reviewed app.css baseline");
+  assert.equal(combined.length, 60445, "the extracted stylesheet content length must match the reviewed app.css baseline");
   const ruleCount = [...combined.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(match => !match[1].trim().startsWith("@")).length;
-  assert.equal(ruleCount, 649, "the extracted stylesheet rule inventory must match the reviewed app.css baseline");
+  assert.equal(ruleCount, 650, "the extracted stylesheet rule inventory must match the reviewed app.css baseline");
 });
 
 test("boot and custom-list styles are extracted without changing their cascade position", () => {

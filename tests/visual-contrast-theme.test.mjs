@@ -114,3 +114,28 @@ test('legacy application stylesheets do not hard-code UI colors outside semantic
     assert.equal(hardCoded.length, 0, name + ' contains ' + hardCoded.length + ' hard-coded color values');
   }
 });
+
+
+test('global dark theme uses neutral black surfaces rather than blue-green surfaces', () => {
+  const globalDark = varsFor('html.dark');
+  assert.equal(globalDark['--bg'], '#000000');
+  assert.equal(globalDark['--panel'], '#0b0b0b');
+  assert.equal(globalDark['--panel2'], '#141414');
+  assert.equal(globalDark['--menu-bg'], '#101010');
+  const conversationDark = tokens.match(/#chat\.chat\[data-chat-theme="dark"\]\s*\{([^}]*)\}/);
+  assert.ok(conversationDark, 'conversation dark palette must remain explicitly scoped');
+  assert.match(conversationDark[1], /--bg:#000000/);
+  assert.match(conversationDark[1], /--panel:#0b0b0b/);
+});
+
+test('global theme switch is mounted in the application sidebar, not chat controls', () => {
+  const sidebarStart = html.indexOf('<aside id="sidebar"');
+  const chatStart = html.indexOf('<main id="chat"');
+  const toggleStart = html.indexOf('id="appThemeToggle"');
+  assert.ok(sidebarStart >= 0 && chatStart > sidebarStart && toggleStart > sidebarStart && toggleStart < chatStart,
+    'theme switch must live in the global sidebar before the chat workspace');
+  assert.equal([...html.matchAll(/id="appThemeToggle"/g)].length, 1,
+    'the application must expose exactly one global theme switch');
+  assert.doesNotMatch(html, /chat-header-menu[^>]*>[\\s\\S]*?id="appThemeToggle"/,
+    'theme switch must not be nested in the conversation menu');
+});
