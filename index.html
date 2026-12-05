@@ -2185,8 +2185,7 @@ async function clearActiveConversation(){
  if(!await saveDirectChatPreference({cleared_before:new Date().toISOString()}))return;
  state.messages=[];state.messageIds.clear();$('messages').innerHTML='<div class="welcome"><h2>تم مسح الدردشة من طرفك</h2><p>يمكنك متابعة المحادثة من هنا.</p></div>';renderPinnedBanner();toast('تم مسح الدردشة من طرفك فقط');
 }
-async function performCloseActiveConversation(){
- if(voiceRecorder.isActive()){toast('أرسل التسجيل أو ألغِه قبل إغلاق الدردشة');return}
+function performCloseActiveConversation(){
  closeChatHeaderMenu();stopMessagePolling();if(state.channel)supabaseClient.removeChannel(state.channel);if(state.typingChannel)supabaseClient.removeChannel(state.typingChannel);
  state.channel=null;state.typingChannel=null;state.active=null;state.messages=[];state.messageIds.clear();
  $('chatTitle').textContent='اختر محادثة';$('chatSub').textContent='محادثاتك الخاصة والمجموعات';$('messages').innerHTML='<div class="welcome"><h2>تم إغلاق الدردشة</h2><p>اختر محادثة أخرى من القائمة.</p></div>';$('messageInput').disabled=true;$('sendBtn').disabled=true;
