@@ -8,6 +8,7 @@
     "conversation-composer-view.js",
     "conversation-image-policy.js",
     "conversation-navigation-controller.js",
+    "conversation-organization-controller.js",
     "conversation-search.js",
     "conversation-workspace.js",
     "custom-lists-controller.js",
