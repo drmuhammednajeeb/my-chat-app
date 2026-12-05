@@ -21,7 +21,7 @@ test('checked-in config is public production-only and contains no privileged key
 test('no local endpoint can leak into browser runtime assets', () => {
   const assets = ['../index.html','../deployment-config.js','../modules/runtime-config.js','../membership.js','../service-worker.js','../manifest.json'];
   const forbidden = [/localhost/i,/127\.0\.0\.1/i,/0\.0\.0\.0/i,/host\.docker\.internal/i,/https?:\/\/kong(?::|\/)/i,/supabase\.local/i];
-  for (const path of assets) for (const pattern of forbidden) assert.doesNotMatch(read(path), pattern, `${path} contains a local-only endpoint`);
+  for (const path of assets) for (const pattern of forbidden) assert.doesNotMatch(read(path), pattern, path + ' contains a local-only endpoint');
 });
 test('disposable local Supabase runtime is isolated to a temporary runner', () => {
   const workflow = read('../.github/workflows/disposable-local-supabase-runtime.yml');
@@ -47,21 +47,20 @@ test('runtime configuration is never precached and is fetched with no-store sema
   assert.match(worker, /Cache-Control", "no-store, max-age=0, must-revalidate"/);
   assert.match(worker, /CACHE_VERSION = "v88"/);
 });
-test('Vercel Production requires a separately supplied SHA-pinned approval while Preview remains isolated', () => {
+test('Vercel Production deploys every owner-authorized main commit while Preview remains isolated', () => {
   const config = JSON.parse(read('../vercel.json'));
   const builder = read('../scripts/build-vercel.mjs');
   const generator = read('../scripts/generate-deployment-config.mjs');
   const ignore = read('../scripts/ignore-vercel-deployment.mjs');
   assert.equal(config.buildCommand, 'node scripts/build-vercel.mjs');
-  assert.doesNotMatch(config.buildCommand, /BIZMIND_VERCEL_STANDBY_APPROVED=true/);
-  assert.doesNotMatch(config.buildCommand, /BIZMIND_STANDBY_RELEASE_SHA=.*VERCEL_GIT_COMMIT_SHA/);
   assert.equal(config.outputDirectory, 'dist/vercel-static');
   assert.equal(config.ignoreCommand, 'node scripts/ignore-vercel-deployment.mjs');
-  assert.doesNotMatch(config.ignoreCommand, /auto-sync|VERCEL_DEPLOYMENT_ALLOWED=main/);
-  assert.match(builder, /VERCEL_ENV/);
+  assert.deepEqual(config.git.deploymentEnabled, { '*': false, main: true });
+  assert.match(builder, /VERCEL_GIT_COMMIT_REF/);
   assert.match(builder, /BIZMIND_VERCEL_STANDBY_APPROVED/);
-  assert.match(builder, /BIZMIND_STANDBY_RELEASE_SHA/);
+  assert.doesNotMatch(builder, /BIZMIND_STANDBY_RELEASE_SHA/);
   assert.match(generator, /BIZMIND_NONPROD_SUPABASE_HOST/);
   assert.match(ignore, /BIZMIND_VERCEL_STANDBY_APPROVED/);
-  assert.match(ignore, /approvedSha === deployedSha/);
+  assert.match(ignore, /VERCEL_GIT_COMMIT_REF === "main"/);
+  assert.doesNotMatch(ignore, /approvedSha === deployedSha/);
 });

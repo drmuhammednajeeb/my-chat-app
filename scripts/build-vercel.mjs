@@ -15,16 +15,18 @@ export function resolveVercelDeploymentConfig(env = process.env) {
   }
   if (vercelEnvironment === "production") {
     if (env.BIZMIND_VERCEL_STANDBY_APPROVED !== "true") {
-      throw new Error("Vercel standby is disabled; explicit owner approval is required.");
+      throw new Error("Vercel production deployment is not owner-authorized.");
+    }
+    if (String(env.VERCEL_GIT_COMMIT_REF || "") !== "main") {
+      throw new Error("Vercel production deployments are restricted to the main branch.");
     }
     const deployedSha = String(env.VERCEL_GIT_COMMIT_SHA || "").toLowerCase();
-    const approvedSha = String(env.BIZMIND_STANDBY_RELEASE_SHA || "").toLowerCase();
-    if (!/^[0-9a-f]{40}$/.test(deployedSha) || approvedSha !== deployedSha) {
-      throw new Error("Vercel standby requires an exact approved BIZMIND_STANDBY_RELEASE_SHA matching VERCEL_GIT_COMMIT_SHA.");
+    if (!/^[0-9a-f]{40}$/.test(deployedSha)) {
+      throw new Error("Vercel production deployment requires a valid Git commit SHA.");
     }
     return buildDeploymentConfig({ ...env, BIZMIND_DEPLOYMENT_TARGET: "vercel-standby" });
   }
-  throw new Error("Unsupported VERCEL_ENV; only isolated preview or explicitly approved standby production builds are allowed.");
+  throw new Error("Unsupported VERCEL_ENV; only isolated preview or owner-authorized main-branch production builds are allowed.");
 }
 
 function shouldCopyStaticFile(source, rootDirectory) {

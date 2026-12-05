@@ -5,10 +5,9 @@ export function shouldBuildVercelDeployment(env = process.env) {
   }
   if (target === "production") {
     const deployedSha = String(env.VERCEL_GIT_COMMIT_SHA || "").toLowerCase();
-    const approvedSha = String(env.BIZMIND_STANDBY_RELEASE_SHA || "").toLowerCase();
     return env.BIZMIND_VERCEL_STANDBY_APPROVED === "true" &&
-      /^[0-9a-f]{40}$/.test(deployedSha) &&
-      approvedSha === deployedSha;
+      env.VERCEL_GIT_COMMIT_REF === "main" &&
+      /^[0-9a-f]{40}$/.test(deployedSha);
   }
   return false;
 }
@@ -16,7 +15,7 @@ export function shouldBuildVercelDeployment(env = process.env) {
 if (process.argv[1] && new URL(import.meta.url).pathname === process.argv[1]) {
   const shouldBuild = shouldBuildVercelDeployment();
   process.stdout.write(shouldBuild
-    ? "VERCEL_DEPLOYMENT_ALLOWED=environment gate passed\n"
-    : "VERCEL_DEPLOYMENT_SKIPPED=required isolated environment or explicit standby approval is absent\n");
+    ? "VERCEL_DEPLOYMENT_ALLOWED=owner-authorized main commit\n"
+    : "VERCEL_DEPLOYMENT_SKIPPED=only an owner-authorized main commit or isolated preview may build\n");
   process.exitCode = shouldBuild ? 1 : 0;
 }
