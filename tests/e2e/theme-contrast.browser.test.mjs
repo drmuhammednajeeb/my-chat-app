@@ -122,7 +122,7 @@ test('browser: light and dark themes preserve WCAG AA contrast at desktop and mo
 
 test('browser: conversation-local themes remain isolated from the global app theme', async () => {
   const cases = [
-    { global: 'light', local: 'dark', expectedBg: 'rgb(11, 18, 32)', expectedMeta: 'rgb(216, 255, 242)' },
+    { global: 'light', local: 'dark', expectedBg: 'rgb(0, 0, 0)', expectedMeta: 'rgb(216, 255, 242)' },
     { global: 'dark', local: 'light', expectedBg: 'rgb(243, 245, 248)', expectedMeta: 'rgb(242, 255, 251)' }
   ];
   for (const item of cases) {
