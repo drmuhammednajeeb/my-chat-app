@@ -707,7 +707,7 @@ function renderConversationStatus(title,description,loading=false){
  box.append(heading,detail);area.replaceChildren(box);
 }
 
-async function performOpenConversation(c){
+async function performOpenConversation(c,lifecycle){
  if(!c?.id||!state.user?.id)return;
  const userId=state.user.id;
  const {openToken,isCurrentOpen}=lifecycle;
@@ -2190,8 +2190,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  setSidebarView=function(view){originalSetSidebarView(view);renderCustomLists()};
  const originalRenderConversations=renderConversations;
  renderConversations=function(section){originalRenderConversations(section);if(state.activeListId){const list=state.customLists.find(x=>x.id===state.activeListId);if(state.activeListId==='__favorites__'){$('sidebarSectionTitle').textContent='المفضلة'}else if(list){const title=$('sidebarSectionTitle');if(title)title.textContent=list.name+' · '+(state.sidebarView==='groups'?'المجموعات':'المحادثات')}}};
- const originalOpenConversation=openConversation;
- openConversation=async function(c){await originalOpenConversation(c);if(state.active?.id===c.id){applyGroupComposerOnOpen();updateConversationMenu()}};
  const originalLoadConversations=loadConversations;
  loadConversations=async function(){const result=await originalLoadConversations();await Promise.all([loadCustomLists(),loadAllUserConversationSettings()]);renderCustomLists();renderConversations();return result};
  const originalSavePreference=saveDirectChatPreference;
