@@ -444,15 +444,16 @@
       "path": "modules/conversation-lifecycle-controller.js",
       "loadOrder": 40,
       "dependsOn": [
-        "deps.state",
-        "deps.performOpenConversation",
-        "deps.performCloseActiveConversation",
+        "deps.afterOpen",
+        "deps.canClose",
+        "deps.console",
         "deps.findDirectConversation",
         "deps.loadConversations",
+        "deps.performCloseActiveConversation",
+        "deps.performOpenConversation",
+        "deps.state",
         "deps.supabaseClient",
-        "deps.toast",
-        "deps.console",
-        "deps.canClose"
+        "deps.toast"
       ],
       "dependencyMode": "injected"
     }
