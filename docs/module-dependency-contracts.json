@@ -351,8 +351,24 @@
       "dependencyMode": "injected"
     },
     {
-      "path": "modules/older-message-loader.js",
+      "path": "modules/custom-lists-controller.js",
       "loadOrder": 34,
+      "dependsOn": [
+        "deps.state",
+        "deps.supabaseClient",
+        "deps.document",
+        "deps.window",
+        "deps.$",
+        "deps.toast",
+        "deps.renderConversations",
+        "deps.ensureGroupModal",
+        "deps.customListsView"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/older-message-loader.js",
+      "loadOrder": 35,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -371,12 +387,12 @@
     },
     {
       "path": "modules/user-directory-query-policy.js",
-      "loadOrder": 35,
+      "loadOrder": 36,
       "dependsOn": []
     },
     {
       "path": "modules/user-directory-data-controller.js",
-      "loadOrder": 36,
+      "loadOrder": 37,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -393,7 +409,7 @@
     },
     {
       "path": "modules/user-directory-view-controller.js",
-      "loadOrder": 37,
+      "loadOrder": 38,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
