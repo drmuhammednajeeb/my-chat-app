@@ -272,7 +272,7 @@ test('global message deletion delegates secure persistence and reconciles only t
 test('message loader reconciles the latest server page while preserving explicitly loaded history', () => {
   const load = extractFunction('loadMessages');
   const older = extractFunction('loadOlderMessages', olderLoaderSource);
-  const open = extractFunction('openConversation');
+  const open = extractFunction('performOpenConversation');
   assert.match(load, /window\.BizmindMessageLoader\.loadMessages/);
   assert.match(loaderSource, /function mergeWindow\(currentRows, fetchedRows, conversationId, syncStartedAt, clearedBefore, compare, loadedHistoryIds\)/);
   assert.match(loaderSource, /isAfterClear\(row, clearedBefore\)/);
