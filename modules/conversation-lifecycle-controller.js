@@ -11,6 +11,7 @@
     const supabaseClient = deps?.supabaseClient;
     const toast = deps?.toast || (() => {});
     const logger = deps?.console || root.console || { error() {} };
+    const openPromises = new Map();
 
     if (!state || typeof performOpen !== 'function' || typeof performClose !== 'function') {
       throw new TypeError('ConversationLifecycleController requires state and open/close operations');
@@ -24,6 +25,8 @@
 
     function openConversation(conversation) {
       if (!conversation?.id || !state.user?.id) return Promise.resolve(false);
+      const existingOpen = openPromises.get(conversation.id);
+      if (existingOpen && state.active?.id === conversation.id) return existingOpen;
       const userId = state.user.id;
       const openToken = state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.active = conversation;
@@ -31,16 +34,20 @@
         openToken,
         isCurrentOpen: () => isCurrent(openToken, conversation.id, userId)
       });
+      let operation;
       try {
-        return Promise.resolve(performOpen(conversation, lifecycle))
-          .then(() => {
+        operation = Promise.resolve(performOpen(conversation, lifecycle)).then(() => {
           const current = lifecycle.isCurrentOpen();
           if (current && typeof deps.afterOpen === 'function') deps.afterOpen(conversation);
           return current;
         });
       } catch (error) {
-        return Promise.reject(error);
+        operation = Promise.reject(error);
       }
+      openPromises.set(conversation.id, operation);
+      return operation.finally(() => {
+        if (openPromises.get(conversation.id) === operation) openPromises.delete(conversation.id);
+      });
     }
 
     function resetActiveConversation() {
@@ -64,10 +71,12 @@
       if (!state.user || !profile?.id || profile.id === state.user.id) return false;
       if (button?.disabled) return false;
       if (button) { button.disabled = true; button.textContent = 'جارٍ الفتح…'; }
+      const userId = state.user.id;
       const pending = state.directConversationPromises.get(profile.id);
       if (pending) {
         try {
           const conversation = await pending;
+          if (state.user?.id !== userId) return false;
           if (conversation) return await openConversation(conversation);
         } catch (error) {
           logger.error('Direct conversation failed:', error);
@@ -82,16 +91,19 @@
         let existing = findDirectConversation(profile.id);
         if (!existing) {
           const refreshed = await loadConversations();
+          if (state.user?.id !== userId) throw new Error('تغير الحساب أثناء تجهيز المحادثة. أعد المحاولة.');
           if (!refreshed) throw new Error('تعذر التحقق من المحادثات الحالية. حاول مجدداً قبل إنشاء محادثة جديدة.');
           existing = findDirectConversation(profile.id);
         }
         if (existing) return existing;
+        if (state.user?.id !== userId) throw new Error('تغير الحساب أثناء تجهيز المحادثة. أعد المحاولة.');
         const { data: conversationId, error: rpcError } = await supabaseClient.rpc(
           'get_or_create_direct_conversation',
           { p_other_user_id: profile.id }
         );
         if (rpcError) throw rpcError;
         const refreshed = await loadConversations();
+        if (state.user?.id !== userId) throw new Error('تغير الحساب أثناء تجهيز المحادثة. أعد المحاولة.');
         if (!refreshed) throw new Error('تم تجهيز المحادثة، لكن تعذر تحديث القائمة. أعد المحاولة.');
         const conversation = state.conversations.find(item => item.id === conversationId)
           || findDirectConversation(profile.id);
@@ -102,6 +114,7 @@
       state.directConversationPromises.set(profile.id, task);
       try {
         const conversation = await task;
+        if (state.user?.id !== userId) return false;
         const opened = await openConversation(conversation);
         if (opened) toast('تم فتح المحادثة الخاصة');
         return opened;
