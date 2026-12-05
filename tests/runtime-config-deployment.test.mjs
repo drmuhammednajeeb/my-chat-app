@@ -18,11 +18,11 @@ const previewEnv = {
 const productionSha = "a".repeat(40);
 const productionEnv = {
   VERCEL_ENV: "production",
+  VERCEL_GIT_COMMIT_REF: "main",
+  VERCEL_GIT_COMMIT_SHA: productionSha,
   SUPABASE_URL: "https://lvkeohpuucuklagvwpnq.supabase.co",
   SUPABASE_ANON_KEY: publicKey,
-  BIZMIND_VERCEL_STANDBY_APPROVED: "true",
-  BIZMIND_STANDBY_RELEASE_SHA: productionSha,
-  VERCEL_GIT_COMMIT_SHA: productionSha
+  BIZMIND_VERCEL_STANDBY_APPROVED: "true"
 };
 
 test("Vercel Preview requires an explicitly allowlisted non-production Supabase project", () => {
@@ -35,19 +35,26 @@ test("Vercel Preview requires an explicitly allowlisted non-production Supabase 
   }), /non-production Supabase allowlist/);
 });
 
-test("Vercel Production is blocked without explicit standby approval and exact commit pinning", () => {
-  assert.throws(() => resolveVercelDeploymentConfig({ ...productionEnv, BIZMIND_VERCEL_STANDBY_APPROVED: "false" }), /owner approval/);
-  assert.throws(() => resolveVercelDeploymentConfig({ ...productionEnv, BIZMIND_STANDBY_RELEASE_SHA: "b".repeat(40) }), /exact approved/);
+test("Vercel Production accepts each owner-authorized main commit without a stale SHA pin", () => {
+  assert.throws(() => resolveVercelDeploymentConfig({ ...productionEnv, BIZMIND_VERCEL_STANDBY_APPROVED: "false" }), /owner-authorized/);
+  assert.throws(() => resolveVercelDeploymentConfig({ ...productionEnv, VERCEL_GIT_COMMIT_REF: "feature/test" }), /main branch/);
+  assert.throws(() => resolveVercelDeploymentConfig({ ...productionEnv, VERCEL_GIT_COMMIT_SHA: "not-a-commit-sha" }), /valid Git commit SHA/);
   assert.equal(resolveVercelDeploymentConfig(productionEnv).target, "vercel-standby");
 });
 
-test("Vercel CLI ignore gate blocks Production without independent approval", () => {
+test("Vercel Git deployments are enabled only for main to preserve the Hobby deployment quota", async () => {
+  const config = JSON.parse(await readFile(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.deepEqual(config.git.deploymentEnabled, { "*": false, main: true });
+  assert.equal(config.ignoreCommand, "node scripts/ignore-vercel-deployment.mjs");
+});
+
+test("Vercel CLI ignore gate allows only an owner-authorized main production commit", () => {
   const script = new URL("../scripts/ignore-vercel-deployment.mjs", import.meta.url);
   const baseEnv = {
     PATH: process.env.PATH || "",
     VERCEL_ENV: "production",
-    VERCEL_GIT_COMMIT_SHA: productionSha,
-    BIZMIND_STANDBY_RELEASE_SHA: productionSha
+    VERCEL_GIT_COMMIT_REF: "main",
+    VERCEL_GIT_COMMIT_SHA: productionSha
   };
   const runGate = env => spawnSync(process.execPath, [script.pathname], {
     encoding: "utf8",
@@ -58,16 +65,16 @@ test("Vercel CLI ignore gate blocks Production without independent approval", ()
   assert.equal(missingApproval.status, 0);
   assert.match(missingApproval.stdout, /VERCEL_DEPLOYMENT_SKIPPED/);
 
-  const mismatchedApproval = runGate({
+  const nonMainBranch = runGate({
     BIZMIND_VERCEL_STANDBY_APPROVED: "true",
-    BIZMIND_STANDBY_RELEASE_SHA: "b".repeat(40)
+    VERCEL_GIT_COMMIT_REF: "feature/test"
   });
-  assert.equal(mismatchedApproval.status, 0);
-  assert.match(mismatchedApproval.stdout, /VERCEL_DEPLOYMENT_SKIPPED/);
+  assert.equal(nonMainBranch.status, 0);
+  assert.match(nonMainBranch.stdout, /VERCEL_DEPLOYMENT_SKIPPED/);
 
-  const explicitApproval = runGate({ BIZMIND_VERCEL_STANDBY_APPROVED: "true" });
-  assert.equal(explicitApproval.status, 1);
-  assert.match(explicitApproval.stdout, /VERCEL_DEPLOYMENT_ALLOWED/);
+  const authorizedMainCommit = runGate({ BIZMIND_VERCEL_STANDBY_APPROVED: "true" });
+  assert.equal(authorizedMainCommit.status, 1);
+  assert.match(authorizedMainCommit.stdout, /VERCEL_DEPLOYMENT_ALLOWED/);
 });
 
 test("Vercel development or unknown build contexts fail closed", () => {
@@ -101,7 +108,7 @@ test("Vercel output replaces the checked-in production config and excludes sourc
   }
 });
 
-test("Vercel ignore gate skips Preview without isolated credentials and standby without approval", async () => {
+test("Vercel ignore gate skips Preview without isolated credentials and Production without main authorization", async () => {
   const { shouldBuildVercelDeployment } = await import("../scripts/ignore-vercel-deployment.mjs");
   assert.equal(shouldBuildVercelDeployment({ VERCEL_ENV: "preview" }), false);
   assert.equal(shouldBuildVercelDeployment({
@@ -111,7 +118,6 @@ test("Vercel ignore gate skips Preview without isolated credentials and standby 
     BIZMIND_NONPROD_SUPABASE_HOST: "isolated-preview-project.supabase.co"
   }), true);
   assert.equal(shouldBuildVercelDeployment({ ...productionEnv, BIZMIND_VERCEL_STANDBY_APPROVED: "false" }), false);
-  assert.equal(shouldBuildVercelDeployment({ ...productionEnv, BIZMIND_STANDBY_RELEASE_SHA: "b".repeat(40) }), false);
-  assert.equal(shouldBuildVercelDeployment({ ...productionEnv, BIZMIND_STANDBY_RELEASE_SHA: "" }), false);
+  assert.equal(shouldBuildVercelDeployment({ ...productionEnv, VERCEL_GIT_COMMIT_REF: "feature/test" }), false);
   assert.equal(shouldBuildVercelDeployment(productionEnv), true);
 });
