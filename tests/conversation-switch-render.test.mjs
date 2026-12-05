@@ -14,7 +14,7 @@ function sliceBetween(startMarker, endMarker) {
 
 test('conversation switch replaces the previous transcript with an accessible loading state synchronously', () => {
   const status = sliceBetween('function renderConversationStatus', 'async function openConversation(c)');
-  const open = sliceBetween('async function openConversation(c)', 'const CHAT_STICKERS=');
+  const open = sliceBetween('async function performOpenConversation(c,lifecycle)', 'const CHAT_STICKERS=');
   assert.ok(status.includes("box.setAttribute('role','status')"));
   assert.ok(status.includes("box.setAttribute('aria-live','polite')"));
   assert.ok(status.includes('area.replaceChildren(box)'));
@@ -39,7 +39,10 @@ test('a failed visibility-preference load does not leave an endless loading indi
   const failure = open.indexOf('if(!loaded)');
   const errorState = open.indexOf("renderConversationStatus('تعذر تحميل المحادثة'");
   assert.ok(failure >= 0 && errorState > failure);
-  assert.ok(open.includes('const isCurrentOpen=()=>state.conversationOpenVersion===openToken'));
+  assert.ok(open.includes('const {openToken,isCurrentOpen}=lifecycle;'));
+  const lifecycle = readFileSync(new URL('../modules/conversation-lifecycle-controller.js', import.meta.url), 'utf8');
+  assert.ok(lifecycle.includes('state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1'));
+  assert.ok(lifecycle.includes('state.active = conversation'));
   assert.ok(open.includes('state.active?.id===c.id'));
 });
 
