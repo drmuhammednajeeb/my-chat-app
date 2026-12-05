@@ -102,6 +102,7 @@
           { p_other_user_id: profile.id }
         );
         if (rpcError) throw rpcError;
+        if (state.user?.id !== userId) throw new Error('تغير الحساب أثناء تجهيز المحادثة. أعد المحاولة.');
         const refreshed = await loadConversations();
         if (state.user?.id !== userId) throw new Error('تغير الحساب أثناء تجهيز المحادثة. أعد المحاولة.');
         if (!refreshed) throw new Error('تم تجهيز المحادثة، لكن تعذر تحديث القائمة. أعد المحاولة.');
