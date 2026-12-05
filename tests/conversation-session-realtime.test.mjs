@@ -6,6 +6,7 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
+const lifecycleSource = await readFile(new URL('../modules/conversation-lifecycle-controller.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const marker = 'function ' + name + '(';
@@ -55,9 +56,11 @@ test('conversation realtime callbacks are fenced by open generation, user, activ
 });
 
 test('opening a conversation passes its immutable session identity into realtime and async hydration', () => {
-  const open = source.slice(source.indexOf('async function openConversation('), source.indexOf('\nconst CHAT_STICKERS'));
+  const open = source.slice(source.indexOf('async function performOpenConversation(c,lifecycle)'), source.indexOf('\nconst CHAT_STICKERS'));
   assert.ok(open.includes('const userId=state.user.id'));
-  assert.ok(open.includes('const isCurrentOpen=()=>state.conversationOpenVersion===openToken&&state.active?.id===c.id&&state.user?.id===userId'));
+  assert.ok(open.includes('const {openToken,isCurrentOpen}=lifecycle;'));
+  assert.ok(lifecycleSource.includes('isCurrentOpen: () => isCurrent(openToken, conversation.id, userId)'));
+  assert.ok(lifecycleSource.includes('state.active = conversation'));
   assert.ok(open.includes('subscribeConversation(openToken,userId)'));
   assert.ok(open.includes('loadStarredMessageIds(c.id,openToken,userId)'));
   assert.ok(open.includes('loadGroupSettings(c.id,openToken,userId)'));
@@ -161,4 +164,10 @@ test('workspace and group-management async hydration is fenced by conversation s
   assert.match(group,/await loadGroupSettings\(c\.id,openToken,userId\);\s*if\(!isCurrent\(\)\)return;/);
   assert.match(group,/\]\);\s*if\(!isCurrent\(\)\)return;/);
   assert.ok(group.includes(".in('id',eventUserIds);if(!isCurrent())return;"));
+});
+
+test('early notification wiring retains a hoisted facade until the lifecycle controller is loaded', () => {
+  assert.ok(source.includes('async function openConversation(...args){return window.BizmindConversationLifecycleController.openConversation(...args)}'));
+  const notifications = source.slice(source.indexOf('const notificationsController=window.BizmindNotificationsController.create('), source.indexOf('notificationsController.init();'));
+  assert.ok(notifications.includes('openConversation'));
 });

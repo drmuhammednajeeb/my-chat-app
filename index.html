@@ -498,9 +498,9 @@ async function enterAppInternal(user,lifecycleVersion){
  stopMessagePolling();
  if(state.channel)supabaseClient.removeChannel(state.channel);
  if(state.typingChannel)supabaseClient.removeChannel(state.typingChannel);
- state.channel=null;state.typingChannel=null;state.active=null;state.activeChatPreference=null;
+ state.channel=null;state.typingChannel=null;if(window.BizmindConversationLifecycleController?.resetActiveConversation)window.BizmindConversationLifecycleController.resetActiveConversation();else{state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;state.messageLoadVersion++;state.active=null;state.activeChatPreference=null;}
  state.messages=[];state.messageIds.clear();state.renderingMessageIds.clear();
- state.messageLoadVersion++;state.pinnedMessages=new Map();state.replyMessages=new Map();
+ state.pinnedMessages=new Map();state.replyMessages=new Map();
  state.replyTarget=null;state.editTarget=null;state.groupSettings=null;
  $('messageInput').value='';$('messageInput').disabled=true;$('sendBtn').disabled=true;
  $('chatTitle').textContent=conversationsLoaded&&state.conversations.length?'مرحباً بك':'لا توجد محادثات بعد';
@@ -716,46 +716,8 @@ async function loadConversations(){
 function findDirectConversation(userId){
  return state.conversations.find(c=>c.type==='direct'&&(c.members||[]).length===2&&c.members.some(m=>m.user_id===state.user.id)&&c.members.some(m=>m.user_id===userId))||null;
 }
-async function openDirectConversation(profile,button){
- if(!state.user||!profile?.id||profile.id===state.user.id)return;
- if(button?.disabled)return;
- if(button){button.disabled=true;button.textContent='جارٍ الفتح…'}
- const pending=state.directConversationPromises.get(profile.id);
- if(pending){
-  try{const conversation=await pending;if(conversation)await openConversation(conversation)}
-  catch(error){console.error('Direct conversation failed:',error);toast(error?.message||'تعذر فتح المحادثة الخاصة')}
-  finally{if(button){button.disabled=false;button.textContent='مراسلة'}}
-  return;
- }
- const task=(async()=>{
-  let existing=findDirectConversation(profile.id);
-  if(!existing){
-   const refreshed=await loadConversations();
-   if(!refreshed)throw new Error('تعذر التحقق من المحادثات الحالية. حاول مجدداً قبل إنشاء محادثة جديدة.');
-   existing=findDirectConversation(profile.id);
-  }
-  if(existing)return existing;
-  const {data:conversationId,error:rpcError}=await supabaseClient.rpc('get_or_create_direct_conversation',{p_other_user_id:profile.id});
-  if(rpcError)throw rpcError;
-  const refreshed=await loadConversations();
-  if(!refreshed)throw new Error('تم تجهيز المحادثة، لكن تعذر تحديث القائمة. أعد المحاولة.');
-  const conversation=state.conversations.find(c=>c.id===conversationId)||findDirectConversation(profile.id);
-  if(!conversation)throw new Error('لم تظهر المحادثة في قائمتك. تحقق من صلاحيات قراءة أعضاء المحادثات.');
-  return conversation;
- })();
- state.directConversationPromises.set(profile.id,task);
- try{
-  const conversation=await task;
-  await openConversation(conversation);
-  toast('تم فتح المحادثة الخاصة');
- }catch(error){
-  console.error('Direct conversation failed:',error);
-  toast(error?.message||'تعذر بدء المحادثة. تحقق من صلاحيات إنشاء المحادثات وإضافة الأعضاء.');
- }finally{
-  if(state.directConversationPromises.get(profile.id)===task)state.directConversationPromises.delete(profile.id);
-  if(button){button.disabled=false;button.textContent='مراسلة'}
- }
-}
+async function openConversation(...args){return window.BizmindConversationLifecycleController.openConversation(...args)}
+async function openDirectConversation(...args){return window.BizmindConversationLifecycleController.openDirectConversation(...args)}
 async function loadDirectChatPreferences(...args){return getConversationOrganizationController().loadDirectChatPreferences(...args)}
 async function saveDirectChatPreference(...args){return getConversationOrganizationController().saveDirectChatPreference(...args)}
 function applyDirectChatTheme(){
@@ -804,11 +766,10 @@ function renderConversationStatus(title,description,loading=false){
  box.append(heading,detail);area.replaceChildren(box);
 }
 
-async function openConversation(c){
+async function performOpenConversation(c,lifecycle){
  if(!c?.id||!state.user?.id)return;
  const userId=state.user.id;
- const openToken=state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;
- const isCurrentOpen=()=>state.conversationOpenVersion===openToken&&state.active?.id===c.id&&state.user?.id===userId;
+ const {openToken,isCurrentOpen}=lifecycle;
  voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
  const conversationOpenStarted=performance.now();
  if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
@@ -2225,10 +2186,9 @@ async function clearActiveConversation(){
  if(!await saveDirectChatPreference({cleared_before:new Date().toISOString()}))return;
  state.messages=[];state.messageIds.clear();$('messages').innerHTML='<div class="welcome"><h2>تم مسح الدردشة من طرفك</h2><p>يمكنك متابعة المحادثة من هنا.</p></div>';renderPinnedBanner();toast('تم مسح الدردشة من طرفك فقط');
 }
-async function closeActiveConversation(){
- if(voiceRecorder.isActive()){toast('أرسل التسجيل أو ألغِه قبل إغلاق الدردشة');return}
+function performCloseActiveConversation(){
  closeChatHeaderMenu();stopMessagePolling();if(state.channel)supabaseClient.removeChannel(state.channel);if(state.typingChannel)supabaseClient.removeChannel(state.typingChannel);
- state.channel=null;state.typingChannel=null;state.active=null;state.messages=[];state.messageIds.clear();state.messageLoadVersion++;
+ state.channel=null;state.typingChannel=null;state.active=null;state.messages=[];state.messageIds.clear();
  $('chatTitle').textContent='اختر محادثة';$('chatSub').textContent='محادثاتك الخاصة والمجموعات';$('messages').innerHTML='<div class="welcome"><h2>تم إغلاق الدردشة</h2><p>اختر محادثة أخرى من القائمة.</p></div>';$('messageInput').disabled=true;$('sendBtn').disabled=true;
  if(innerWidth<=760)$('sidebar').classList.remove('closed');$('chatInfoBtn')?.classList.add('hidden');renderConversations();
 }
@@ -2288,8 +2248,6 @@ document.addEventListener('DOMContentLoaded',()=>{
  setSidebarView=function(view){originalSetSidebarView(view);renderCustomLists()};
  const originalRenderConversations=renderConversations;
  renderConversations=function(section){originalRenderConversations(section);if(state.activeListId){const list=state.customLists.find(x=>x.id===state.activeListId);if(state.activeListId==='__favorites__'){$('sidebarSectionTitle').textContent='المفضلة'}else if(list){const title=$('sidebarSectionTitle');if(title)title.textContent=list.name+' · '+(state.sidebarView==='groups'?'المجموعات':'المحادثات')}}};
- const originalOpenConversation=openConversation;
- openConversation=async function(c){await originalOpenConversation(c);if(state.active?.id===c.id){applyGroupComposerOnOpen();updateConversationMenu()}};
  const originalLoadConversations=loadConversations;
  loadConversations=async function(){const result=await originalLoadConversations();await Promise.all([loadCustomLists(),loadAllUserConversationSettings()]);renderCustomLists();renderConversations();return result};
  const originalSavePreference=saveDirectChatPreference;
@@ -2360,4 +2318,5 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/user-directory-data-controller.js"></script>
 <script src="./modules/user-directory-view-controller.js"></script>
 <script src="./modules/conversation-organization-controller.js"></script>
+<script src="./modules/conversation-lifecycle-controller.js"></script>
 </body></html>

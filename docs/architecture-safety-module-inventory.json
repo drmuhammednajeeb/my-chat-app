@@ -7,6 +7,7 @@
     "backup-restore.js",
     "conversation-composer-view.js",
     "conversation-image-policy.js",
+    "conversation-lifecycle-controller.js",
     "conversation-navigation-controller.js",
     "conversation-organization-controller.js",
     "conversation-search.js",

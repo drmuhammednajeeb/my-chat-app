@@ -7,6 +7,7 @@ const source = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const moduleSource = readFileSync(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
 const policySource = readFileSync(new URL("../modules/user-directory-query-policy.js", import.meta.url), "utf8");
 const viewSource = readFileSync(new URL("../modules/user-directory-view-controller.js", import.meta.url), "utf8");
+const lifecycleSource = readFileSync(new URL("../modules/conversation-lifecycle-controller.js", import.meta.url), "utf8");
 
 function extract(name, sourceText = policySource) {
   const start = sourceText.indexOf("function " + name + "(");
@@ -77,9 +78,23 @@ function makeApi({ client, state, elements, pending, overrides = {} } = {}) {
   };
   Object.assign(sandbox, overrides);
   if (pending) sandbox.pending = pending;
+  const context = vm.createContext(sandbox);
+  vm.runInContext(lifecycleSource, context);
+  context.window = {
+    BizmindConversationLifecycleController: context.BizmindConversationLifecycle.create({
+      state,
+      performOpenConversation: row => context.openConversation(row),
+      performCloseActiveConversation: () => true,
+      findDirectConversation: id => context.findDirectConversation(id),
+      loadConversations: () => context.loadConversations(),
+      supabaseClient: client,
+      toast: (...args) => context.toast(...args),
+      console: context.console
+    })
+  };
   return vm.runInNewContext(
     "(function(){ " + functions + "; return { normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, buildDirectoryQuery, loadDirectory, openDirectConversation }; })()",
-    sandbox
+    context
   );
 }
 test("builds a verified exact PostgREST filter for a full Arabic member number", async () => {
