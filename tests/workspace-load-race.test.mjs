@@ -44,7 +44,7 @@ test('opening and closing the workspace invalidates older requests', () => {
 });
 
 test('switching conversations closes and invalidates the old workspace', () => {
-  const start = source.indexOf('async function openConversation(c)');
+  const start = source.indexOf('async function performOpenConversation(c,lifecycle)');
   const end = source.indexOf('async function loadMessageReactions', start);
   const openConversation = source.slice(start, end);
   assert.ok(openConversation.includes('closeConversationWorkspace()'));
