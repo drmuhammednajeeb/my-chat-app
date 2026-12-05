@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
+const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const marker = 'function ' + name + '(';
@@ -65,7 +66,7 @@ test('opening a conversation passes its immutable session identity into realtime
 
 test('per-conversation auxiliary hydration cannot commit after a newer open or user switch', () => {
   for (const name of ['loadStarredMessageIds', 'loadGroupSettings', 'loadUserConversationSettings']) {
-    const fn = extractFunction(name);
+    const fn = extractFunction(name, name === 'loadUserConversationSettings' ? organizationSource : source);
     assert.ok(fn.includes('state.conversationOpenVersion===openToken'));
     assert.ok(fn.includes('state.user?.id===userId'));
     assert.ok(fn.includes('if(!isCurrent())return'));
