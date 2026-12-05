@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
+const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const marker = 'function ' + name + '(';
@@ -65,7 +66,7 @@ test('opening a conversation passes its immutable session identity into realtime
 
 test('per-conversation auxiliary hydration cannot commit after a newer open or user switch', () => {
   for (const name of ['loadStarredMessageIds', 'loadGroupSettings', 'loadUserConversationSettings']) {
-    const fn = extractFunction(name);
+    const fn = extractFunction(name, name === 'loadUserConversationSettings' ? organizationSource : source);
     assert.ok(fn.includes('state.conversationOpenVersion===openToken'));
     assert.ok(fn.includes('state.user?.id===userId'));
     assert.ok(fn.includes('if(!isCurrent())return'));
@@ -120,7 +121,18 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
     };
     const supabaseClient = { from(name) { assert.equal(name, table); return query; } };
     const context = { state, supabaseClient, console, applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
-    const load = vm.runInNewContext('(' + extractFunction(name) + ')', context);
+    let load;
+    if (name === 'loadUserConversationSettings') {
+      const organizationContext = vm.createContext({ console });
+      vm.runInContext(organizationSource, organizationContext);
+      const controller = organizationContext.BizmindConversationOrganization.create({
+        state, supabaseClient, toast() {}, renderConversations() {}, applyDirectChatTheme() {},
+        updateConversationMenu() {}, onActiveArchived() {}, isSelfConversation: () => false
+      });
+      load = controller.loadUserConversationSettings;
+    } else {
+      load = vm.runInNewContext('(' + extractFunction(name) + ')', context);
+    }
     const operation = load('conversation-1', 7, 'user-1');
     state.conversationOpenVersion = 8;
     state.user.id = 'user-2';

@@ -268,6 +268,16 @@ let messageStatusPresentation=null;
 function getMessageStatusPresentation(){if(!messageStatusPresentation)messageStatusPresentation=window.BizmindMessageStatusPresentation.create({document});return messageStatusPresentation}
 let messagePinPresentation=null;
 function getMessagePinPresentation(){if(!messagePinPresentation)messagePinPresentation=window.BizmindMessagePinPresentation.create({state,document,$,messagePreview,jumpToMessage,toggleMessagePin});return messagePinPresentation}
+
+let conversationOrganizationController=null;
+function getConversationOrganizationController(){
+ if(!conversationOrganizationController)conversationOrganizationController=window.BizmindConversationOrganization.create({
+  state,supabaseClient,toast,renderConversations,applyDirectChatTheme,updateConversationMenu,isSelfConversation,
+  onActiveArchived:conversation=>{if(state.active?.id!==conversation.id)return;state.active=null;applyDirectChatTheme();stopMessagePolling();if(state.channel)supabaseClient.removeChannel(state.channel);$('chatTitle').textContent='تمت أرشفة المحادثة';$('chatSub').textContent='يمكنك استعادتها من قسم المؤرشفة';$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-archive-box"></i></div><h2>تمت الأرشفة</h2><p>المحادثة ورسائلها محفوظة ويمكن استعادتها في أي وقت.</p></div>'}
+ });
+ return conversationOrganizationController;
+}
+
 let customListsController=null;
 function getCustomListsController(){if(!customListsController)customListsController=window.BizmindCustomListsController.create({state,supabaseClient,document,window,$,toast,renderConversations,ensureGroupModal,customListsView:window.BizmindCustomListsView});return customListsController}
 
@@ -688,25 +698,8 @@ async function openDirectConversation(profile,button){
   if(button){button.disabled=false;button.textContent='مراسلة'}
  }
 }
-async function loadDirectChatPreferences(requestId=null,expectedUserId=state.user?.id){
- const userId=expectedUserId;
- const isCurrent=()=>requestId===null||(state.conversationsLoadVersion===requestId&&state.user?.id===userId);
- if(!userId||!isCurrent())return;
- const ids=state.conversations.map(c=>c.id);
- if(!ids.length){if(isCurrent())state.chatPrefs=new Map();return}
- const {data,error}=await supabaseClient.from('user_chat_preferences').select('conversation_id,theme,cleared_before,is_shortcut,is_archived').eq('user_id',userId).in('conversation_id',ids);
- if(!isCurrent())return;
- if(error){console.warn('Chat preferences unavailable:',error.message);return}
- state.chatPrefs=new Map((data||[]).map(p=>[p.conversation_id,p]));
-}
-async function saveDirectChatPreference(patch){
- const c=state.active;if(!c||!state.user)return false;
- const current=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
- const next={...current,...patch,user_id:state.user.id,conversation_id:c.id,updated_at:new Date().toISOString()};
- const {data,error}=await supabaseClient.from('user_chat_preferences').upsert(next,{onConflict:'user_id,conversation_id'}).select('conversation_id,theme,cleared_before,is_shortcut,is_archived,is_favorite').single();
- if(error){console.error('Saving chat preference failed:',error);toast('تعذر حفظ إعداد المحادثة');return false}
- state.chatPrefs.set(c.id,data);state.activeChatPreference=data;return true;
-}
+async function loadDirectChatPreferences(...args){return getConversationOrganizationController().loadDirectChatPreferences(...args)}
+async function saveDirectChatPreference(...args){return getConversationOrganizationController().saveDirectChatPreference(...args)}
 function applyDirectChatTheme(){
  const pref=state.activeChatPreference;
  const direct=state.active?.type==='direct';
@@ -725,42 +718,14 @@ function applyDirectChatTheme(){
  }
 }
 
-async function archiveConversation(conversation,archive=true){
- if(!conversation||!state.user)return;
- if(isSelfConversation(conversation)){toast('مساحة مراسلة نفسك ثابتة ولا يمكن أرشفتها');return}
- const current=state.chatPrefs.get(conversation.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
- const payload={...current,is_archived:!!archive,user_id:state.user.id,conversation_id:conversation.id,updated_at:new Date().toISOString()};
- const {data,error}=await supabaseClient.from('user_chat_preferences').upsert(payload,{onConflict:'user_id,conversation_id'}).select('conversation_id,theme,cleared_before,is_shortcut,is_archived').single();
- if(error){console.error('Archive update failed:',error);toast('تعذرت أرشفة المحادثة');return}
- state.chatPrefs.set(conversation.id,data);
- if(state.active?.id===conversation.id){state.activeChatPreference=data;if(archive){state.active=null;applyDirectChatTheme();stopMessagePolling();if(state.channel)supabaseClient.removeChannel(state.channel);$('chatTitle').textContent='تمت أرشفة المحادثة';$('chatSub').textContent='يمكنك استعادتها من قسم المؤرشفة';$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-archive-box"></i></div><h2>تمت الأرشفة</h2><p>المحادثة ورسائلها محفوظة ويمكن استعادتها في أي وقت.</p></div>'}}
- renderConversations();toast(archive?'تمت أرشفة المحادثة في حسابك فقط':'تمت استعادة المحادثة إلى القائمة');
-}
+async function archiveConversation(...args){return getConversationOrganizationController().archiveConversation(...args)}
 $('archiveConversationBtn').onclick=()=>{if(state.active)archiveConversation(state.active,!state.activeChatPreference?.is_archived)};
 async function toggleDirectChatTheme(){
  if(state.active?.type!=='direct')return;
  const current=state.activeChatPreference?.theme||'dark',next=current==='dark'?'light':'dark';
  if(await saveDirectChatPreference({theme:next})){applyDirectChatTheme();toast(next==='light'?'تم تفعيل السمة البيضاء لك فقط':'تم تفعيل السمة السوداء لك فقط')}
 }
-async function toggleDirectChatShortcut(){
- const conversation=state.active,userId=state.user?.id;if(!conversation||!userId)return;
- const pinned=!!(state.pinnedConversationIds?.has(conversation.id)||state.chatPrefs.get(conversation.id)?.is_shortcut);
- try{
-  if(pinned){
-   if(state.pinnedConversationIds?.has(conversation.id)){
-    const {error}=await supabaseClient.from('user_conversation_pins').delete().eq('user_id',userId).eq('conversation_id',conversation.id);
-    if(error)throw error;state.pinnedConversationIds.delete(conversation.id);
-   }
-   if(conversation.type==='direct'&&state.chatPrefs.get(conversation.id)?.is_shortcut){
-    if(!await saveDirectChatPreference({is_shortcut:false}))throw new Error('تعذر تحديث الاختصار القديم');
-   }
-  }else{
-   const {error}=await supabaseClient.from('user_conversation_pins').insert({user_id:userId,conversation_id:conversation.id});
-   if(error)throw error;state.pinnedConversationIds.add(conversation.id);
-  }
-  applyDirectChatTheme();renderConversations();toast(pinned?'تم إلغاء تثبيت المحادثة':'تم تثبيت المحادثة في أعلى القائمة');
- }catch(error){console.error('Conversation pin update failed:',error);toast('تعذر تثبيت المحادثة. تحقق من تحديث قاعدة البيانات ثم حاول مجدداً')}
-}
+async function toggleDirectChatShortcut(...args){return getConversationOrganizationController().toggleDirectChatShortcut(...args)}
 async function clearDirectChatForMe(){
  if(state.active?.type!=='direct')return;
  if(!confirm('سيتم إخفاء الرسائل السابقة من حسابك فقط. لن تُحذف الرسائل من قاعدة البيانات ولن تتأثر لدى الطرف الآخر. هل تريد المتابعة؟'))return;
@@ -2088,24 +2053,9 @@ function updateGroupComposerPermission(){
  $('messageInput').disabled=!!(blocked||channelBlocked);$('sendBtn').disabled=!!(blocked||channelBlocked);
  $('messageInput').placeholder=blocked?'الإرسال متاح لمشرفي المجموعة فقط':channelBlocked?'النشر متاح لمشرفي القناة فقط':'اكتب رسالتك هنا…';
 }
-async function loadAllUserConversationSettings(){if(!state.user)return;const ids=state.conversations.map(c=>c.id);if(!ids.length)return;const {data,error}=await supabaseClient.from('user_conversation_settings').select('conversation_id,is_muted,notification_tone,is_favorite').eq('user_id',state.user.id).in('conversation_id',ids);if(error){console.warn('Conversation notification preferences unavailable:',error.message);return}(data||[]).forEach(x=>state.userConversationSettings.set(x.conversation_id,x))}
-async function loadUserConversationSettings(conversationId,openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
- const userId=expectedUserId,isCurrent=()=>!!userId&&state.conversationOpenVersion===openToken&&state.active?.id===conversationId&&state.user?.id===userId;
- if(!userId||!conversationId||!isCurrent())return;
- const {data,error}=await supabaseClient.from('user_conversation_settings').select('is_muted,notification_tone,is_favorite').eq('user_id',userId).eq('conversation_id',conversationId).maybeSingle();
- if(!isCurrent())return;
- if(error){console.warn('Conversation notification settings unavailable:',error.message);return}
- state.userConversationSettings.set(conversationId,data||{is_muted:false,notification_tone:'default',is_favorite:false});
- if(isCurrent())updateConversationMenu();
-}
-async function saveUserConversationSettings(patch){
- const c=state.active;if(!c||!state.user)return false;
- const current=state.userConversationSettings.get(c.id)||{is_muted:false,notification_tone:'default',is_favorite:false};
- const next={...current,...patch,user_id:state.user.id,conversation_id:c.id,updated_at:new Date().toISOString()};
- const {data,error}=await supabaseClient.from('user_conversation_settings').upsert(next,{onConflict:'user_id,conversation_id'}).select('is_muted,notification_tone,is_favorite').single();
- if(error){console.error(error);toast('تعذر حفظ إعداد الإشعارات');return false}
- state.userConversationSettings.set(c.id,data);updateConversationMenu();return true;
-}
+async function loadAllUserConversationSettings(...args){return getConversationOrganizationController().loadAllUserConversationSettings(...args)}
+async function loadUserConversationSettings(...args){return getConversationOrganizationController().loadUserConversationSettings(...args)}
+async function saveUserConversationSettings(...args){return getConversationOrganizationController().saveUserConversationSettings(...args)}
 function updateConversationMenu(){
  const c=state.active;if(!c)return;
  const group=c.type==='group',role=groupRole(),admin=isGroupAdmin(),settings=state.userConversationSettings.get(c.id)||{};
@@ -2232,10 +2182,7 @@ async function leaveActiveGroup(){
  if(error){toast('تعذر مغادرة المجموعة');console.error(error);return}
  toast('غادرت المجموعة');await loadConversations();await closeActiveConversation();
 }
-async function toggleFavoriteConversation(){
- const current=!!state.userConversationSettings.get(state.active?.id)?.is_favorite;
- if(await saveUserConversationSettings({is_favorite:!current})){updateConversationMenu();renderConversations();toast(current?'أزيلت من المفضلة':'أضيفت إلى المفضلة')}
-}
+async function toggleFavoriteConversation(...args){return getConversationOrganizationController().toggleFavoriteConversation(...args)}
 async function toggleMuteConversation(){
  const current=state.userConversationSettings.get(state.active?.id)||{is_muted:false,notification_tone:'default',is_favorite:false};
  const next=!current.is_muted;
@@ -2336,6 +2283,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 </script>
 <script src="./modules/conversation-workspace.js"></script>
 <script src="./modules/conversation-navigation-controller.js"></script>
+
 <script src="./membership.js"></script>
 <script src="./modules/conversation-image-policy.js" defer></script>
 <script src="./modules/profile-status-and-conversation-images.js" defer></script>
@@ -2353,4 +2301,5 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/user-directory-query-policy.js"></script>
 <script src="./modules/user-directory-data-controller.js"></script>
 <script src="./modules/user-directory-view-controller.js"></script>
+<script src="./modules/conversation-organization-controller.js"></script>
 </body></html>

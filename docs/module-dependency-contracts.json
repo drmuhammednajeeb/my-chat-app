@@ -424,6 +424,21 @@
         "deps.console"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-organization-controller.js",
+      "loadOrder": 39,
+      "dependsOn": [
+        "deps.state",
+        "deps.supabaseClient",
+        "deps.toast",
+        "deps.renderConversations",
+        "deps.applyDirectChatTheme",
+        "deps.updateConversationMenu",
+        "deps.onActiveArchived",
+        "deps.isSelfConversation"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
