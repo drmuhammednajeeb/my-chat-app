@@ -122,7 +122,7 @@ test('global dark theme uses neutral black surfaces rather than blue-green surfa
   assert.equal(globalDark['--panel'], '#0b0b0b');
   assert.equal(globalDark['--panel2'], '#141414');
   assert.equal(globalDark['--menu-bg'], '#101010');
-  const conversationDark = tokens.match(/#chat\\.chat\\[data-chat-theme="dark"\\]\\s*\\{([^}]*)\\}/);
+  const conversationDark = tokens.match(/#chat\.chat\[data-chat-theme="dark"\]\s*\{([^}]*)\}/);
   assert.ok(conversationDark, 'conversation dark palette must remain explicitly scoped');
   assert.match(conversationDark[1], /--bg:#000000/);
   assert.match(conversationDark[1], /--panel:#0b0b0b/);
