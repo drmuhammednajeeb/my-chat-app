@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
+const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
 
 function extractAsyncFunction(name, source = html) {
   const marker = 'async function ' + name + '(';
@@ -127,7 +128,7 @@ test('conversation list requests are fenced to the authenticated user and each a
 });
 
 test('preference and workspace hydration reject stale conversation generations', () => {
-  const preferences = extractAsyncFunction('loadDirectChatPreferences');
+  const preferences = extractAsyncFunction('loadDirectChatPreferences', organizationSource);
   const workspace = extractAsyncFunction('loadWorkspaceData', workspaceSource);
   const rules = extractAsyncFunction('runWorkspaceClassificationRules', workspaceSource);
   for (const source of [preferences, workspace, rules]) {
