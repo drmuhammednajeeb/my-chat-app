@@ -498,7 +498,7 @@ async function enterAppInternal(user,lifecycleVersion){
  stopMessagePolling();
  if(state.channel)supabaseClient.removeChannel(state.channel);
  if(state.typingChannel)supabaseClient.removeChannel(state.typingChannel);
- state.channel=null;state.typingChannel=null;window.BizmindConversationLifecycleController.resetActiveConversation();
+ state.channel=null;state.typingChannel=null;if(window.BizmindConversationLifecycleController?.resetActiveConversation)window.BizmindConversationLifecycleController.resetActiveConversation();else{state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;state.messageLoadVersion++;state.active=null;state.activeChatPreference=null;}
  state.messages=[];state.messageIds.clear();state.renderingMessageIds.clear();
  state.pinnedMessages=new Map();state.replyMessages=new Map();
  state.replyTarget=null;state.editTarget=null;state.groupSettings=null;
