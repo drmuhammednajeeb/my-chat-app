@@ -13,7 +13,7 @@ function sliceBetween(startMarker, endMarker) {
 }
 
 test('conversation switch replaces the previous transcript with an accessible loading state synchronously', () => {
-  const status = sliceBetween('function renderConversationStatus', 'async function openConversation(c)');
+  const status = sliceBetween('function renderConversationStatus', 'async function performOpenConversation(c,lifecycle)');
   const open = sliceBetween('async function performOpenConversation(c,lifecycle)', 'const CHAT_STICKERS=');
   assert.ok(status.includes("box.setAttribute('role','status')"));
   assert.ok(status.includes("box.setAttribute('aria-live','polite')"));
@@ -26,7 +26,7 @@ test('conversation switch replaces the previous transcript with an accessible lo
 });
 
 test('composer remains disabled until the selected conversation has completed initialization', () => {
-  const open = sliceBetween('async function openConversation(c)', 'const CHAT_STICKERS=');
+  const open = sliceBetween('async function performOpenConversation(c,lifecycle)', 'const CHAT_STICKERS=');
   const disable = open.indexOf("$('messageInput').disabled=true");
   const load = open.indexOf('loadHiddenMessageIds(c.id)');
   const enable = open.lastIndexOf("$('messageInput').disabled=!canPost");
@@ -35,7 +35,7 @@ test('composer remains disabled until the selected conversation has completed in
 });
 
 test('a failed visibility-preference load does not leave an endless loading indicator', () => {
-  const open = sliceBetween('async function openConversation(c)', 'const CHAT_STICKERS=');
+  const open = sliceBetween('async function performOpenConversation(c,lifecycle)', 'const CHAT_STICKERS=');
   const failure = open.indexOf('if(!loaded)');
   const errorState = open.indexOf("renderConversationStatus('تعذر تحميل المحادثة'");
   assert.ok(failure >= 0 && errorState > failure);
@@ -43,7 +43,7 @@ test('a failed visibility-preference load does not leave an endless loading indi
   const lifecycle = readFileSync(new URL('../modules/conversation-lifecycle-controller.js', import.meta.url), 'utf8');
   assert.ok(lifecycle.includes('state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1'));
   assert.ok(lifecycle.includes('state.active = conversation'));
-  assert.ok(open.includes('state.active?.id===c.id'));
+  assert.ok(open.includes('isCurrentOpen()'));
 });
 
 test('late message loads are still fenced by both request generation and active conversation identity', () => {
