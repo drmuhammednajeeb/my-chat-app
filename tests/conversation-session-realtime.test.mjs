@@ -165,3 +165,9 @@ test('workspace and group-management async hydration is fenced by conversation s
   assert.match(group,/\]\);\s*if\(!isCurrent\(\)\)return;/);
   assert.ok(group.includes(".in('id',eventUserIds);if(!isCurrent())return;"));
 });
+
+test('early notification wiring retains a hoisted facade until the lifecycle controller is loaded', () => {
+  assert.ok(source.includes('async function openConversation(...args){return window.BizmindConversationLifecycleController.openConversation(...args)}'));
+  const notifications = source.slice(source.indexOf('const notificationsController=window.BizmindNotificationsController.create('), source.indexOf('notificationsController.init();'));
+  assert.ok(notifications.includes('openConversation'));
+});
