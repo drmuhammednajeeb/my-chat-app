@@ -658,6 +658,7 @@ async function loadConversations(){
 function findDirectConversation(userId){
  return state.conversations.find(c=>c.type==='direct'&&(c.members||[]).length===2&&c.members.some(m=>m.user_id===state.user.id)&&c.members.some(m=>m.user_id===userId))||null;
 }
+async function openConversation(...args){return window.BizmindConversationLifecycleController.openConversation(...args)}
 async function openDirectConversation(...args){return window.BizmindConversationLifecycleController.openDirectConversation(...args)}
 async function loadDirectChatPreferences(...args){return getConversationOrganizationController().loadDirectChatPreferences(...args)}
 async function saveDirectChatPreference(...args){return getConversationOrganizationController().saveDirectChatPreference(...args)}
