@@ -498,9 +498,9 @@ async function enterAppInternal(user,lifecycleVersion){
  stopMessagePolling();
  if(state.channel)supabaseClient.removeChannel(state.channel);
  if(state.typingChannel)supabaseClient.removeChannel(state.typingChannel);
- state.channel=null;state.typingChannel=null;state.active=null;state.activeChatPreference=null;
+ state.channel=null;state.typingChannel=null;window.BizmindConversationLifecycleController.resetActiveConversation();
  state.messages=[];state.messageIds.clear();state.renderingMessageIds.clear();
- state.messageLoadVersion++;state.pinnedMessages=new Map();state.replyMessages=new Map();
+ state.pinnedMessages=new Map();state.replyMessages=new Map();
  state.replyTarget=null;state.editTarget=null;state.groupSettings=null;
  $('messageInput').value='';$('messageInput').disabled=true;$('sendBtn').disabled=true;
  $('chatTitle').textContent=conversationsLoaded&&state.conversations.length?'مرحباً بك':'لا توجد محادثات بعد';
