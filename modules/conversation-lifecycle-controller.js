@@ -33,10 +33,22 @@
       });
       try {
         return Promise.resolve(performOpen(conversation, lifecycle))
-          .then(() => lifecycle.isCurrentOpen());
+          .then(() => {
+          const current = lifecycle.isCurrentOpen();
+          if (current && typeof deps.afterOpen === 'function') deps.afterOpen(conversation);
+          return current;
+        });
       } catch (error) {
         return Promise.reject(error);
       }
+    }
+
+    function resetActiveConversation() {
+      state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
+      state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
+      state.active = null;
+      state.activeChatPreference = null;
+      return true;
     }
 
     function closeActiveConversation() {
@@ -105,7 +117,7 @@
       }
     }
 
-    return Object.freeze({ openConversation, openDirectConversation, closeActiveConversation, isCurrent });
+    return Object.freeze({ openConversation, openDirectConversation, closeActiveConversation, resetActiveConversation, isCurrent });
   }
 
   root.BizmindConversationLifecycle = Object.freeze({ create });
@@ -121,6 +133,7 @@
       supabaseClient,
       toast,
       console: root.console,
+      afterOpen: () => { applyGroupComposerOnOpen(); updateConversationMenu(); },
       canClose: () => {
         if (!voiceRecorder.isActive()) return true;
         toast('أرسل التسجيل أو ألغِه قبل إغلاق الدردشة');
