@@ -45,21 +45,22 @@ test('close is rejected without invalidating lifecycle when a recorder blocks it
 
 test('direct-conversation creation deduplicates concurrent requests for the same member', async () => {
   const api = load(), pending = deferred();
-  let creates = 0, opens = 0;
+  let loads = 0, rpcCalls = 0, opens = 0;
   const state = { user: { id: 'u1' }, active: null, conversationOpenVersion: 0, messageLoadVersion: 0, directConversationPromises: new Map(), conversations: [] };
   const controller = api.create({
     state,
     performOpenConversation: async c => { opens++; state.active = c; },
     performCloseActiveConversation: () => true,
     findDirectConversation: () => null,
-    loadConversations: async () => { creates++; await pending.promise; state.conversations = [{ id: 'd1', type: 'direct' }]; return true; },
-    supabaseClient: { rpc: async () => ({ data: 'd1', error: null }) },
+    loadConversations: async () => { loads++; await pending.promise; state.conversations = [{ id: 'd1', type: 'direct' }]; return true; },
+    supabaseClient: { rpc: async () => { rpcCalls++; return { data: 'd1', error: null }; } },
     toast: () => {}
   });
   const one = controller.openDirectConversation({ id: 'u2' });
   const two = controller.openDirectConversation({ id: 'u2' });
   pending.resolve();
   await Promise.all([one, two]);
-  assert.equal(creates, 1);
+  assert.equal(loads, 2);
+  assert.equal(rpcCalls, 1);
   assert.equal(opens, 2);
 });
