@@ -62,5 +62,30 @@ test('direct-conversation creation deduplicates concurrent requests for the same
   await Promise.all([one, two]);
   assert.equal(loads, 2);
   assert.equal(rpcCalls, 1);
-  assert.equal(opens, 2);
+  assert.equal(opens, 1);
+});
+
+test('repeated opens for the already-opening conversation share one operation', async () => {
+  const api = load(), pending = deferred();
+  const state = { user: { id: 'u1' }, active: null, conversationOpenVersion: 0, messageLoadVersion: 0, directConversationPromises: new Map(), conversations: [] };
+  let opens = 0, afterOpen = 0;
+  const controller = api.create({ state, performOpenConversation: () => { opens++; return pending.promise; }, performCloseActiveConversation: () => true, afterOpen: () => { afterOpen++; } });
+  const first = controller.openConversation({ id: 'same' });
+  const second = controller.openConversation({ id: 'same' });
+  assert.equal(opens, 1);
+  pending.resolve();
+  assert.equal(await first, true);
+  assert.equal(await second, true);
+  assert.equal(afterOpen, 1);
+});
+
+test('Home reset invalidates the current open generation and clears active selection', () => {
+  const api = load();
+  const state = { user: { id: 'u1' }, active: { id: 'a' }, activeChatPreference: { theme: 'light' }, conversationOpenVersion: 3, messageLoadVersion: 7 };
+  const controller = api.create({ state, performOpenConversation: async () => true, performCloseActiveConversation: () => true });
+  assert.equal(controller.resetActiveConversation(), true);
+  assert.equal(state.active, null);
+  assert.equal(state.activeChatPreference, null);
+  assert.equal(state.conversationOpenVersion, 4);
+  assert.equal(state.messageLoadVersion, 8);
 });
