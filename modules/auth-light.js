@@ -31,6 +31,47 @@
     return Object.freeze({ setState });
   }
 
+  function createPasswordVisibilityController(nodes) {
+    const input = nodes && nodes.input;
+    const button = nodes && nodes.button;
+    if (!input || !button || !button.addEventListener || !button.setAttribute) {
+      throw new TypeError('Password visibility requires input and button nodes');
+    }
+
+    let disposed = false;
+
+    function setVisible(visible) {
+      const isVisible = !!visible;
+      input.type = isVisible ? 'text' : 'password';
+      const label = isVisible ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور';
+      button.setAttribute('aria-pressed', String(isVisible));
+      button.setAttribute('aria-label', label);
+      button.setAttribute('title', label);
+      button.innerHTML = isVisible
+        ? '<i class="ph ph-eye-slash" aria-hidden="true"></i>'
+        : '<i class="ph ph-eye" aria-hidden="true"></i>';
+      return isVisible;
+    }
+
+    function onClick() {
+      if (!disposed) setVisible(input.type !== 'text');
+    }
+
+    button.addEventListener('click', onClick);
+    setVisible(input.type === 'text');
+
+    return Object.freeze({
+      setVisible,
+      toggle() { return setVisible(input.type !== 'text'); },
+      dispose() {
+        if (disposed) return false;
+        disposed = true;
+        if (button.removeEventListener) button.removeEventListener('click', onClick);
+        return true;
+      }
+    });
+  }
+
   let activeController = null;
 
   function mount(documentRef) {
@@ -105,6 +146,23 @@
 
     authRoot.replaceChildren(layout);
     layout.append(stage, form);
+
+    const passwordInput = form.querySelector('#password');
+    if (passwordInput && passwordInput.parentNode && !form.querySelector('.password-visibility-toggle')) {
+      const passwordWrap = documentRef.createElement('div');
+      passwordWrap.className = 'password-input-wrap';
+      passwordInput.parentNode.insertBefore(passwordWrap, passwordInput);
+      passwordWrap.appendChild(passwordInput);
+
+      const visibilityButton = documentRef.createElement('button');
+      visibilityButton.type = 'button';
+      visibilityButton.className = 'password-visibility-toggle';
+      visibilityButton.setAttribute('aria-controls', passwordInput.id);
+      visibilityButton.setAttribute('aria-pressed', 'false');
+      passwordWrap.appendChild(visibilityButton);
+      createPasswordVisibilityController({ input: passwordInput, button: visibilityButton });
+    }
+
     activeController = createController({
       rootNode: stage,
       statusNode: stage.querySelector('#authLightStatus')
@@ -114,6 +172,7 @@
 
   const api = Object.freeze({
     createController,
+    createPasswordVisibilityController,
     mount,
     setState(state) {
       return activeController ? activeController.setState(state) : 'idle';

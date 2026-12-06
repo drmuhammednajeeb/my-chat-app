@@ -88,7 +88,64 @@ test('the real authentication flow owns lamp state transitions and static assets
   assert.match(html, /BizmindAuthLight\?\.setState\('checking'\)/);
   assert.match(html, /BizmindAuthLight\?\.setState\('success'\)/);
   assert.match(html, /BizmindAuthLight\?\.setState\('error'\)/);
-  assert.match(worker, /CACHE_VERSION = "v88"/);
+  assert.match(worker, /CACHE_VERSION = "v89"/);
   assert.match(worker, /\.\/modules\/auth-light\.js/);
   assert.match(worker, /\.\/modules\/auth-light\.css/);
+});
+
+
+test('password visibility toggles the input without changing its value and exposes accessible state', () => {
+  const attributes = new Map();
+  const listeners = new Map();
+  const input = { type: 'password', value: 'Correct-Horse-123' };
+  const button = {
+    innerHTML: '',
+    addEventListener(type, listener) { listeners.set(type, listener); },
+    removeEventListener(type, listener) {
+      if (listeners.get(type) === listener) listeners.delete(type);
+    },
+    setAttribute(name, value) { attributes.set(name, String(value)); },
+    getAttribute(name) { return attributes.get(name) ?? null; }
+  };
+
+  const controller = authLight.createPasswordVisibilityController({ input, button });
+  assert.equal(input.type, 'password');
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+  assert.equal(button.getAttribute('aria-label'), 'إظهار كلمة المرور');
+  assert.match(button.innerHTML, /ph-eye/);
+
+  listeners.get('click')();
+  assert.equal(input.type, 'text');
+  assert.equal(input.value, 'Correct-Horse-123');
+  assert.equal(button.getAttribute('aria-pressed'), 'true');
+  assert.equal(button.getAttribute('aria-label'), 'إخفاء كلمة المرور');
+  assert.match(button.innerHTML, /ph-eye-slash/);
+
+  controller.toggle();
+  assert.equal(input.type, 'password');
+  assert.equal(input.value, 'Correct-Horse-123');
+  assert.equal(button.getAttribute('aria-pressed'), 'false');
+
+  assert.equal(controller.dispose(), true);
+  assert.equal(controller.dispose(), false);
+  assert.equal(listeners.has('click'), false);
+});
+
+test('password visibility controller rejects missing or incomplete controls', () => {
+  assert.throws(() => authLight.createPasswordVisibilityController({}), /requires input and button/);
+  assert.throws(() => authLight.createPasswordVisibilityController({
+    input: { type: 'password' },
+    button: { addEventListener() {} }
+  }), /requires input and button/);
+});
+
+test('password visibility is mounted on the existing shared login and signup password field', () => {
+  const source = readFileSync(new URL('../modules/auth-light.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../modules/auth-light.css', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /<input id="password" type="password"/);
+  assert.match(source, /form\.querySelector\('#password'\)/);
+  assert.match(source, /password-visibility-toggle/);
+  assert.match(source, /aria-controls/);
+  assert.match(css, /\.password-visibility-toggle:focus-visible/);
 });
