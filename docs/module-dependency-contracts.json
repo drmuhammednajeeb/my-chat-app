@@ -102,14 +102,12 @@
     {
       "path": "modules/password-strength.js",
       "loadOrder": 12,
-      "dependsOn": [],
-      "loadMode": "on-demand"
+      "dependsOn": []
     },
     {
       "path": "modules/signup-name-validation.js",
       "loadOrder": 13,
-      "dependsOn": [],
-      "loadMode": "on-demand"
+      "dependsOn": []
     },
     {
       "path": "modules/conversation-search.js",
