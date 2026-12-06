@@ -81,7 +81,14 @@ assert.doesNotMatch(browserHarness,/SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPAB
 const scripts=[...index.matchAll(/<script[^>]*src=["']([^"']+)["']/g)].map(m=>m[1]);
 const backupAt=scripts.indexOf("./modules/backup-restore.js");
 const membershipAt=scripts.indexOf("./membership.js");
-assert.ok(backupAt>membershipAt,"backup module must load after membership/application shell scripts");
+const backupLazyDeclared=/backupRestore:\s*["']\.\/modules\/backup-restore\.js["']/.test(index);
+const backupLazyScheduled=index.includes("loadStartupModule('backupRestore')");
+const bootFinished=index.indexOf("document.documentElement.classList.remove('auth-booting')");
+const optionalScheduler=index.indexOf("scheduleOptionalStartupModules();");
+assert.ok(
+  (backupAt>membershipAt) || (backupAt===-1 && backupLazyDeclared && backupLazyScheduled && optionalScheduler>bootFinished),
+  "backup module must load after the authenticated startup decision or through its idle scheduler"
+);
 assert.ok(worker.includes('new URL("./modules/backup-restore.js", base).href'));
 assert.match(worker,/CACHE_VERSION = "v[0-9]+"/);
 console.log("Encrypted backup/restore integration source checks: PASS");
