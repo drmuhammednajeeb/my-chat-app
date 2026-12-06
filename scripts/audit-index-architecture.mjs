@@ -67,10 +67,13 @@ add(
   beforeMain("./modules/signup-name-validation.js"),
   "Extracted signup-name utility loads before consumer."
 );
+const conversationSearchLazy = /conversationSearch:\s*["']\.\/modules\/conversation-search\.js["']/.test(html)
+  && html.indexOf("await loadStartupModule('conversationSearch')") >= 0
+  && html.indexOf("await loadStartupModule('conversationSearch')") < html.indexOf("BizmindConversationSearch.searchConversationMessages");
 add(
-  "Conversation search module precedes core",
-  beforeMain("./modules/conversation-search.js"),
-  "Extracted search module loads before consumer."
+  "Conversation search module is available before use",
+  beforeMain("./modules/conversation-search.js") || conversationSearchLazy,
+  conversationSearchLazy ? "Extracted search module is loaded on demand before its first consumer." : "Extracted search module loads before consumer."
 );
 add(
   "Password module precedes core",
