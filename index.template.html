@@ -8,7 +8,7 @@
 <title>BizmindMakers Chat Pro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" as="script" crossorigin="anonymous">
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" as="script">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@400;500;600;700;800&family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="./membership.css">
@@ -146,7 +146,7 @@
 <!-- @html-partial:channel-create-modal -->
 
 <script src="./deployment-config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
 <script src="./modules/message-loader.js"></script>
 <script src="./modules/message-timeline-renderer.js"></script>
 <script src="./modules/message-bubble-structure.js"></script>
@@ -157,6 +157,8 @@
 <script src="./modules/auth-error-messages.js"></script>
 <script src="./modules/auth-light.js"></script>
 <script src="./modules/runtime-config.js"></script>
+<script src="./modules/password-strength.js"></script>
+<script src="./modules/signup-name-validation.js"></script>
 <script src="./modules/conversation-search.js"></script>
 <script src="./modules/performance-analytics.js"></script>
 <script src="./modules/diagnostics-controller.js"></script>
@@ -195,8 +197,6 @@ const __startupSessionPromise=Promise.resolve()
  .then(result=>({ok:true,result}),error=>({ok:false,error}));
 const __LAZY_STARTUP_MODULES=Object.freeze({
  appUpdater:'./modules/app-updater.js',
- passwordStrength:'./modules/password-strength.js',
- signupNameValidation:'./modules/signup-name-validation.js'
 });
 const __startupModulePromises=new Map();
 function loadStartupModule(name){
@@ -330,9 +330,7 @@ function setAuthMode(mode){state.authMode=mode;window.BizmindAuthLight?.setState
 function normalizeSignupDisplayName(value){return window.BizmindSignupName.normalize(value)}
 function validateSignupDisplayName(value){return window.BizmindSignupName.validate(value)}
 function updatePasswordStrength(){
- const calculate=window.BizmindPasswordStrength?.calculate;
- if(typeof calculate!=='function')return;
- const result=calculate($('password').value),meter=$('passwordStrengthMeter');
+ const result=window.BizmindPasswordStrength.calculate($('password').value),meter=$('passwordStrengthMeter');
  if(!meter)return;
  meter.setAttribute('aria-valuenow',String(result.level));
  meter.dataset.strength=String(result.level);
@@ -492,17 +490,7 @@ async function enterAppInternal(user,lifecycleVersion,membershipGate){
  $('sidebar').classList.remove('closed');
  startPresence();return true;
 }
-$('loginTab').onclick=()=>setAuthMode('login');
-$('signupTab').onclick=async()=>{
- const button=$('signupTab');button.disabled=true;
- try{
-  await Promise.all([loadStartupModule('passwordStrength'),loadStartupModule('signupNameValidation')]);
-  setAuthMode('signup');
- }catch(error){
-  console.error('Signup modules could not be loaded:',error);
-  authError('تعذر تحميل مكونات التسجيل. تحقق من الاتصال ثم حاول مرة أخرى.');
- }finally{button.disabled=false}
-};
+$('loginTab').onclick=()=>setAuthMode('login');$('signupTab').onclick=()=>setAuthMode('signup');
 $('resetPasswordBtn').addEventListener('click',async()=>{try{await sendPasswordReset()}catch(error){console.error('Password reset request failed:',error);authError(error.message||'تعذر إرسال رابط الاستعادة. حاول مرة أخرى.')}});
 $('email').addEventListener('input',updateResetCooldown);
 $('password').addEventListener('input',updatePasswordStrength);
