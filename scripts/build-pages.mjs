@@ -33,7 +33,7 @@ export async function verifyPagesOutput(outputDirectory) {
   const runtimeScriptPosition = html.indexOf("./modules/runtime-config.js");
   // A preload hint may appear in <head>; only the executable SDK script must
   // follow the generated deployment configuration.
-  const supabaseScript = html.match(/<script\\b[^>]*src=["'][^"']*supabase\\.min\\.js["'][^>]*>/i);
+  const supabaseScript = html.match(/<script\b[^>]*src=["'][^"']*supabase\.min\.js["'][^>]*>/i);
   const supabaseClientPosition = supabaseScript ? supabaseScript.index : -1;
   const createClientPosition = html.indexOf("createClient(");
   if (configScriptPosition < 0 || runtimeScriptPosition < 0 || supabaseClientPosition < 0 ||
