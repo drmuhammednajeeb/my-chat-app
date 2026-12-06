@@ -36,26 +36,21 @@ test("persisted Supabase session restoration starts immediately after client cre
   assert.match(boot, /recordPerf\('startup_get_session'/);
 });
 
-test("signup-only validators and the app updater are not eager script requests", () => {
-  for (const path of [
-    "./modules/app-updater.js",
-    "./modules/password-strength.js",
-    "./modules/signup-name-validation.js"
-  ]) {
-    assert.equal(html.includes('<script src="' + path + '"></script>'), false, path + " must not be an eager script tag");
-    assert.ok(html.includes(path), path + " must remain declared in the lazy module map");
-  }
-  assert.match(html, /const __LAZY_STARTUP_MODULES=Object\.freeze\(/);
+test("only the non-critical app updater is deferred from the initial script set", () => {
+  assert.equal(html.includes('<script src="./modules/app-updater.js"></script>'), false);
+  assert.ok(html.includes("./modules/app-updater.js"));
+  assert.ok(html.includes('<script src="./modules/password-strength.js"></script>'));
+  assert.ok(html.includes('<script src="./modules/signup-name-validation.js"></script>'));
+  assert.match(html, /const __LAZY_STARTUP_MODULES=Object\.freeze\(\{\s*appUpdater:/);
   assert.match(html, /script\.async=true/);
   assert.match(html, /requestIdleCallback\(start,\{timeout:5000\}\)/);
   assert.match(html, /loadStartupModule\('appUpdater'\).*BizmindAppUpdater\?\.start\(\)/);
 });
 
-test("signup tab waits for the two signup-only modules before enabling signup mode", () => {
-  const handler = section(html, "$('signupTab').onclick=async()=>", "$('resetPasswordBtn').addEventListener");
-  assert.match(handler, /Promise\.all\(\[loadStartupModule\('passwordStrength'\),loadStartupModule\('signupNameValidation'\)\]\)/);
-  assert.ok(handler.indexOf("await Promise.all") < handler.indexOf("setAuthMode('signup')"));
-  assert.match(html, /const calculate=window\.BizmindPasswordStrength\?\.calculate/);
+test("signup validators remain available synchronously for the registration form", () => {
+  assert.match(html, /window\.BizmindPasswordStrength\.calculate/);
+  assert.match(html, /window\.BizmindSignupName\.validate/);
+  assert.match(html, /\$\('signupTab'\)\.onclick=\(\)=>setAuthMode\('signup'\)/);
 });
 
 test("membership verification starts before workspace readiness but authenticated entry remains gated", () => {
