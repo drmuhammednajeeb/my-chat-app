@@ -186,20 +186,20 @@
   min-width:46px;
   min-height:46px;
   padding:0;
-  border:1px solid rgba(255,255,255,.16);
+  border:1px solid var(--line);
   border-radius:12px;
-  background:rgba(255,255,255,.06);
-  color:#e8bd72;
+  background:var(--panel2);
+  color:var(--accent);
   font-size:21px;
   cursor:pointer;
   transition:background .18s ease,border-color .18s ease,color .18s ease;
 }
 .password-visibility-toggle:hover{
-  background:rgba(232,189,114,.12);
-  border-color:rgba(232,189,114,.5);
+  background:var(--surface-hover);
+  border-color:var(--accent);
 }
 .password-visibility-toggle:focus-visible{
-  outline:2px solid #e8bd72;
+  outline:2px solid var(--focus-ring);
   outline-offset:3px;
 }
 .password-visibility-toggle:active{transform:scale(.97)}
