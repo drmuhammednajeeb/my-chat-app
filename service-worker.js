@@ -3,7 +3,7 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-const CACHE_VERSION = "v88";
+const CACHE_VERSION = "v89";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([
@@ -176,6 +176,20 @@ self.addEventListener("fetch", event => {
       } catch (_) {
         return new Response("", { status: 503, statusText: "Runtime configuration unavailable", headers: { "Cache-Control": "no-store" } });
       }
+    })());
+    return;
+  }
+
+  // Local classic scripts are immutable within this cache generation. This also
+  // serves on-demand startup modules from the install precache while offline.
+  if (request.destination === "script") {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
+      return response;
     })());
     return;
   }
