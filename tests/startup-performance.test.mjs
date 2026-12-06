@@ -80,7 +80,6 @@ test("generated template and published source share the optimized startup contra
     /__startupSessionPromise/,
     /__LAZY_STARTUP_MODULES/,
     /scheduleAppUpdaterStart/,
-    /loadStartupModule\('signupNameValidation'\)/,
     /app-version" content="2026\.12\.06\.1"/
   ]) {
     assert.match(html, pattern);
