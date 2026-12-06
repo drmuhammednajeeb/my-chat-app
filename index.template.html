@@ -415,33 +415,38 @@ async function enterApp(user){
  }
  const lifecycleVersion=authLifecycleVersion;
  appEntryUserId=user.id;
- appEntryPromise=enterAppInternal(user,lifecycleVersion);
+ const membershipGate=user.email_confirmed_at?{
+  startedAt:performance.now(),
+  promise:withAuthTimeout(
+   supabaseClient.rpc('get_my_membership_state'),
+   'استغرق التحقق من حالة العضوية أكثر من 15 ثانية. تحقق من الاتصال ثم حاول مجدداً.',
+   15000
+  ).then(result=>({ok:true,result}),error=>({ok:false,error,timeout:String(error?.message||'').includes('15 ثانية')}))
+ }:null;
+ appEntryPromise=(async()=>{
+  const workspaceReady=await __conversationWorkspaceReady;
+  if(workspaceReady!==true){authError('تعذر تهيئة مساحة المحادثات. تحقق من الاتصال ثم أعد تحميل التطبيق.');return false;}
+  return enterAppInternal(user,lifecycleVersion,membershipGate);
+ })();
  try{return await appEntryPromise}finally{if(appEntryUserId===user.id){appEntryPromise=null;appEntryUserId=null}}
 }
-async function enterAppInternal(user,lifecycleVersion){
+async function enterAppInternal(user,lifecycleVersion,membershipGate){
  if(!user.email_confirmed_at){await supabaseClient.auth.signOut({scope:'local'});authError('يجب توثيق البريد الإلكتروني قبل دخول المنصة. افتح رسالة التوثيق ثم سجّل الدخول مجدداً.');return false;}
- const membershipStarted=performance.now();
- let membershipResult,workspaceReady;
- try{
-  [workspaceReady,membershipResult]=await Promise.all([
-   __conversationWorkspaceReady,
-   withAuthTimeout(
-    supabaseClient.rpc('get_my_membership_state'),
-    'استغرق التحقق من حالة العضوية أكثر من 15 ثانية. تحقق من الاتصال ثم حاول مجدداً.',
-    15000
-   )
-  ]);
- }catch(error){
-  recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:false,timeout:true});
+ const membershipStarted=membershipGate?.startedAt||performance.now();
+ if(!membershipGate?.promise){
+  authError('تعذر بدء التحقق من حالة العضوية. سجّل الدخول مجدداً.');
+  return false;
+ }
+ const membershipOutcome=await membershipGate.promise;
+ if(!membershipOutcome?.ok){
+  recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:false,timeout:!!membershipOutcome?.timeout});
+  const error=membershipOutcome?.error||new Error('تعذر التحقق من حالة العضوية.');
   console.error('Membership state check timed out or failed:',error);
   authError(error.message||'تعذر التحقق من حالة العضوية. تحقق من الاتصال وحاول مجدداً.');
   return false;
  }
- recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:!membershipResult?.error,workspaceReady:workspaceReady===true});
- if(workspaceReady!==true){
-  authError('تعذر تهيئة مساحة المحادثات. تحقق من الاتصال ثم أعد تحميل التطبيق.');
-  return false;
- }
+ const membershipResult=membershipOutcome.result;
+ recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:!membershipResult?.error});
  const {data:membershipState,error:membershipStateError}=membershipResult;
  if(lifecycleVersion!==authLifecycleVersion)return false;
  if(membershipStateError){console.error('Membership state check failed:',membershipStateError);authError('تعذر التحقق من حالة العضوية. تحقق من الاتصال وحاول مجدداً.');return false;}
