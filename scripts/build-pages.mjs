@@ -31,7 +31,10 @@ export async function verifyPagesOutput(outputDirectory) {
   const html = await readFile(join(root, "index.html"), "utf8");
   const configScriptPosition = html.indexOf("./deployment-config.js");
   const runtimeScriptPosition = html.indexOf("./modules/runtime-config.js");
-  const supabaseClientPosition = html.indexOf("supabase.min.js");
+  // A preload hint may appear in <head>; only the executable SDK script must
+  // follow the generated deployment configuration.
+  const supabaseScript = html.match(/<script\\b[^>]*src=["'][^"']*supabase\\.min\\.js["'][^>]*>/i);
+  const supabaseClientPosition = supabaseScript ? supabaseScript.index : -1;
   const createClientPosition = html.indexOf("createClient(");
   if (configScriptPosition < 0 || runtimeScriptPosition < 0 || supabaseClientPosition < 0 ||
       createClientPosition < 0 || configScriptPosition > supabaseClientPosition ||
