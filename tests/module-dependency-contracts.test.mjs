@@ -12,6 +12,12 @@ function scriptSources() {
     .map(([, src]) => src.replace(/^\.\//, ""));
 }
 
+function lazyModuleSources() {
+  const declaration = html.match(/const __LAZY_STARTUP_MODULES=Object\.freeze\(\{([\s\S]*?)\}\);/);
+  if (!declaration) return [];
+  return [...declaration[1].matchAll(/:\s*["']\.\/([^"']+\.js)["']/g)]
+    .map(([, src]) => src);
+}
 test("dependency contract registry covers every extracted JavaScript module exactly once", () => {
   const actual = readdirSync(new URL("modules/", root)).filter(name => name.endsWith(".js")).map(name => "modules/" + name).sort();
   const declared = contracts.modules.map(item => item.path).sort();
@@ -30,15 +36,29 @@ test("every module contract is explicit, ordered, and backed by an existing file
   }
 });
 
-test("classic-script load order in HTML matches the dependency contract registry", () => {
+test("eager script order and deferred startup module declarations match the dependency contracts", () => {
   const sources = scriptSources();
-  const positions = contracts.modules.map(item => ({ ...item, index: sources.indexOf(item.path) }));
-  for (const item of positions) assert.notEqual(item.index, -1, item.path + " is not loaded by index.html");
-  const sorted = [...positions].sort((a, b) => a.loadOrder - b.loadOrder);
-  assert.deepEqual(sorted.map(item => item.path), [...positions].sort((a, b) => a.index - b.index).map(item => item.path),
-    "index.html script order drifted from the reviewed dependency contract");
+  const lazySources = lazyModuleSources();
+  const eagerContracts = contracts.modules.filter(item => !item.loadMode);
+  const lazyContracts = contracts.modules.filter(item => !!item.loadMode);
+  const eagerPaths = new Set(eagerContracts.map(item => item.path));
+
+  for (const item of eagerContracts) {
+    assert.ok(sources.includes(item.path), item.path + " is not loaded eagerly by index.html");
+  }
+  const eagerModuleOrder = sources.filter(source => eagerPaths.has(source));
+  const sortedEager = [...eagerContracts].sort((a, b) => a.loadOrder - b.loadOrder);
+  assert.deepEqual(eagerModuleOrder, sortedEager.map(item => item.path),
+    "eager index.html script order drifted from the reviewed dependency contract");
+
+  for (const item of lazyContracts) {
+    assert.ok(["idle", "on-demand"].includes(item.loadMode), item.path + " has an unsupported lazy loadMode");
+    assert.ok(lazySources.includes(item.path), item.path + " is missing from the lazy startup module map");
+  }
   for (const item of contracts.modules) {
-    assert.equal(sources.filter(source => source === item.path).length, 1, item.path + " must be loaded exactly once");
+    const eagerCount = sources.filter(source => source === item.path).length;
+    const lazyCount = lazySources.filter(source => source === item.path).length;
+    assert.equal(eagerCount + lazyCount, 1, item.path + " must be declared exactly once as eager or lazy");
   }
 });
 
