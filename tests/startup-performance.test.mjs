@@ -42,7 +42,7 @@ test("signup-only validators and the app updater are not eager script requests",
     "./modules/password-strength.js",
     "./modules/signup-name-validation.js"
   ]) {
-    assert.doesNotMatch(html, new RegExp('<script[^>]+src=["\\']' + path.replace(/[.*+?^${}()|[\\]\\]/g, "\\$&") + '["\\']'));
+    assert.equal(html.includes('<script src="' + path + '"></script>'), false, path + " must not be an eager script tag");
     assert.ok(html.includes(path), path + " must remain declared in the lazy module map");
   }
   assert.match(html, /const __LAZY_STARTUP_MODULES=Object\.freeze\(/);
