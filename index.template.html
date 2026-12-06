@@ -159,7 +159,6 @@
 <script src="./modules/runtime-config.js"></script>
 <script src="./modules/password-strength.js"></script>
 <script src="./modules/signup-name-validation.js"></script>
-<script src="./modules/conversation-search.js"></script>
 <script src="./modules/performance-analytics.js"></script>
 <script src="./modules/diagnostics-controller.js"></script>
 <script src="./modules/notifications-controller.js"></script>
@@ -197,6 +196,8 @@ const __startupSessionPromise=Promise.resolve()
  .then(result=>({ok:true,result}),error=>({ok:false,error}));
 const __LAZY_STARTUP_MODULES=Object.freeze({
  appUpdater:'./modules/app-updater.js',
+ backupRestore:'./modules/backup-restore.js',
+ conversationSearch:'./modules/conversation-search.js'
 });
 const __startupModulePromises=new Map();
 function loadStartupModule(name){
@@ -213,8 +214,11 @@ function loadStartupModule(name){
  __startupModulePromises.set(name,promise);
  return promise;
 }
-function scheduleAppUpdaterStart(){
- const start=()=>{void loadStartupModule('appUpdater').then(()=>window.BizmindAppUpdater?.start()).catch(error=>console.warn('Deferred app updater unavailable:',error))};
+function scheduleOptionalStartupModules(){
+ const start=()=>{
+  void loadStartupModule('backupRestore').catch(error=>console.warn('Deferred backup restore unavailable:',error));
+  void loadStartupModule('appUpdater').then(()=>window.BizmindAppUpdater?.start()).catch(error=>console.warn('Deferred app updater unavailable:',error));
+ };
  if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(start,{timeout:5000});
  else window.setTimeout(start,1800);
 }
@@ -863,6 +867,7 @@ async function searchActiveConversation(term){
  if(state.hiddenMessageIdsReady===false){const p=document.createElement('p');p.textContent='تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة للمحاولة مجدداً.';panel.append(p);return}
  const loading=document.createElement('p');loading.textContent='جارٍ البحث…';panel.append(loading);
  try{
+  await loadStartupModule('conversationSearch');
   const result=await window.BizmindConversationSearch.searchConversationMessages({client:supabaseClient,conversationId,query,clearedBefore:state.activeChatPreference?.cleared_before,hiddenIds:state.hiddenMessageIds,isCurrent:()=>request===state.chatSearchRequest&&state.active?.id===conversationId});
   if(result.status==='stale')return;
   panel.replaceChildren();const visibleData=result.messages;
@@ -1904,7 +1909,7 @@ supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRES
  }finally{
   window.clearTimeout(bootDelayNotice);
   document.documentElement.classList.remove('auth-booting');
-  scheduleAppUpdaterStart();
+  scheduleOptionalStartupModules();
  }
 })();
 
@@ -2289,7 +2294,6 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/conversation-image-policy.js" defer></script>
 <script src="./modules/profile-status-and-conversation-images.js" defer></script>
 <script src="./modules/status-workspace.js" defer></script>
-<script src="./modules/backup-restore.js"></script>
 <script src="./modules/conversation-composer-view.js"></script>
 <script src="./modules/message-media-presentation.js"></script>
 <script src="./modules/message-options-presentation.js"></script>
