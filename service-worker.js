@@ -22,6 +22,7 @@ self.addEventListener("install", event => {
       new URL("./index.html", base).href,
       new URL("./manifest.json", base).href,
       new URL("./modules/runtime-config.js", base).href,
+      new URL("./modules/auth-error-messages.js", base).href,
       new URL("./modules/password-strength.js", base).href,
       new URL("./modules/signup-name-validation.js", base).href,
       new URL("./modules/conversation-search.js", base).href,
