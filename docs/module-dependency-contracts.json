@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "classic-script-compatibility",
-  "description": "Explicit contracts for extracted browser modules. Modules using injected dependencies declare dependencyMode=injected and deps.* inputs; other modules retain existing runtime-global contracts. Keep this registry synchronized with script order in index.html.",
+  "description": "Explicit contracts for extracted browser modules. Eager classic scripts retain their reviewed order; modules declared with loadMode are loaded through the explicit lazy startup module map. Keep this registry synchronized with index.html.",
   "modules": [
     {
       "path": "modules/message-loader.js",
@@ -114,7 +114,8 @@
       "loadOrder": 14,
       "dependsOn": [
         "supabaseClient"
-      ]
+      ],
+      "loadMode": "on-demand"
     },
     {
       "path": "modules/performance-analytics.js",
@@ -279,7 +280,8 @@
         "supabaseClient",
         "toast",
         "crypto"
-      ]
+      ],
+      "loadMode": "idle"
     },
     {
       "path": "modules/conversation-composer-view.js",
