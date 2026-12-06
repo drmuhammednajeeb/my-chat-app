@@ -36,14 +36,17 @@ test("persisted Supabase session restoration starts immediately after client cre
   assert.match(boot, /recordPerf\('startup_get_session'/);
 });
 
-test("only the non-critical app updater is deferred from the initial script set", () => {
-  assert.equal(html.includes('<script src="./modules/app-updater.js"></script>'), false);
-  assert.ok(html.includes("./modules/app-updater.js"));
+test("non-critical updater and backup tools are deferred from the initial script set", () => {
+  for (const path of ["./modules/app-updater.js", "./modules/backup-restore.js", "./modules/conversation-search.js"]) {
+    assert.equal(html.includes('<script src="' + path + '"></script>'), false, path + " must not be an eager script tag");
+    assert.ok(html.includes(path), path + " must remain declared in the lazy module map");
+  }
   assert.ok(html.includes('<script src="./modules/password-strength.js"></script>'));
   assert.ok(html.includes('<script src="./modules/signup-name-validation.js"></script>'));
   assert.match(html, /const __LAZY_STARTUP_MODULES=Object\.freeze\(\{\s*appUpdater:/);
   assert.match(html, /script\.async=true/);
   assert.match(html, /requestIdleCallback\(start,\{timeout:5000\}\)/);
+  assert.match(html, /loadStartupModule\('backupRestore'\)/);
   assert.match(html, /loadStartupModule\('appUpdater'\).*BizmindAppUpdater\?\.start\(\)/);
 });
 
@@ -51,6 +54,12 @@ test("signup validators remain available synchronously for the registration form
   assert.match(html, /window\.BizmindPasswordStrength\.calculate/);
   assert.match(html, /window\.BizmindSignupName\.validate/);
   assert.match(html, /\$\('signupTab'\)\.onclick=\(\)=>setAuthMode\('signup'\)/);
+});
+
+test("conversation search loads its feature module only after the user requests a search", () => {
+  assert.equal(html.includes('<script src="./modules/conversation-search.js"></script>'), false);
+  const search = section(html, "async function searchActiveConversation", "async function jumpToMessage");
+  assert.ok(search.indexOf("await loadStartupModule('conversationSearch')") < search.indexOf("BizmindConversationSearch.searchConversationMessages"));
 });
 
 test("membership verification starts before workspace readiness but authenticated entry remains gated", () => {
@@ -79,7 +88,7 @@ test("generated template and published source share the optimized startup contra
   for (const pattern of [
     /__startupSessionPromise/,
     /__LAZY_STARTUP_MODULES/,
-    /scheduleAppUpdaterStart/,
+    /scheduleOptionalStartupModules/,
     /app-version" content="2026\.12\.06\.1"/
   ]) {
     assert.match(html, pattern);
