@@ -18,8 +18,8 @@ function section(source, start, end) {
 test("Supabase CDN connection is prepared before the blocking SDK script is encountered", () => {
   const sdkUrl = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js";
   assert.match(html, /<link rel="preconnect" href="https:\/\/cdn\.jsdelivr\.net" crossorigin>/);
-  assert.ok(html.includes('<link rel="preload" href="' + sdkUrl + '" as="script" crossorigin="anonymous">'));
-  assert.ok(html.includes('<script src="' + sdkUrl + '" crossorigin="anonymous"></script>'));
+  assert.ok(html.includes('<link rel="preload" href="' + sdkUrl + '" as="script">'));
+  assert.ok(html.includes('<script src="' + sdkUrl + '"></script>'));
 });
 
 test("persisted Supabase session restoration starts immediately after client creation", () => {
