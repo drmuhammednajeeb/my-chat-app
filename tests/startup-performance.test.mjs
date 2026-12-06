@@ -58,12 +58,14 @@ test("signup tab waits for the two signup-only modules before enabling signup mo
   assert.match(html, /const calculate=window\.BizmindPasswordStrength\?\.calculate/);
 });
 
-test("membership verification overlaps conversation-workspace module readiness without bypassing either gate", () => {
+test("membership verification starts before workspace readiness but authenticated entry remains gated", () => {
   const entry = section(html, "async function enterApp(user)", "async function enterAppInternal");
-  assert.doesNotMatch(entry, /await __conversationWorkspaceReady/);
+  const membershipStart = entry.indexOf("supabaseClient.rpc('get_my_membership_state')");
+  const workspaceWait = entry.indexOf("await __conversationWorkspaceReady");
+  const internalCall = entry.indexOf("return enterAppInternal(user,lifecycleVersion,membershipGate)");
+  assert.ok(membershipStart >= 0 && membershipStart < workspaceWait && workspaceWait < internalCall);
   const internal = section(html, "async function enterAppInternal", "state.user=user");
-  assert.match(internal, /Promise\.all\(\[[\s\S]*__conversationWorkspaceReady[\s\S]*get_my_membership_state/);
-  assert.match(internal, /workspaceReady!==true/);
+  assert.match(internal, /membershipGate\?\.promise/);
   assert.match(internal, /membershipState\?\.membership_status!=='active'/);
   assert.match(internal, /membership_number_verified!==true/);
 });
