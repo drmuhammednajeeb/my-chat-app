@@ -79,7 +79,8 @@
       "loadOrder": 8,
       "dependsOn": [
         "state"
-      ]
+      ],
+      "loadMode": "idle"
     },
     {
       "path": "modules/auth-error-messages.js",
@@ -101,12 +102,14 @@
     {
       "path": "modules/password-strength.js",
       "loadOrder": 12,
-      "dependsOn": []
+      "dependsOn": [],
+      "loadMode": "on-demand"
     },
     {
       "path": "modules/signup-name-validation.js",
       "loadOrder": 13,
-      "dependsOn": []
+      "dependsOn": [],
+      "loadMode": "on-demand"
     },
     {
       "path": "modules/conversation-search.js",
