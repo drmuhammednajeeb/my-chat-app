@@ -440,8 +440,7 @@ try {
     await runBrowserRestartRecoveryE2E({
       page: accountB.page,
       conversationId: conversation,
-      expectedPrefix: phase3Recovery.prefix,
-      reopenAfterRestart: async () => {}
+      expectedPrefix: phase3Recovery.prefix
     });
 
     assert.deepEqual(cloudSupabaseRequests, [], 'The browser attempted to reach a hosted Supabase endpoint; the request was blocked.');
