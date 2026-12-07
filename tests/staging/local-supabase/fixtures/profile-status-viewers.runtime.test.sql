@@ -70,7 +70,7 @@ declare
   v_count integer;
   v_viewer uuid;
 begin
-  select count(*), min(viewer_id)
+  select count(*), (array_agg(viewer_id))[1]
     into v_count, v_viewer
   from public.get_profile_status_viewers(v_status);
 
