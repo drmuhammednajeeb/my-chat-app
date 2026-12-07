@@ -185,3 +185,21 @@ test('disposable replay invokes browser E2E before destroying local Supabase', a
   assert.match(workflow, /playwright@1\.56\.1/);
   assert.match(workflow, /playwright install chromium/);
 });
+
+
+test('phase 3 browser chaos covers concurrent delivery, persistence, reload recovery and bounded timeline', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  const harness = await read('tests/staging/local-supabase/concurrency-recovery-chaos-browser-e2e.mjs');
+  assert.match(runner, /runConcurrencyRecoveryChaosE2E/);
+  assert.match(runner, /BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite/);
+  for (const token of [
+    'Array.from({ length: 40 }',
+    'Promise.all(messages.map',
+    'MESSAGE_CONCURRENCY_40_UNIQUE=PASSED',
+    'MESSAGE_CONCURRENCY_PERSISTENCE=PASSED',
+    'MESSAGE_CONCURRENCY_RELOAD_RECOVERY=PASSED',
+    'MESSAGE_TIMELINE_BOUNDED_DOM=PASSED',
+    'new Set(nodes.map(node => node.dataset.messageId)',
+    'renderedMessageNodes <= 100'
+  ]) assert.ok(harness.includes(token), 'missing phase 3 stress assertion: ' + token);
+});
