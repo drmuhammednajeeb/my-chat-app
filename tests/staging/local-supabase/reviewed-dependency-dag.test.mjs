@@ -178,7 +178,7 @@ test('replay manifest is design-only, topologically aligned, and fail-closed', a
     assert.ok(fixture.endsWith('.sql'));
     await access(path.join(root, fixture));
   }
-  assert.equal(manifest.sourceCoverage.testOnlySqlFixtures, 26);
+  assert.equal(manifest.sourceCoverage.testOnlySqlFixtures, 27);
   for (const fixture of [
     'tests/staging/local-supabase/fixtures/direct-conversation-rpc-eligibility-guard.sql',
     'tests/staging/local-supabase/fixtures/direct-conversation-eligibility-runtime.test.sql',
@@ -232,7 +232,7 @@ test('replay manifest is design-only, topologically aligned, and fail-closed', a
   for (const duplicate of duplicateCopies) assert.equal(selected.includes(duplicate), false);
   const canonicalSourceCounts = new Map();
   for (const node of dag.nodes) for (const source of node.source ?? []) if (source.startsWith('supabase/migrations/')) canonicalSourceCounts.set(source, (canonicalSourceCounts.get(source) ?? 0) + 1);
-  assert.equal(canonicalSourceCounts.size, 80);
+  assert.equal(canonicalSourceCounts.size, 81);
   assert.ok([...canonicalSourceCounts.values()].every(count => count === 1));
   assert.ok(manifest.candidateNodeOrder.some(node => node.nodeId === 'chat.hardening' && node.blockedBy.includes('DAG-014')));
   const cleanupClaimFence = dag.nodes.find(node => node.id === 'security.message-cleanup-claim-fencing-forward');
@@ -418,7 +418,7 @@ test('chat composer media allowlists are checked against the archived proposal, 
 });
 
 
-test('fourteen forward migrations remain outside the production ledger with explicit runtime status', async () => {
+test('fifteen forward migrations remain outside the production ledger with explicit runtime status', async () => {
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
@@ -438,6 +438,7 @@ test('fourteen forward migrations remain outside the production ledger with expl
     ['20261202090000_harden_self_chat_creation_under_membership_rls.sql', []],
     ['20261203060000_atomic_personal_backup_restore.sql', []],
     ['20261207090000_profile_status_viewers_secure_tracking.sql', []],
+    ['20261207100000_profile_status_audience_privacy.sql', []],
   ]);
   for (const [name, blockers] of expected) {
     const path = 'supabase/migrations/' + name;
@@ -483,7 +484,7 @@ test('fourteen forward migrations remain outside the production ledger with expl
       assert.equal(forward?.localRuntimeSqlFilesExecuted, 101);
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
-    } else if (name === '20261207090000_profile_status_viewers_secure_tracking.sql') {
+    } else if (name === '20261207090000_profile_status_viewers_secure_tracking.sql' || name === '20261207100000_profile_status_audience_privacy.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
@@ -725,7 +726,7 @@ test('chat composer media allowlists are checked against the archived proposal, 
 });
 
 
-test('fourteen forward migrations remain outside the production ledger and record explicit runtime status', async () => {
+test('fifteen forward migrations remain outside the production ledger and record explicit runtime status', async () => {
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   assert.equal(registry.productionMigrations.length, 65);
@@ -745,6 +746,7 @@ test('fourteen forward migrations remain outside the production ledger and recor
     ['20261202090000_harden_self_chat_creation_under_membership_rls.sql', []],
     ['20261203060000_atomic_personal_backup_restore.sql', []],
     ['20261207090000_profile_status_viewers_secure_tracking.sql', []],
+    ['20261207100000_profile_status_audience_privacy.sql', []],
   ]);
   for (const [name, blockers] of expected) {
     const path = 'supabase/migrations/' + name;
@@ -783,7 +785,7 @@ test('fourteen forward migrations remain outside the production ledger and recor
       assert.equal(forward?.localRuntimeSqlFilesExecuted, 102);
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
-    } else if (name === '20261207090000_profile_status_viewers_secure_tracking.sql') {
+    } else if (name === '20261207090000_profile_status_viewers_secure_tracking.sql' || name === '20261207100000_profile_status_audience_privacy.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
