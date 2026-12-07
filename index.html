@@ -2,11 +2,13 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101a2a"><meta name="app-version" content="2026.12.03.2"><meta name="description" content="BizmindMakers Chat Pro — منصة محادثات حديثة وآمنة">
+<meta name="theme-color" content="#101a2a"><meta name="app-version" content="2026.12.06.1"><meta name="description" content="BizmindMakers Chat Pro — منصة محادثات حديثة وآمنة">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"><link rel="icon" type="image/png" sizes="1024x1024" href="./icon-1024.png"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <title>BizmindMakers Chat Pro</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js" as="script">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Tajawal:wght@400;500;600;700;800&family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css">
 <link rel="stylesheet" href="./membership.css">
@@ -210,13 +212,11 @@
 <script src="./modules/message-reactions.js"></script>
 <script src="./modules/voice-recorder.js"></script>
 <script src="./modules/audio-player.js"></script>
-<script src="./modules/app-updater.js"></script>
 <script src="./modules/auth-error-messages.js"></script>
 <script src="./modules/auth-light.js"></script>
 <script src="./modules/runtime-config.js"></script>
 <script src="./modules/password-strength.js"></script>
 <script src="./modules/signup-name-validation.js"></script>
-<script src="./modules/conversation-search.js"></script>
 <script src="./modules/performance-analytics.js"></script>
 <script src="./modules/diagnostics-controller.js"></script>
 <script src="./modules/notifications-controller.js"></script>
@@ -248,6 +248,38 @@ if(__localSupabaseTestConfig){
 const SUPABASE_URL=__deploymentConfig.supabaseUrl;
 const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+const __startupSessionStartedAt=performance.now();
+const __startupSessionPromise=Promise.resolve()
+ .then(()=>supabaseClient.auth.getSession())
+ .then(result=>({ok:true,result}),error=>({ok:false,error}));
+const __LAZY_STARTUP_MODULES=Object.freeze({
+ appUpdater:'./modules/app-updater.js',
+ backupRestore:'./modules/backup-restore.js',
+ conversationSearch:'./modules/conversation-search.js'
+});
+const __startupModulePromises=new Map();
+function loadStartupModule(name){
+ const source=__LAZY_STARTUP_MODULES[name];
+ if(!source)return Promise.reject(new Error('Unknown optional startup module: '+name));
+ if(__startupModulePromises.has(name))return __startupModulePromises.get(name);
+ const promise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src=source;script.async=true;
+  script.onload=()=>resolve(true);
+  script.onerror=()=>{__startupModulePromises.delete(name);reject(new Error('تعذر تحميل مكوّن اختياري: '+name))};
+  document.head.append(script);
+ });
+ __startupModulePromises.set(name,promise);
+ return promise;
+}
+function scheduleOptionalStartupModules(){
+ const start=()=>{
+  void loadStartupModule('backupRestore').catch(error=>console.warn('Deferred backup restore unavailable:',error));
+  void loadStartupModule('appUpdater').then(()=>window.BizmindAppUpdater?.start()).catch(error=>console.warn('Deferred app updater unavailable:',error));
+ };
+ if(typeof window.requestIdleCallback==='function')window.requestIdleCallback(start,{timeout:5000});
+ else window.setTimeout(start,1800);
+}
 const __supabaseResource=performance.getEntriesByType('resource').find(entry=>entry.name.includes('supabase.min.js'));
 window.__BIZMIND_BOOT_TIMINGS__={mainScriptStarted:__bootMainScriptStarted,supabaseScriptMs:__supabaseResource?Math.round(__supabaseResource.duration):null,clientReady:performance.now()};
 const $=id=>document.getElementById(id);
@@ -272,7 +304,6 @@ installAppButton?.addEventListener('click',async()=>{
  try{await promptEvent.prompt();await promptEvent.userChoice;}catch(error){console.warn('PWA install prompt:',error)}
  if(installAppButton)installAppButton.hidden=true;
 });
-window.BizmindAppUpdater?.start();
 const groupSelectedProfiles=new Map();let groupSearchTimer=null;let groupSearchRequest=0;let publicChannelsCache=[];let channelDirectoryRequest=0;
 let messagesScrollFrame=0;
 function showListSkeleton(container,count=5){
@@ -438,35 +469,45 @@ const __conversationWorkspaceReady=new Promise(resolve=>{__resolveConversationWo
 let authLifecycleVersion=0,appEntryPromise=null,appEntryUserId=null;
 async function enterApp(user){
  if(!user?.id)return false;
- const workspaceReady=await __conversationWorkspaceReady;
- if(workspaceReady!==true){authError('تعذر تهيئة مساحة المحادثات. تحقق من الاتصال ثم أعد تحميل التطبيق.');return false;}
  if(appEntryPromise){
   if(appEntryUserId===user.id)return appEntryPromise;
   try{await appEntryPromise}catch(_){}
  }
  const lifecycleVersion=authLifecycleVersion;
  appEntryUserId=user.id;
- appEntryPromise=enterAppInternal(user,lifecycleVersion);
- try{return await appEntryPromise}finally{if(appEntryUserId===user.id){appEntryPromise=null;appEntryUserId=null}}
-}
-async function enterAppInternal(user,lifecycleVersion){
- if(!user.email_confirmed_at){await supabaseClient.auth.signOut({scope:'local'});authError('يجب توثيق البريد الإلكتروني قبل دخول المنصة. افتح رسالة التوثيق ثم سجّل الدخول مجدداً.');return false;}
- const membershipStarted=performance.now();
- let membershipResult;
- try{
-  membershipResult=await withAuthTimeout(
+ const membershipGate=user.email_confirmed_at?{
+  startedAt:performance.now(),
+  promise:withAuthTimeout(
    supabaseClient.rpc('get_my_membership_state'),
    'استغرق التحقق من حالة العضوية أكثر من 15 ثانية. تحقق من الاتصال ثم حاول مجدداً.',
    15000
-  );
- }catch(error){
-  recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:false,timeout:true});
+  ).then(result=>({ok:true,result}),error=>({ok:false,error,timeout:String(error?.message||'').includes('15 ثانية')}))
+ }:null;
+ appEntryPromise=(async()=>{
+  const workspaceReady=await __conversationWorkspaceReady;
+  if(workspaceReady!==true){authError('تعذر تهيئة مساحة المحادثات. تحقق من الاتصال ثم أعد تحميل التطبيق.');return false;}
+  return enterAppInternal(user,lifecycleVersion,membershipGate);
+ })();
+ try{return await appEntryPromise}finally{if(appEntryUserId===user.id){appEntryPromise=null;appEntryUserId=null}}
+}
+async function enterAppInternal(user,lifecycleVersion,membershipGate){
+ if(!user.email_confirmed_at){await supabaseClient.auth.signOut({scope:'local'});authError('يجب توثيق البريد الإلكتروني قبل دخول المنصة. افتح رسالة التوثيق ثم سجّل الدخول مجدداً.');return false;}
+ const membershipStarted=membershipGate?.startedAt||performance.now();
+ if(!membershipGate?.promise){
+  authError('تعذر بدء التحقق من حالة العضوية. سجّل الدخول مجدداً.');
+  return false;
+ }
+ const membershipOutcome=await membershipGate.promise;
+ if(!membershipOutcome?.ok){
+  recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:false,timeout:!!membershipOutcome?.timeout});
+  const error=membershipOutcome?.error||new Error('تعذر التحقق من حالة العضوية.');
   console.error('Membership state check timed out or failed:',error);
   authError(error.message||'تعذر التحقق من حالة العضوية. تحقق من الاتصال وحاول مجدداً.');
   return false;
  }
+ const membershipResult=membershipOutcome.result;
+ recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:!membershipResult?.error});
  const {data:membershipState,error:membershipStateError}=membershipResult;
- recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:!membershipStateError});
  if(lifecycleVersion!==authLifecycleVersion)return false;
  if(membershipStateError){console.error('Membership state check failed:',membershipStateError);authError('تعذر التحقق من حالة العضوية. تحقق من الاتصال وحاول مجدداً.');return false;}
  if(membershipState?.membership_status!=='active'||membershipState?.membership_number_verified!==true||!/^971[0-9]{9}$/.test(membershipState?.membership_number||'')){await supabaseClient.auth.signOut({scope:'local'});authError('هذه العضوية غير نشطة أو غير معتمدة. تواصل مع مسؤول المنصة.');return false;}
@@ -884,6 +925,7 @@ async function searchActiveConversation(term){
  if(state.hiddenMessageIdsReady===false){const p=document.createElement('p');p.textContent='تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة للمحاولة مجدداً.';panel.append(p);return}
  const loading=document.createElement('p');loading.textContent='جارٍ البحث…';panel.append(loading);
  try{
+  await loadStartupModule('conversationSearch');
   const result=await window.BizmindConversationSearch.searchConversationMessages({client:supabaseClient,conversationId,query,clearedBefore:state.activeChatPreference?.cleared_before,hiddenIds:state.hiddenMessageIds,isCurrent:()=>request===state.chatSearchRequest&&state.active?.id===conversationId});
   if(result.status==='stale')return;
   panel.replaceChildren();const visibleData=result.messages;
@@ -1888,11 +1930,11 @@ supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRES
   if(bootStatus)bootStatus.textContent='لا يزال التحقق جارياً. يرجى الانتظار مع التأكد من اتصال الإنترنت.';
  },8000);
  try{
-  const sessionStarted=performance.now();
-  let sessionResult;
+  const sessionStarted=__startupSessionStartedAt;
+  let sessionOutcome;
   try{
-   sessionResult=await withAuthTimeout(
-    supabaseClient.auth.getSession(),
+   sessionOutcome=await withAuthTimeout(
+    __startupSessionPromise,
     'استغرق التحقق من جلسة الدخول أكثر من 12 ثانية. تحقق من الاتصال ثم أعد تحميل التطبيق.',
     12000
    );
@@ -1900,6 +1942,11 @@ supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRES
    recordPerf('startup_get_session',performance.now()-sessionStarted,{success:false,timeout:true});
    throw error;
   }
+  if(!sessionOutcome?.ok){
+   recordPerf('startup_get_session',performance.now()-sessionStarted,{success:false,timeout:false});
+   throw sessionOutcome?.error||new Error('تعذر استعادة جلسة الدخول المحفوظة.');
+  }
+  const sessionResult=sessionOutcome.result;
   const {data,error}=sessionResult;
   recordPerf('startup_get_session',performance.now()-sessionStarted,{success:!error,timeout:false});
   if(window.__BIZMIND_BOOT_TIMINGS__){window.__BIZMIND_BOOT_TIMINGS__.getSessionMs=Math.round(performance.now()-sessionStarted);window.__BIZMIND_BOOT_TIMINGS__.authResolved=performance.now()}
@@ -1920,6 +1967,7 @@ supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRES
  }finally{
   window.clearTimeout(bootDelayNotice);
   document.documentElement.classList.remove('auth-booting');
+  scheduleOptionalStartupModules();
  }
 })();
 
@@ -2304,7 +2352,6 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/conversation-image-policy.js" defer></script>
 <script src="./modules/profile-status-and-conversation-images.js" defer></script>
 <script src="./modules/status-workspace.js" defer></script>
-<script src="./modules/backup-restore.js"></script>
 <script src="./modules/conversation-composer-view.js"></script>
 <script src="./modules/message-media-presentation.js"></script>
 <script src="./modules/message-options-presentation.js"></script>

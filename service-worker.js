@@ -22,6 +22,7 @@ self.addEventListener("install", event => {
       new URL("./index.html", base).href,
       new URL("./manifest.json", base).href,
       new URL("./modules/runtime-config.js", base).href,
+      new URL("./modules/auth-error-messages.js", base).href,
       new URL("./modules/password-strength.js", base).href,
       new URL("./modules/signup-name-validation.js", base).href,
       new URL("./modules/conversation-search.js", base).href,
@@ -176,6 +177,20 @@ self.addEventListener("fetch", event => {
       } catch (_) {
         return new Response("", { status: 503, statusText: "Runtime configuration unavailable", headers: { "Cache-Control": "no-store" } });
       }
+    })());
+    return;
+  }
+
+  // Local classic scripts are immutable within this cache generation. This also
+  // serves on-demand startup modules from the install precache while offline.
+  if (request.destination === "script") {
+    event.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      const cached = await cache.match(request);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response && response.ok) cache.put(request, response.clone()).catch(() => {});
+      return response;
     })());
     return;
   }

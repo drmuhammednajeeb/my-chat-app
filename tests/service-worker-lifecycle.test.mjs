@@ -48,6 +48,17 @@ test("only GET requests enter fetch handling and only approved CDN origins are c
   assert.match(worker, /if \(!url\.pathname\.startsWith\(scopeUrl\.pathname\)\) return/);
 });
 
+test("same-origin static script requests use the versioned shell precache", () => {
+  assert.match(worker, /if \(request\.destination === "script"\)/);
+  assert.match(worker, /const cache = await caches\.open\(SHELL_CACHE\)/);
+  assert.match(worker, /const cached = await cache\.match\(request\)/);
+  assert.match(worker, /if \(response && response\.ok\) cache\.put\(request, response\.clone\(\)\)/);
+  const configHandler = worker.indexOf('url.pathname.endsWith("/deployment-config.js")');
+  const scriptHandler = worker.indexOf('request.destination === "script"');
+  assert.ok(configHandler >= 0 && scriptHandler > configHandler,
+    "runtime deployment configuration must keep its no-store handler ahead of script caching");
+});
+
 test("authenticated and API traffic is not handled by a generic runtime cache", () => {
   assert.match(worker, /const isShellAsset = [\s\S]*manifest\.json[\s\S]*runtime-config\.js/);
   assert.match(worker, /if \(!isShellAsset\) return/);
