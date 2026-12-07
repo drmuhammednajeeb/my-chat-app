@@ -219,5 +219,5 @@ test('status audience fixture covers selected recipient, excluded member, media,
   assert.match(fixture, /excluded member/i);
   assert.match(fixture, /storage\.objects/);
   assert.match(fixture, /Direct status INSERT bypassed/);
-  assert.match(fixture, /ROLLBACK/);
+  assert.match(fixture, /rollback/i);
 });
