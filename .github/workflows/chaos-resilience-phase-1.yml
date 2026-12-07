@@ -1,0 +1,29 @@
+name: Chaos resilience phase 1
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chaos-resilience-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  message-lifecycle-chaos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out isolated change
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Inject deterministic failures into the real message loader
+        run: node --test tests/chaos-resilience.test.mjs
+      - name: Re-run existing message and conversation race regressions
+        run: node --test tests/message-loader.test.mjs tests/conversation-load-race.test.mjs tests/workspace-load-race.test.mjs
