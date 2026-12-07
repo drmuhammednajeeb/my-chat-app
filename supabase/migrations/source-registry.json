@@ -1466,12 +1466,6 @@
       "gitBlobSha": "2cb322e0e8911a9c343203e404fb859cb5b02801",
       "sourceType": "canonical-production-migration",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED"
-    },
-    {
-      "path": "supabase/migrations/20261207100000_profile_status_audience_privacy.sql",
-      "gitBlobSha": "a53ced03791a27be41ee369ef1fe1350504b5bdc",
-      "sourceType": "forward-reconciliation-migration",
-      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED"
     }
   ],
   "archiveFiles": [
@@ -2120,7 +2114,7 @@
       "version": "20261207100000",
       "name": "profile_status_audience_privacy",
       "path": "supabase/migrations/20261207100000_profile_status_audience_privacy.sql",
-      "gitBlobSha": "a53ced03791a27be41ee369ef1fe1350504b5bdc",
+      "gitBlobSha": "0b08a50220bf533b63eda94bdffe48a8d6796955",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Add per-status all-active-members or selected-member audience control. Enforce row visibility and private Storage access through a SECURITY DEFINER audience predicate; atomically create statuses and recipient rows; revoke direct INSERT and direct audience-table access; prevent forged view events for statuses outside the caller's audience.",
