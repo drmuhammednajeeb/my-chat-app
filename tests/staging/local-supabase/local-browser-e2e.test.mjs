@@ -228,7 +228,11 @@ test('phase 5 Realtime network partitions recover messages without duplicate cha
   const harness = await read('tests/staging/local-supabase/realtime-network-partition-chaos-e2e.mjs');
   assert.match(runner, /runRealtimeNetworkPartitionChaosE2E/);
   assert.match(runner, /BROWSER_E2E_STEP=reattach Realtime diagnostic observers after phase 3 page reload/);
-  assert.match(runner, /BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite[\\s\\S]*?BROWSER_E2E_STEP=reattach Realtime diagnostic observers after phase 3 page reload[\\s\\S]*?BROWSER_E2E_STEP=run phase 5 Realtime network partition and reconnect recovery chaos suite/);
+  const phase3Index = runner.indexOf('BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite');
+  const reattachIndex = runner.indexOf('BROWSER_E2E_STEP=reattach Realtime diagnostic observers after phase 3 page reload');
+  const phase5Index = runner.indexOf('BROWSER_E2E_STEP=run phase 5 Realtime network partition and reconnect recovery chaos suite');
+  assert.ok(phase3Index >= 0 && phase3Index < reattachIndex && reattachIndex < phase5Index,
+    'Realtime diagnostic observers must be reattached after phase 3 reload and before phase 5 starts.');
   assert.match(runner, /__BIZMIND_E2E_REALTIME_CHANNEL__ = client\.channel\('e2e-observer-'/);
   assert.match(runner, /__BIZMIND_E2E_FILTERED_CHANNEL__ = client\.channel\('e2e-filtered-observer-'/);
   for (const token of [
