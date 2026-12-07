@@ -45,7 +45,80 @@ function clearPreview(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl
 function compose(){const m=shell('statusComposer','إضافة حالة'),body=m.querySelector('.status-dialog-body');body.replaceChildren();const hint=document.createElement('p');hint.className='status-hint';hint.textContent='اكتب تحديثاً أو اختر صورة أو فيديو. الحد الأقصى 25 ميجابايت، وتختفي الحالة بعد 24 ساعة.';const text=document.createElement('textarea');text.id='statusComposerText';text.maxLength=MAX_TEXT;text.rows=4;text.placeholder='بماذا تفكر؟';const labelEl=document.createElement('label');labelEl.className='status-file-label';labelEl.textContent='إرفاق صورة أو فيديو';const input=document.createElement('input');input.id='statusComposerFile';input.type='file';input.accept='image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime';labelEl.append(input);const previewEl=document.createElement('div');previewEl.id='statusComposerPreview';previewEl.className='status-composer-preview';previewEl.hidden=true;const msg=document.createElement('p');msg.id='statusComposerMessage';msg.className='status-hint';msg.setAttribute('role','status');const actions=document.createElement('div');actions.className='status-actions';const cancel=document.createElement('button');cancel.type='button';cancel.className='status-secondary';cancel.textContent='إلغاء';cancel.onclick=()=>close(m);const publish=document.createElement('button');publish.type='button';publish.className='status-primary';publish.textContent='نشر الحالة';publish.onclick=()=>publishStatus(text,input,publish,msg);actions.append(cancel,publish);input.onchange=()=>{const f=input.files?.[0];clearPreview();if(!f)return;if((!IMAGES.has(f.type)&&!VIDEOS.has(f.type))||f.size>MAX_BYTES){input.value='';inform('الملف غير مدعوم أو يتجاوز 25 ميجابايت');return}previewUrl=URL.createObjectURL(f);const media=document.createElement(IMAGES.has(f.type)?'img':'video');media.src=previewUrl;media.alt='معاينة الحالة';if(media.tagName==='VIDEO'){media.controls=true;media.muted=true}previewEl.append(media);previewEl.hidden=false};body.append(hint,text,labelEl,previewEl,actions,msg);show(m)}
 async function publishStatus(text,input,button,msg){const uid=actor(),content=text.value.trim(),file=input.files?.[0]||null;if(!uid)return inform('سجّل الدخول أولاً');if(!content&&!file)return inform('اكتب نصاً أو أرفق صورة أو فيديو أو اجمع بينها');if(content.length>MAX_TEXT)return inform('الحد الأقصى للنص 280 حرفاً');if(file&&((!IMAGES.has(file.type)&&!VIDEOS.has(file.type))||file.size>MAX_BYTES))return inform('الوسائط غير مدعومة أو تتجاوز 25 ميجابايت');const id=crypto.randomUUID();let path=null;button.disabled=true;msg.textContent='جارٍ رفع الحالة…';try{let mediaType=null;if(file){mediaType=IMAGES.has(file.type)?'image':'video';path=uid+'/'+id+'.'+EXT[file.type];const upload=await supabaseClient.storage.from(BUCKET).upload(path,file,{contentType:file.type,cacheControl:'60',upsert:false});if(upload.error)throw upload.error}const saved=await supabaseClient.from('profile_statuses').insert({id,user_id:uid,content:content||null,image_path:path,media_type:mediaType}).select('id').single();if(saved.error)throw saved.error;close($('statusComposer'));inform('تم نشر الحالة بنجاح');await load()}catch(e){if(path){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}console.error('Status publish failed:',e);msg.textContent=e.message||'تعذر نشر الحالة';inform('تعذر نشر الحالة');button.disabled=false}}
 async function view(uid){viewerUser=uid;viewerIndex=0;await renderViewer()}
-async function renderViewer(){const seq=++viewerRequest,rows=grouped.get(viewerUser)||[];if(!rows.length){close($('statusViewer'));await load();return}viewerIndex=Math.max(0,Math.min(viewerIndex,rows.length-1));const row=rows[viewerIndex],p=profile(row),m=shell('statusViewer','الحالة'),body=m.querySelector('.status-dialog-body');body.replaceChildren();const heading=document.createElement('p');heading.className='status-viewer-heading';heading.textContent=label(p)+' · '+time(row.created_at);const content=document.createElement('div');content.className='status-viewer-content';if(row.content){const textNode=document.createElement('p');textNode.className='status-viewer-text';textNode.textContent=row.content;content.append(textNode)}if(row.image_path){const signed=await supabaseClient.storage.from(BUCKET).createSignedUrl(row.image_path,60);if(seq!==viewerRequest)return;if(signed.error||!signed.data?.signedUrl){inform('تعذر تحميل الوسائط أو انتهت صلاحية الرابط');await load();return}const media=document.createElement(row.media_type==='video'?'video':'img');media.src=signed.data.signedUrl;if(media.tagName==='VIDEO'){media.controls=true;media.playsInline=true;media.preload='metadata'}else media.alt='وسائط الحالة';content.append(media)}const actions=document.createElement('div');actions.className='status-actions';const prev=document.createElement('button');prev.type='button';prev.className='status-secondary';prev.textContent='السابق';prev.disabled=viewerIndex===0;prev.onclick=()=>{viewerIndex--;renderViewer()};const next=document.createElement('button');next.type='button';next.className='status-primary';next.textContent=viewerIndex===rows.length-1?'إغلاق':'التالي';next.onclick=()=>{if(viewerIndex<rows.length-1){viewerIndex++;renderViewer()}else close(m)};actions.append(prev,next);if(viewerUser===actor()){const del=document.createElement('button');del.type='button';del.className='status-danger';del.textContent='حذف الحالة';del.onclick=async()=>{del.disabled=true;const removed=await supabaseClient.from('profile_statuses').delete().eq('id',row.id).eq('user_id',actor());if(removed.error){del.disabled=false;inform('تعذر حذف الحالة');return}if(row.image_path){const storage=await supabaseClient.storage.from(BUCKET).remove([row.image_path]);if(storage.error)console.warn('Status object cleanup failed:',storage.error)}await load();const left=grouped.get(viewerUser)||[];if(!left.length)close(m);else{viewerIndex=Math.min(viewerIndex,left.length-1);await renderViewer()}};actions.append(del)}body.append(heading,content,actions);show(m)}
+async function recordStatusView(row,seq){
+ if(!row||row.user_id===actor())return;
+ try{
+  const result=await supabaseClient.rpc('record_profile_status_view',{p_status_id:row.id});
+  if(result.error)throw result.error;
+ }catch(error){console.warn('Status view recording failed:',error)}
+}
+async function loadStatusViewers(row,button,panel,seq){
+ button.disabled=true;panel.hidden=false;panel.replaceChildren();
+ const loading=document.createElement('p');loading.className='status-viewers-empty';loading.textContent='جارٍ تحميل المشاهدين…';panel.append(loading);
+ try{
+  const result=await supabaseClient.rpc('get_profile_status_viewers',{p_status_id:row.id});
+  if(seq!==viewerRequest)return;
+  if(result.error)throw result.error;
+  const viewers=Array.isArray(result.data)?result.data:[];
+  button.textContent='المشاهدون ('+viewers.length+')';
+  panel.replaceChildren();
+  if(!viewers.length){
+   const empty=document.createElement('p');empty.className='status-viewers-empty';empty.textContent='لم يشاهد أحد هذه الحالة بعد.';panel.append(empty);
+  }else{
+   viewers.forEach(viewer=>{
+    const item=document.createElement('div');item.className='status-viewer-item';
+    item.append(avatar({display_name:viewer.display_name||viewer.username,avatar_url:viewer.avatar_url}));
+    const copy=document.createElement('span');copy.className='status-viewer-copy';
+    const name=document.createElement('strong');name.textContent=label({display_name:viewer.display_name,username:viewer.username});
+    const viewed=document.createElement('small');viewed.textContent=time(viewer.viewed_at);
+    copy.append(name,viewed);item.append(copy);panel.append(item);
+   });
+  }
+  button.dataset.loaded='true';
+ }catch(error){
+  if(seq!==viewerRequest)return;
+  panel.replaceChildren();
+  const failed=document.createElement('p');failed.className='status-viewers-empty';failed.textContent='تعذر تحميل قائمة المشاهدين. حاول مرة أخرى.';panel.append(failed);
+  button.textContent='إعادة تحميل المشاهدين';button.dataset.loaded='false';
+  console.warn('Status viewers load failed:',error);
+ }finally{if(seq===viewerRequest)button.disabled=false}
+}
+async function renderViewer(){
+ const seq=++viewerRequest,rows=grouped.get(viewerUser)||[];
+ if(!rows.length){close($('statusViewer'));await load();return}
+ viewerIndex=Math.max(0,Math.min(viewerIndex,rows.length-1));
+ const row=rows[viewerIndex],p=profile(row),m=shell('statusViewer','الحالة'),body=m.querySelector('.status-dialog-body');
+ if(viewerUser!==actor())void recordStatusView(row,seq);
+ body.replaceChildren();
+ const heading=document.createElement('p');heading.className='status-viewer-heading';heading.textContent=label(p)+' · '+time(row.created_at);
+ const content=document.createElement('div');content.className='status-viewer-content';
+ if(row.content){const textNode=document.createElement('p');textNode.className='status-viewer-text';textNode.textContent=row.content;content.append(textNode)}
+ if(row.image_path){
+  const signed=await supabaseClient.storage.from(BUCKET).createSignedUrl(row.image_path,60);
+  if(seq!==viewerRequest)return;
+  if(signed.error||!signed.data?.signedUrl){inform('تعذر تحميل الوسائط أو انتهت صلاحية الرابط');await load();return}
+  const media=document.createElement(row.media_type==='video'?'video':'img');media.src=signed.data.signedUrl;
+  if(media.tagName==='VIDEO'){media.controls=true;media.playsInline=true;media.preload='metadata'}else media.alt='وسائط الحالة';
+  content.append(media);
+ }
+ const actions=document.createElement('div');actions.className='status-actions';
+ const prev=document.createElement('button');prev.type='button';prev.className='status-secondary';prev.textContent='السابق';prev.disabled=viewerIndex===0;prev.onclick=()=>{viewerIndex--;renderViewer()};
+ const next=document.createElement('button');next.type='button';next.className='status-primary';next.textContent=viewerIndex===rows.length-1?'إغلاق':'التالي';next.onclick=()=>{if(viewerIndex<rows.length-1){viewerIndex++;renderViewer()}else close(m)};
+ actions.append(prev,next);
+ if(viewerUser===actor()){
+  const del=document.createElement('button');del.type='button';del.className='status-danger';del.textContent='حذف الحالة';
+  del.onclick=async()=>{del.disabled=true;const removed=await supabaseClient.from('profile_statuses').delete().eq('id',row.id).eq('user_id',actor());if(removed.error){del.disabled=false;inform('تعذر حذف الحالة');return}if(row.image_path){const storage=await supabaseClient.storage.from(BUCKET).remove([row.image_path]);if(storage.error)console.warn('Status object cleanup failed:',storage.error)}await load();const left=grouped.get(viewerUser)||[];if(!left.length)close(m);else{viewerIndex=Math.min(viewerIndex,left.length-1);await renderViewer()}};
+  actions.append(del);
+ }
+ body.append(heading,content,actions);
+ if(viewerUser===actor()){
+  const viewersButton=document.createElement('button');viewersButton.type='button';viewersButton.className='status-secondary status-viewers-toggle';viewersButton.textContent='عرض المشاهدين';viewersButton.setAttribute('aria-expanded','false');
+  const viewersPanel=document.createElement('div');viewersPanel.className='status-viewer-list';viewersPanel.hidden=true;
+  viewersButton.addEventListener('click',()=>{if(!viewersPanel.hidden){viewersPanel.hidden=true;viewersButton.setAttribute('aria-expanded','false');return}viewersButton.setAttribute('aria-expanded','true');if(viewersButton.dataset.loaded==='true'){viewersPanel.hidden=false;return}void loadStatusViewers(row,viewersButton,viewersPanel,seq)});
+  body.append(viewersButton,viewersPanel);
+ }
+ show(m);
+}
 function isOpen(){return !!$('chat')?.classList.contains('status-mode')&&!$('statusPage')?.classList.contains('hidden')}
 function clearRefreshTimer(){if(timer)clearInterval(timer);timer=null}
 function stopRealtime(){
@@ -104,7 +177,7 @@ function open(){
 }
 function init(){
  $('statusPagePublish')?.addEventListener('click',compose);
- $('statusPageBack')?.addEventListener('click',()=>{setSidebarView('chats');$('sidebar')?.classList.remove('closed')});
+ $('statusPageBack')?.addEventListener('click',()=>{setSidebarView('chats');$('sidebar')?.classList.remove('closed');$('chatsTab')?.focus?.()});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){const m=document.querySelector('.status-modal.open');if(m)close(m)}});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&actor()&&isOpen()){subscribe();void load()}});
  window.addEventListener('focus',()=>{if(actor()&&isOpen()){subscribe();void load()}});
