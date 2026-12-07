@@ -41,6 +41,46 @@ $;
 revoke all on function app_private.can_view_profile_status(uuid) from public, anon;
 grant execute on function app_private.can_view_profile_status(uuid) to authenticated;
 
+-- A caller cannot forge a view event for a selected-only status they cannot read.
+create or replace function public.record_profile_status_view(p_status_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_actor uuid := (select auth.uid());
+  v_owner uuid;
+  v_now timestamptz := statement_timestamp();
+begin
+  if v_actor is null then
+    raise exception 'يجب تسجيل الدخول لتسجيل مشاهدة الحالة' using errcode = '28000';
+  end if;
+  if not app_private.is_active_member() then
+    raise exception 'مشاهدة الحالات متاحة للأعضاء النشطين فقط' using errcode = '42501';
+  end if;
+  if not app_private.can_view_profile_status(p_status_id) then
+    return false;
+  end if;
+
+  select s.user_id into v_owner
+  from public.profile_statuses s
+  where s.id = p_status_id and s.expires_at > v_now;
+
+  if not found or v_owner = v_actor then
+    return false;
+  end if;
+
+  insert into public.profile_status_views(status_id, viewer_id, viewed_at)
+  values (p_status_id, v_actor, v_now)
+  on conflict (status_id, viewer_id)
+  do update set viewed_at = excluded.viewed_at;
+  return true;
+end;
+$;
+revoke all on function public.record_profile_status_view(uuid) from public, anon, authenticated;
+grant execute on function public.record_profile_status_view(uuid) to authenticated;
+
 drop policy if exists "Authenticated users read active profile statuses" on public.profile_statuses;
 create policy "Authenticated users read active audience profile statuses"
 on public.profile_statuses for select to authenticated
