@@ -487,10 +487,6 @@ test('fourteen forward migrations remain outside the production ledger with expl
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
-    } else if (name === '20261207090000_profile_status_viewers_secure_tracking.sql') {
-      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
-      assert.equal(forward?.productionApplied, false);
-      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
@@ -785,6 +781,10 @@ test('fourteen forward migrations remain outside the production ledger and recor
       assert.equal(forward?.localRuntimeRunId, 47042923622);
       assert.equal(forward?.localRuntimeCommit, '5821970fda3cc0c8634ba752d47b8ceaae16bced');
       assert.equal(forward?.localRuntimeSqlFilesExecuted, 102);
+      assert.equal(forward?.productionApplied, false);
+      assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
+    } else if (name === '20261207090000_profile_status_viewers_secure_tracking.sql') {
+      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql') {
