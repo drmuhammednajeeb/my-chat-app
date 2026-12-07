@@ -76,6 +76,9 @@ declare
 begin
   select count(*) into v_count from public.profile_statuses where id=v_selected;
   if v_count <> 1 then raise exception 'Selected recipient cannot read their status'; end if;
+  if not public.record_profile_status_view(v_selected) then
+    raise exception 'Selected recipient could not record a view of an allowed status';
+  end if;
   select count(*) into v_count from public.profile_statuses where id=v_all;
   if v_count <> 1 then raise exception 'All-members status is not visible to active members'; end if;
   select count(*) into v_count from storage.objects
@@ -95,6 +98,9 @@ declare
 begin
   select count(*) into v_count from public.profile_statuses where id=v_selected;
   if v_count <> 0 then raise exception 'An excluded member can read a selected-only status'; end if;
+  if public.record_profile_status_view(v_selected) then
+    raise exception 'An excluded member forged a view event for a hidden status';
+  end if;
   select count(*) into v_count from public.profile_statuses where id=v_all;
   if v_count <> 1 then raise exception 'All-members status is hidden from an active member'; end if;
   select count(*) into v_count from storage.objects
@@ -113,6 +119,9 @@ declare
 begin
   select count(*) into v_count from public.profile_statuses where id=v_selected;
   if v_count <> 1 then raise exception 'Status owner lost access to their own selected status'; end if;
+  select count(*) into v_count from public.get_profile_status_viewers(v_selected)
+  where viewer_id = current_setting('app.test.status_audience_selected')::uuid;
+  if v_count <> 1 then raise exception 'Status owner cannot see the allowed viewer in the owner-only viewer list'; end if;
 end
 $owner_access$;
 
