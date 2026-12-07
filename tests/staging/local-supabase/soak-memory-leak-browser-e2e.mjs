@@ -76,11 +76,11 @@ export async function runSoakMemoryLeakBrowserE2E({
         body: rows
       });
 
-      const expectedCount = (batch + 1) * messagesPerBatch;
+      const latestContent = rows.at(-1).content;
       await page.waitForFunction(
-        ({ expectedPrefix, expected }) => Array.from(document.querySelectorAll('#messages .message'))
-          .filter(node => node.innerText.includes(expectedPrefix)).length === expected,
-        { expectedPrefix: prefix, expected: expectedCount },
+        expected => Array.from(document.querySelectorAll('#messages .message'))
+          .filter(node => node.innerText.includes(expected)).length === 1,
+        latestContent,
         { timeout: 90000 }
       );
 
@@ -109,12 +109,13 @@ export async function runSoakMemoryLeakBrowserE2E({
     }
 
     const finalState = await page.evaluate(expectedPrefix => {
-      const nodes = Array.from(document.querySelectorAll('#messages .message'))
-        .filter(node => node.innerText.includes(expectedPrefix));
+      const nodes = Array.from(document.querySelectorAll('#messages .message'));
+      const soakNodes = nodes.filter(node => node.innerText.includes(expectedPrefix));
       const client = eval('supabaseClient');
       return {
-        count: nodes.length,
-        ids: nodes.map(node => node.dataset.messageId).filter(Boolean),
+        renderedCount: soakNodes.length,
+        renderedIds: soakNodes.map(node => node.dataset.messageId).filter(Boolean),
+        totalDomMessages: nodes.length,
         realtimeStatus: eval('state.realtimeStatus'),
         activeConversation: eval('state.active?.id'),
         subscriptionCount: client.getChannels().length,
@@ -122,9 +123,19 @@ export async function runSoakMemoryLeakBrowserE2E({
       };
     }, prefix);
 
-    assert.equal(finalState.count, total, 'Every soak message must remain rendered exactly once.');
-    assert.equal(finalState.ids.length, total, 'Every rendered soak message must expose a persisted ID.');
-    assert.equal(new Set(finalState.ids).size, total, 'Soak message DOM IDs must be unique.');
+    const query = new URLSearchParams({
+      select: 'id,content',
+      conversation_id: 'eq.' + conversationId,
+      content: 'like.' + prefix + '%'
+    });
+    const persistedRows = await apiCall('/rest/v1/chat_messages?' + query.toString(), { token: accessToken });
+    assert.equal(persistedRows.length, total, 'All soak messages must be persisted in disposable local Supabase.');
+    assert.equal(new Set(persistedRows.map(row => row.id)).size, total, 'Persisted soak message IDs must be unique.');
+    assert.equal(new Set(persistedRows.map(row => row.content)).size, total, 'Persisted soak message content must be unique.');
+    assert.ok(finalState.renderedCount > 0, 'The UI must continue rendering the active conversation during the soak.');
+    assert.ok(finalState.renderedCount <= 100, 'The message timeline must retain its bounded DOM window.');
+    assert.ok(finalState.totalDomMessages <= 100, 'The full message DOM must remain bounded after the soak.');
+    assert.equal(new Set(finalState.renderedIds).size, finalState.renderedIds.length, 'Rendered soak message DOM IDs must be unique.');
     assert.equal(finalState.realtimeStatus, 'SUBSCRIBED');
     assert.equal(finalState.activeConversation, conversationId);
     assert.equal(finalState.subscriptionCount, baseline.subscriptionCount);
