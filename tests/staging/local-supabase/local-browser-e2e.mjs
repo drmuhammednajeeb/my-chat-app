@@ -14,6 +14,7 @@ import { runBackupRestoreBrowserE2E } from './backup-restore-browser-e2e.mjs';
 import { runMessageSendChaosE2E } from './message-send-chaos-browser-e2e.mjs';
 import { runConcurrencyRecoveryChaosE2E } from './concurrency-recovery-chaos-browser-e2e.mjs';
 import { runBrowserRestartRecoveryE2E } from './browser-restart-recovery-chaos-e2e.mjs';
+import { runRealtimeNetworkPartitionChaosE2E } from './realtime-network-partition-chaos-e2e.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -414,6 +415,45 @@ try {
         await accountB.page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
         await openDirectChat(accountB.page, 'Direct Test A');
       }
+    });
+
+    console.log('BROWSER_E2E_STEP=reattach Realtime diagnostic observers after phase 3 page reload');
+    await accountB.page.evaluate(conversationId => {
+      const client = eval('supabaseClient');
+      window.__BIZMIND_E2E_REALTIME_OBSERVER__ = { status: 'CONNECTING', event: null };
+      window.__BIZMIND_E2E_REALTIME_CHANNEL__ = client.channel('e2e-observer-' + crypto.randomUUID())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
+          window.__BIZMIND_E2E_REALTIME_OBSERVER__.event = {
+            id: payload.new?.id || null,
+            conversationId: payload.new?.conversation_id || null
+          };
+        })
+        .subscribe(status => { window.__BIZMIND_E2E_REALTIME_OBSERVER__.status = status; });
+      const filter = 'conversation_id=eq.' + conversationId;
+      window.__BIZMIND_E2E_FILTERED_OBSERVER__ = { status: 'CONNECTING', event: null, filter };
+      window.__BIZMIND_E2E_FILTERED_CHANNEL__ = client.channel('e2e-filtered-observer-' + crypto.randomUUID())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter }, payload => {
+          window.__BIZMIND_E2E_FILTERED_OBSERVER__.event = {
+            id: payload.new?.id || null,
+            conversationId: payload.new?.conversation_id || null
+          };
+        })
+        .subscribe(status => { window.__BIZMIND_E2E_FILTERED_OBSERVER__.status = status; });
+    }, conversation);
+    await accountB.page.waitForFunction(
+      () => window.__BIZMIND_E2E_REALTIME_OBSERVER__?.status === 'SUBSCRIBED'
+        && window.__BIZMIND_E2E_FILTERED_OBSERVER__?.status === 'SUBSCRIBED',
+      null,
+      { timeout: 20000 }
+    );
+
+    console.log('BROWSER_E2E_STEP=run phase 5 Realtime network partition and reconnect recovery chaos suite');
+    await runRealtimeNetworkPartitionChaosE2E({
+      page: accountB.page,
+      apiCall,
+      accessToken: tokenA,
+      senderId: users.direct_a,
+      conversationId: conversation
     });
 
     console.log('BROWSER_E2E_STEP=reload account B and verify durable message history');

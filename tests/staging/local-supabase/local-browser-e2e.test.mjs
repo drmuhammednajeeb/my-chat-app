@@ -221,3 +221,30 @@ test('phase 4 browser process restart restores auth, realtime and persisted conc
     'renderedCount, 40'
   ]) assert.ok(harness.includes(token), 'missing phase 4 restart recovery assertion: ' + token);
 });
+
+
+test('phase 5 Realtime network partitions recover messages without duplicate channels or delivery', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  const harness = await read('tests/staging/local-supabase/realtime-network-partition-chaos-e2e.mjs');
+  assert.match(runner, /runRealtimeNetworkPartitionChaosE2E/);
+  assert.match(runner, /BROWSER_E2E_STEP=reattach Realtime diagnostic observers after phase 3 page reload/);
+  const phase3Index = runner.indexOf('BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite');
+  const reattachIndex = runner.indexOf('BROWSER_E2E_STEP=reattach Realtime diagnostic observers after phase 3 page reload');
+  const phase5Index = runner.indexOf('BROWSER_E2E_STEP=run phase 5 Realtime network partition and reconnect recovery chaos suite');
+  assert.ok(phase3Index >= 0 && phase3Index < reattachIndex && reattachIndex < phase5Index,
+    'Realtime diagnostic observers must be reattached after phase 3 reload and before phase 5 starts.');
+  assert.match(runner, /__BIZMIND_E2E_REALTIME_CHANNEL__ = client\.channel\('e2e-observer-'/);
+  assert.match(runner, /__BIZMIND_E2E_FILTERED_CHANNEL__ = client\.channel\('e2e-filtered-observer-'/);
+  for (const token of [
+    'setOffline(true)',
+    'setOffline(false)',
+    'REALTIME_NETWORK_PARTITION_DETECTION=PASSED',
+    'REALTIME_NETWORK_RECONNECT=PASSED',
+    'REALTIME_MESSAGE_GAP_RECOVERY=PASSED',
+    'REALTIME_NO_DUPLICATE_DELIVERY=PASSED',
+    'REALTIME_SUBSCRIPTION_COUNT_STABLE=PASSED',
+    'observerEventCount, 1',
+    'client.getChannels()',
+    'persisted.length, 1'
+  ]) assert.ok(harness.includes(token), 'missing phase 5 resilience assertion: ' + token);
+});

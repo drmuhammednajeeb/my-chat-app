@@ -7,6 +7,7 @@ on:
       - test/chaos-resilience-phase-1-20261208
       - test/chaos-resilience-phase-3-20261208
       - test/chaos-resilience-phase-4-20261208
+      - test/chaos-resilience-phase-5-20261208
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
@@ -41,6 +42,7 @@ jobs:
           node --check tests/staging/local-supabase/message-send-chaos-browser-e2e.mjs
           node --check tests/staging/local-supabase/concurrency-recovery-chaos-browser-e2e.mjs
           node --check tests/staging/local-supabase/browser-restart-recovery-chaos-e2e.mjs
+          node --check tests/staging/local-supabase/realtime-network-partition-chaos-e2e.mjs
           node --test tests/staging/local-supabase/local-browser-e2e.test.mjs
 
       - name: Install pinned Playwright browser test dependency
