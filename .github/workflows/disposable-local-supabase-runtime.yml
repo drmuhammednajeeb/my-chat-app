@@ -43,6 +43,7 @@ jobs:
           node --check tests/staging/local-supabase/concurrency-recovery-chaos-browser-e2e.mjs
           node --check tests/staging/local-supabase/browser-restart-recovery-chaos-e2e.mjs
           node --check tests/staging/local-supabase/realtime-network-partition-chaos-e2e.mjs
+          node --check tests/staging/local-supabase/soak-memory-leak-browser-e2e.mjs
           node --test tests/staging/local-supabase/local-browser-e2e.test.mjs
 
       - name: Install pinned Playwright browser test dependency
