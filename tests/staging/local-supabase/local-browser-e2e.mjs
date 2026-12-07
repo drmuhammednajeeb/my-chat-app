@@ -13,6 +13,7 @@ import { isCloudSupabaseUrl, isProductionSupabaseUrl } from './supabase-network-
 import { runBackupRestoreBrowserE2E } from './backup-restore-browser-e2e.mjs';
 import { runMessageSendChaosE2E } from './message-send-chaos-browser-e2e.mjs';
 import { runConcurrencyRecoveryChaosE2E } from './concurrency-recovery-chaos-browser-e2e.mjs';
+import { runBrowserRestartRecoveryE2E } from './browser-restart-recovery-chaos-e2e.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -131,8 +132,8 @@ const cloudSupabaseRequests = [];
 const pageErrors = [];
 const browserConsoleErrors = [];
 
-async function createUserPage(email) {
-  const context = await browser.newContext({ viewport: { width: 1365, height: 900 }, serviceWorkers: 'block' });
+async function createUserPage(email, { storageState = null } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1365, height: 900 }, serviceWorkers: 'block', ...(storageState ? { storageState } : {}) });
   const recordBlockedCloudTarget = value => {
     if (!isCloudSupabaseUrl(value)) return false;
     cloudSupabaseRequests.push(value);
@@ -188,7 +189,10 @@ async function createUserPage(email) {
   }
   const authVisible = await page.locator('#auth').isVisible();
   const appVisible = await page.locator('#app').isVisible();
-  if (!authVisible && appVisible) {
+  if (storageState && (!appVisible || authVisible)) {
+    throw new Error('Persisted authenticated browser session did not recover after process restart.');
+  }
+  if (!storageState && !authVisible && appVisible) {
     const startup = await page.evaluate(() => ({
       bootClass: document.documentElement.className,
       userPresent: typeof state !== 'undefined' && !!state.user?.id,
@@ -197,7 +201,7 @@ async function createUserPage(email) {
     throw new Error('Synthetic browser context unexpectedly restored an authenticated app session: '
       + JSON.stringify({ startup, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-30) }));
   }
-  if (!authVisible) {
+  if (!storageState && !authVisible) {
     const startup = await page.evaluate(() => ({
       bootClass: document.documentElement.className,
       bootStatus: document.getElementById('bootStatus')?.textContent || null,
@@ -208,11 +212,16 @@ async function createUserPage(email) {
     throw new Error('Authentication screen did not become visible after startup: '
       + JSON.stringify({ startup, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-30) }));
   }
-  await page.locator('#email').fill(email);
-  await page.locator('#password').fill(password);
-  await page.locator('#authSubmit').click();
-  await page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
-  await page.locator('#auth').waitFor({ state: 'hidden', timeout: 10000 });
+  if (!storageState) {
+    await page.locator('#email').fill(email);
+    await page.locator('#password').fill(password);
+    await page.locator('#authSubmit').click();
+    await page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
+    await page.locator('#auth').waitFor({ state: 'hidden', timeout: 10000 });
+  } else {
+    await page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
+    await page.locator('#auth').waitFor({ state: 'hidden', timeout: 10000 });
+  }
   return { context, page };
 }
 
@@ -394,7 +403,7 @@ try {
     assert.equal(isolation.foreignMessageVisible, false, 'A message from another conversation must never render in the active chat.');
 
     console.log('BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite');
-    await runConcurrencyRecoveryChaosE2E({
+    const phase3Recovery = await runConcurrencyRecoveryChaosE2E({
       page: accountB.page,
       apiCall,
       accessToken: tokenA,
@@ -417,6 +426,23 @@ try {
 
     console.log('BROWSER_E2E_STEP=exercise encrypted backup and real restore against disposable local Supabase');
     await runBackupRestoreBrowserE2E({ accountA, accountB, userA: users.direct_a, userB: users.direct_b, conversationId: conversation });
+
+    console.log('BROWSER_E2E_STEP=verify session and message recovery after a full browser process restart');
+    const accountBStorageState = await accountB.context.storageState();
+    await accountA.context.close();
+    await accountB.context.close();
+    await browser.close();
+    browser = await chromium.launch({ headless: true });
+    const restartedAccountB = await createUserPage('direct-b@bizmindmakers.test', { storageState: accountBStorageState });
+    accountB.context = restartedAccountB.context;
+    accountB.page = restartedAccountB.page;
+    await openDirectChat(accountB.page, 'Direct Test A');
+    await runBrowserRestartRecoveryE2E({
+      page: accountB.page,
+      conversationId: conversation,
+      expectedPrefix: phase3Recovery.prefix,
+      reopenAfterRestart: async () => {}
+    });
 
     assert.deepEqual(cloudSupabaseRequests, [], 'The browser attempted to reach a hosted Supabase endpoint; the request was blocked.');
     assert.deepEqual(productionRequests, [], 'The browser attempted to contact the production Supabase project.');
