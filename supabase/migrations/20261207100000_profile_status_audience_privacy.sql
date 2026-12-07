@@ -23,22 +23,31 @@ create index if not exists profile_status_audience_viewer_status_idx
 alter table public.profile_status_audience enable row level security;
 revoke all on public.profile_status_audience from public, anon, authenticated;
 
+create or replace function app_private.can_view_profile_status(p_status_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.profile_statuses s
+    where s.id = p_status_id
+      and s.expires_at > statement_timestamp()
+      and app_private.can_view_profile_status(s.id)
+  );
+$;
+revoke all on function app_private.can_view_profile_status(uuid) from public, anon;
+grant execute on function app_private.can_view_profile_status(uuid) to authenticated;
+
 drop policy if exists "Authenticated users read active profile statuses" on public.profile_statuses;
 create policy "Authenticated users read active audience profile statuses"
 on public.profile_statuses for select to authenticated
 using (
   expires_at > statement_timestamp()
   and (select app_private.is_active_member())
-  and (
-    user_id = (select auth.uid())
-    or audience_mode = 'all'
-    or exists (
-      select 1
-      from public.profile_status_audience a
-      where a.status_id = profile_statuses.id
-        and a.viewer_id = (select auth.uid())
-    )
-  )
+  and app_private.can_view_profile_status(id)
 );
 
 -- Status creation is atomic: the status and its selected audience commit together.
