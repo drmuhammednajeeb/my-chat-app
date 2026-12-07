@@ -49,6 +49,7 @@ function makeHarness({ rows = [], fetchError = null, renderFailureAt = 0, metada
   previousNode.dataset.messageId = 'preserved';
   area.append(previousNode);
 
+  const fetchStarted = deferred();
   const calls = { fetch: 0, rendered: [], receipts: 0, toasts: [], logs: [] };
   const client = {
     from(table) {
@@ -64,6 +65,7 @@ function makeHarness({ rows = [], fetchError = null, renderFailureAt = 0, metada
         then(resolve, reject) {
           if (this.columns === '*') {
             calls.fetch += 1;
+            fetchStarted.resolve();
             const result = fetchGate ? fetchGate.promise : Promise.resolve({ data: rows, error: fetchError });
             return result.then(resolve, reject);
           }
@@ -113,7 +115,7 @@ function makeHarness({ rows = [], fetchError = null, renderFailureAt = 0, metada
   };
 
   return {
-    area, state, calls, deps, previousNode,
+    area, state, calls, deps, previousNode, fetchStarted,
     load: sandbox.BizmindMessageLoader.loadMessages
   };
 }
@@ -190,7 +192,7 @@ test('CHAOS-06: late response from an obsolete conversation cannot overwrite the
   const gate = deferred();
   const h = makeHarness({ fetchGate: gate });
   const operation = h.load(h.deps);
-  await Promise.resolve();
+  await h.fetchStarted.promise;
   h.state.active = { id: 'conversation-switched' };
   gate.resolve({ data: rows50().slice(0, 2), error: null });
   assert.equal(await operation, false);
