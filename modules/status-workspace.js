@@ -42,8 +42,79 @@ function shell(id,title){let m=$(id);if(m)return m;m=document.createElement('div
 function close(m){if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');if(m.id==='statusComposer')clearPreview()}
 function show(m){m.classList.add('open');m.setAttribute('aria-hidden','false')}
 function clearPreview(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;const p=$('statusComposerPreview');if(p){p.replaceChildren();p.hidden=true}}
-function compose(){const m=shell('statusComposer','إضافة حالة'),body=m.querySelector('.status-dialog-body');body.replaceChildren();const hint=document.createElement('p');hint.className='status-hint';hint.textContent='اكتب تحديثاً أو اختر صورة أو فيديو. الحد الأقصى 25 ميجابايت، وتختفي الحالة بعد 24 ساعة.';const text=document.createElement('textarea');text.id='statusComposerText';text.maxLength=MAX_TEXT;text.rows=4;text.placeholder='بماذا تفكر؟';const labelEl=document.createElement('label');labelEl.className='status-file-label';labelEl.textContent='إرفاق صورة أو فيديو';const input=document.createElement('input');input.id='statusComposerFile';input.type='file';input.accept='image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime';labelEl.append(input);const previewEl=document.createElement('div');previewEl.id='statusComposerPreview';previewEl.className='status-composer-preview';previewEl.hidden=true;const msg=document.createElement('p');msg.id='statusComposerMessage';msg.className='status-hint';msg.setAttribute('role','status');const actions=document.createElement('div');actions.className='status-actions';const cancel=document.createElement('button');cancel.type='button';cancel.className='status-secondary';cancel.textContent='إلغاء';cancel.onclick=()=>close(m);const publish=document.createElement('button');publish.type='button';publish.className='status-primary';publish.textContent='نشر الحالة';publish.onclick=()=>publishStatus(text,input,publish,msg);actions.append(cancel,publish);input.onchange=()=>{const f=input.files?.[0];clearPreview();if(!f)return;if((!IMAGES.has(f.type)&&!VIDEOS.has(f.type))||f.size>MAX_BYTES){input.value='';inform('الملف غير مدعوم أو يتجاوز 25 ميجابايت');return}previewUrl=URL.createObjectURL(f);const media=document.createElement(IMAGES.has(f.type)?'img':'video');media.src=previewUrl;media.alt='معاينة الحالة';if(media.tagName==='VIDEO'){media.controls=true;media.muted=true}previewEl.append(media);previewEl.hidden=false};body.append(hint,text,labelEl,previewEl,actions,msg);show(m)}
-async function publishStatus(text,input,button,msg){const uid=actor(),content=text.value.trim(),file=input.files?.[0]||null;if(!uid)return inform('سجّل الدخول أولاً');if(!content&&!file)return inform('اكتب نصاً أو أرفق صورة أو فيديو أو اجمع بينها');if(content.length>MAX_TEXT)return inform('الحد الأقصى للنص 280 حرفاً');if(file&&((!IMAGES.has(file.type)&&!VIDEOS.has(file.type))||file.size>MAX_BYTES))return inform('الوسائط غير مدعومة أو تتجاوز 25 ميجابايت');const id=crypto.randomUUID();let path=null;button.disabled=true;msg.textContent='جارٍ رفع الحالة…';try{let mediaType=null;if(file){mediaType=IMAGES.has(file.type)?'image':'video';path=uid+'/'+id+'.'+EXT[file.type];const upload=await supabaseClient.storage.from(BUCKET).upload(path,file,{contentType:file.type,cacheControl:'60',upsert:false});if(upload.error)throw upload.error}const saved=await supabaseClient.from('profile_statuses').insert({id,user_id:uid,content:content||null,image_path:path,media_type:mediaType}).select('id').single();if(saved.error)throw saved.error;close($('statusComposer'));inform('تم نشر الحالة بنجاح');await load()}catch(e){if(path){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}console.error('Status publish failed:',e);msg.textContent=e.message||'تعذر نشر الحالة';inform('تعذر نشر الحالة');button.disabled=false}}
+async function compose(){
+ const m=shell('statusComposer','إضافة حالة'),body=m.querySelector('.status-dialog-body');body.replaceChildren();
+ const hint=document.createElement('p');hint.className='status-hint';hint.textContent='اكتب تحديثاً أو اختر صورة أو فيديو. الحد الأقصى 25 ميجابايت، وتختفي الحالة بعد 24 ساعة.';
+ const text=document.createElement('textarea');text.id='statusComposerText';text.maxLength=MAX_TEXT;text.rows=4;text.placeholder='بماذا تفكر؟';
+ const audienceSection=document.createElement('section');audienceSection.className='status-audience-section';
+ const audienceTitle=document.createElement('strong');audienceTitle.className='status-audience-title';audienceTitle.textContent='من يمكنه مشاهدة حالتك؟';
+ const mode=document.createElement('select');mode.id='statusAudienceMode';mode.className='status-audience-mode';
+ const allOption=document.createElement('option');allOption.value='all';allOption.textContent='جميع الأعضاء النشطين';
+ const selectedOption=document.createElement('option');selectedOption.value='selected';selectedOption.textContent='أشخاص محددون فقط';mode.append(allOption,selectedOption);
+ const audienceHint=document.createElement('p');audienceHint.className='status-hint';audienceHint.textContent='لن يتمكن غير المختارين من رؤية الحالة أو وسائطها.';
+ const audienceList=document.createElement('div');audienceList.id='statusAudienceList';audienceList.className='status-audience-list';audienceList.hidden=true;
+ const audienceState=document.createElement('p');audienceState.className='status-hint';audienceState.textContent='جارٍ تحميل قائمة الأعضاء…';
+ audienceList.append(audienceState);
+ mode.addEventListener('change',()=>{audienceList.hidden=mode.value!=='selected'});
+ audienceSection.append(audienceTitle,mode,audienceHint,audienceList);
+ const labelEl=document.createElement('label');labelEl.className='status-file-label';labelEl.textContent='إرفاق صورة أو فيديو';
+ const input=document.createElement('input');input.id='statusComposerFile';input.type='file';input.accept='image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime';labelEl.append(input);
+ const previewEl=document.createElement('div');previewEl.id='statusComposerPreview';previewEl.className='status-composer-preview';previewEl.hidden=true;
+ const msg=document.createElement('p');msg.id='statusComposerMessage';msg.className='status-hint';msg.setAttribute('role','status');
+ const actions=document.createElement('div');actions.className='status-actions';
+ const cancel=document.createElement('button');cancel.type='button';cancel.className='status-secondary';cancel.textContent='إلغاء';cancel.onclick=()=>close(m);
+ const publish=document.createElement('button');publish.type='button';publish.className='status-primary';publish.textContent='نشر الحالة';publish.onclick=()=>publishStatus(text,input,publish,msg,mode,audienceList);
+ actions.append(cancel,publish);
+ input.onchange=()=>{const f=input.files?.[0];clearPreview();if(!f)return;if((!IMAGES.has(f.type)&&!VIDEOS.has(f.type))||f.size>MAX_BYTES){input.value='';inform('الملف غير مدعوم أو يتجاوز 25 ميجابايت');return}previewUrl=URL.createObjectURL(f);const media=document.createElement(IMAGES.has(f.type)?'img':'video');media.src=previewUrl;media.alt='معاينة الحالة';if(media.tagName==='VIDEO'){media.controls=true;media.muted=true}previewEl.append(media);previewEl.hidden=false};
+ body.append(hint,text,audienceSection,labelEl,previewEl,actions,msg);show(m);
+ try{
+  const result=await supabaseClient.rpc('get_profile_status_audience_candidates');
+  if(result.error)throw result.error;
+  const candidates=Array.isArray(result.data)?result.data:[];
+  audienceList.replaceChildren();
+  if(!candidates.length){const empty=document.createElement('p');empty.className='status-audience-empty';empty.textContent='لا يوجد أعضاء آخرون مؤهلون للاختيار.';audienceList.append(empty);selectedOption.disabled=true}
+  else candidates.forEach(person=>{
+   const item=document.createElement('label');item.className='status-audience-person';
+   const check=document.createElement('input');check.type='checkbox';check.value=person.user_id;
+   const copy=document.createElement('span');copy.className='status-audience-person-copy';
+   const name=document.createElement('strong');name.textContent=label(person);
+   const username=document.createElement('small');username.textContent=person.username?'@'+person.username:'';
+   copy.append(name,username);item.append(check,avatar(person),copy);audienceList.append(item);
+  });
+ }catch(error){
+  console.warn('Status audience candidates failed:',error);
+  audienceList.replaceChildren();
+  const failed=document.createElement('p');failed.className='status-audience-empty';failed.textContent='تعذر تحميل قائمة الأعضاء. يمكنك النشر لجميع الأعضاء، أو إعادة فتح النافذة للمحاولة مجدداً.';audienceList.append(failed);
+  selectedOption.disabled=true;
+ }
+}
+async function publishStatus(text,input,button,msg,mode,audienceList){
+ const uid=actor(),content=text.value.trim(),file=input.files?.[0]||null,audienceMode=mode.value;
+ const selectedIds=audienceMode==='selected'?[...audienceList.querySelectorAll('input[type="checkbox"]:checked')].map(item=>item.value):[];
+ if(!uid)return inform('سجّل الدخول أولاً');
+ if(!content&&!file)return inform('اكتب نصاً أو أرفق صورة أو فيديو أو اجمع بينها');
+ if(content.length>MAX_TEXT)return inform('الحد الأقصى للنص 280 حرفاً');
+ if(file&&((!IMAGES.has(file.type)&&!VIDEOS.has(file.type))||file.size>MAX_BYTES))return inform('الوسائط غير مدعومة أو تتجاوز 25 ميجابايت');
+ if(audienceMode==='selected'&&!selectedIds.length)return inform('اختر شخصاً واحداً على الأقل لمشاهدة الحالة');
+ const id=crypto.randomUUID();let path=null;button.disabled=true;msg.textContent='جارٍ رفع الحالة…';
+ try{
+  let mediaType=null;
+  if(file){
+   mediaType=IMAGES.has(file.type)?'image':'video';path=uid+'/'+id+'.'+EXT[file.type];
+   const upload=await supabaseClient.storage.from(BUCKET).upload(path,file,{contentType:file.type,cacheControl:'60',upsert:false});
+   if(upload.error)throw upload.error;
+  }
+  const saved=await supabaseClient.rpc('create_profile_status',{
+   p_content:content||null,p_image_path:path,p_media_type:mediaType,
+   p_audience_mode:audienceMode,p_audience_user_ids:selectedIds
+  });
+  if(saved.error)throw saved.error;
+  close($('statusComposer'));inform('تم نشر الحالة بنجاح');await load();
+ }catch(e){
+  if(path){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}
+  console.error('Status publish failed:',e);msg.textContent=e.message||'تعذر نشر الحالة';inform('تعذر نشر الحالة');button.disabled=false;
+ }
+}
 async function view(uid){viewerUser=uid;viewerIndex=0;await renderViewer()}
 async function recordStatusView(row,seq){
  if(!row||row.user_id===actor())return;
