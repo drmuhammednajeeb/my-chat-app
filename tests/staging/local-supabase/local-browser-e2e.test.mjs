@@ -203,3 +203,21 @@ test('phase 3 browser chaos covers concurrent delivery, persistence, reload reco
     'renderedMessageNodes <= 100'
   ]) assert.ok(harness.includes(token), 'missing phase 3 stress assertion: ' + token);
 });
+
+
+test('phase 4 browser process restart restores auth, realtime and persisted concurrent history', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  const harness = await read('tests/staging/local-supabase/browser-restart-recovery-chaos-e2e.mjs');
+  assert.match(runner, /runBrowserRestartRecoveryE2E/);
+  assert.match(runner, /browser\.close\(\)/);
+  assert.match(runner, /storageState\(\)/);
+  assert.match(runner, /storageState: accountBStorageState/);
+  for (const token of [
+    'BROWSER_PROCESS_RESTART_SESSION_RECOVERY=PASSED',
+    'BROWSER_PROCESS_RESTART_REALTIME_RESUBSCRIBE=PASSED',
+    'BROWSER_PROCESS_RESTART_MESSAGE_RECOVERY=PASSED',
+    'realtimeStatus',
+    'persistedCount, 40',
+    'renderedCount, 40'
+  ]) assert.ok(harness.includes(token), 'missing phase 4 restart recovery assertion: ' + token);
+});
