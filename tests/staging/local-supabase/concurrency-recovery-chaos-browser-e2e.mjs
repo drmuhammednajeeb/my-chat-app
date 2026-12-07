@@ -85,5 +85,5 @@ export async function runConcurrencyRecoveryChaosE2E({ page, apiCall, accessToke
   console.log('MESSAGE_TIMELINE_BOUNDED_DOM=PASSED');
   console.log('MESSAGE_CONCURRENCY_ELAPSED_MS=' + elapsedMs);
   console.log('MESSAGE_CONCURRENCY_TIMELINE_METRICS=' + JSON.stringify(timelineMetrics));
-  return { count: 40, elapsedMs, timelineMetrics };
+  return { count: 40, elapsedMs, timelineMetrics, prefix: 'CHAOS-P3-' + batchId };
 }
