@@ -357,6 +357,26 @@ try {
       }
     });
 
+    // The phase-3 reload replaces the browser window and its Realtime observers.
+    // Recreate the independent observer before asserting cross-conversation delivery.
+    await accountB.page.evaluate(() => {
+      window.__BIZMIND_E2E_REALTIME_OBSERVER__ = { status: 'CONNECTING', event: null };
+      const client = eval('supabaseClient');
+      window.__BIZMIND_E2E_REALTIME_CHANNEL__ = client.channel('e2e-observer-after-reload-' + crypto.randomUUID())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
+          window.__BIZMIND_E2E_REALTIME_OBSERVER__.event = {
+            id: payload.new?.id || null,
+            conversationId: payload.new?.conversation_id || null
+          };
+        })
+        .subscribe(status => { window.__BIZMIND_E2E_REALTIME_OBSERVER__.status = status; });
+    });
+    await accountB.page.waitForFunction(
+      () => window.__BIZMIND_E2E_REALTIME_OBSERVER__?.status === 'SUBSCRIBED',
+      null,
+      { timeout: 20000 }
+    );
+
     console.log('BROWSER_E2E_STEP=prove cross-conversation event isolation for a user in two conversations');
     const tokenB = await authenticate('direct-b@bizmindmakers.test');
     const secondConversation = randomUUID();
