@@ -2114,7 +2114,7 @@
       "version": "20261207100000",
       "name": "profile_status_audience_privacy",
       "path": "supabase/migrations/20261207100000_profile_status_audience_privacy.sql",
-      "gitBlobSha": "e430f4dc5c4f391c6b832c54fc78cb1942f8580f",
+      "gitBlobSha": "4c20dbb34719b53c6bfed56077c59be5ed559705",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Add per-status all-active-members or selected-member audience control. Enforce row visibility and private Storage access through a SECURITY DEFINER audience predicate; atomically create statuses and recipient rows; revoke direct INSERT and direct audience-table access; prevent forged view events for statuses outside the caller's audience.",
