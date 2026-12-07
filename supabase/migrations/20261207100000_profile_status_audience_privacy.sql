@@ -164,7 +164,7 @@ begin
     raise exception 'نشر الحالات متاح للأعضاء النشطين فقط' using errcode = '42501';
   end if;
 
-  if p_audience_mode not in ('all','selected') then
+  if p_audience_mode is null or p_audience_mode not in ('all','selected') then
     raise exception 'إعداد جمهور الحالة غير صالح' using errcode = '22023';
   end if;
   if (p_content is null or char_length(btrim(p_content)) = 0) and p_image_path is null then
@@ -177,7 +177,7 @@ begin
     raise exception 'نوع الوسائط لا يجوز تحديده دون ملف' using errcode = '22023';
   end if;
   if p_image_path is not null then
-    if p_media_type not in ('image','video')
+    if p_media_type is null or p_media_type not in ('image','video')
        or left(p_image_path, length(v_actor::text || '/')) <> v_actor::text || '/'
        or p_image_path !~ ('^' || v_actor::text || '/[0-9a-fA-F-]{36}\.(jpg|png|webp|mp4|webm|mov)$')
        or not exists (
