@@ -272,7 +272,7 @@ test('phase 6 performs a one-thousand-message browser soak with post-GC heap and
     'SOAK_POST_GC_HEAP_BUDGET_BYTES=',
     'SOAK_REALTIME_SUBSCRIPTION_STABILITY=PASSED',
     'client.getChannels()',
-    'new Set(finalState.ids).size',
+    'new Set(finalState.renderedIds).size',
     '192 * 1024 * 1024',
     'apiCall(\'/rest/v1/chat_messages\'',
     'sender_id: senderId',
