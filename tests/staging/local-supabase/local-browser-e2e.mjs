@@ -343,40 +343,6 @@ try {
     assert.equal(realtime.lastEvent, 'INSERT', 'Application channel must receive the message through Realtime, not only polling.');
     assert.equal(realtime.lastRealtimeConversation, conversation, 'Application Realtime handler must record only its active conversation.');
 
-    console.log('BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite');
-    await runConcurrencyRecoveryChaosE2E({
-      page: accountB.page,
-      apiCall,
-      accessToken: tokenA,
-      senderId: users.direct_a,
-      conversationId: conversation,
-      reopenChat: async () => {
-        await accountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
-        await accountB.page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
-        await openDirectChat(accountB.page, 'Direct Test A');
-      }
-    });
-
-    // The phase-3 reload replaces the browser window and its Realtime observers.
-    // Recreate the independent observer before asserting cross-conversation delivery.
-    await accountB.page.evaluate(() => {
-      window.__BIZMIND_E2E_REALTIME_OBSERVER__ = { status: 'CONNECTING', event: null };
-      const client = eval('supabaseClient');
-      window.__BIZMIND_E2E_REALTIME_CHANNEL__ = client.channel('e2e-observer-after-reload-' + crypto.randomUUID())
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
-          window.__BIZMIND_E2E_REALTIME_OBSERVER__.event = {
-            id: payload.new?.id || null,
-            conversationId: payload.new?.conversation_id || null
-          };
-        })
-        .subscribe(status => { window.__BIZMIND_E2E_REALTIME_OBSERVER__.status = status; });
-    });
-    await accountB.page.waitForFunction(
-      () => window.__BIZMIND_E2E_REALTIME_OBSERVER__?.status === 'SUBSCRIBED',
-      null,
-      { timeout: 20000 }
-    );
-
     console.log('BROWSER_E2E_STEP=prove cross-conversation event isolation for a user in two conversations');
     const tokenB = await authenticate('direct-b@bizmindmakers.test');
     const secondConversation = randomUUID();
@@ -426,6 +392,20 @@ try {
     assert.equal(isolation.activeConversation, conversation, 'Account B must remain in the original active conversation.');
     assert.equal(isolation.appConversation, conversation, 'Foreign conversation CDC events must not enter the active app handler.');
     assert.equal(isolation.foreignMessageVisible, false, 'A message from another conversation must never render in the active chat.');
+
+    console.log('BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite');
+    await runConcurrencyRecoveryChaosE2E({
+      page: accountB.page,
+      apiCall,
+      accessToken: tokenA,
+      senderId: users.direct_a,
+      conversationId: conversation,
+      reopenChat: async () => {
+        await accountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        await accountB.page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
+        await openDirectChat(accountB.page, 'Direct Test A');
+      }
+    });
 
     console.log('BROWSER_E2E_STEP=reload account B and verify durable message history');
     await accountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
