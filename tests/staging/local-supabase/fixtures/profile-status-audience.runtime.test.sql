@@ -15,6 +15,27 @@ select public.admin_update_membership_status(current_setting('app.test.status_au
 select public.admin_update_membership_status(current_setting('app.test.status_audience_excluded')::uuid,'active');
 reset role;
 
+do $verify_audience_members$
+declare
+  v_count integer;
+begin
+  select count(*) into v_count
+  from public.profiles p
+  join auth.users u on u.id = p.id
+  where p.id = any(array[
+    current_setting('app.test.status_audience_owner')::uuid,
+    current_setting('app.test.status_audience_selected')::uuid,
+    current_setting('app.test.status_audience_excluded')::uuid
+  ])
+    and p.membership_status = 'active'
+    and p.membership_number_verified = true
+    and u.email_confirmed_at is not null;
+  if v_count <> 3 then
+    raise exception 'Audience runtime requires three active verified synthetic members; found %', v_count;
+  end if;
+end
+$verify_audience_members$;
+
 -- Seed a synthetic private media object so the RPC validates the real Storage path.
 insert into storage.objects(bucket_id,name,metadata)
 values (
