@@ -9,3 +9,18 @@
 .status-viewers-toggle{justify-self:start}.status-viewer-list{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel2)}.status-viewer-item{display:flex;align-items:center;gap:10px;min-width:0}.status-viewer-item .status-avatar{width:36px;height:36px;flex-basis:36px}.status-viewer-copy{display:grid;gap:2px;min-width:0}.status-viewer-copy strong{font-size:12px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.status-viewer-copy small,.status-viewers-empty{font-size:11px;color:var(--muted)}.status-viewers-empty{margin:0;padding:8px;text-align:center}
 .status-page button:focus-visible,.status-modal button:focus-visible,.status-dialog-body textarea:focus-visible,.status-file-label input:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}.status-dialog-body textarea:focus-visible{border-color:var(--focus-ring)}
 @media(max-width:760px){.status-page{padding:14px;gap:18px}.status-page-head{align-items:flex-start}.status-page-actions{width:100%}.status-page-actions button{flex:1}.status-modal{padding:10px}.status-dialog{max-height:94dvh}.status-own-card,.status-feed{grid-template-columns:1fr}}
+
+.status-audience-section{display:grid;gap:9px;padding:13px;border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+.status-audience-title{font-size:13px;color:var(--text)}
+.status-audience-mode{width:100%;min-height:42px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit}
+.status-audience-list{display:grid;gap:7px;max-height:220px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+.status-audience-list[hidden]{display:none}
+.status-audience-person{display:flex;align-items:center;gap:9px;min-width:0;padding:7px;border-radius:9px;color:var(--text);cursor:pointer}
+.status-audience-person:hover{background:var(--panel)}
+.status-audience-person input{width:17px;height:17px;flex:0 0 auto;accent-color:var(--accent)}
+.status-audience-person .status-avatar{width:36px;height:36px;flex-basis:36px}
+.status-audience-person-copy{display:grid;gap:2px;min-width:0}
+.status-audience-person-copy strong{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status-audience-person-copy small,.status-audience-empty{font-size:11px;color:var(--muted)}
+.status-audience-empty{margin:0;padding:10px;text-align:center}
+.status-audience-section :focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
