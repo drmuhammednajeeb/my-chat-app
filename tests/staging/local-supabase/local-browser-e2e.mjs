@@ -15,6 +15,7 @@ import { runMessageSendChaosE2E } from './message-send-chaos-browser-e2e.mjs';
 import { runConcurrencyRecoveryChaosE2E } from './concurrency-recovery-chaos-browser-e2e.mjs';
 import { runBrowserRestartRecoveryE2E } from './browser-restart-recovery-chaos-e2e.mjs';
 import { runRealtimeNetworkPartitionChaosE2E } from './realtime-network-partition-chaos-e2e.mjs';
+import { runSoakMemoryLeakBrowserE2E } from './soak-memory-leak-browser-e2e.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -272,7 +273,7 @@ try {
     throw new Error('Direct conversation RPC returned an invalid conversation ID.');
   }
 
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, args: ['--js-flags=--expose-gc'] });
   console.log('BROWSER_E2E_STEP=authenticate both synthetic users through the actual UI');
   const accountA = await createUserPage('direct-a@bizmindmakers.test');
   const accountB = await createUserPage('direct-b@bizmindmakers.test');
@@ -449,6 +450,15 @@ try {
 
     console.log('BROWSER_E2E_STEP=run phase 5 Realtime network partition and reconnect recovery chaos suite');
     await runRealtimeNetworkPartitionChaosE2E({
+      page: accountB.page,
+      apiCall,
+      accessToken: tokenA,
+      senderId: users.direct_a,
+      conversationId: conversation
+    });
+
+    console.log('BROWSER_E2E_STEP=run phase 6 one-thousand-message soak and heap leak detection');
+    await runSoakMemoryLeakBrowserE2E({
       page: accountB.page,
       apiCall,
       accessToken: tokenA,
