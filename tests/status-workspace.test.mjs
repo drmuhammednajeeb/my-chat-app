@@ -12,6 +12,7 @@ const videoSql = read('../supabase/migrations/20261112091605_profile_status_vide
 const combinedSql = read('../supabase/migrations/20261112103237_allow_combined_profile_status_content_and_media.sql');
 const baseSql = read('../supabase/migrations/20261112091557_profile_status_and_conversation_images.sql');
 const viewerSql = read('../supabase/migrations/20261207090000_profile_status_viewers_secure_tracking.sql');
+const audienceSql = read('../supabase/migrations/20261207100000_profile_status_audience_privacy.sql');
 
 test('status workspace parses as an isolated classic browser module', () => {
   assert.doesNotThrow(() => new vm.Script(client, { filename: 'status-workspace.js' }));
@@ -188,4 +189,35 @@ test('status primary, secondary, muted, and danger text meet WCAG AA in light an
     assert.ok(mutedRatio >= 4.5, 'muted text contrast is ' + mutedRatio.toFixed(2));
     assert.ok(dangerRatio >= 4.5, 'danger action contrast is ' + dangerRatio.toFixed(2));
   }
+});
+
+test('status composer supports all-members and selected-only audience with atomic publication', () => {
+  assert.match(client, /get_profile_status_audience_candidates/);
+  assert.match(client, /create_profile_status/);
+  assert.match(client, /statusAudienceMode/);
+  assert.match(client, /statusAudienceList/);
+  assert.match(client, /audienceMode==='selected'/);
+  assert.match(client, /اختر شخصاً واحداً على الأقل لمشاهدة الحالة/);
+  assert.match(client, /p_audience_user_ids:selectedIds/);
+  assert.match(audienceSql, /create table if not exists public\.profile_status_audience/);
+  assert.match(audienceSql, /audience_mode in \('all','selected'\)/);
+  assert.match(audienceSql, /create or replace function public\.create_profile_status/);
+  assert.match(audienceSql, /create or replace function public\.get_profile_status_audience_candidates/);
+  assert.match(audienceSql, /p_audience_mode = 'selected'/);
+  assert.match(audienceSql, /revoke insert on public\.profile_statuses from authenticated/);
+  assert.match(audienceSql, /app_private\.can_view_profile_status\(id\)/);
+  assert.match(audienceSql, /app_private\.can_view_profile_status\(s\.id\)/);
+  assert.match(audienceSql, /revoke all on public\.profile_status_audience from public, anon, authenticated/);
+  assert.match(audienceSql, /grant execute on function public\.create_profile_status\(text,text,text,text,uuid\[\]\) to authenticated/);
+  assert.match(audienceSql, /not app_private\.can_view_profile_status\(p_status_id\)/);
+  assert.doesNotMatch(audienceSql, /grant\s+(?:select|insert|update|delete|all).*profile_status_audience/i);
+});
+
+test('status audience fixture covers selected recipient, excluded member, media, and direct-insert denial', () => {
+  const fixture = read('../tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql');
+  assert.match(fixture, /selected recipient/i);
+  assert.match(fixture, /excluded member/i);
+  assert.match(fixture, /storage\.objects/);
+  assert.match(fixture, /Direct status INSERT bypassed/);
+  assert.match(fixture, /ROLLBACK/);
 });
