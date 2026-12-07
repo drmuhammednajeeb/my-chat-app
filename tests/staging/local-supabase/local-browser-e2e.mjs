@@ -12,6 +12,7 @@ import { chromium } from 'playwright';
 import { isCloudSupabaseUrl, isProductionSupabaseUrl } from './supabase-network-boundary.mjs';
 import { runBackupRestoreBrowserE2E } from './backup-restore-browser-e2e.mjs';
 import { runMessageSendChaosE2E } from './message-send-chaos-browser-e2e.mjs';
+import { runConcurrencyRecoveryChaosE2E } from './concurrency-recovery-chaos-browser-e2e.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -341,6 +342,20 @@ try {
     assert.equal(realtime.filteredObserver?.event?.conversationId, conversation, 'Independent UUID-filtered observer must receive the test insert.');
     assert.equal(realtime.lastEvent, 'INSERT', 'Application channel must receive the message through Realtime, not only polling.');
     assert.equal(realtime.lastRealtimeConversation, conversation, 'Application Realtime handler must record only its active conversation.');
+
+    console.log('BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite');
+    await runConcurrencyRecoveryChaosE2E({
+      page: accountB.page,
+      apiCall,
+      accessToken: tokenA,
+      senderId: users.direct_a,
+      conversationId: conversation,
+      reopenChat: async () => {
+        await accountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        await accountB.page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
+        await openDirectChat(accountB.page, 'Direct Test A');
+      }
+    });
 
     console.log('BROWSER_E2E_STEP=prove cross-conversation event isolation for a user in two conversations');
     const tokenB = await authenticate('direct-b@bizmindmakers.test');
