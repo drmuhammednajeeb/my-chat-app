@@ -8,7 +8,7 @@ select set_config('app.test.status_audience_excluded', '11111111-1111-4111-8111-
 set local statement_timeout = '30s';
 set local lock_timeout = '10s';
 
--- The runner provisions valid official membership numbers and verified profiles; reactivate the third account for an excluded-but-active viewer probe.
+-- The runner provisions official member identities; reactivate the selected recipient and use the active team administrator as the excluded viewer.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
 select public.admin_update_membership_status(current_setting('app.test.status_audience_selected')::uuid,'active');
@@ -29,7 +29,7 @@ begin
     and p.membership_status = 'active'
     and u.email_confirmed_at is not null;
   if v_count <> 3 then
-    raise exception 'Audience runtime requires three active verified synthetic members; found %', v_count;
+    raise exception 'Audience runtime requires three active confirmed synthetic members; found %', v_count;
   end if;
 end
 $verify_audience_members$;
