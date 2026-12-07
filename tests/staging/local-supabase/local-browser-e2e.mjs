@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { isCloudSupabaseUrl, isProductionSupabaseUrl } from './supabase-network-boundary.mjs';
 import { runBackupRestoreBrowserE2E } from './backup-restore-browser-e2e.mjs';
+import { runMessageSendChaosE2E } from './message-send-chaos-browser-e2e.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -307,6 +308,9 @@ try {
       null,
       { timeout: 20000 }
     );
+
+    console.log('BROWSER_E2E_STEP=inject message send, ambiguous commit and storage upload failures');
+    await runMessageSendChaosE2E({ page: accountA.page, conversationId: conversation });
 
     const message = 'Local staging E2E ' + Date.now() + ' ' + Math.random().toString(36).slice(2, 10);
     console.log('BROWSER_E2E_STEP=send a message from account A through the real composer');
