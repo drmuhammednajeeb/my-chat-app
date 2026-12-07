@@ -29,6 +29,7 @@ test('status workspace is mounted with explicit navigation and a return path', (
   assert.match(html, /status-workspace\.js/);
   assert.match(html, /setSidebarView\('status'\)/);
   assert.match(css, /\.status-page/);
+  assert.match(css, /\.status-viewer-list\[hidden\],\.status-composer-preview\[hidden\]\{display:none\}/);
 });
 
 test('publishing accepts text, media, or both and enforces client-side limits', () => {
