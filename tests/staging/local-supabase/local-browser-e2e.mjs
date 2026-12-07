@@ -12,6 +12,7 @@ import { chromium } from 'playwright';
 import { isCloudSupabaseUrl, isProductionSupabaseUrl } from './supabase-network-boundary.mjs';
 import { runBackupRestoreBrowserE2E } from './backup-restore-browser-e2e.mjs';
 import { runMessageSendChaosE2E } from './message-send-chaos-browser-e2e.mjs';
+import { runConcurrencyRecoveryChaosE2E } from './concurrency-recovery-chaos-browser-e2e.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const baseUrl = process.env.LOCAL_SUPABASE_URL;
@@ -391,6 +392,20 @@ try {
     assert.equal(isolation.activeConversation, conversation, 'Account B must remain in the original active conversation.');
     assert.equal(isolation.appConversation, conversation, 'Foreign conversation CDC events must not enter the active app handler.');
     assert.equal(isolation.foreignMessageVisible, false, 'A message from another conversation must never render in the active chat.');
+
+    console.log('BROWSER_E2E_STEP=run phase 3 concurrency and reload recovery stress suite');
+    await runConcurrencyRecoveryChaosE2E({
+      page: accountB.page,
+      apiCall,
+      accessToken: tokenA,
+      senderId: users.direct_a,
+      conversationId: conversation,
+      reopenChat: async () => {
+        await accountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+        await accountB.page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
+        await openDirectChat(accountB.page, 'Direct Test A');
+      }
+    });
 
     console.log('BROWSER_E2E_STEP=reload account B and verify durable message history');
     await accountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
