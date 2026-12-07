@@ -55,7 +55,8 @@ export async function runSoakMemoryLeakBrowserE2E({
   const cdp = await page.context().newCDPSession(page);
   try {
     await cdp.send('Performance.enable');
-    await page.evaluate(() => window.gc?.());
+    assert.equal(await page.evaluate(() => typeof window.gc), 'function', 'Chromium must expose forced GC for comparable post-GC heap samples.');
+    await page.evaluate(() => window.gc());
     const heapStart = await readHeapUsedBytes(cdp);
     const heapSamples = [{ batch: 0, usedBytes: heapStart }];
     const total = batches * messagesPerBatch;
