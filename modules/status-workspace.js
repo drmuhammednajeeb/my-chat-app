@@ -114,7 +114,7 @@ async function renderViewer(){
  if(viewerUser===actor()){
   const viewersButton=document.createElement('button');viewersButton.type='button';viewersButton.className='status-secondary status-viewers-toggle';viewersButton.textContent='عرض المشاهدين';viewersButton.setAttribute('aria-expanded','false');
   const viewersPanel=document.createElement('div');viewersPanel.className='status-viewer-list';viewersPanel.hidden=true;
-  viewersButton.addEventListener('click',()=>{if(!viewersPanel.hidden){viewersPanel.hidden=true;viewersButton.setAttribute('aria-expanded','false');return}viewersButton.setAttribute('aria-expanded','true');if(viewersButton.dataset.loaded==='true'){viewersPanel.hidden=false;return}void loadStatusViewers(row,viewersButton,viewersPanel,seq)});
+  viewersButton.addEventListener('click',()=>{if(viewersButton.dataset.loaded==='false'){viewersButton.setAttribute('aria-expanded','true');void loadStatusViewers(row,viewersButton,viewersPanel,seq);return}if(!viewersPanel.hidden){viewersPanel.hidden=true;viewersButton.setAttribute('aria-expanded','false');return}viewersButton.setAttribute('aria-expanded','true');if(viewersButton.dataset.loaded==='true'){viewersPanel.hidden=false;return}void loadStatusViewers(row,viewersButton,viewersPanel,seq)});
   body.append(viewersButton,viewersPanel);
  }
  show(m);
