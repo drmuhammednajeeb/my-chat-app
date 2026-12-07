@@ -417,6 +417,36 @@ try {
       }
     });
 
+    console.log('BROWSER_E2E_STEP=reattach Realtime diagnostic observers after phase 3 page reload');
+    await accountB.page.evaluate(conversationId => {
+      const client = eval('supabaseClient');
+      window.__BIZMIND_E2E_REALTIME_OBSERVER__ = { status: 'CONNECTING', event: null };
+      window.__BIZMIND_E2E_REALTIME_CHANNEL__ = client.channel('e2e-observer-' + crypto.randomUUID())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages' }, payload => {
+          window.__BIZMIND_E2E_REALTIME_OBSERVER__.event = {
+            id: payload.new?.id || null,
+            conversationId: payload.new?.conversation_id || null
+          };
+        })
+        .subscribe(status => { window.__BIZMIND_E2E_REALTIME_OBSERVER__.status = status; });
+      const filter = 'conversation_id=eq.' + conversationId;
+      window.__BIZMIND_E2E_FILTERED_OBSERVER__ = { status: 'CONNECTING', event: null, filter };
+      window.__BIZMIND_E2E_FILTERED_CHANNEL__ = client.channel('e2e-filtered-observer-' + crypto.randomUUID())
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'chat_messages', filter }, payload => {
+          window.__BIZMIND_E2E_FILTERED_OBSERVER__.event = {
+            id: payload.new?.id || null,
+            conversationId: payload.new?.conversation_id || null
+          };
+        })
+        .subscribe(status => { window.__BIZMIND_E2E_FILTERED_OBSERVER__.status = status; });
+    }, conversation);
+    await accountB.page.waitForFunction(
+      () => window.__BIZMIND_E2E_REALTIME_OBSERVER__?.status === 'SUBSCRIBED'
+        && window.__BIZMIND_E2E_FILTERED_OBSERVER__?.status === 'SUBSCRIBED',
+      null,
+      { timeout: 20000 }
+    );
+
     console.log('BROWSER_E2E_STEP=run phase 5 Realtime network partition and reconnect recovery chaos suite');
     await runRealtimeNetworkPartitionChaosE2E({
       page: accountB.page,
