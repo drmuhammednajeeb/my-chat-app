@@ -131,6 +131,28 @@ test('backup restore browser E2E performs real local export, delete, restore, is
   assert.doesNotMatch(harness, /SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
 });
 
+test('message-send chaos E2E injects pre-commit, ambiguous-commit and storage failures', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  const harness = await read('tests/staging/local-supabase/message-send-chaos-browser-e2e.mjs');
+  assert.match(runner, /runMessageSendChaosE2E/);
+  assert.match(runner, /BROWSER_E2E_STEP=inject message send, ambiguous commit and storage upload failures/);
+  for (const token of [
+    'MESSAGE_SEND_PRECOMMIT_FAILURE_RETRY=PASSED',
+    'MESSAGE_SEND_AMBIGUOUS_COMMIT_NO_DUPLICATE=PASSED',
+    'MESSAGE_ATTACHMENT_UPLOAD_FAILURE_RETRY=PASSED',
+    'Injected pre-commit network failure',
+    'Injected response loss after database commit',
+    'Injected storage outage',
+    'pendingId',
+    'stable idempotency key',
+    'exactly one message',
+    'state.attachment',
+    'attachment_path'
+  ]) assert.ok(harness.includes(token), 'missing send chaos assertion: ' + token);
+  assert.match(harness, /route\.fetch\(\)/);
+  assert.match(harness, /page\.route\('\*\*\/storage\/v1\/object\/chat-media\/\*\*'/);
+});
+
 test('cloud Supabase HTTP and Realtime destinations are classified for pre-network blocking', () => {
   assert.equal(isCloudSupabaseHost('lvkeohpuucuklagvwpnq.supabase.co'), true);
   assert.equal(isCloudSupabaseHost('another-project.supabase.co'), true);
