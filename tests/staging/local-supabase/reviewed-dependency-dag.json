@@ -14,12 +14,14 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 13,
-    "canonicalCliMigrationFiles": 79,
-    "testOnlyFixtureCount": 25,
+    "forwardReconciliationMigrations": 15,
+    "canonicalCliMigrationFiles": 81,
+    "testOnlyFixtureCount": 27,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
-      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
     ],
     "stage3RemediationMigrationCount": 1
   },
@@ -1758,6 +1760,99 @@
       ],
       "blockedBy": [],
       "note": "The 102-file disposable replay and browser E2E passed: authenticated RLS-invoker transaction rollback after a late notes-section UUID failure, exact-byte message media and avatar recovery, reference-aware compensation, cross-account isolation, tamper rejection, and idempotency. Production execution remains unauthorized."
+    },
+    {
+      "id": "security.profile-status-viewers-forward",
+      "source": [
+        "supabase/migrations/20261207090000_profile_status_viewers_secure_tracking.sql"
+      ],
+      "provides": [
+        "public.profile_status_views with one distinct viewer per status",
+        "public.record_profile_status_view(uuid) active-member-only tracking RPC",
+        "public.get_profile_status_viewers(uuid) status-owner-only listing RPC"
+      ],
+      "requires": [
+        "chat.profile-status-combined-content-media",
+        "membership.final-format",
+        "security.backup-restore-atomic-rpc"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20261207090000_profile_status_viewers_secure_tracking.sql"
+      ],
+      "blockedBy": [],
+      "note": "Additive forward-only status-view tracking. RLS is enabled, direct table grants are revoked, SECURITY DEFINER RPCs use an empty search_path, and viewer enumeration is restricted to the active status owner. Production remains unchanged pending disposable-local runtime and separate approval."
+    },
+    {
+      "id": "test-fixture.profile-status-viewers-runtime",
+      "source": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql"
+      ],
+      "provides": [
+        "distinct viewer upsert and repeated-view idempotency",
+        "status owners do not count as viewers",
+        "only status owner can enumerate viewer identities",
+        "authenticated roles cannot read the view table directly",
+        "authenticated-only RPC execute ACL"
+      ],
+      "requires": [
+        "security.profile-status-viewers-forward",
+        "test-fixture.direct-chat-runtime"
+      ],
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PENDING",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql"
+      ],
+      "blockedBy": []
+    },
+    {
+      "id": "security.profile-status-audience-forward",
+      "source": [
+        "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
+      ],
+      "provides": [
+        "public.profile_statuses.audience_mode all or selected",
+        "public.profile_status_audience selected recipient rows",
+        "app_private.can_view_profile_status(uuid) audience predicate",
+        "atomic public.create_profile_status(text,text,text,text,uuid[]) RPC",
+        "public.get_profile_status_audience_candidates() active-member picker RPC",
+        "matching RLS and private Storage audience visibility"
+      ],
+      "requires": [
+        "security.profile-status-viewers-forward",
+        "chat.profile-status-combined-content-media",
+        "membership.final-format"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
+      ],
+      "blockedBy": [],
+      "note": "Selected-only visibility is enforced by RLS and a SECURITY DEFINER predicate shared by status reads, private media reads, and view recording. Direct status INSERT and audience-table access are revoked. Production remains unchanged pending disposable-local runtime and separate approval."
+    },
+    {
+      "id": "test-fixture.profile-status-audience-runtime",
+      "source": [
+        "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
+      ],
+      "provides": [
+        "all-members audience visibility",
+        "selected-only recipient visibility",
+        "excluded active member denied status row and media",
+        "atomic status/audience creation",
+        "candidate picker only returns active verified members",
+        "direct status INSERT denied"
+      ],
+      "requires": [
+        "security.profile-status-audience-forward",
+        "test-fixture.profile-status-viewers-runtime",
+        "test-fixture.direct-chat-runtime"
+      ],
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PENDING",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
+      ],
+      "blockedBy": []
     }
   ],
   "explicitEdges": [
@@ -2764,6 +2859,50 @@
     [
       "security.stage3-acl-reconciliation",
       "security.backup-restore-atomic-rpc"
+    ],
+    [
+      "security.backup-restore-atomic-rpc",
+      "security.profile-status-viewers-forward"
+    ],
+    [
+      "chat.profile-status-combined-content-media",
+      "security.profile-status-viewers-forward"
+    ],
+    [
+      "membership.final-format",
+      "security.profile-status-viewers-forward"
+    ],
+    [
+      "security.profile-status-viewers-forward",
+      "test-fixture.profile-status-viewers-runtime"
+    ],
+    [
+      "test-fixture.direct-chat-runtime",
+      "test-fixture.profile-status-viewers-runtime"
+    ],
+    [
+      "security.profile-status-viewers-forward",
+      "security.profile-status-audience-forward"
+    ],
+    [
+      "chat.profile-status-combined-content-media",
+      "security.profile-status-audience-forward"
+    ],
+    [
+      "membership.final-format",
+      "security.profile-status-audience-forward"
+    ],
+    [
+      "security.profile-status-audience-forward",
+      "test-fixture.profile-status-audience-runtime"
+    ],
+    [
+      "test-fixture.profile-status-viewers-runtime",
+      "test-fixture.profile-status-audience-runtime"
+    ],
+    [
+      "test-fixture.direct-chat-runtime",
+      "test-fixture.profile-status-audience-runtime"
     ]
   ],
   "blockers": [
@@ -3012,7 +3151,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 13,
+    "forwardReconciliationMigrations": 15,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [

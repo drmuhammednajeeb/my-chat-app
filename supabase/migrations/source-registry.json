@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "registryStatus": "CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED",
-  "generatedAt": "2026-12-03",
+  "generatedAt": "2026-12-07",
   "repository": {
     "fullName": "drmuhammednajeeb/my-chat-app",
     "baseBranch": "main",
@@ -16,10 +16,10 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 79,
+    "canonicalCliMigrationFiles": 81,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
-    "testOnlyFixtureCount": 25,
+    "testOnlyFixtureCount": 27,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -45,9 +45,11 @@
       "tests/staging/local-supabase/fixtures/message-visibility-pins.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
-      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
     ],
-    "forwardReconciliationMigrations": 13,
+    "forwardReconciliationMigrations": 15,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1
   },
@@ -60,7 +62,7 @@
     "Folded historical versions remain explicit no-op migrations with provenance notes.",
     "No real administrator identity is hardcoded or seeded; synthetic admin seed exists only in a test fixture.",
     "Pending migrations remain gated until their own clean disposable replay, catalog parity review, and explicit approval; PR #165 is the explicitly approved exception recorded in productionMigrations.",
-    "The 79-file CLI stream contains 65 mapped production-ledger migrations, 13 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
+    "The 81-file CLI stream contains 65 mapped production-ledger migrations, 15 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
   ],
   "productionMigrations": [
     {
@@ -2095,12 +2097,36 @@
       "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
       "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
       "localRuntimeSqlFilesExecuted": 102
+    },
+    {
+      "version": "20261207090000",
+      "name": "profile_status_viewers_secure_tracking",
+      "path": "supabase/migrations/20261207090000_profile_status_viewers_secure_tracking.sql",
+      "gitBlobSha": "a20c8e750ead2e216c549ed087846829856f90af",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Record one distinct view per active profile status and expose its viewer identities only to the active status owner through authenticated-only SECURITY DEFINER RPCs. Direct table access remains revoked and RLS enabled.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
+    },
+    {
+      "version": "20261207100000",
+      "name": "profile_status_audience_privacy",
+      "path": "supabase/migrations/20261207100000_profile_status_audience_privacy.sql",
+      "gitBlobSha": "4c20dbb34719b53c6bfed56077c59be5ed559705",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Add per-status all-active-members or selected-member audience control. Enforce row visibility and private Storage access through a SECURITY DEFINER audience predicate; atomically create statuses and recipient rows; revoke direct INSERT and direct audience-table access; prevent forged view events for statuses outside the caller's audience.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Thirteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Fifteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 13,
+    "pendingForwardCount": 15,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,

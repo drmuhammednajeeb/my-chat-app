@@ -409,11 +409,15 @@ ROLLBACK;`);
   // Profile status media: only the owner can upload/delete; active users may read an unexpired status.
   const statusPath = userA.id + '/' + randomUUID() + '.png';
   await upload('profile-status-media', statusPath, pixel, tokenA, false, 'image/png');
-  const statusRow = assertOk(await rest('profile_statuses', tokenA, 'POST', {
-    user_id: userA.id, content: 'Storage RLS runtime probe', image_path: statusPath, media_type: 'image'
-  }, 'return=representation'), 'insert profile status metadata');
-  statusId = Array.isArray(statusRow) ? statusRow[0]?.id : statusRow?.id;
-  if (!statusId) throw new Error('profile status insert returned no row ID');
+  const statusRow = assertOk(await rest('rpc/create_profile_status', tokenA, 'POST', {
+    p_content: 'Storage RLS runtime probe',
+    p_image_path: statusPath,
+    p_media_type: 'image',
+    p_audience_mode: 'all',
+    p_audience_user_ids: []
+  }), 'create profile status metadata with atomic audience');
+  statusId = typeof statusRow === 'string' ? statusRow : statusRow?.id;
+  if (!statusId) throw new Error('profile status creation RPC returned no row ID');
   assertSigned(await sign('profile-status-media', statusPath, tokenB), 'active member reads unexpired profile status media');
 
   const statusSpoofPath = userA.id + '/spoof-' + nonce + '.png';
