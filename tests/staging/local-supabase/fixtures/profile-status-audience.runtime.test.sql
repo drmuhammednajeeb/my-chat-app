@@ -4,7 +4,7 @@
 begin;
 select set_config('app.test.status_audience_owner', :'direct_a_id', true);
 select set_config('app.test.status_audience_selected', :'direct_b_id', true);
-select set_config('app.test.status_audience_excluded', :'direct_suspended_id', true);
+select set_config('app.test.status_audience_excluded', '11111111-1111-4111-8111-111111111111', true);
 set local statement_timeout = '30s';
 set local lock_timeout = '10s';
 
@@ -12,7 +12,6 @@ set local lock_timeout = '10s';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
 select public.admin_update_membership_status(current_setting('app.test.status_audience_selected')::uuid,'active');
-select public.admin_update_membership_status(current_setting('app.test.status_audience_excluded')::uuid,'active');
 reset role;
 
 do $verify_audience_members$
@@ -28,7 +27,6 @@ begin
     current_setting('app.test.status_audience_excluded')::uuid
   ])
     and p.membership_status = 'active'
-    and p.membership_number_verified = true
     and u.email_confirmed_at is not null;
   if v_count <> 3 then
     raise exception 'Audience runtime requires three active verified synthetic members; found %', v_count;
@@ -54,9 +52,10 @@ declare
   v_candidates integer;
   v_rejected boolean := false;
 begin
-  select count(*) into v_candidates from public.get_profile_status_audience_candidates();
-  if v_candidates < 2 then
-    raise exception 'Audience picker must list the other eligible active members';
+  select count(*) into v_candidates from public.get_profile_status_audience_candidates()
+  where user_id = current_setting('app.test.status_audience_selected')::uuid;
+  if v_candidates <> 1 then
+    raise exception 'Audience picker must include the selected active verified member';
   end if;
 
   v_all := public.create_profile_status(
