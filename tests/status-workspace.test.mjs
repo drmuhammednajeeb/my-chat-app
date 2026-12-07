@@ -38,7 +38,7 @@ test('publishing accepts text, media, or both and enforces client-side limits', 
   assert.match(client, /video\/webm/);
   assert.match(client, /video\/quicktime/);
   assert.match(client, /upsert:false/);
-  assert.match(client, /content:content\|\|null,image_path:path,media_type:mediaType/);
+  assert.match(client, /p_content:content\\|\\|null,p_image_path:path,p_media_type:mediaType/);
   assert.doesNotMatch(client, /content&&file/);
   assert.match(client, /createSignedUrl\(row\.image_path,60\)/);
 });
