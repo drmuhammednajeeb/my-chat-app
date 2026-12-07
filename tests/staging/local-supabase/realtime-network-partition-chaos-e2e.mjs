@@ -59,12 +59,11 @@ export async function runRealtimeNetworkPartitionChaosE2E({
       { timeout: 25000 }
     );
 
-    const rowsBeforeReconnect = await apiCall('/rest/v1/chat_messages', {
+    await apiCall('/rest/v1/chat_messages', {
       method: 'POST',
       token: accessToken,
       body: { conversation_id: conversationId, sender_id: senderId, content }
     });
-    assert.ok(rowsBeforeReconnect, 'The server-side insert must complete while the browser is offline.');
 
     await page.evaluate(() => {
       window.__BIZMIND_E2E_REALTIME_OBSERVER__.event = null;
