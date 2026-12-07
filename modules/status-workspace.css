@@ -24,3 +24,5 @@
 .status-audience-person-copy small,.status-audience-empty{font-size:11px;color:var(--muted)}
 .status-audience-empty{margin:0;padding:10px;text-align:center}
 .status-audience-section :focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+
+.status-viewer-list[hidden],.status-composer-preview[hidden]{display:none}
