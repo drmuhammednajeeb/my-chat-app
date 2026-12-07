@@ -196,5 +196,6 @@ test('CHAOS-06: late response from an obsolete conversation cannot overwrite the
   assert.equal(await operation, false);
   assert.equal(h.state.messageTimelineConversationId, 'conversation-chaos');
   assert.equal(h.area.children[0], h.previousNode);
-  assert.equal(h.state.isLoadingMessages, true);
+  assert.equal(h.calls.fetch, 1);
+  assert.equal(h.state.messageTimelineCommitVersion, undefined);
 });
