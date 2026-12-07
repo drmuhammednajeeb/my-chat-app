@@ -46,7 +46,7 @@ export async function runSoakMemoryLeakBrowserE2E({
   assert.ok(baseline.appTopic, 'The application Realtime channel must exist before the soak.');
   assert.ok(baseline.subscriptionCount > 0, 'At least one Realtime channel must exist before the soak.');
 
-  const prefix = 'PHASE6_SOAK_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9) + '_';
+  const prefix = 'PHASE6SOAK-' + Date.now() + '_' + Math.random().toString(36).slice(2, 9) + '_';
   await page.evaluate(expectedPrefix => {
     window.__BIZMIND_PHASE6_SOAK_PREFIX__ = expectedPrefix;
     window.__BIZMIND_PHASE6_SOAK_BASE_CHANNEL__ = eval('state.channel');
