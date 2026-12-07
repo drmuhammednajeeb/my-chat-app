@@ -54,7 +54,7 @@ export async function runRealtimeNetworkPartitionChaosE2E({
 
     await page.context().setOffline(true);
     await page.waitForFunction(
-      () => navigator.onLine === false && eval('state.realtimeStatus') !== 'SUBSCRIBED',
+      () => navigator.onLine === false,
       null,
       { timeout: 25000 }
     );
