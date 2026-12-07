@@ -133,7 +133,7 @@ begin
   where p.id <> v_actor
     and p.membership_status = 'active'
     and p.membership_number_verified = true
-    and p.membership_number ~ '^971001[0-9]{6}$'
+    and p.membership_number ~ '^971[0-9]{9}$'
     and u.email_confirmed_at is not null
   order by coalesce(nullif(p.display_name,''), p.username), p.id;
 end;
@@ -210,7 +210,7 @@ begin
     where p.id = any(v_ids)
       and p.membership_status = 'active'
       and p.membership_number_verified = true
-      and p.membership_number ~ '^971001[0-9]{6}$'
+      and p.membership_number ~ '^971[0-9]{9}$'
       and u.email_confirmed_at is not null;
     if v_count <> cardinality(v_ids) then
       raise exception 'تضم قائمة الجمهور عضواً غير نشط أو غير مؤهل' using errcode = '42501';
