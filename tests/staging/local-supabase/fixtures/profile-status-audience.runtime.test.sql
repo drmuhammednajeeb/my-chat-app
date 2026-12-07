@@ -8,12 +8,9 @@ select set_config('app.test.status_audience_excluded', :'direct_suspended_id', t
 set local statement_timeout = '30s';
 set local lock_timeout = '10s';
 
--- Ensure all three synthetic identities are active verified members for the privacy probe.
+-- The runner provisions valid official membership numbers and verified profiles; reactivate the third account for an excluded-but-active viewer probe.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-select public.admin_set_member_official_number(current_setting('app.test.status_audience_owner')::uuid,'971000000002');
-select public.admin_set_member_official_number(current_setting('app.test.status_audience_selected')::uuid,'971000000003');
-select public.admin_set_member_official_number(current_setting('app.test.status_audience_excluded')::uuid,'971000000004');
 select public.admin_update_membership_status(current_setting('app.test.status_audience_excluded')::uuid,'active');
 reset role;
 
