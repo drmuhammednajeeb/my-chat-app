@@ -29,15 +29,24 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $status_audience$
   select exists (
     select 1
     from public.profile_statuses s
     where s.id = p_status_id
       and s.expires_at > statement_timestamp()
-      and app_private.can_view_profile_status(s.id)
+      and (
+        s.user_id = (select auth.uid())
+        or s.audience_mode = 'all'
+        or exists (
+          select 1
+          from public.profile_status_audience a
+          where a.status_id = s.id
+            and a.viewer_id = (select auth.uid())
+        )
+      )
   );
-$;
+$status_audience$;
 revoke all on function app_private.can_view_profile_status(uuid) from public, anon;
 grant execute on function app_private.can_view_profile_status(uuid) to authenticated;
 
@@ -47,7 +56,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $record_status_view$
 declare
   v_actor uuid := (select auth.uid());
   v_owner uuid;
@@ -77,7 +86,7 @@ begin
   do update set viewed_at = excluded.viewed_at;
   return true;
 end;
-$;
+$record_status_view$;
 revoke all on function public.record_profile_status_view(uuid) from public, anon, authenticated;
 grant execute on function public.record_profile_status_view(uuid) to authenticated;
 
@@ -235,16 +244,7 @@ using (
     where s.image_path = storage.objects.name
       and s.user_id::text = (storage.foldername(storage.objects.name))[1]
       and s.expires_at > statement_timestamp()
-      and (
-        s.user_id = (select auth.uid())
-        or s.audience_mode = 'all'
-        or exists (
-          select 1
-          from public.profile_status_audience a
-          where a.status_id = s.id
-            and a.viewer_id = (select auth.uid())
-        )
-      )
+      and app_private.can_view_profile_status(s.id)
   )
   and (select app_private.is_active_member())
 );
