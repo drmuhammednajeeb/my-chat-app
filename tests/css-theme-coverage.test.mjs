@@ -82,7 +82,7 @@ const expectedColorBaseline = {
   "modules/audio-player.css": 2,
   "modules/message-reactions.css": 2,
   "modules/profile-status-and-conversation-images.css": 8,
-  "modules/status-workspace.css": 16,
+  "modules/status-workspace.css": 0,
   "app-overrides.css": 0,
   "modules/auth-light.css": 19,
   "modules/app-updater.css": 2,
