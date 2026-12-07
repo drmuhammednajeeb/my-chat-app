@@ -14,13 +14,14 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 14,
-    "canonicalCliMigrationFiles": 80,
-    "testOnlyFixtureCount": 26,
+    "forwardReconciliationMigrations": 15,
+    "canonicalCliMigrationFiles": 81,
+    "testOnlyFixtureCount": 27,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
     ],
     "stage3RemediationMigrationCount": 1
   },
@@ -1803,6 +1804,55 @@
         "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql"
       ],
       "blockedBy": []
+    },
+    {
+      "id": "security.profile-status-audience-forward",
+      "source": [
+        "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
+      ],
+      "provides": [
+        "public.profile_statuses.audience_mode all or selected",
+        "public.profile_status_audience selected recipient rows",
+        "app_private.can_view_profile_status(uuid) audience predicate",
+        "atomic public.create_profile_status(text,text,text,text,uuid[]) RPC",
+        "public.get_profile_status_audience_candidates() active-member picker RPC",
+        "matching RLS and private Storage audience visibility"
+      ],
+      "requires": [
+        "security.profile-status-viewers-forward",
+        "chat.profile-status-combined-content-media",
+        "membership.final-format"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
+      ],
+      "blockedBy": [],
+      "note": "Selected-only visibility is enforced by RLS and a SECURITY DEFINER predicate shared by status reads, private media reads, and view recording. Direct status INSERT and audience-table access are revoked. Production remains unchanged pending disposable-local runtime and separate approval."
+    },
+    {
+      "id": "test-fixture.profile-status-audience-runtime",
+      "source": [
+        "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
+      ],
+      "provides": [
+        "all-members audience visibility",
+        "selected-only recipient visibility",
+        "excluded active member denied status row and media",
+        "atomic status/audience creation",
+        "candidate picker only returns active verified members",
+        "direct status INSERT denied"
+      ],
+      "requires": [
+        "security.profile-status-audience-forward",
+        "test-fixture.profile-status-viewers-runtime",
+        "test-fixture.direct-chat-runtime"
+      ],
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PENDING",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
+      ],
+      "blockedBy": []
     }
   ],
   "explicitEdges": [
@@ -2829,6 +2879,30 @@
     [
       "test-fixture.direct-chat-runtime",
       "test-fixture.profile-status-viewers-runtime"
+    ],
+    [
+      "security.profile-status-viewers-forward",
+      "security.profile-status-audience-forward"
+    ],
+    [
+      "chat.profile-status-combined-content-media",
+      "security.profile-status-audience-forward"
+    ],
+    [
+      "membership.final-format",
+      "security.profile-status-audience-forward"
+    ],
+    [
+      "security.profile-status-audience-forward",
+      "test-fixture.profile-status-audience-runtime"
+    ],
+    [
+      "test-fixture.profile-status-viewers-runtime",
+      "test-fixture.profile-status-audience-runtime"
+    ],
+    [
+      "test-fixture.direct-chat-runtime",
+      "test-fixture.profile-status-audience-runtime"
     ]
   ],
   "blockers": [
@@ -3077,7 +3151,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 14,
+    "forwardReconciliationMigrations": 15,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
