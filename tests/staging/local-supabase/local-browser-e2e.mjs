@@ -354,6 +354,31 @@ try {
     assert.equal(realtime.lastEvent, 'INSERT', 'Application channel must receive the message through Realtime, not only polling.');
     assert.equal(realtime.lastRealtimeConversation, conversation, 'Application Realtime handler must record only its active conversation.');
 
+    console.log('BROWSER_E2E_STEP=verify conversation search lazy-loads only after explicit UI interaction');
+    const searchWasPreloaded = await accountB.page.evaluate(
+      () => typeof window.BizmindConversationSearch !== 'undefined'
+    );
+    assert.equal(searchWasPreloaded, false,
+      'Conversation search module must not be present before the user opens search.');
+    await accountB.page.locator('#chatSearchBtn').click();
+    await accountB.page.locator('#chatSearchPanel').waitFor({ state: 'visible' });
+    await accountB.page.locator('#chatSearchInput').fill(message);
+    const searchResult = accountB.page.locator('#chatSearchResults .chat-search-result')
+      .filter({ hasText: message });
+    await searchResult.waitFor({ state: 'visible', timeout: 20000 });
+    assert.equal(await searchResult.count(), 1,
+      'The actual conversation search UI must render the matching persisted message exactly once.');
+    const searchWasLoadedOnDemand = await accountB.page.evaluate(() => ({
+      facadeReady: typeof window.BizmindConversationSearch?.searchConversationMessages === 'function',
+      loaderAvailable: typeof window.BizmindLazyModuleLoader?.load === 'function'
+    }));
+    assert.equal(searchWasLoadedOnDemand.loaderAvailable, true,
+      'The lazy loader must remain available to the application.');
+    assert.equal(searchWasLoadedOnDemand.facadeReady, true,
+      'The search facade must be ready after the UI interaction completes.');
+    console.log('BROWSER_E2E_LAZY_SEARCH_NOT_PRELOADED=PASSED');
+    console.log('BROWSER_E2E_LAZY_SEARCH_UI_RESULT=PASSED');
+
     console.log('BROWSER_E2E_STEP=prove cross-conversation event isolation for a user in two conversations');
     const tokenB = await authenticate('direct-b@bizmindmakers.test');
     const secondConversation = randomUUID();
