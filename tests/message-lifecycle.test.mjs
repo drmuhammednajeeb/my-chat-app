@@ -938,7 +938,7 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   const searchEnd = source.indexOf('async function jumpToMessage', searchStart);
   const search = source.slice(searchStart, searchEnd);
   assert.match(search, /if\(state\.hiddenMessageIdsReady===false\)/);
-  assert.match(search, /BizmindConversationSearch\.searchConversationMessages/);
+  assert.match(search, /BizmindLazyModuleLoader\.load\("conversationSearch"\)/);\n  assert.match(search, /searchApi\.searchConversationMessages/);
   const hiddenStart = source.indexOf('async function loadHiddenMessageIds');
   const hiddenEnd = source.indexOf('async function hideMessageForMe', hiddenStart);
   const hiddenLoader = source.slice(hiddenStart, hiddenEnd);
@@ -1102,7 +1102,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v90"/);
+  assert.match(worker, /CACHE_VERSION = "v91"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
