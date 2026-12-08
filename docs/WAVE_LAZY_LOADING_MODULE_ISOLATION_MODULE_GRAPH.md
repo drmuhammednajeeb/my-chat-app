@@ -147,3 +147,18 @@ This boundary intentionally does not change search query semantics, hidden-messa
 
  
 The first lazy-loading change adds the loader to the existing shell precache while intentionally retaining cache revision v90. The service worker's existing install lifecycle adds the new shell asset; no fetch strategy or cache namespace policy is changed.
+
+
+## 10. Service Boundary Isolation — first incremental slice
+
+Baseline for the Service Boundary Isolation Wave: main at c292ad3fbf723844df696bd8e213311605d4950f.
+
+This slice makes two existing architectural facts machine-checkable and removes one module-to-module ambient dependency from the directory data controller:
+
+- The dependency registry now separates direct moduleDependencies (provider module paths) from runtime services and caller-owned callbacks in dependsOn.
+- The three source-traced direct facade edges are declared explicitly: profile/status images → conversation image policy; conversation navigation → status workspace; directory data → directory query policy.
+- The contract test constructs this provider graph, rejects missing providers and duplicate edges, and performs cycle detection with a path-bearing failure message.
+- user-directory-data-controller.js no longer captures the query-policy global during module evaluation. Its create(deps) contract requires directoryQueryPolicy explicitly. The legacy helper facade and current browser composition path remain compatible; the composition root passes the already-loaded policy into the controller.
+- A VM test evaluates the controller without preinstalling the policy global, verifies that missing injection fails deterministically, and verifies successful construction with an injected policy.
+
+This is intentionally an incremental boundary, not a claim that all 40 modules are isolated. The registry still has ambient runtime dependencies and callback-mediated core edges. The next slices should migrate one controller at a time to explicit service facades (state, Supabase query capability, notifications/toast, and DOM adapters) while preserving the existing browser composition root. Authentication, membership, message lifecycle, Realtime, backup/restore and Service Worker behavior remain excluded until dedicated lifecycle contracts exist.
