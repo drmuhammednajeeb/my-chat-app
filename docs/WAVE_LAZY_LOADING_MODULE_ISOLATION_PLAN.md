@@ -87,3 +87,26 @@ The only approved first lazy boundary is `conversation-search.js`, because its o
 PR #280 was inspected by its actual diff. Its matching source branch is 51 commits ahead and 91 behind current main, and its loader resolves on script load without verifying the expected facade or covering a stalled request. Do not merge or cherry-pick that branch. The already-merged session-restoration optimization must not be duplicated. Reimplement only the search boundary on a fresh current-main branch after Wave B loader tests are ready.
 
 **Wave A: complete. Wave B: not started. No runtime code has been changed.**
+
+ 
+## 7. Wave B and first Wave C implementation status
+
+### Wave B — Shared loader implementation
+Implemented on the isolated engineering branch:
+- Added root-level `lazy-module-loader.js` as a dependency-free classic script.
+- Exposed only the frozen `BizmindLazyModuleLoader.load(name, options)` facade.
+- Restricts module names and script URLs to a fixed internal allowlist; callers cannot supply arbitrary paths or URLs.
+- Shares one in-flight Promise per module name to deduplicate concurrent requests.
+- Validates `BizmindConversationSearch.searchConversationMessages` after the script load event before resolving.
+- Applies an 8-second default timeout (bounded configurable timeout for deterministic testing), with exactly one retry.
+- Removes failed script elements and clears failed in-flight entries so a later user action can retry.
+- Added runtime-style Node VM tests for allowlist rejection, concurrent deduplication, missing-facade retry, network-error retry, timeout recovery, and already-ready facade behavior.
+
+### Wave C — First lazy boundary
+- Removed the eager `conversation-search.js` script tag from both `index.template.html` and assembled `index.html`.
+- Added the loader before the inline core consumer.
+- Updated the asynchronous search entry point to await the verified search facade before querying.
+- Preserved the search module's query behavior, stale-request fence, hidden-message filtering and error handling.
+- Kept `conversation-search.js` in the Service Worker shell precache and added the loader asset; advanced the shell cache revision from v90 to v91.
+
+**Implementation status:** Wave B and the first Wave C boundary are coded on this branch. CI and assembled-artifact verification are pending; no startup-performance improvement is claimed until measured.
