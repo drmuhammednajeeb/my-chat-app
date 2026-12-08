@@ -52,9 +52,9 @@ function makeQueryRecorder(onRange = () => Promise.resolve({ data: [], error: nu
   return { client, calls };
 }
 
-function makeApi({ client, state, elements, pending, overrides = {} } = {}) {
+function makeApi({ client, state, elements, pending, overrides = {}, directoryService: injectedDirectoryService } = {}) {
   let api;
-  const directoryService = {
+  const directoryService = injectedDirectoryService || {
     async searchDirectoryPage(options) {
       const query = api.buildDirectoryQuery(client, options.userId, options.search, options.filter, options.onlineIds, options.from, options.to);
       return query ? await query : { data: [], error: null };
@@ -163,7 +163,7 @@ test("a late search response cannot overwrite the newest directory results", asy
     directoryList: { replaceChildren() {}, append() {} },
     directorySummary: { textContent: "" }
   };
-  const api = makeApi({ client, state, elements });
+  const api = makeApi({ client, state, elements, directoryService: { searchDirectoryPage: () => new Promise(resolve => pending.push(resolve)) } });
   const oldRequest = api.loadDirectory(true);
   state.directorySearch = "الأحدث";
   const newRequest = api.loadDirectory(true);
