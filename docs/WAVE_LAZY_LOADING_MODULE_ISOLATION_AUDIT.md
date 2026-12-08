@@ -121,7 +121,7 @@ PR #280 is open and its description proposes:
 - loading `conversation-search.js` on demand;
 - startup/session-path changes and Service Worker/cache updates.
 
-Those behaviors are not present in the audited branch's current `index.template.html`: the three modules remain statically referenced. Therefore PR #280 is a separate proposed change, not proof that these lazy boundaries have been integrated or validated on this branch. Before implementation, its head diff and CI status must be reviewed to avoid duplicating or conflicting changes.
+Those behaviors are not present in the audited branch's current `index.template.html`: the three modules remain statically referenced. I also inspected the current `engineering/startup-session-fast-path-20261208` branch, which is the matching startup branch surfaced in the repository: it still statically references all three modules and contains no `requestIdleCallback`, script-loader, or dynamic-import boundary in the inspected HTML. That branch is 3 commits ahead and 1 behind current `main`, so it is not a clean base for copying changes. The PR description is therefore not sufficient evidence that the advertised lazy-loading changes exist in its current source. Before implementation, the exact PR head SHA/diff and its checks must be reviewed; do not duplicate or cherry-pick from it based on the description alone.
 
 ## 6. PWA/cache contract
 
