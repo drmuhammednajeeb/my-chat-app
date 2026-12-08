@@ -360,6 +360,10 @@ try {
     );
     assert.equal(searchWasPreloaded, false,
       'Conversation search module must not be present before the user opens search.');
+    // Search lives inside the chat header overflow menu; open that menu before
+    // interacting with its search action so the test follows the real UI path.
+    await accountB.page.locator('#chatHeaderMenuBtn').click();
+    await accountB.page.locator('#chatSearchBtn').waitFor({ state: 'visible' });
     await accountB.page.locator('#chatSearchBtn').click();
     await accountB.page.locator('#chatSearchPanel').waitFor({ state: 'visible' });
     await accountB.page.locator('#chatSearchInput').fill(message);
