@@ -252,6 +252,37 @@ DECLARE
   v_count integer;
   v_rejected boolean;
 BEGIN
+  -- Two-account user-directory RLS contract: active authenticated members may
+  -- discover each other's public directory profiles, while the directory query
+  -- excludes the current viewer. This is discoverability, not private-row isolation.
+  SELECT count(*) INTO v_count
+  FROM public.profiles
+  WHERE id <> v_user_a AND id = v_user_b;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Account A could not discover Account B through the authenticated directory policy';
+  END IF;
+  SELECT count(*) INTO v_count
+  FROM public.profiles
+  WHERE id <> v_user_a AND id = v_user_a;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Account A directory query included its own profile';
+  END IF;
+
+  PERFORM set_config('request.jwt.claim.sub',v_user_b::text,true);
+  SELECT count(*) INTO v_count
+  FROM public.profiles
+  WHERE id <> v_user_b AND id = v_user_a;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'Account B could not discover Account A through the authenticated directory policy';
+  END IF;
+  SELECT count(*) INTO v_count
+  FROM public.profiles
+  WHERE id <> v_user_b AND id = v_user_b;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Account B directory query included its own profile';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',v_user_a::text,true);
+
   -- Real RPC path: create/reuse a direct conversation for two eligible synthetic users.
   v_conversation := public.get_or_create_direct_conversation(v_user_b);
   IF v_conversation IS NULL THEN
