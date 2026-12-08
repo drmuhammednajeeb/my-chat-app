@@ -42,3 +42,15 @@ test('release metadata exposes a version newer than the previously deployed rele
   const metadata = JSON.parse(await readFile(new URL('../version.json', import.meta.url), 'utf8'));
   assert.equal(updater.compareVersions(metadata.version, '2026.11.26.3'), 1);
 });
+
+
+test('app updater is loaded through the shared idle lazy-loader boundary', async () => {
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const loader = await readFile(new URL('../lazy-module-loader.js', import.meta.url), 'utf8');
+  const serviceWorker = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
+  assert.equal(html.includes('./modules/app-updater.js'), false, 'updater must not be an eager script');
+  assert.match(html, /BizmindLazyModuleLoader\.load\(["']appUpdater["']\)/);
+  assert.match(html, /requestIdleCallback\(load,\{timeout:2500\}\)/);
+  assert.match(loader, /appUpdater:Object\.freeze/);
+  assert.ok(serviceWorker.includes('./modules/app-updater.js'), 'updater must remain precached for offline startup');
+});
