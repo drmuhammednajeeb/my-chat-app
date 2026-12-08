@@ -111,6 +111,7 @@
     {
       "path": "modules/conversation-search.js",
       "loadOrder": 14,
+      "loadingMode": "on-demand",
       "dependsOn": [
         "supabaseClient"
       ]

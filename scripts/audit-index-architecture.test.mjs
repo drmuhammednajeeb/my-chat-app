@@ -11,12 +11,12 @@ const auditPath = fileURLToPath(new URL("./audit-index-architecture.mjs", import
 function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false } = {}) {
   const modules = [
     "./modules/signup-name-validation.js",
-    "./modules/conversation-search.js",
+    "./lazy-module-loader.js",
     "./modules/password-strength.js",
     "./modules/runtime-config.js",
     ...(includePerformanceAnalytics ? ["./modules/performance-analytics.js"] : []),
     "./modules/a.js", "./modules/b.js", "./modules/c.js", "./modules/d.js",
-    "./modules/e.js", "./modules/f.js", "./modules/g.js", "./modules/h.js", "./modules/i.js"
+    "./modules/e.js", "./modules/f.js", "./modules/g.js", "./modules/h.js", "./modules/i.js", "./modules/j.js"
   ];
   const moduleTags = modules.map((path) => `<script type="module" src="${path}"></script>`).join("\n");
   const duplicate = duplicateIds ? '<div id="same"></div><div id="same"></div>' : '<div id="one"></div>';
@@ -24,7 +24,7 @@ function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false 
 <html lang="ar" dir="rtl">
 <head>${moduleTags}</head>
 <body>${duplicate}
-<script>window.__bootMainScriptStarted = true;</script>
+<script>window.BizmindLazyModuleLoader.load("conversationSearch"); window.__bootMainScriptStarted = true;</script>
 </body>
 </html>`;
 }

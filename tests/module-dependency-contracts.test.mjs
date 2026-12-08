@@ -32,14 +32,20 @@ test("every module contract is explicit, ordered, and backed by an existing file
 
 test("classic-script load order in HTML matches the dependency contract registry", () => {
   const sources = scriptSources();
-  const positions = contracts.modules.map(item => ({ ...item, index: sources.indexOf(item.path) }));
+  const eagerModules = contracts.modules.filter(item => item.loadingMode !== "on-demand");
+  const positions = eagerModules.map(item => ({ ...item, index: sources.indexOf(item.path) }));
   for (const item of positions) assert.notEqual(item.index, -1, item.path + " is not loaded by index.html");
   const sorted = [...positions].sort((a, b) => a.loadOrder - b.loadOrder);
   assert.deepEqual(sorted.map(item => item.path), [...positions].sort((a, b) => a.index - b.index).map(item => item.path),
     "index.html script order drifted from the reviewed dependency contract");
-  for (const item of contracts.modules) {
+  for (const item of eagerModules) {
     assert.equal(sources.filter(source => source === item.path).length, 1, item.path + " must be loaded exactly once");
   }
+  const lazySearch = contracts.modules.find(item => item.path === "modules/conversation-search.js");
+  assert.equal(lazySearch.loadingMode, "on-demand");
+  assert.equal(sources.includes(lazySearch.path), false, "on-demand modules must not be eagerly loaded");
+  assert.ok(read("lazy-module-loader.js").includes("conversationSearch:Object.freeze"));
+  assert.ok(read("service-worker.js").includes("./modules/conversation-search.js"));
 });
 
 test("extracted modules do not silently introduce unmanaged ES module edges", () => {

@@ -29,7 +29,7 @@ test("UI wrapper delegates to the extracted module",()=>{
  assert.match(wrapper,/window\.BizmindPasswordStrength\.calculate/);
  assert.doesNotMatch(html,/function getPasswordStrength\(/);
 });
-test("search UI adapter delegates to extracted query service",()=>{assert.match(html,/BizmindConversationSearch\.searchConversationMessages/);});
+test("search UI adapter delegates to the on-demand query service",()=>{assert.ok(html.indexOf("./lazy-module-loader.js")<html.indexOf("__bootMainScriptStarted"));assert.equal(html.includes("./modules/conversation-search.js"),false);assert.ok(html.includes('BizmindLazyModuleLoader.load("conversationSearch")'));assert.ok(html.includes("searchApi.searchConversationMessages"));});
 test("performance analytics module precedes core",()=>{assert.ok(html.indexOf("./modules/performance-analytics.js")<html.indexOf("__bootMainScriptStarted"));});
 
 test("user directory data controller loads before conversation navigation",()=>{

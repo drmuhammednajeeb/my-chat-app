@@ -24,6 +24,7 @@ self.addEventListener("install", event => {
       new URL("./modules/runtime-config.js", base).href,
       new URL("./modules/password-strength.js", base).href,
       new URL("./modules/signup-name-validation.js", base).href,
+      new URL("./lazy-module-loader.js", base).href,
       new URL("./modules/conversation-search.js", base).href,
       new URL("./modules/performance-analytics.js", base).href,
       new URL("./modules/diagnostics-controller.js", base).href,
