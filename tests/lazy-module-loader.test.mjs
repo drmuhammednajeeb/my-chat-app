@@ -41,3 +41,16 @@ test("an already-ready facade avoids network insertion",async()=>{
  const h=harness();publish(h.window);const api=await h.loader.load("conversationSearch");
  assert.equal(typeof api.searchConversationMessages,"function");assert.equal(h.scripts.length,0);
 });
+
+
+test("app updater is allowlisted and resolves only after its start facade is available", async () => {
+ let release;
+ const h=harness(script=>{release=()=>{h.window.BizmindAppUpdater={start(){return Promise.resolve("started");}};script.onload();};});
+ const first=h.loader.load("appUpdater");
+ assert.equal(h.scripts.length,1);
+ assert.match(h.scripts[0].src,/modules\/app-updater\.js$/);
+ release();
+ const api=await first;
+ assert.equal(typeof api.start,"function");
+ assert.equal(await api.start(),"started");
+});
