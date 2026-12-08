@@ -218,10 +218,13 @@ test('phase 4 browser process restart restores auth, realtime and persisted conc
   for (const token of [
     'BROWSER_PROCESS_RESTART_SESSION_RECOVERY=PASSED',
     'BROWSER_PROCESS_RESTART_REALTIME_RESUBSCRIBE=PASSED',
-    'BROWSER_PROCESS_RESTART_MESSAGE_RECOVERY=PASSED',
+    'BROWSER_PROCESS_RESTART_MESSAGE_PERSISTENCE=PASSED',
+    'BROWSER_PROCESS_RESTART_LATEST_WINDOW_RENDER=PASSED',
     'realtimeStatus',
     'persistedCount, 40',
-    'renderedCount, 40'
+    'latestWindowCount, 50',
+    'latestWindowRenderedCount, 50',
+    'newest 50 rows'
   ]) assert.ok(harness.includes(token), 'missing phase 4 restart recovery assertion: ' + token);
 });
 
