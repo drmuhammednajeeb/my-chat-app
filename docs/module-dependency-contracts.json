@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "policy": "classic-script-compatibility",
-  "description": "Explicit contracts for extracted browser modules. Modules using injected dependencies declare dependencyMode=injected and deps.* inputs; other modules retain existing runtime-global contracts. Keep this registry synchronized with script order in index.html.",
+  "description": "Explicit contracts for extracted browser modules. Modules using injected dependencies declare dependencyMode=injected and deps.* inputs; other modules retain existing runtime-global contracts. Keep this registry synchronized with script order in index.html. moduleDependencies records direct provider-module edges separately from runtime globals and caller-owned callbacks.",
   "modules": [
     {
       "path": "modules/message-loader.js",
@@ -243,7 +243,10 @@
         "deps.showTeamDashboardSkeleton",
         "deps.loadTeamDashboard"
       ],
-      "dependencyMode": "injected"
+      "dependencyMode": "injected",
+      "moduleDependencies": [
+        "modules/status-workspace.js"
+      ]
     },
     {
       "path": "modules/conversation-image-policy.js",
@@ -259,6 +262,9 @@
         "state",
         "supabaseClient",
         "toast"
+      ],
+      "moduleDependencies": [
+        "modules/conversation-image-policy.js"
       ]
     },
     {
@@ -407,7 +413,10 @@
         "deps.console",
         "window.BizmindUserDirectoryQueryPolicy"
       ],
-      "dependencyMode": "injected"
+      "dependencyMode": "injected",
+      "moduleDependencies": [
+        "modules/user-directory-query-policy.js"
+      ]
     },
     {
       "path": "modules/user-directory-view-controller.js",
