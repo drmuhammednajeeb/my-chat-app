@@ -85,3 +85,45 @@ test("message reactions injects browser dependencies without ambient document or
   assert.match(source, /const documentRef = deps\?\.document \|\| null;/);
   assert.match(source, /const viewport = deps\?\.window \|\| null;/);
 });
+
+
+test("direct module provider edges resolve to registered modules and form an acyclic graph", () => {
+  const byPath = new Map(contracts.modules.map(item => [item.path, item]));
+  const graph = new Map();
+  for (const item of contracts.modules) {
+    const providers = item.moduleDependencies ?? [];
+    assert.ok(Array.isArray(providers), item.path + " moduleDependencies must be an array");
+    assert.equal(new Set(providers).size, providers.length, item.path + " repeats a provider module");
+    for (const provider of providers) {
+      assert.ok(byPath.has(provider), item.path + " references an unregistered provider: " + provider);
+    }
+    graph.set(item.path, providers);
+  }
+
+  const visiting = new Set();
+  const visited = new Set();
+  function visit(path, chain = []) {
+    assert.ok(!visiting.has(path), "circular module dependency: " + [...chain, path].join(" -> "));
+    if (visited.has(path)) return;
+    visiting.add(path);
+    for (const provider of graph.get(path) ?? []) visit(provider, [...chain, path]);
+    visiting.delete(path);
+    visited.add(path);
+  }
+  for (const path of graph.keys()) visit(path);
+});
+
+test("known direct facade dependencies are represented as provider edges, not ambient-name guesses", () => {
+  assert.deepEqual(
+    contracts.modules.find(item => item.path === "modules/profile-status-and-conversation-images.js").moduleDependencies,
+    ["modules/conversation-image-policy.js"]
+  );
+  assert.deepEqual(
+    contracts.modules.find(item => item.path === "modules/conversation-navigation-controller.js").moduleDependencies,
+    ["modules/status-workspace.js"]
+  );
+  assert.deepEqual(
+    contracts.modules.find(item => item.path === "modules/user-directory-data-controller.js").moduleDependencies,
+    ["modules/user-directory-query-policy.js"]
+  );
+});
