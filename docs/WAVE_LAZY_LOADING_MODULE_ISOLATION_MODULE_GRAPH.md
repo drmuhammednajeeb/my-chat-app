@@ -144,3 +144,6 @@ Loader invariants:
 - Search module remains in the Service Worker shell precache; loader itself is also precached.
 
 This boundary intentionally does not change search query semantics, hidden-message filtering, stale request fencing, authentication, or message data ownership.
+
+ 
+The first lazy-loading change adds the loader to the existing shell precache while intentionally retaining cache revision v90. The service worker's existing install lifecycle adds the new shell asset; no fetch strategy or cache namespace policy is changed.
