@@ -32,7 +32,7 @@ test("every module contract is explicit, ordered, and backed by an existing file
 
 test("classic-script load order in HTML matches the dependency contract registry", () => {
   const sources = scriptSources();
-  const positions = contracts.modules.map(item => ({ ...item, index: sources.indexOf(item.path) }));
+  const eagerModules = contracts.modules.filter(item => item.loadingMode !== "on-demand");\n  const positions = eagerModules.map(item => ({ ...item, index: sources.indexOf(item.path) }));
   for (const item of positions) assert.notEqual(item.index, -1, item.path + " is not loaded by index.html");
   const sorted = [...positions].sort((a, b) => a.loadOrder - b.loadOrder);
   assert.deepEqual(sorted.map(item => item.path), [...positions].sort((a, b) => a.index - b.index).map(item => item.path),
