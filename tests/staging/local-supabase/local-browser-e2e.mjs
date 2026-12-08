@@ -466,13 +466,46 @@ try {
       conversationId: conversation
     });
 
-    console.log('BROWSER_E2E_STEP=reload account B and verify durable message history');
+    console.log('BROWSER_E2E_STEP=reload account B and verify paginated durable message history');
     await accountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
     await accountB.page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
     await openDirectChat(accountB.page, 'Direct Test A');
-    const reloadedMessage = accountB.page.locator('#messages .message').filter({ hasText: message });
-    await reloadedMessage.waitFor({ state: 'visible', timeout: 20000 });
-    assert.equal(await reloadedMessage.count(), 1, 'Reloaded history must contain the persisted message exactly once.');
+
+    // The production loader intentionally fetches the newest 50 rows on initial load.
+    // After a 1,000-message soak, the original pre-soak message is older than that
+    // window: verify its durable DB row independently, and verify the newest row
+    // from the persisted window is actually rendered after reload.
+    const originalMessageQuery = new URLSearchParams({
+      select: 'id,content,conversation_id',
+      conversation_id: 'eq.' + conversation,
+      content: 'eq.' + message
+    });
+    const originalPersistedRows = await apiCall(
+      '/rest/v1/chat_messages?' + originalMessageQuery.toString(),
+      { token: tokenA }
+    );
+    assert.equal(originalPersistedRows.length, 1,
+      'The original pre-soak message must remain persisted exactly once after reload.');
+
+    const latestMessageQuery = new URLSearchParams({
+      select: 'id,content,conversation_id',
+      conversation_id: 'eq.' + conversation,
+      order: 'created_at.desc,id.desc',
+      limit: '1'
+    });
+    const [latestPersistedMessage] = await apiCall(
+      '/rest/v1/chat_messages?' + latestMessageQuery.toString(),
+      { token: tokenA }
+    );
+    assert.ok(latestPersistedMessage?.content,
+      'The latest persisted conversation message must be available after reload.');
+    const reloadedLatestMessage = accountB.page.locator('#messages .message')
+      .filter({ hasText: latestPersistedMessage.content });
+    await reloadedLatestMessage.waitFor({ state: 'visible', timeout: 20000 });
+    assert.equal(await reloadedLatestMessage.count(), 1,
+      'Reloaded newest-message window must render its latest persisted message exactly once.');
+    console.log('BROWSER_E2E_PAGINATED_HISTORY_RECOVERY=PASSED');
+    console.log('BROWSER_E2E_ORIGINAL_MESSAGE_DURABILITY=PASSED');
 
     console.log('BROWSER_E2E_STEP=exercise encrypted backup and real restore against disposable local Supabase');
     await runBackupRestoreBrowserE2E({ accountA, accountB, userA: users.direct_a, userB: users.direct_b, conversationId: conversation });
