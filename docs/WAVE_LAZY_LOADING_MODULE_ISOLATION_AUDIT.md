@@ -104,15 +104,17 @@ The registry shows broad ambient dependencies on `state`, `supabaseClient`, `toa
 
 The existing registry is not yet a complete static call graph: many callback dependencies are named, but evaluation-time reads, method-time reads, side effects and actual call sites are not distinguished. Those require source-level tracing before selecting a lazy boundary.
 
-### 4.3 Existing low-coupling candidates — provisional only
+### 4.3 Source-traced candidates and side effects
 
-- `conversation-search.js`: natural user-invoked boundary, but it must be checked against all search entry points and the existing open PR #280 before any implementation.
-- `app-updater.js`: potentially deferrable only if service-worker registration, update discovery, waiting-worker handling and offline lifecycle remain timely and reliable.
-- `backup-restore.js`: potentially user-invoked, but every backup/restore entry point and modal callback must await readiness, and the feature must remain usable offline.
-- `performance-analytics.js` / `diagnostics-controller.js`: candidate only after checking whether boot instrumentation or error diagnostics are required before the lazy boundary.
+- `conversation-search.js` is the first approved lazy-loading experiment candidate. Its module is a small IIFE that only publishes a frozen `BizmindConversationSearch` facade; the database query runs only when `searchConversationMessages()` is called. The sole core call site is `searchActiveConversation()` (around template line 832), reached from the chat-search input handler (around line 1523), after the user opens the chat-search panel (around line 1516). The function is already async and awaits the query, so the call site can await a readiness loader before invoking the facade. The existing stale-request guard and user-visible error state must remain intact. Keep this module in the Service Worker precache for offline search behavior.
+- `app-updater.js` is not a safe first candidate: core invokes `window.BizmindAppUpdater?.start()` during boot (around template line 220). The module owns Service Worker registration, update discovery, waiting-worker activation, focus/visibility checks and a five-minute timer. Moving it requires an explicit lifecycle decision and a tested delay bound, not just idle scheduling.
+- `backup-restore.js` is not a safe first candidate: evaluation registers a `DOMContentLoaded` listener (or installs immediately if the event has already fired), and that installer inserts the Backup & Restore button into the profile area. Loading it after `DOMContentLoaded` without an explicit exported installer would miss the event. Its implementation also owns encryption, data export/restore and Storage integrity workflows. A future lazy boundary must explicitly invoke an idempotent installer after readiness.
+- `performance-analytics.js` has evaluation-time effects: it reads localStorage to hydrate samples and registers a `pagehide` persistence listener. It is used for boot metrics and must not be deferred without separating the lightweight recorder from optional diagnostics.
+- `diagnostics-controller.js` exposes a factory, but the core constructs and calls `init()` during boot (around template line 301); it attaches global error/rejection and composer event listeners. Deferral changes diagnostic coverage and must be treated separately.
+- `audio-player.js` is boot-coupled: core calls `BizmindAudioPlayer.create()` during initialization (around line 199), then uses the instance for conversation switching, sign-out cleanup and audio-message rendering. It must remain eager until all these call sites share an awaitable facade.
 - Presentation-only helpers may be low-risk in isolation, but many are invoked from message rendering and must not be deferred independently of their callers.
 
-No module is approved for lazy loading by this audit alone.
+**Wave B first-boundary decision:** use `conversation-search.js` only. No other module is approved for the first lazy-loading experiment.
 
 ## 5. Existing proposal overlap
 
@@ -133,17 +135,17 @@ Any future change to module paths or cache behavior must update the Service Work
 
 The README and older architecture-map snapshot still describe 33 modules and 33 dependency entries, while the current source registry contains 40. The older architecture snapshot also records Service Worker v74, while the current source is v90. These are historical counts, not current measurements. The architecture map should be refreshed as part of this wave's documentation closure so future decisions do not rely on stale inventory figures.
 
-## 8. Required next analysis before Wave B
+## 8. Required next work before Wave B implementation
 
-1. Trace every candidate module's top-level evaluation effects separately from method-time dependencies.
-2. Locate all call sites and lifecycle hooks for search, updater, backup/restore, analytics and diagnostics.
-3. Build a directed module-to-module graph from actual source references and callbacks; identify cycles and implicit global edges.
-4. Record readiness contracts, error/fallback behavior and retry semantics required at each call site.
-5. Compare PR #280's exact diff and checks with this branch, then choose one first lazy boundary only.
-6. Keep authentication, membership, Supabase initialization, message/realtime lifecycle, and media ownership unchanged during the first lazy-loading experiment.
+1. Implement a narrow local-module loader with URL/path allowlisting, one in-flight Promise per path, facade readiness validation, deterministic rejection and an explicit retry policy.
+2. Add focused loader tests for concurrent calls, duplicate requests, success ordering, missing script, load error, invalid path, failed-load retry and false-ready prevention.
+3. Convert only the `conversation-search.js` call site to await readiness; preserve stale-request checks, existing result rendering and error handling.
+4. Keep all 40 modules in the current Service Worker precache during this first experiment; no cache-policy reduction is justified yet.
+5. Compare the exact PR #280 head SHA and its checks before borrowing any code. The currently inspected startup branch is divergent from main and still has static references, so do not copy from it without a fresh exact diff review.
+6. Keep authentication, membership, Supabase initialization, message/realtime lifecycle, updater, backup/restore, diagnostics and media ownership unchanged during the first experiment.
 
 ## 9. Audit conclusion
 
 Wave A has established the current source baseline and verified the static registry/script-order/Service Worker relationships. The source is not ready for a bulk lazy-loading conversion: 18 modules retain ambient contracts, the registry does not yet model evaluation-time versus invocation-time dependencies, and the current PWA precache downloads every module.
 
-**Wave A status: source inventory completed; candidate call-graph tracing and PR #280 reconciliation remain required before selecting the first implementation boundary. No runtime code was changed.**
+**Wave A status: source inventory and first-candidate call-site/evaluation-effect tracing completed. The first safe experiment is selected: on-demand loading of `conversation-search.js` only. The shared loader design and its failure/concurrency tests belong to Wave B. No runtime code was changed in Wave A.**
