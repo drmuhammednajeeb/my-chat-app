@@ -938,7 +938,8 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   const searchEnd = source.indexOf('async function jumpToMessage', searchStart);
   const search = source.slice(searchStart, searchEnd);
   assert.match(search, /if\(state\.hiddenMessageIdsReady===false\)/);
-  assert.match(search, /BizmindLazyModuleLoader\.load\("conversationSearch"\)/);\n  assert.match(search, /searchApi\.searchConversationMessages/);
+  assert.match(search, /BizmindLazyModuleLoader\.load\("conversationSearch"\)/);
+  assert.match(search, /searchApi\.searchConversationMessages/);
   const hiddenStart = source.indexOf('async function loadHiddenMessageIds');
   const hiddenEnd = source.indexOf('async function hideMessageForMe', hiddenStart);
   const hiddenLoader = source.slice(hiddenStart, hiddenEnd);
