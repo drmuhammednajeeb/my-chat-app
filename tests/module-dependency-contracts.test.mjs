@@ -32,7 +32,7 @@ test("every module contract is explicit, ordered, and backed by an existing file
 
 test("classic-script load order in HTML matches the dependency contract registry", () => {
   const sources = scriptSources();
-  const eagerModules = contracts.modules.filter(item => item.loadingMode !== "on-demand");
+  const eagerModules = contracts.modules.filter(item => !["on-demand", "idle"].includes(item.loadingMode));
   const positions = eagerModules.map(item => ({ ...item, index: sources.indexOf(item.path) }));
   for (const item of positions) assert.notEqual(item.index, -1, item.path + " is not loaded by index.html");
   const sorted = [...positions].sort((a, b) => a.loadOrder - b.loadOrder);
@@ -46,6 +46,13 @@ test("classic-script load order in HTML matches the dependency contract registry
   assert.equal(sources.includes(lazySearch.path), false, "on-demand modules must not be eagerly loaded");
   assert.ok(read("lazy-module-loader.js").includes("conversationSearch:Object.freeze"));
   assert.ok(read("service-worker.js").includes("./modules/conversation-search.js"));
+  const idleUpdater = contracts.modules.find(item => item.path === "modules/app-updater.js");
+  assert.equal(idleUpdater.loadingMode, "idle");
+  assert.equal(sources.includes(idleUpdater.path), false, "idle modules must not be loaded as eager script tags");
+  assert.ok(read("lazy-module-loader.js").includes("appUpdater:Object.freeze"));
+  assert.ok(read("service-worker.js").includes("./modules/app-updater.js"), "idle module must remain available offline");
+  assert.match(html, /BizmindLazyModuleLoader\.load\(["']appUpdater["']\)/);
+  assert.match(html, /requestIdleCallback\(load,\{timeout:2500\}\)/);
 });
 
 test("extracted modules do not silently introduce unmanaged ES module edges", () => {
