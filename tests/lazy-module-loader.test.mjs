@@ -14,6 +14,7 @@ function harness(append){
 }
 const publish=window=>{window.BizmindConversationSearch={searchConversationMessages(){return Promise.resolve({status:"ok",messages:[]});}};};
 
+test("public loader facade is immutable",()=>{const h=harness();assert.equal(Object.isFrozen(h.loader),true);});
 test("unknown names are rejected without creating a script",async()=>{
  const h=harness();await assert.rejects(h.loader.load("../arbitrary.js"),/Unknown lazy module/);assert.equal(h.scripts.length,0);
 });
