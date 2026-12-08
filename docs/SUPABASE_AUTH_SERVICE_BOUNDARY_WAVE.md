@@ -1,6 +1,6 @@
 # Supabase Auth Service Boundary — Wave 2
 
-**Status:** Initial adapter and contract tests in progress on a stacked branch based on PR #293.
+**Status:** Adapter factory and isolated contract tests are implemented in this first increment, stacked on PR #293. Browser composition/wiring is deliberately deferred to the next increment so it can be changed with focused startup and auth-flow regression coverage.
 
 ## Scope
 
