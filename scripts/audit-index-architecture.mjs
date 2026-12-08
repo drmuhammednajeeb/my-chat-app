@@ -68,9 +68,10 @@ add(
   "Extracted signup-name utility loads before consumer."
 );
 add(
-  "Conversation search module precedes core",
-  beforeMain("./modules/conversation-search.js"),
-  "Extracted search module loads before consumer."
+  "Conversation search lazy loader precedes core",
+  beforeMain("./lazy-module-loader.js")
+    && html.includes('BizmindLazyModuleLoader.load("conversationSearch")'),
+  "On-demand search loader and its awaited consumer are wired before core execution."
 );
 add(
   "Password module precedes core",
