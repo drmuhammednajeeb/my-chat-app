@@ -82,7 +82,7 @@ test("data controller consumes the policy facade through compatibility delegates
   assert.match(controller, /root\.BizmindUserDirectoryQueryPolicy/);
   assert.ok(controller.includes("function normalizeDirectoryDigits(value) { return getLegacyPolicy().normalizeDirectoryDigits(value); }"));
   assert.ok(controller.includes("function buildDirectoryQuery(...args) { return getLegacyPolicy().buildDirectoryQuery(...args); }"));
-  assert.match(controller, /const policy = deps\\?\\.directoryQueryPolicy;/);
+  assert.ok(controller.includes("const policy = deps?.directoryQueryPolicy;"));
 });
 
 
