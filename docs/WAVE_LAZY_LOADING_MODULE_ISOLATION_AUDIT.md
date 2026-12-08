@@ -191,7 +191,7 @@ The isolated branch now contains a narrow loader and the first on-demand boundar
 - The default timeout is 8 seconds; one retry is allowed. Failed script elements and pending entries are cleared.
 - The core search caller awaits loader readiness; search behavior and stale-request protection remain in `conversation-search.js`.
 - The eager search script reference was removed from both the HTML template and assembled entry file.
-- The search asset remains in the Service Worker precache; the loader asset was added and cache revision advanced to v91.
+- The search asset remains in the Service Worker precache; the loader asset was added and cache revision remains v90.
 
 Dedicated VM tests cover unknown names, concurrent deduplication, false-ready load, network failure/retry, timeout/retry, and an already-ready facade. The existing conversation-search entry contract test was updated to assert lazy rather than eager loading.
 
