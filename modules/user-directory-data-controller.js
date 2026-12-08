@@ -12,16 +12,14 @@
   function formatDirectoryMembershipNumber(value) { return getLegacyPolicy().formatDirectoryMembershipNumber(value); }
   function buildDirectoryQuery(...args) { return getLegacyPolicy().buildDirectoryQuery(...args); }
   function create(deps) {
-    const policy = deps?.directoryQueryPolicy;
-    if (!policy || typeof policy.buildDirectoryQuery !== 'function') throw new TypeError('UserDirectoryDataController requires directoryQueryPolicy');
-    const state = deps?.state, client = deps?.supabaseClient, $ = deps?.$;
+    const state = deps?.state, directoryService = deps?.directoryService, $ = deps?.$;
     const showListSkeleton = deps?.showListSkeleton || (() => {});
     const renderDirectory = deps?.renderDirectory || (() => {});
     const recordPerf = deps?.recordPerf || (() => {});
     const performanceRef = deps?.performance || root.performance;
     const documentRef = deps?.document || root.document;
     const consoleRef = deps?.console || root.console;
-    if (!state || !client || typeof $ !== 'function') throw new TypeError('UserDirectoryDataController requires state, supabaseClient and $');
+    if (!state || !directoryService || typeof directoryService.searchDirectoryPage !== 'function' || typeof $ !== 'function') throw new TypeError('UserDirectoryDataController requires state, directoryService and $');
     async function loadDirectory(reset = true) {
       if (!state.user || (!reset && state.directoryLoading)) return;
       if (reset) {
@@ -33,20 +31,14 @@
       $('loadMoreUsers').textContent = 'جارٍ تحميل المستخدمين…';
       if (reset) showListSkeleton($('directoryList'), 5);
       const from = state.directoryOffset, to = from + 49;
-      const query = buildDirectoryQuery(client, state.user.id, state.directorySearch, state.directoryFilter, state.onlineUsers, from, to);
-      if (!query) {
-        if (requestId === state.directoryRequestId) {
-          state.directoryLoading = false; state.directoryUsers = []; state.directoryHasMore = false;
-          renderDirectory();
-          $('loadMoreUsers').disabled = false;
-          $('loadMoreUsers').textContent = 'عرض المزيد من المستخدمين';
-          $('loadMoreUsers').classList.add('hidden');
-        }
-        return;
-      }
       const started = performanceRef.now();
       let data = null, error = null;
-      try { ({ data, error } = await query); } catch (caught) { error = caught; }
+      try {
+        ({ data, error } = await directoryService.searchDirectoryPage({
+          userId: state.user.id, search: state.directorySearch, filter: state.directoryFilter,
+          onlineIds: state.onlineUsers, from, to
+        }));
+      } catch (caught) { error = caught; }
       recordPerf('directory_query', performanceRef.now() - started, { success: !error, rows: data?.length || 0 });
       if (requestId !== state.directoryRequestId) return;
       state.directoryLoading = false;
@@ -77,7 +69,8 @@
   const api = Object.freeze({ create, normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, formatDirectoryMembershipNumber, buildDirectoryQuery });
   root.BizmindUserDirectoryData = api;
   // The inline application script owns state and UI; this controller owns directory data operations.
-  if (root.document && typeof state !== 'undefined' && typeof supabaseClient !== 'undefined' && typeof $ === 'function' && typeof renderDirectory === 'function') {
-    root.BizmindUserDirectoryDataController = create({ state, supabaseClient, directoryQueryPolicy: root.BizmindUserDirectoryQueryPolicy, $, showListSkeleton, renderDirectory, recordPerf, performance, document, console });
+  const directoryService = root.BizmindUserDirectoryServiceInstance;
+  if (root.document && typeof state !== 'undefined' && directoryService && typeof $ === 'function' && typeof renderDirectory === 'function') {
+    root.BizmindUserDirectoryDataController = create({ state, directoryService, $, showListSkeleton, renderDirectory, recordPerf, performance, document, console });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

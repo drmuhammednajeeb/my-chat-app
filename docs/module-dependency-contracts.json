@@ -403,14 +403,15 @@
       "loadOrder": 37,
       "dependsOn": [
         "deps.state",
-        "deps.supabaseClient",
         "deps.$",
         "deps.showListSkeleton",
         "deps.renderDirectory",
         "deps.recordPerf",
         "deps.performance",
         "deps.document",
-        "deps.console"
+        "deps.console",
+        "deps.directoryService",
+        "services/user-directory-service.js"
       ],
       "dependencyMode": "injected",
       "moduleDependencies": [

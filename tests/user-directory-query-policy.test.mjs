@@ -82,7 +82,9 @@ test("data controller consumes the policy facade through compatibility delegates
   assert.match(controller, /root\.BizmindUserDirectoryQueryPolicy/);
   assert.ok(controller.includes("function normalizeDirectoryDigits(value) { return getLegacyPolicy().normalizeDirectoryDigits(value); }"));
   assert.ok(controller.includes("function buildDirectoryQuery(...args) { return getLegacyPolicy().buildDirectoryQuery(...args); }"));
-  assert.ok(controller.includes("const policy = deps?.directoryQueryPolicy;"));
+  assert.ok(controller.includes("const state = deps?.state, directoryService = deps?.directoryService, $ = deps?.$;"));
+  assert.doesNotMatch(controller, /deps\?\.supabaseClient|client\.from\(/);
+  assert.ok(html.indexOf("./services/user-directory-service.js") < html.indexOf("./modules/user-directory-data-controller.js"));
 });
 
 
@@ -92,13 +94,12 @@ test("directory data controller can be evaluated without a preinstalled policy g
   const api = context.BizmindUserDirectoryData;
   assert.equal(Object.isFrozen(api), true);
   assert.throws(
-    () => api.create({ state: {}, supabaseClient: {}, $: () => ({}) }),
-    /requires directoryQueryPolicy/
+    () => api.create({ state: {}, $: () => ({}) }),
+    /requires state, directoryService and \$/
   );
   const instance = api.create({
-    directoryQueryPolicy: { buildDirectoryQuery() { return null; } },
+    directoryService: { async searchDirectoryPage() { return { data: [], error: null }; } },
     state: {},
-    supabaseClient: {},
     $: () => ({})
   });
   assert.equal(typeof instance.loadDirectory, "function");
