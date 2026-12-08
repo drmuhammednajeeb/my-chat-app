@@ -35,3 +35,10 @@ test("performance analytics module precedes core",()=>{assert.ok(html.indexOf(".
 test("user directory data controller loads before conversation navigation",()=>{
  assert.ok(html.indexOf("./modules/conversation-navigation-controller.js")<html.indexOf("./modules/user-directory-data-controller.js"));
 });
+
+
+test("app updater startup is deferred through the shared loader without removing offline precache", () => {
+ assert.equal(html.includes("./modules/app-updater.js"),false);
+ assert.match(html,/BizmindLazyModuleLoader\.load\("appUpdater"\)/);
+ assert.match(html,/requestIdleCallback\(load,\{timeout:2500\}\)/);
+});
