@@ -191,6 +191,7 @@ if(__localSupabaseTestConfig){
 const SUPABASE_URL=__deploymentConfig.supabaseUrl;
 const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+const authService=window.BizmindAuthService.create({supabaseClient});
 // Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
 const __initialSessionStarted=performance.now();
 const __initialSessionPromise=authService.getSession();
