@@ -148,4 +148,35 @@ The README and older architecture-map snapshot still describe 33 modules and 33 
 
 Wave A has established the current source baseline and verified the static registry/script-order/Service Worker relationships. The source is not ready for a bulk lazy-loading conversion: 18 modules retain ambient contracts, the registry does not yet model evaluation-time versus invocation-time dependencies, and the current PWA precache downloads every module.
 
-**Wave A status: source inventory and first-candidate call-site/evaluation-effect tracing completed. The first safe experiment is selected: on-demand loading of `conversation-search.js` only. The shared loader design and its failure/concurrency tests belong to Wave B. No runtime code was changed in Wave A.**
+**Wave A status: all 40 module files, their registry contracts, script ordering, source-visible facade references, key core callback edges and evaluation-time side effects have been reviewed. The direct facade graph contains no detected cycle; callback-mediated dependencies remain a separate runtime contract and must be tested. PR #280 was inspected and rejected as a direct merge/cherry-pick source because its matching branch is 51 commits ahead and 91 behind current main, and its loader lacks readiness validation and timeout coverage. The only approved first boundary is on-demand `conversation-search.js`. No runtime code was changed in Wave A.**
+
+
+## 10. PR #280 source reconciliation (required before implementation)
+
+PR #280 (`Performance: accelerate startup and restore persisted sessions earlier`) is open and its actual unified diff was inspected. It proposes three lazy boundaries (`app-updater.js`, `backup-restore.js`, `conversation-search.js`), a shared dynamic script loader, a Service Worker v89 cache-first path for same-origin scripts, and the earlier session-restoration optimization.
+
+### Findings from the actual diff
+
+1. The dynamic loader uses a fixed name-to-path allowlist and deduplicates concurrent requests by module name. On a script network error it deletes the cached Promise, allowing a later retry.
+2. The loader resolves on the script `load` event without checking that the expected facade exists or exposes the expected API. A script that loads but throws before publishing its facade can be treated as ready, and the caller then fails later with a less actionable TypeError.
+3. There is no timeout or cancellation policy for a script request that neither loads nor emits an error.
+4. The tests added by PR #280 are predominantly source-text assertions. They do not exercise concurrent load deduplication, runtime script load failure, a missing facade, retry after a failed attempt, or readiness races in a browser-like runtime.
+5. The backup idle scheduling is compatible with its DOMContentLoaded installer only because the scheduler runs after the auth boot path completes. The loader must still verify the installer has executed; script load completion alone does not prove the backup button was installed.
+6. The updater's deferred start preserves an explicit call to `BizmindAppUpdater.start()` after its script loads, but it needs runtime coverage for offline boot, update discovery, waiting-worker behavior and the fallback timer.
+7. The Service Worker change retains the deployment-config no-store branch before the generic same-origin script cache path, and the PR updates cache version v88 to v89. This policy change must not be copied blindly: the current main has advanced to v90 and the first experiment does not require changing the generic script caching strategy.
+
+### Branch/base reconciliation
+
+The branch whose source matches the PR #280 diff is `perf/startup-auth-fast-path-20261206`. Comparing it with current `main` shows it is **51 commits ahead and 91 commits behind**, with a merge base far behind the current main baseline. It is not a safe merge base and must not be merged as-is or used as a direct cherry-pick source.
+
+The session-restoration portion overlaps work already merged into current `main` in commit `f757be6e8c370edc465b079deccdb3b674f8e4b1`. Do not reapply that portion. The lazy-loading portions are still absent from current main and would need a narrow, fresh implementation against the current mainline after PR #280's stale branch is reconciled.
+
+The available PR metadata did not expose a reliable head SHA/check-run set for PR #280 in this audit. Therefore no claim is made that PR #280's current CI is green. It remains open, unmerged and unapproved by this audit.
+
+### Disposition
+
+- Do not merge PR #280.
+- Do not cherry-pick its full branch.
+- Preserve its useful design intent as reference only.
+- Port only the first boundary (`conversation-search.js`) into a fresh implementation branch based on the current main after the loader's runtime tests are designed.
+- Leave updater, backup/restore, service-worker cache policy and session restoration untouched in that first implementation.
