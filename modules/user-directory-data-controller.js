@@ -1,14 +1,19 @@
 (function (root) {
   'use strict';
-  const policy = root.BizmindUserDirectoryQueryPolicy;
-  if (!policy) throw new Error('UserDirectoryDataController requires user-directory-query-policy.js first');
-  // Preserve the existing controller facade while delegating all deterministic rules.
-  function normalizeDirectoryDigits(value) { return policy.normalizeDirectoryDigits(value); }
-  function normalizeDirectorySearch(value) { return policy.normalizeDirectorySearch(value); }
-  function directoryMembershipDigits(value) { return policy.directoryMembershipDigits(value); }
-  function formatDirectoryMembershipNumber(value) { return policy.formatDirectoryMembershipNumber(value); }
-  function buildDirectoryQuery(...args) { return policy.buildDirectoryQuery(...args); }
+  // Legacy helpers remain as a compatibility facade; controller internals use injected policy.
+  function getLegacyPolicy() {
+    const policy = root.BizmindUserDirectoryQueryPolicy;
+    if (!policy) throw new Error('UserDirectoryDataController requires an injected directoryQueryPolicy');
+    return policy;
+  }
+  function normalizeDirectoryDigits(value) { return getLegacyPolicy().normalizeDirectoryDigits(value); }
+  function normalizeDirectorySearch(value) { return getLegacyPolicy().normalizeDirectorySearch(value); }
+  function directoryMembershipDigits(value) { return getLegacyPolicy().directoryMembershipDigits(value); }
+  function formatDirectoryMembershipNumber(value) { return getLegacyPolicy().formatDirectoryMembershipNumber(value); }
+  function buildDirectoryQuery(...args) { return getLegacyPolicy().buildDirectoryQuery(...args); }
   function create(deps) {
+    const policy = deps?.directoryQueryPolicy;
+    if (!policy || typeof policy.buildDirectoryQuery !== 'function') throw new TypeError('UserDirectoryDataController requires directoryQueryPolicy');
     const state = deps?.state, client = deps?.supabaseClient, $ = deps?.$;
     const showListSkeleton = deps?.showListSkeleton || (() => {});
     const renderDirectory = deps?.renderDirectory || (() => {});
@@ -73,6 +78,6 @@
   root.BizmindUserDirectoryData = api;
   // The inline application script owns state and UI; this controller owns directory data operations.
   if (root.document && typeof state !== 'undefined' && typeof supabaseClient !== 'undefined' && typeof $ === 'function' && typeof renderDirectory === 'function') {
-    root.BizmindUserDirectoryDataController = create({ state, supabaseClient, $, showListSkeleton, renderDirectory, recordPerf, performance, document, console });
+    root.BizmindUserDirectoryDataController = create({ state, supabaseClient, directoryQueryPolicy: root.BizmindUserDirectoryQueryPolicy, $, showListSkeleton, renderDirectory, recordPerf, performance, document, console });
   }
 })(typeof window !== 'undefined' ? window : globalThis);
