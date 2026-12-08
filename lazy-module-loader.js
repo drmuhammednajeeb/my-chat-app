@@ -7,6 +7,13 @@
     return typeof root.BizmindConversationSearch?.searchConversationMessages==='function';
    },
    get:function(){return root.BizmindConversationSearch;}
+  }),
+  appUpdater:Object.freeze({
+   src:'./modules/app-updater.js',
+   ready:function(){
+    return typeof root.BizmindAppUpdater?.start==='function';
+   },
+   get:function(){return root.BizmindAppUpdater;}
   })
  });
  const pending=new Map();
