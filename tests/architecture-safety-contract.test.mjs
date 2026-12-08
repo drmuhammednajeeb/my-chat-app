@@ -83,3 +83,16 @@ test("extracted module inventory is explicitly classified before expanding modul
     assert.ok(item.module && item.globals.length && item.reason, "each global exception requires module, globals, and rationale");
   }
 });
+
+
+test("initial Supabase session restoration starts immediately after client creation and is reused by boot", () => {
+  const clientCreation = html.indexOf("const supabaseClient=window.supabase.createClient(");
+  const sessionPrefetch = html.indexOf("const __initialSessionPromise=supabaseClient.auth.getSession();");
+  const bootStart = html.indexOf("(async()=>{", html.indexOf("supabaseClient.auth.onAuthStateChange("));
+  assert.ok(clientCreation >= 0 && sessionPrefetch > clientCreation, "session restoration starts immediately after client creation");
+  assert.ok(bootStart > sessionPrefetch, "session prefetch begins before the boot sequence and overlaps controller setup");
+  assert.match(html, /sessionResult=await withAuthTimeout\(\s*__initialSessionPromise,/);
+  assert.match(html, /const sessionStarted=__initialSessionStarted;/);
+  assert.equal((html.match(/supabaseClient\.auth\.getSession\(\)/g) || []).length, 2,
+    "one call starts the initial restore and the other remains the intentional send-time session revalidation");
+});
