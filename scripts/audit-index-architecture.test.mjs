@@ -24,7 +24,7 @@ function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false 
 <html lang="ar" dir="rtl">
 <head>${moduleTags}</head>
 <body>${duplicate}
-<script>window.__bootMainScriptStarted = true;</script>
+<script>window.BizmindLazyModuleLoader.load("conversationSearch"); window.__bootMainScriptStarted = true;</script>
 </body>
 </html>`;
 }
