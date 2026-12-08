@@ -210,7 +210,7 @@
 <script src="./modules/message-reactions.js"></script>
 <script src="./modules/voice-recorder.js"></script>
 <script src="./modules/audio-player.js"></script>
-<script src="./modules/app-updater.js"></script>
+
 <script src="./modules/auth-error-messages.js"></script>
 <script src="./modules/auth-light.js"></script>
 <script src="./modules/runtime-config.js"></script>
@@ -275,7 +275,14 @@ installAppButton?.addEventListener('click',async()=>{
  try{await promptEvent.prompt();await promptEvent.userChoice;}catch(error){console.warn('PWA install prompt:',error)}
  if(installAppButton)installAppButton.hidden=true;
 });
-window.BizmindAppUpdater?.start();
+const startDeferredAppUpdater=()=>{
+ const load=()=>void window.BizmindLazyModuleLoader.load("appUpdater")
+  .then(updater=>updater.start())
+  .catch(error=>console.warn("Deferred app updater unavailable:",error));
+ if(typeof window.requestIdleCallback==="function")window.requestIdleCallback(load,{timeout:2500});
+ else window.setTimeout(load,0);
+};
+startDeferredAppUpdater();
 const groupSelectedProfiles=new Map();let groupSearchTimer=null;let groupSearchRequest=0;let publicChannelsCache=[];let channelDirectoryRequest=0;
 let messagesScrollFrame=0;
 function showListSkeleton(container,count=5){
