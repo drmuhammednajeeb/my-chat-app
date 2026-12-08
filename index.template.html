@@ -158,7 +158,7 @@
 <script src="./modules/runtime-config.js"></script>
 <script src="./modules/password-strength.js"></script>
 <script src="./modules/signup-name-validation.js"></script>
-<script src="./modules/conversation-search.js"></script>
+<script src="./lazy-module-loader.js"></script>
 <script src="./modules/performance-analytics.js"></script>
 <script src="./modules/diagnostics-controller.js"></script>
 <script src="./modules/notifications-controller.js"></script>
@@ -829,7 +829,8 @@ async function searchActiveConversation(term){
  if(state.hiddenMessageIdsReady===false){const p=document.createElement('p');p.textContent='تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة للمحاولة مجدداً.';panel.append(p);return}
  const loading=document.createElement('p');loading.textContent='جارٍ البحث…';panel.append(loading);
  try{
-  const result=await window.BizmindConversationSearch.searchConversationMessages({client:supabaseClient,conversationId,query,clearedBefore:state.activeChatPreference?.cleared_before,hiddenIds:state.hiddenMessageIds,isCurrent:()=>request===state.chatSearchRequest&&state.active?.id===conversationId});
+  const searchApi=await window.BizmindLazyModuleLoader.load("conversationSearch");
+  const result=await searchApi.searchConversationMessages({client:supabaseClient,conversationId,query,clearedBefore:state.activeChatPreference?.cleared_before,hiddenIds:state.hiddenMessageIds,isCurrent:()=>request===state.chatSearchRequest&&state.active?.id===conversationId});
   if(result.status==='stale')return;
   panel.replaceChildren();const visibleData=result.messages;
   if(!visibleData.length){const p=document.createElement('p');p.textContent='لا توجد رسائل مطابقة في هذه المحادثة.';panel.append(p);return}
