@@ -80,6 +80,26 @@ test("name search escapes filter metacharacters and online filter requires IDs",
 
 test("data controller consumes the policy facade through compatibility delegates", () => {
   assert.match(controller, /root\.BizmindUserDirectoryQueryPolicy/);
-  assert.ok(controller.includes("function normalizeDirectoryDigits(value) { return policy.normalizeDirectoryDigits(value); }"));
-  assert.ok(controller.includes("function buildDirectoryQuery(...args) { return policy.buildDirectoryQuery(...args); }"));
+  assert.ok(controller.includes("function normalizeDirectoryDigits(value) { return getLegacyPolicy().normalizeDirectoryDigits(value); }"));
+  assert.ok(controller.includes("function buildDirectoryQuery(...args) { return getLegacyPolicy().buildDirectoryQuery(...args); }"));
+  assert.ok(controller.includes("const policy = deps?.directoryQueryPolicy;"));
+});
+
+
+test("directory data controller can be evaluated without a preinstalled policy global and requires explicit injection", () => {
+  const context = vm.createContext({});
+  vm.runInContext(controller, context);
+  const api = context.BizmindUserDirectoryData;
+  assert.equal(Object.isFrozen(api), true);
+  assert.throws(
+    () => api.create({ state: {}, supabaseClient: {}, $: () => ({}) }),
+    /requires directoryQueryPolicy/
+  );
+  const instance = api.create({
+    directoryQueryPolicy: { buildDirectoryQuery() { return null; } },
+    state: {},
+    supabaseClient: {},
+    $: () => ({})
+  });
+  assert.equal(typeof instance.loadDirectory, "function");
 });
