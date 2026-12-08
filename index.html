@@ -248,6 +248,9 @@ if(__localSupabaseTestConfig){
 const SUPABASE_URL=__deploymentConfig.supabaseUrl;
 const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+// Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
+const __initialSessionStarted=performance.now();
+const __initialSessionPromise=supabaseClient.auth.getSession();
 const __supabaseResource=performance.getEntriesByType('resource').find(entry=>entry.name.includes('supabase.min.js'));
 window.__BIZMIND_BOOT_TIMINGS__={mainScriptStarted:__bootMainScriptStarted,supabaseScriptMs:__supabaseResource?Math.round(__supabaseResource.duration):null,clientReady:performance.now()};
 const $=id=>document.getElementById(id);
@@ -1888,11 +1891,11 @@ supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRES
   if(bootStatus)bootStatus.textContent='لا يزال التحقق جارياً. يرجى الانتظار مع التأكد من اتصال الإنترنت.';
  },8000);
  try{
-  const sessionStarted=performance.now();
+  const sessionStarted=__initialSessionStarted;
   let sessionResult;
   try{
    sessionResult=await withAuthTimeout(
-    supabaseClient.auth.getSession(),
+    __initialSessionPromise,
     'استغرق التحقق من جلسة الدخول أكثر من 12 ثانية. تحقق من الاتصال ثم أعد تحميل التطبيق.',
     12000
    );
