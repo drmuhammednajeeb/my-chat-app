@@ -11,7 +11,7 @@ const auditPath = fileURLToPath(new URL("./audit-index-architecture.mjs", import
 function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false } = {}) {
   const modules = [
     "./modules/signup-name-validation.js",
-    "./modules/conversation-search.js",
+    "./lazy-module-loader.js",
     "./modules/password-strength.js",
     "./modules/runtime-config.js",
     ...(includePerformanceAnalytics ? ["./modules/performance-analytics.js"] : []),
