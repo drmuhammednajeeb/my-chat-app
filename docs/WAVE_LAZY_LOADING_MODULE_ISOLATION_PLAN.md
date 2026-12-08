@@ -107,6 +107,6 @@ Implemented on the isolated engineering branch:
 - Added the loader before the inline core consumer.
 - Updated the asynchronous search entry point to await the verified search facade before querying.
 - Preserved the search module's query behavior, stale-request fence, hidden-message filtering and error handling.
-- Kept `conversation-search.js` in the Service Worker shell precache and added the loader asset; advanced the shell cache revision v90.
+- Kept `conversation-search.js` in the Service Worker shell precache and added the loader asset; kept the shell cache revision at v90.
 
 **Implementation status:** Wave B and the first Wave C boundary are coded on this branch. CI and assembled-artifact verification are pending; no startup-performance improvement is claimed until measured.
