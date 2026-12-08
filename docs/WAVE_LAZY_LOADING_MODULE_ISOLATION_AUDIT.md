@@ -180,3 +180,19 @@ The available PR metadata did not expose a reliable head SHA/check-run set for P
 - Preserve its useful design intent as reference only.
 - Port only the first boundary (`conversation-search.js`) into a fresh implementation branch based on the current main after the loader's runtime tests are designed.
 - Leave updater, backup/restore, service-worker cache policy and session restoration untouched in that first implementation.
+
+ 
+## 11. Wave B loader and first Wave C boundary implementation
+
+The isolated branch now contains a narrow loader and the first on-demand boundary:
+- `lazy-module-loader.js` exposes only a fixed-name allowlisted loader, not arbitrary script injection.
+- Concurrent requests for `conversationSearch` share one Promise.
+- The loader validates the expected `BizmindConversationSearch.searchConversationMessages` facade after script load.
+- The default timeout is 8 seconds; one retry is allowed. Failed script elements and pending entries are cleared.
+- The core search caller awaits loader readiness; search behavior and stale-request protection remain in `conversation-search.js`.
+- The eager search script reference was removed from both the HTML template and assembled entry file.
+- The search asset remains in the Service Worker precache; the loader asset was added and cache revision advanced to v91.
+
+Dedicated VM tests cover unknown names, concurrent deduplication, false-ready load, network failure/retry, timeout/retry, and an already-ready facade. The existing conversation-search entry contract test was updated to assert lazy rather than eager loading.
+
+**Validation limitation:** these changes have not yet been accepted by CI in this record. Do not treat the implementation as validated or report a performance gain until the exact branch head's workflows pass and the assembled HTML contract is verified.
