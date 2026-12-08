@@ -124,3 +124,23 @@ Keep the current search behavior, stale-request fence, hidden-message filtering 
 ## 8. Scope boundary
 
 This graph does not authorize changing authentication, membership/RLS, Supabase startup, conversation workspace readiness, message loading/rendering, Realtime, audio, updater, backup/restore, diagnostics, storage or Service Worker cache policy. Those remain outside the first experiment.
+
+ 
+## 9. Implemented first lazy boundary contract
+
+The first implementation adds a root-level classic-script loader, `lazy-module-loader.js`, deliberately outside `modules/` so the existing extracted-module inventory remains an inventory of feature modules rather than infrastructure bootstrap scripts.
+
+Allowed public name:
+- `conversationSearch` → `./modules/conversation-search.js`
+- Readiness predicate: `BizmindConversationSearch.searchConversationMessages` is a function.
+- Consumer: asynchronous `searchActiveConversation()` awaits `BizmindLazyModuleLoader.load("conversationSearch")` before invoking the facade.
+
+Loader invariants:
+- Fixed allowlist; no caller-provided URL or path.
+- One shared in-flight Promise per allowed module name.
+- Resolve only after the script load event and facade validation.
+- 8-second default timeout and one retry.
+- Failed script nodes and in-flight entries are cleared to permit a later retry.
+- Search module remains in the Service Worker shell precache; loader itself is also precached.
+
+This boundary intentionally does not change search query semantics, hidden-message filtering, stale request fencing, authentication, or message data ownership.
