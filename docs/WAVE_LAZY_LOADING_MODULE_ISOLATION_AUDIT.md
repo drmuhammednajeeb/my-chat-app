@@ -1,0 +1,149 @@
+# Wave A — Dependency & Load Graph Audit
+
+- Audited branch: `engineering/lazy-loading-module-isolation-20261208`
+- Base: `main` at `f757be6e8c370edc465b079deccdb3b674f8e4b1`
+- Audit date: 2026-12-08
+- Scope: source-only architecture and runtime loading inventory. No runtime behavior changed.
+
+## 1. Repository and branch integrity
+
+- The working branch is one commit ahead of `main`, zero commits behind.
+- The only pre-existing branch change is `docs/WAVE_LAZY_LOADING_MODULE_ISOLATION_PLAN.md`.
+- `main` remains unchanged.
+- The latest main commit is `f757be6e8c370edc465b079deccdb3b674f8e4b1`.
+- The six inspected GitHub Actions runs attached to that commit (Message lifecycle regression, Chat regression tests, Module dependency contracts, Architecture safety tests, PWA cache lifecycle, and a second Message lifecycle regression run) completed successfully.
+- No production database, Storage, secrets, deployment settings, or hosted runtime were accessed or changed.
+
+## 2. Verified loading baseline
+
+Measured from `index.template.html` on the audited branch:
+
+| Measure | Observed |
+|---|---:|
+| Extracted JavaScript modules | 40 |
+| Dependency-contract entries | 40 |
+| Injected dependency modules | 22 |
+| Legacy ambient/global modules | 18 |
+| External script tags | 43 |
+| Inline script blocks | 4 |
+| Inline script characters | 201,864 |
+| HTML source lines | 2,267 |
+| Script tags using `defer` | 3 |
+| Script tags using `async` | 0 |
+| Modules represented in Service Worker precache | 40 / 40 |
+| Service Worker cache version | `v90` |
+
+The 43 external scripts consist of 40 extracted modules, the deployment configuration script, the Supabase UMD client, and `membership.js`. All 40 modules are currently referenced by the HTML source; three use `defer` and the remaining module scripts are classic parser-blocking scripts. There is no existing generic dynamic module loader in the inspected HTML.
+
+The current module registry and HTML script order match exactly: every registered module is referenced once, no module script is unregistered, and no registered module is missing. This is a useful existing guardrail, but it validates static ordering—not runtime readiness, asynchronous initialization, or concurrent load deduplication.
+
+## 3. Current module inventory
+
+The 40 registry entries are:
+
+1. `message-loader.js`
+2. `message-timeline-renderer.js`
+3. `message-bubble-structure.js`
+4. `message-text-sticker-renderer.js`
+5. `message-reactions.js`
+6. `voice-recorder.js`
+7. `audio-player.js`
+8. `app-updater.js`
+9. `auth-error-messages.js`
+10. `auth-light.js`
+11. `runtime-config.js`
+12. `password-strength.js`
+13. `signup-name-validation.js`
+14. `conversation-search.js`
+15. `performance-analytics.js`
+16. `diagnostics-controller.js`
+17. `notifications-controller.js`
+18. `message-render-preparation.js`
+19. `message-lifecycle.js`
+20. `user-settings-theme-controller.js`
+21. `conversation-workspace.js`
+22. `conversation-navigation-controller.js`
+23. `conversation-image-policy.js`
+24. `profile-status-and-conversation-images.js`
+25. `status-workspace.js`
+26. `backup-restore.js`
+27. `conversation-composer-view.js`
+28. `message-media-presentation.js`
+29. `message-options-presentation.js`
+30. `message-gesture-presentation.js`
+31. `message-status-presentation.js`
+32. `message-pin-presentation.js`
+33. `custom-lists-view.js`
+34. `custom-lists-controller.js`
+35. `older-message-loader.js`
+36. `user-directory-query-policy.js`
+37. `user-directory-data-controller.js`
+38. `user-directory-view-controller.js`
+39. `conversation-organization-controller.js`
+40. `conversation-lifecycle-controller.js`
+
+## 4. Dependency and risk findings
+
+### 4.1 Boot-critical / keep eager until proven otherwise
+
+- `deployment-config.js` and `modules/runtime-config.js`: runtime environment validation must precede Supabase initialization.
+- Supabase UMD client and the immediate persisted-session restoration path: authentication startup depends on their exact ordering.
+- `auth-light.js`, `auth-error-messages.js`, password-strength and signup-name validation: authentication and registration paths must remain available before user interaction.
+- `membership.js` and membership validation: access gating is not a presentation-only concern.
+- `conversation-workspace.js`, conversation navigation/lifecycle, message loading/lifecycle, notifications and Realtime-related startup: these are tied to core workspace readiness and shared state.
+- `voice-recorder.js`, `audio-player.js`, message media and reactions: defer only after all construction, cleanup, rendering and event call sites are converted to explicit awaitable boundaries.
+
+### 4.2 High-coupling / do not defer by script-tag removal
+
+The registry shows broad ambient dependencies on `state`, `supabaseClient`, `toast`, DOM access, and core callbacks. Eighteen modules still declare legacy ambient/global contracts. Several explicit cross-module edges are visible in the registry, including:
+
+- `custom-lists-controller.js` → `custom-lists-view.js`
+- `user-directory-data-controller.js` → `user-directory-query-policy.js`
+- `older-message-loader.js` → message reactions, pins and timeline/render callbacks
+- `conversation-lifecycle-controller.js` → open/close lifecycle callbacks and shared state
+
+The existing registry is not yet a complete static call graph: many callback dependencies are named, but evaluation-time reads, method-time reads, side effects and actual call sites are not distinguished. Those require source-level tracing before selecting a lazy boundary.
+
+### 4.3 Existing low-coupling candidates — provisional only
+
+- `conversation-search.js`: natural user-invoked boundary, but it must be checked against all search entry points and the existing open PR #280 before any implementation.
+- `app-updater.js`: potentially deferrable only if service-worker registration, update discovery, waiting-worker handling and offline lifecycle remain timely and reliable.
+- `backup-restore.js`: potentially user-invoked, but every backup/restore entry point and modal callback must await readiness, and the feature must remain usable offline.
+- `performance-analytics.js` / `diagnostics-controller.js`: candidate only after checking whether boot instrumentation or error diagnostics are required before the lazy boundary.
+- Presentation-only helpers may be low-risk in isolation, but many are invoked from message rendering and must not be deferred independently of their callers.
+
+No module is approved for lazy loading by this audit alone.
+
+## 5. Existing proposal overlap
+
+PR #280 is open and its description proposes:
+- delaying `app-updater.js` and `backup-restore.js` until browser idle;
+- loading `conversation-search.js` on demand;
+- startup/session-path changes and Service Worker/cache updates.
+
+Those behaviors are not present in the audited branch's current `index.template.html`: the three modules remain statically referenced. Therefore PR #280 is a separate proposed change, not proof that these lazy boundaries have been integrated or validated on this branch. Before implementation, its head diff and CI status must be reviewed to avoid duplicating or conflicting changes.
+
+## 6. PWA/cache contract
+
+The current Service Worker is `v90` and its install precache contains all 40 extracted module paths. This gives offline coverage today, but also means lazy-loading a module does not automatically reduce the install-time download set. The implementation must make an explicit decision between retaining full precache for offline readiness and a deliberate runtime-cache strategy. It must never cache authenticated API responses, messages, Realtime payloads, or private user data.
+
+Any future change to module paths or cache behavior must update the Service Worker contract and its tests. The current all-module precache coverage must not regress accidentally.
+
+## 7. Documentation drift detected
+
+The README and older architecture-map snapshot still describe 33 modules and 33 dependency entries, while the current source registry contains 40. The older architecture snapshot also records Service Worker v74, while the current source is v90. These are historical counts, not current measurements. The architecture map should be refreshed as part of this wave's documentation closure so future decisions do not rely on stale inventory figures.
+
+## 8. Required next analysis before Wave B
+
+1. Trace every candidate module's top-level evaluation effects separately from method-time dependencies.
+2. Locate all call sites and lifecycle hooks for search, updater, backup/restore, analytics and diagnostics.
+3. Build a directed module-to-module graph from actual source references and callbacks; identify cycles and implicit global edges.
+4. Record readiness contracts, error/fallback behavior and retry semantics required at each call site.
+5. Compare PR #280's exact diff and checks with this branch, then choose one first lazy boundary only.
+6. Keep authentication, membership, Supabase initialization, message/realtime lifecycle, and media ownership unchanged during the first lazy-loading experiment.
+
+## 9. Audit conclusion
+
+Wave A has established the current source baseline and verified the static registry/script-order/Service Worker relationships. The source is not ready for a bulk lazy-loading conversion: 18 modules retain ambient contracts, the registry does not yet model evaluation-time versus invocation-time dependencies, and the current PWA precache downloads every module.
+
+**Wave A status: source inventory completed; candidate call-graph tracing and PR #280 reconciliation remain required before selecting the first implementation boundary. No runtime code was changed.**
