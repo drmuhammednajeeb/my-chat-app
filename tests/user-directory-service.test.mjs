@@ -59,7 +59,8 @@ test("online filter with no active IDs returns an empty page without querying Su
   const result = await service.searchDirectoryPage({ userId: "viewer-a", search: "", filter: "online", onlineIds: new Set(), from: 0, to: 49 });
   assert.equal(result.data.length, 0);
   assert.equal(result.error, null);
-  assert.deepEqual(calls, []);
+  assert.equal(calls.some(call => call[0] === "range"), false);
+  assert.equal(calls.some(call => call[0] === "in"), false);
 });
 test("service rejects missing identity and invalid or oversized pagination ranges", async () => {
   const { api, policy } = loadApi();

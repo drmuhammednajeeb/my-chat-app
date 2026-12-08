@@ -53,7 +53,15 @@ function makeQueryRecorder(onRange = () => Promise.resolve({ data: [], error: nu
 }
 
 function makeApi({ client, state, elements, pending, overrides = {} } = {}) {
+  let api;
+  const directoryService = {
+    async searchDirectoryPage(options) {
+      const query = api.buildDirectoryQuery(client, options.userId, options.search, options.filter, options.onlineIds, options.from, options.to);
+      return query ? await query : { data: [], error: null };
+    }
+  };
   const sandbox = {
+    directoryService,
     state,
     supabaseClient: client,
     client,
@@ -92,10 +100,11 @@ function makeApi({ client, state, elements, pending, overrides = {} } = {}) {
       console: context.console
     })
   };
-  return vm.runInNewContext(
+  api = vm.runInNewContext(
     "(function(){ " + functions + "; return { normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, buildDirectoryQuery, loadDirectory, openDirectConversation }; })()",
     context
   );
+  return api;
 }
 test("builds a verified exact PostgREST filter for a full Arabic member number", async () => {
   const { client, calls } = makeQueryRecorder();
