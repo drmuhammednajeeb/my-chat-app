@@ -410,8 +410,7 @@
         "deps.recordPerf",
         "deps.performance",
         "deps.document",
-        "deps.console",
-        "window.BizmindUserDirectoryQueryPolicy"
+        "deps.console"
       ],
       "dependencyMode": "injected",
       "moduleDependencies": [
