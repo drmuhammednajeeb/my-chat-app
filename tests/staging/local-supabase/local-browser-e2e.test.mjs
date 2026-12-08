@@ -49,7 +49,10 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
     'appReceivedConversation',
     'application channel itself must receive the foreign conversation INSERT',
     'receivedMessage.count(), 1',
-    'reloadedMessage.count(), 1',
+    'BROWSER_E2E_PAGINATED_HISTORY_RECOVERY=PASSED',
+    'BROWSER_E2E_ORIGINAL_MESSAGE_DURABILITY=PASSED',
+    'originalPersistedRows.length, 1',
+    'reloadedLatestMessage.count(), 1',
     "['direct_a', 'direct_b']",
     'prove cross-conversation event isolation',
     'Realtime Isolation E2E',
@@ -215,10 +218,13 @@ test('phase 4 browser process restart restores auth, realtime and persisted conc
   for (const token of [
     'BROWSER_PROCESS_RESTART_SESSION_RECOVERY=PASSED',
     'BROWSER_PROCESS_RESTART_REALTIME_RESUBSCRIBE=PASSED',
-    'BROWSER_PROCESS_RESTART_MESSAGE_RECOVERY=PASSED',
+    'BROWSER_PROCESS_RESTART_MESSAGE_PERSISTENCE=PASSED',
+    'BROWSER_PROCESS_RESTART_LATEST_WINDOW_RENDER=PASSED',
     'realtimeStatus',
     'persistedCount, 40',
-    'renderedCount, 40'
+    'latestWindowCount, 50',
+    'latestWindowRenderedCount, 50',
+    'newest 50 rows'
   ]) assert.ok(harness.includes(token), 'missing phase 4 restart recovery assertion: ' + token);
 });
 
@@ -247,4 +253,36 @@ test('phase 5 Realtime network partitions recover messages without duplicate cha
     'client.getChannels()',
     'persisted.length, 1'
   ]) assert.ok(harness.includes(token), 'missing phase 5 resilience assertion: ' + token);
+});
+
+
+test('phase 6 performs a one-thousand-message browser soak with post-GC heap and Realtime leak guards', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  const harness = await read('tests/staging/local-supabase/soak-memory-leak-browser-e2e.mjs');
+  assert.match(runner, /runSoakMemoryLeakBrowserE2E/);
+  assert.match(runner, /BROWSER_E2E_STEP=run phase 6 one-thousand-message soak and heap leak detection/);
+  assert.match(runner, /args: \['--js-flags=--expose-gc'\]/);
+  const phase5Index = runner.indexOf('BROWSER_E2E_STEP=run phase 5 Realtime network partition and reconnect recovery chaos suite');
+  const phase6Index = runner.indexOf('BROWSER_E2E_STEP=run phase 6 one-thousand-message soak and heap leak detection');
+  const restartIndex = runner.indexOf('BROWSER_E2E_STEP=verify session and message recovery after a full browser process restart');
+  assert.ok(phase5Index >= 0 && phase5Index < phase6Index && phase6Index < restartIndex,
+    'Phase 6 must run after network recovery and before browser process restart verification.');
+  for (const token of [
+    'batches = 10',
+    'messagesPerBatch = 100',
+    'JSHeapUsedSize',
+    'Performance.getMetrics',
+    'window.gc?.()',
+    'SOAK_MESSAGE_VOLUME=',
+    'SOAK_POST_GC_HEAP_GROWTH_BYTES=',
+    'SOAK_POST_GC_HEAP_BUDGET_BYTES=',
+    'SOAK_REALTIME_SUBSCRIPTION_STABILITY=PASSED',
+    'client.getChannels()',
+    'new Set(finalState.renderedIds).size',
+    '192 * 1024 * 1024',
+    'apiCall(\'/rest/v1/chat_messages\'',
+    'sender_id: senderId',
+    'conversation_id: conversationId'
+  ]) assert.ok(harness.includes(token), 'missing phase 6 soak assertion: ' + token);
+  assert.doesNotMatch(harness, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
 });
