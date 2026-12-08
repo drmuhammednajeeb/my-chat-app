@@ -52,7 +52,7 @@ test("viewer scoping excludes the current user and membership lookup requires ve
   assert.equal(calls.filter(call => call[0] === "eq" && call[1] === "membership_number_verified" && call[2] === true).length, 2);
   assert.equal(calls.filter(call => call[0] === "eq" && call[1] === "membership_number" && call[2] === "971000000001").length, 2);
 });
-test("online filter with no active IDs returns an empty page without querying Supabase", async () => {
+test("online filter with no active IDs returns an empty page without executing a query", async () => {
   const { api, policy } = loadApi();
   const { client, calls } = makeClient();
   const service = api.create({ supabaseClient: client, queryPolicy: policy });
