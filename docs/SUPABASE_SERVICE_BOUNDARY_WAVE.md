@@ -12,7 +12,7 @@ The first vertical slice isolates user-directory profile queries.
 - The raw Supabase client is captured privately by the adapter and is not returned.
 - `modules/user-directory-data-controller.js` receives `directoryService`; it no longer receives or invokes `supabaseClient`.
 - The existing query policy remains responsible for directory filtering, verified membership-number matching, and online filtering.
-- The service validates authenticated viewer identity and page bounds before building a query.
+- The service requires a non-empty viewer ID supplied by the current application session and validates page bounds; this input check does not authenticate the caller.
 - The adapter returns Supabase data/error results without changing authorization semantics.
 
 ## Security and correctness boundaries
@@ -21,16 +21,17 @@ The first vertical slice isolates user-directory profile queries.
 2. Membership-number lookups retain the `membership_number_verified = true` predicate.
 3. The service does not expose Auth, Storage, Realtime, or arbitrary table access.
 4. RLS remains enforced by Supabase; this frontend service is not an authorization substitute.
-5. Unit tests exercise two distinct viewer IDs, verified membership lookup, empty online results, pagination bounds, and error propagation.
+5. The existing `profiles` SELECT policy intentionally makes directory profiles discoverable to authenticated users; the restrictive active-membership policy remains the database gate. The service query excludes the current viewer from its directory results.
+6. Unit tests exercise two distinct viewer IDs, verified membership lookup, empty online results, pagination bounds, and error propagation.
+7. The disposable local-Supabase RLS runtime now exercises two synthetic Auth accounts under the `authenticated` database role: each can discover the other's directory profile, and each directory query excludes its own profile. The same rollback-only fixture verifies cross-account denial for private chat-list data.
 
 ## Explicitly not completed by this slice
 
-- A two-account integration test against disposable local Supabase to prove actual RLS row visibility.
 - Extraction of Auth/session operations.
 - Messaging, group, notification, Storage, and Realtime service adapters.
 - Global enforcement that every application feature must use a domain service.
 
-Those are subsequent waves. Do not report the entire application as Supabase-isolated based on this first service.
+Those are subsequent waves. The directory slice now has a two-account database runtime check, but this does not establish app-wide Supabase isolation. The synthetic test uses Auth-provisioned identities and PostgreSQL JWT subject claims in the disposable local stack; it does not alter hosted users or data.
 
 ## Compatibility and operational safety
 
