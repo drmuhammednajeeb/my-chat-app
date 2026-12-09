@@ -81,6 +81,28 @@ test("a newer conversation generation retires the previous channel before openin
   assert.equal(service.size, 1);
 });
 
+test("a new subscription waits for an explicitly released channel to finish removal", async () => {
+  const fake = fakeClient();
+  const removal = deferred();
+  fake.client.removeChannel = channel => {
+    fake.removed.push(channel);
+    return removal.promise;
+  };
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  const old = await service.subscribe(options());
+  const release = service.release(old);
+  const replacement = service.subscribe(options({ generation: 2 }));
+  await Promise.resolve();
+  assert.equal(fake.channels.length, 1, "new channel must wait for removeChannel to finish");
+  removal.resolve("ok");
+  assert.equal(await release, true);
+  const next = await replacement;
+  assert.ok(next);
+  assert.equal(fake.channels.length, 2);
+  assert.equal(next.isCurrent(), true);
+  assert.deepEqual(fake.removed, [old.channel]);
+});
+
 test("concurrent replacement requests share one pending creation and cannot duplicate a topic", async () => {
   const fake = fakeClient();
   const removal = deferred();
