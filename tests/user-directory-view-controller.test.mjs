@@ -58,7 +58,7 @@ test("presence subscription tracks current user and sync updates online IDs",asy
 });
 test("presence errors clear online state and refresh online-only view",async()=>{
   const h=harness();h.state.directoryFilter="online";h.state.onlineUsers=new Set(["member-1"]);let loads=0;
-  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,$:id=>h.elements[id],loadDirectory:()=>loads++});
+  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:h.realtimeService,$:id=>h.elements[id],loadDirectory:()=>loads++});
   await controller.startPresence();h.client.channels[0].statusHandler("CHANNEL_ERROR");assert.equal(h.state.onlineUsers.size,0);assert.equal(loads,1);
 });
 test("presence cleanup detaches channel and stale callbacks cannot mutate state",async()=>{
