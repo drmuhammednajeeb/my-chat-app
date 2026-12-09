@@ -21,7 +21,8 @@
         "deps.diagLog",
         "deps.recordPerf",
         "deps.toast",
-        "deps.repository"
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },
@@ -57,7 +58,8 @@
         "deps.document",
         "deps.window",
         "deps.toast",
-        "deps.repository"
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },
@@ -178,7 +180,8 @@
         "deps.state",
         "deps.now",
         "deps.warn",
-        "deps.repository"
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },
@@ -389,7 +392,8 @@
         "deps.rollbackCancelledOlderHistory",
         "deps.reconcileMessageTimeline",
         "deps.toast",
-        "deps.repository"
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },
