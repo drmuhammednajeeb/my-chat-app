@@ -13,6 +13,7 @@
     const deps = options || {};
     const state = deps.state;
     const supabaseClient = deps.supabaseClient;
+    const realtimeService = deps.realtimeService;
     const doc = deps.document || root.document;
     const $ = deps.$ || (id => doc && doc.getElementById(id));
     const toast = deps.toast || (() => {});
@@ -23,14 +24,16 @@
     const playNotificationTone = deps.playNotificationTone || (() => {});
     const maxItems = Math.max(1, Number(deps.maxItems) || 60);
     let channel = null;
+    let channelUserId = null;
+    let channelKey = null;
     let disposed = false;
     let generation = 0;
     let realtimeRevision = 0;
     let initialized = false;
     const listeners = [];
 
-    if (!state || !supabaseClient || !doc) {
-      throw new TypeError('NotificationsController requires state, supabaseClient and document');
+    if (!state || !supabaseClient || !realtimeService || !doc) {
+      throw new TypeError('NotificationsController requires state, supabaseClient, realtimeService and document');
     }
 
     function listen(element, eventName, handler) {
@@ -165,71 +168,82 @@
       }
     }
 
-    function subscribe() {
+    async function subscribe() {
       if (disposed || !state.user || !state.user.id) return false;
       const userId = state.user.id;
-      if (channel && state.notificationChannel === channel && channel.__bizmindUserId === userId) return true;
-      unsubscribe();
+      if (channel && state.notificationChannel === channel && channelUserId === userId && channelKey) return true;
+      await unsubscribe();
       const requestGeneration = generation;
-      const nextChannel = supabaseClient.channel('user-notifications:' + userId)
-        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'user_notifications' }, payload => {
-          if (disposed || requestGeneration !== generation || state.user?.id !== userId) return;
-          const item = payload.new;
-          if (!item || item.recipient_id !== userId) return;
-          realtimeRevision++;
-          const alreadyKnown = (state.notifications || []).some(existing => existing.id === item.id);
-          if (!alreadyKnown) {
-            state.notifications.unshift(item);
-            if (!item.read_at) state.notificationUnread = Number(state.notificationUnread || 0) + 1;
-          }
-          state.notifications = state.notifications.slice(0, maxItems);
-          render();
-          const viewing = state.active?.id === item.conversation_id &&
-            doc.visibilityState === 'visible' && isMessagesNearBottom();
-          if (viewing && !item.read_at) {
-            void markRead(item.id).catch(error => console.warn('Auto-read notification failed:', error?.message || error));
-          } else {
-            const prefs = state.userConversationSettings?.get(item.conversation_id) || {};
-            const panel = $('notificationsPanel');
-            if (!prefs.is_muted && panel?.classList.contains('hidden')) {
-              playNotificationTone(prefs.notification_tone || 'default');
-              toast(item.title || 'لديك إشعار جديد');
+      const handle = await realtimeService.subscribe({
+        key: 'notifications:' + userId,
+        topic: 'user-notifications:' + userId,
+        userId,
+        generation: requestGeneration,
+        configure: nextChannel => nextChannel
+          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'user_notifications' }, payload => {
+            if (disposed || requestGeneration !== generation || state.user?.id !== userId) return;
+            const item = payload.new;
+            if (!item || item.recipient_id !== userId) return;
+            realtimeRevision++;
+            const alreadyKnown = (state.notifications || []).some(existing => existing.id === item.id);
+            if (!alreadyKnown) {
+              state.notifications.unshift(item);
+              if (!item.read_at) state.notificationUnread = Number(state.notificationUnread || 0) + 1;
             }
-          }
-        })
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'user_notifications' }, payload => {
+            state.notifications = state.notifications.slice(0, maxItems);
+            render();
+            const viewing = state.active?.id === item.conversation_id &&
+              doc.visibilityState === 'visible' && isMessagesNearBottom();
+            if (viewing && !item.read_at) {
+              void markRead(item.id).catch(error => console.warn('Auto-read notification failed:', error?.message || error));
+            } else {
+              const prefs = state.userConversationSettings?.get(item.conversation_id) || {};
+              const panel = $('notificationsPanel');
+              if (!prefs.is_muted && panel?.classList.contains('hidden')) {
+                playNotificationTone(prefs.notification_tone || 'default');
+                toast(item.title || 'لديك إشعار جديد');
+              }
+            }
+          })
+          .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'user_notifications' }, payload => {
+            if (disposed || requestGeneration !== generation || state.user?.id !== userId) return;
+            const item = payload.new;
+            if (!item || item.recipient_id !== userId) return;
+            realtimeRevision++;
+            const current = (state.notifications || []).find(row => row.id === item.id);
+            if (current) {
+              if (!current.read_at && item.read_at) state.notificationUnread = Math.max(0, Number(state.notificationUnread || 0) - 1);
+              else if (current.read_at && !item.read_at) state.notificationUnread = Number(state.notificationUnread || 0) + 1;
+              Object.assign(current, item);
+            }
+            render();
+          }),
+        onStatus: status => {
           if (disposed || requestGeneration !== generation || state.user?.id !== userId) return;
-          const item = payload.new;
-          if (!item || item.recipient_id !== userId) return;
-          realtimeRevision++;
-          const current = (state.notifications || []).find(row => row.id === item.id);
-          if (current) {
-            if (!current.read_at && item.read_at) state.notificationUnread = Math.max(0, Number(state.notificationUnread || 0) - 1);
-            else if (current.read_at && !item.read_at) state.notificationUnread = Number(state.notificationUnread || 0) + 1;
-            Object.assign(current, item);
-          }
-          render();
-        })
-        .subscribe(status => {
-          if (disposed || requestGeneration !== generation) return;
           if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
             console.warn('Notification realtime status:', status);
           }
-        });
-      channel = nextChannel;
-      try { channel.__bizmindUserId = userId; } catch (_) {}
-      state.notificationChannel = nextChannel;
+        }
+      });
+      if (!handle) return false;
+      if (disposed || requestGeneration !== generation || state.user?.id !== userId) {
+        await realtimeService.release(handle);
+        return false;
+      }
+      channel = handle.channel;
+      channelUserId = userId;
+      channelKey = handle.key;
+      state.notificationChannel = channel;
       return true;
     }
 
     function unsubscribe() {
-      const current = channel || state.notificationChannel;
+      const key = channelKey || (channelUserId ? 'notifications:' + channelUserId : null);
       channel = null;
+      channelUserId = null;
+      channelKey = null;
       state.notificationChannel = null;
-      if (current) {
-        try { void supabaseClient.removeChannel(current); }
-        catch (error) { console.warn('Notification channel cleanup failed:', error?.message || error); }
-      }
+      return key ? realtimeService.release(key) : Promise.resolve(false);
     }
 
     async function markRead(id) {
