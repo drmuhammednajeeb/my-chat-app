@@ -89,6 +89,8 @@
         setPressed('[data-workspace-category]', 'workspaceCategory', state.workspaceCategory);
       } else if (section === 'groups') {
         state.activeListId = snapshot.activeListId || null;
+        state.workspaceCategory = 'all';
+        state.workspaceActiveLabelId = null;
       }
     }
 
