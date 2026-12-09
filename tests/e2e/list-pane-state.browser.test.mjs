@@ -55,7 +55,7 @@ test('browser: chats, groups and channels retain separate search and custom-list
       controller.handleSearchInput();
 
       window.__switchPane('groups');
-      const groupStartsNeutral = state.workspaceCategory === 'all' && state.workspaceActiveLabelId === null;
+      const groupStartsNeutral = state.workspaceCategory === 'all' && state.workspaceActiveLabelId === null && document.querySelector('[data-workspace-category="all"]').classList.contains('active');
       search.value = 'regional leaders';
       controller.handleSearchInput();
       state.activeListId = 'group-list';
