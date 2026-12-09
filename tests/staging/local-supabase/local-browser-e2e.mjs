@@ -134,8 +134,8 @@ const cloudSupabaseRequests = [];
 const pageErrors = [];
 const browserConsoleErrors = [];
 
-async function createUserPage(email, { storageState = null } = {}) {
-  const context = await browser.newContext({ viewport: { width: 1365, height: 900 }, serviceWorkers: 'block', ...(storageState ? { storageState } : {}) });
+async function createUserPage(email, { storageState = null, viewport = { width: 1365, height: 900 } } = {}) {
+  const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...(storageState ? { storageState } : {}) });
   const recordBlockedCloudTarget = value => {
     if (!isCloudSupabaseUrl(value)) return false;
     cloudSupabaseRequests.push(value);
@@ -227,6 +227,55 @@ async function createUserPage(email, { storageState = null } = {}) {
   return { context, page };
 }
 
+async function assertApplicationShellLayout(page, mode) {
+  const metrics = await page.evaluate(() => {
+    const app = document.getElementById('app');
+    const rail = document.getElementById('appNavigationRail');
+    const sidebar = document.getElementById('sidebar');
+    const chat = document.getElementById('chat');
+    const rect = element => {
+      const value = element.getBoundingClientRect();
+      return { left: value.left, right: value.right, top: value.top, bottom: value.bottom, width: value.width, height: value.height };
+    };
+    const railStyle = rail ? getComputedStyle(rail) : null;
+    return {
+      appVisible: !!app && getComputedStyle(app).display !== 'none' && app.getClientRects().length > 0,
+      railVisible: !!rail && getComputedStyle(rail).display !== 'none' && rail.getClientRects().length > 0,
+      sidebarVisible: !!sidebar && getComputedStyle(sidebar).display !== 'none' && sidebar.getClientRects().length > 0,
+      chatVisible: !!chat && getComputedStyle(chat).display !== 'none' && chat.getClientRects().length > 0,
+      railDirection: railStyle?.flexDirection || null,
+      railPosition: railStyle?.position || null,
+      rail: rail ? rect(rail) : null,
+      sidebar: sidebar ? rect(sidebar) : null,
+      chat: chat ? rect(chat) : null,
+      app: app ? rect(app) : null,
+      chatPaddingBottom: chat ? parseFloat(getComputedStyle(chat).paddingBottom) : 0,
+      controlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab','appThemeToggle','myAvatar','notificationBell','logoutBtn']
+        .every(id => rail?.contains(document.getElementById(id))),
+      listDoesNotOwnNavigation: !!rail && !!sidebar && rail.contains(document.getElementById('chatsTab'))
+        && !sidebar.contains(document.getElementById('chatsTab'))
+    };
+  });
+  for (const key of ['appVisible','railVisible','sidebarVisible','chatVisible','controlsInsideRail','listDoesNotOwnNavigation']) {
+    assert.equal(metrics[key], true, 'Application Shell ' + mode + ': ' + key);
+  }
+  if (mode === 'desktop') {
+    assert.equal(metrics.railDirection, 'column', 'Desktop navigation rail must be vertical.');
+    assert.ok(Math.abs(metrics.rail.width - 76) <= 1, 'Desktop rail width must be 76px: ' + metrics.rail.width);
+    assert.ok(Math.abs(metrics.sidebar.width - 340) <= 1, 'Desktop list pane width must be 340px: ' + metrics.sidebar.width);
+    assert.ok(metrics.rail.left >= metrics.sidebar.right - 1, 'RTL rail must be right of the list pane.');
+    assert.ok(metrics.sidebar.left >= metrics.chat.right - 1, 'RTL list pane must be right of the workspace.');
+    console.log('BROWSER_E2E_APPLICATION_SHELL_DESKTOP=PASSED');
+  } else {
+    assert.equal(metrics.railPosition, 'absolute', 'Mobile navigation rail must be anchored to the application shell.');
+    assert.equal(metrics.railDirection, 'row', 'Mobile navigation rail must be horizontal.');
+    assert.ok(Math.abs(metrics.rail.bottom - metrics.app.bottom) <= 2, 'Mobile rail must align with the bottom safe-area edge.');
+    assert.ok(metrics.sidebar.bottom <= metrics.rail.top + 1, 'Mobile list pane must stop above the bottom navigation.');
+    assert.ok(metrics.chatPaddingBottom >= 64, 'Mobile workspace must reserve room for the bottom navigation.');
+    console.log('BROWSER_E2E_APPLICATION_SHELL_MOBILE=PASSED');
+  }
+}
+
 async function openDirectChat(page, otherName) {
   const row = page.locator('#conversationList button.conversation.swipe-conversation').filter({ hasText: otherName }).first();
   await row.waitFor({ state: 'visible', timeout: 30000 });
@@ -278,6 +327,15 @@ try {
   const accountA = await createUserPage('direct-a@bizmindmakers.test');
   const accountB = await createUserPage('direct-b@bizmindmakers.test');
   try {
+    console.log('BROWSER_E2E_STEP=validate the desktop three-pane Application Shell');
+    await assertApplicationShellLayout(accountA.page, 'desktop');
+    console.log('BROWSER_E2E_STEP=validate the mobile bottom Navigation Rail using the same synthetic account');
+    const mobileAccountA = await createUserPage('direct-a@bizmindmakers.test', {
+      storageState: await accountA.context.storageState(),
+      viewport: { width: 390, height: 844 }
+    });
+    try { await assertApplicationShellLayout(mobileAccountA.page, 'mobile'); }
+    finally { await mobileAccountA.context.close(); }
     console.log('BROWSER_E2E_STEP=open the same private conversation in both browser sessions');
     await Promise.all([
       openDirectChat(accountA.page, 'Direct Test B'),
