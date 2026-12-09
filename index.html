@@ -1296,6 +1296,7 @@ async function subscribeProfileUpdates(conversation){
   },
   onStatus:status=>{if(!isCurrent())return;if(status!=='SUBSCRIBED')console.warn('Profile realtime status:',status)}
  });
+ if(handle){channel=handle.channel;state.profileChannel=channel}
  if(!handle||!isCurrent()){
   if(handle)await realtimeService.release(handle);
   if(state.profileChannel===channel)state.profileChannel=null;
@@ -1446,6 +1447,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   console.warn('Conversation realtime subscription failed:',error?.message||error);
   return false;
  }
+ if(conversationHandle){channel=conversationHandle.channel;state.channel=channel}
  if(!conversationHandle||!isCurrent()){
   if(conversationHandle)await realtimeService.release(conversationHandle);
   if(state.channel===channel)state.channel=null;
@@ -1475,6 +1477,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
     }
    }
   });
+  if(typingHandle){typingChannel=typingHandle.channel;state.typingChannel=typingChannel}
   if(!typingHandle||!isCurrent()){
    if(typingHandle)await realtimeService.release(typingHandle);
    if(state.typingChannel===typingChannel)state.typingChannel=null;
