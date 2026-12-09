@@ -206,3 +206,74 @@
 @media(prefers-reduced-motion:reduce){
   .password-visibility-toggle{transition:none}
 }
+
+
+/* Light-theme contrast repair for the intentionally dark authentication card.
+   Keep the branded dark surface, but stop inheriting the app's light-theme
+   foreground tokens (which are designed for white surfaces). */
+html.light #auth .auth-card{
+  --bg:#101720;
+  --panel:#151e29;
+  --panel2:#202b38;
+  --line:#3b4857;
+  --text:#f4f7fb;
+  --muted:#c1cad5;
+  --accent:#35c5a4;
+  --accent-text:#35c5a4;
+  --accent2:#159879;
+  --focus-ring:#35c5a4;
+  color:var(--text);
+}
+html.light #auth .auth-card .auth-brand strong,
+html.light #auth .auth-card h2,
+html.light #auth .auth-card>p,
+html.light #auth .auth-card .form-row label,
+html.light #auth .auth-card .auth-note,
+html.light #auth .auth-card .password-strength-caption strong{
+  color:var(--text);
+}
+html.light #auth .auth-card .auth-brand>div>div,
+html.light #auth .auth-card .signup-field-hint,
+html.light #auth .auth-card .password-strength-caption small,
+html.light #auth .auth-card .auth-status{
+  color:var(--muted);
+}
+html.light #auth .auth-card .field,
+html.light #auth .auth-card input.field,
+html.light #auth .auth-card textarea.field,
+html.light #auth .auth-card select.field{
+  background:#f2f5f9;
+  color:#172033;
+  border-color:#cbd5e1;
+  caret-color:#006b5b;
+}
+html.light #auth .auth-card .field::placeholder{
+  color:#596579;
+  opacity:1;
+}
+html.light #auth .auth-card .tabs button{
+  color:#344054;
+}
+html.light #auth .auth-card .tabs button.active{
+  color:#075b4b;
+}
+html.light #auth .auth-card .reset-password-link{
+  color:#35c5a4;
+}
+html.light #auth .auth-card .reset-password-link:hover,
+html.light #auth .auth-card .reset-password-link:focus-visible{
+  color:#78e5ca;
+}
+html.light #auth .auth-card .password-visibility-toggle{
+  background:#f2f5f9;
+  color:#087d69;
+  border-color:#cbd5e1;
+}
+html.light #auth .auth-card .alert{
+  background:rgba(196,50,59,.14);
+  color:#ffb8bd;
+  border-color:rgba(255,123,134,.42);
+}
+html.light #auth .auth-card .password-strength-meter span{
+  background:#465363;
+}
