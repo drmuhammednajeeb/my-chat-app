@@ -346,23 +346,25 @@
     }
 
     function reset() {
-      if (disposed) return;
+      if (disposed) return Promise.resolve(false);
       generation++;
       realtimeRevision++;
-      unsubscribe();
+      const cleanup = unsubscribe();
       state.notificationLoading = false;
+      return cleanup;
     }
 
     function dispose() {
-      if (disposed) return;
+      if (disposed) return Promise.resolve(false);
       disposed = true;
       generation++;
       listeners.splice(0).forEach(([element, eventName, handler]) => {
         element.removeEventListener(eventName, handler);
       });
-      unsubscribe();
+      const cleanup = unsubscribe();
       state.notificationLoading = false;
       initialized = false;
+      return cleanup;
     }
 
     return Object.freeze({
