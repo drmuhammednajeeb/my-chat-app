@@ -196,6 +196,40 @@ test("changing a topic under the same key replaces the previous channel even whe
   assert.equal(fake.channels.length, 2);
 });
 
+test("releaseUser waits for channels already in the removal phase", async () => {
+  const fake = fakeClient();
+  const removal = deferred();
+  fake.client.removeChannel = channel => { fake.removed.push(channel); return removal.promise; };
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  const handle = await service.subscribe(options());
+  const firstRelease = service.release(handle);
+  let completed = false;
+  const userRelease = service.releaseUser("user-1").then(count => { completed = true; return count; });
+  await Promise.resolve();
+  assert.equal(completed, false, "user cleanup must await in-flight channel removal");
+  removal.resolve("ok");
+  await firstRelease;
+  assert.equal(await userRelease, 1);
+  assert.equal(fake.removed.length, 1);
+});
+
+test("releaseAll waits for channels already in the removal phase", async () => {
+  const fake = fakeClient();
+  const removal = deferred();
+  fake.client.removeChannel = channel => { fake.removed.push(channel); return removal.promise; };
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  const handle = await service.subscribe(options());
+  const firstRelease = service.release(handle);
+  let completed = false;
+  const allRelease = service.releaseAll().then(count => { completed = true; return count; });
+  await Promise.resolve();
+  assert.equal(completed, false, "global cleanup must await in-flight channel removal");
+  removal.resolve("ok");
+  await firstRelease;
+  assert.equal(await allRelease, 1);
+  assert.equal(fake.removed.length, 1);
+});
+
 test("service rejects unscoped subscriptions and duplicate topics", async () => {
   const fake = fakeClient();
   const service = RealtimeService.create({ supabaseClient: fake.client });
