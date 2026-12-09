@@ -17,4 +17,4 @@ jobs:
         with:
           node-version: 22
       - name: Verify module dependency contracts
-        run: node --test tests/module-dependency-contracts.test.mjs tests/conversation-image-policy.test.mjs tests/conversation-composer-view.test.mjs tests/message-media-presentation.test.mjs tests/message-options-presentation.test.mjs tests/message-gesture-presentation.test.mjs tests/message-render-preparation.test.mjs tests/custom-lists-view.test.mjs tests/custom-lists-controller.test.mjs tests/user-directory-query-policy.test.mjs tests/user-directory-service.test.mjs
+        run: node --test tests/module-dependency-contracts.test.mjs tests/conversation-image-policy.test.mjs tests/conversation-composer-view.test.mjs tests/message-media-presentation.test.mjs tests/message-options-presentation.test.mjs tests/message-gesture-presentation.test.mjs tests/message-render-preparation.test.mjs tests/custom-lists-view.test.mjs tests/custom-lists-controller.test.mjs tests/user-directory-query-policy.test.mjs tests/user-directory-service.test.mjs tests/auth-service.test.mjs tests/auth-service-integration-contract.test.mjs
