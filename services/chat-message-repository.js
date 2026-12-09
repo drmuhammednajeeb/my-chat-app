@@ -8,7 +8,7 @@
 
   function create(dependencies) {
     const client = dependencies?.supabaseClient;
-    if (!client || typeof client.from !== 'function' || typeof client.rpc !== 'function') {
+    if (!client || typeof client.from !== 'function') {
       throw new TypeError('ChatMessageRepository requires an injected Supabase client');
     }
 
@@ -60,6 +60,7 @@
 
     async function deleteMessageForEveryone(messageId) {
       if (!messageId) throw new TypeError('deleteMessageForEveryone requires messageId');
+      if (typeof client.rpc !== 'function') throw new TypeError('Supabase client does not support RPC');
       return await client.rpc('delete_message_secure', { p_message_id: messageId });
     }
 
