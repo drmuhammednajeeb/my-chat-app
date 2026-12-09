@@ -122,7 +122,7 @@
             generation: identity.generation,
             channel: configuredChannel,
             isCurrent,
-            release: () => release(key)
+            release: () => release(handle)
           });
           entry.handle = handle;
 
@@ -159,9 +159,12 @@
     }
 
     function release(keyOrHandle) {
-      const key = typeof keyOrHandle === "string" ? keyOrHandle : keyOrHandle?.key;
+      const handle = keyOrHandle && typeof keyOrHandle === "object" ? keyOrHandle : null;
+      const key = typeof keyOrHandle === "string" ? keyOrHandle : handle?.key;
       if (typeof key !== "string" || !key) return Promise.resolve(false);
-      return retire(subscriptions.get(key));
+      const entry = subscriptions.get(key);
+      if (handle && entry?.handle !== handle) return Promise.resolve(false);
+      return retire(entry);
     }
 
     async function releaseUser(userId) {
