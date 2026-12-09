@@ -29,6 +29,7 @@ The handle exposes the channel only for domain-specific channel operations such 
 | Personal chat data | `personal:<userId>` | `personal-chat-data:<userId>` |
 | Notifications | `notifications:<userId>` | `user-notifications:<userId>` |
 | Conversation images | `conversation-images:<userId>` | `conversation-images:<userId>` |
+| Profile statuses | `status-workspace:<userId>` | `status-workspace:<userId>` |
 | Presence | `presence:<userId>` | `online-users` |
 
 Feature callbacks retain their existing domain guards: authenticated user, active conversation, conversation-open generation, channel identity, recipient ID, and row conversation ID as applicable. Supabase RLS remains the authorization boundary; client-side guards are defense-in-depth and stale-event protection, not a replacement for RLS.
