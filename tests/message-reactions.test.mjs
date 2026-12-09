@@ -12,6 +12,7 @@ function fakeReactionDatabase(initialRows = [], options = {}) {
   const calls = [];
   let failedInserts = Number(options.failedInserts || 0);
   const client = {
+    rpc() { return Promise.resolve({ data: null, error: null }); },
     from(table) {
       assert.equal(table, 'message_reactions');
       return {
