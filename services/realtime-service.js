@@ -15,6 +15,7 @@
 
     const subscriptions = new Map();
     const releasing = new Map();
+    const retiringTopics = new Map();
     let disposed = false;
 
     function identityOf(options) {
@@ -58,6 +59,13 @@
       entry.released = true;
       if (subscriptions.get(entry.key) === entry) subscriptions.delete(entry.key);
       entry.releasePromise = removeChannel(entry.channel, entry.key);
+      if (entry.topic) {
+        const topicRecord = { promise: entry.releasePromise };
+        retiringTopics.set(entry.topic, topicRecord);
+        entry.releasePromise.finally(() => {
+          if (retiringTopics.get(entry.topic) === topicRecord) retiringTopics.delete(entry.topic);
+        });
+      }
       const record = { key: entry.key, userId: entry.identity.userId, promise: entry.releasePromise };
       releasing.set(entry.key, record);
       entry.releasePromise.finally(() => {
@@ -82,7 +90,7 @@
 
       const identity = identityOf(options);
       const existing = subscriptions.get(key);
-      if (existing && sameIdentity(existing.identity, identity)) {
+      if (existing && sameIdentity(existing.identity, identity) && existing.topic === topic) {
         return existing.pending ? existing.promise : existing.handle;
       }
 
@@ -95,6 +103,8 @@
         if (existing) await retire(existing);
         const previousRelease = releasing.get(key);
         if (previousRelease) await previousRelease.promise;
+        const topicRelease = retiringTopics.get(topic);
+        if (topicRelease) await topicRelease.promise;
         if (disposed || request.cancelled || subscriptions.get(key) !== request) return null;
 
         const duplicateTopic = [...subscriptions.values()].find(entry =>
