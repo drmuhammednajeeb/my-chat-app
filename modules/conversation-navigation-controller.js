@@ -117,7 +117,8 @@ function setSidebarView(view){
  if(view==='team'&&!state.isTeamAdmin){toast('لا تملك صلاحية إدارة الفريق');return}
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
  if(view==='users'&&state.sidebarView!=='users')state.sidebarReturnView=state.sidebarView;
- window.BizmindListPaneStateController?.activate(view);
+ window.BizmindWorkspaceHostController?.activate(view);
+    window.BizmindListPaneStateController?.activate(view);
  state.sidebarView=view;const users=view==='users',channels=view==='channels',groups=view==='groups',team=view==='team',personal=view==='chats',status=view==='status';
  $('chatsTab').classList.toggle('active',personal);$('statusTab').classList.toggle('active',status);$('groupsTab').classList.toggle('active',groups);$('channelsTab').classList.toggle('active',channels);$('teamTab').classList.toggle('active',team);
  $('chatsTab').setAttribute('aria-selected',String(personal));$('statusTab').setAttribute('aria-selected',String(status));$('groupsTab').setAttribute('aria-selected',String(groups));$('channelsTab').setAttribute('aria-selected',String(channels));$('teamTab').setAttribute('aria-selected',String(team));
