@@ -38,10 +38,12 @@ test("workspace host is loaded and precached in both authoritative and generated
 
 test("conversation, channel and directory sections resolve to isolated workspace identities", () => {
   const h = harness();
-  for (const section of ["chats", "groups", "channels", "users"]) {
+  for (const [section, workspace] of [["chats", "conversation"], ["groups", "conversation"], ["channels", "channels"], ["users", "directory"]]) {
     assert.equal(h.controller.activate(section), true);
     assert.equal(h.controller.getSnapshot().section, section);
+    assert.equal(h.controller.getSnapshot().workspace, workspace);
     assert.equal(h.roots.chat.dataset.activeSection, section);
+    assert.equal(h.roots.chat.dataset.activeWorkspace, workspace);
     assert.equal(h.roots.statusPage.attributes["aria-hidden"], "true");
     assert.equal(h.roots.teamDashboard.attributes["aria-hidden"], "true");
   }
