@@ -118,7 +118,6 @@ function setSidebarView(view){
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
  if(view==='users'&&state.sidebarView!=='users')state.sidebarReturnView=state.sidebarView;
  if (window.BizmindWorkspaceHostController && !window.BizmindWorkspaceHostController.activate(view)) return;
-    window.BizmindWorkspaceHostController?.activate(view);
     window.BizmindListPaneStateController?.activate(view);
  state.sidebarView=view;const users=view==='users',channels=view==='channels',groups=view==='groups',team=view==='team',personal=view==='chats',status=view==='status';
  $('chatsTab').classList.toggle('active',personal);$('statusTab').classList.toggle('active',status);$('groupsTab').classList.toggle('active',groups);$('channelsTab').classList.toggle('active',channels);$('teamTab').classList.toggle('active',team);
