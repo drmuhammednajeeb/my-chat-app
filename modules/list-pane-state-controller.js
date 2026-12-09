@@ -29,7 +29,7 @@
           directoryFilter: state.directoryFilter || 'all' };
       }
       if (section === 'team') {
-        return { query: '', teamSearch: state.teamSearch || '' };
+        return { query: '', teamSearch: state.teamSearch || '', teamQuery: $('teamGroupSearch')?.value || state.teamSearch || '' };
       }
       if (section === 'chats') {
         return { query: '', conversationFilter: state.conversationFilter || 'all',
@@ -49,7 +49,7 @@
         return { query, directorySearch: state.directorySearch || normalizeDirectorySearch(query),
           directoryFilter: state.directoryFilter || 'all' };
       }
-      if (section === 'team') return { query: '', teamSearch: state.teamSearch || '' };
+      if (section === 'team') return { query: '', teamSearch: state.teamSearch || '', teamQuery: $('teamGroupSearch')?.value || state.teamSearch || '' };
       if (section === 'chats') {
         return { query, conversationFilter: state.conversationFilter || 'all',
           activeListId: state.activeListId || null, workspaceCategory: state.workspaceCategory || 'all',
@@ -79,7 +79,7 @@
       } else if (section === 'team') {
         state.teamSearch = snapshot.teamSearch || '';
         const teamSearch = $('teamGroupSearch');
-        if (teamSearch) teamSearch.value = state.teamSearch;
+        if (teamSearch) teamSearch.value = snapshot.teamQuery ?? state.teamSearch;
       } else if (section === 'chats') {
         state.conversationFilter = snapshot.conversationFilter || 'all';
         state.activeListId = snapshot.activeListId || null;
@@ -118,6 +118,10 @@
       };
       const section = normalizeSection(state.sidebarView);
       if (!allowed[section]?.has(key)) return false;
+      if (section === 'users' && key === 'directoryFilter' && state.directorySearchTimer) {
+        cancel(state.directorySearchTimer);
+        state.directorySearchTimer = null;
+      }
       state[key] = value;
       updateSnapshot(section);
       return true;
