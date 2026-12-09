@@ -36,7 +36,7 @@ test('latest page is scoped to conversation, cutoff and bounded ordering', async
   const { repository, calls } = fixture();
   await repository.fetchLatestPage({ conversationId: 'c1', clearedBefore: '2026-01-01', limit: 50 });
   assert.equal(calls[0].table, 'chat_messages');
-  assert.deepEqual(calls[0].steps, [
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].steps)), [
     ['select','*'], ['eq','conversation_id','c1'], ['gt','created_at','2026-01-01'],
     ['order','created_at',{ascending:false}], ['order','id',{ascending:false}], ['limit',50]
   ]);
@@ -54,14 +54,14 @@ test('user-hidden records always require and scope both user and conversation', 
   await assert.rejects(repository.loadHiddenMessageIds({ conversationId: 'c1' }), /userId/);
   await repository.loadHiddenMessageIds({ userId: 'u1', conversationId: 'c1' });
   await repository.hideMessageForUser({ userId: 'u1', conversationId: 'c1', messageId: 'm1' });
-  assert.deepEqual(calls[0].steps.slice(1), [['eq','user_id','u1'],['eq','conversation_id','c1']]);
-  assert.deepEqual(calls[1].steps, [['insert',{user_id:'u1',conversation_id:'c1',message_id:'m1'}]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].steps.slice(1))), [['eq','user_id','u1'],['eq','conversation_id','c1']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].steps)), [['insert',{user_id:'u1',conversation_id:'c1',message_id:'m1'}]]);
 });
 
 test('secure deletion delegates only to the approved RPC', async () => {
   const { repository, calls } = fixture();
   await repository.deleteMessageForEveryone('m1');
-  assert.deepEqual(calls[0].rpc, ['delete_message_secure',{p_message_id:'m1'}]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].rpc)), ['delete_message_secure',{p_message_id:'m1'}]);
 });
 
 test('reaction operations remain conversation and user scoped', async () => {
@@ -70,7 +70,7 @@ test('reaction operations remain conversation and user scoped', async () => {
   await repository.getOwnReaction({ conversationId:'c1', messageId:'m1', userId:'u1' });
   await repository.insertReaction({ conversation_id:'c1', message_id:'m1', user_id:'u1', reaction_type:'like' });
   await repository.deleteOwnReaction({ conversationId:'c1', messageId:'m1', userId:'u1' });
-  assert.deepEqual(calls[0].steps.at(-1), ['in','message_id',['m1','m2']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].steps.at(-1))), ['in','message_id',['m1','m2']]);
   assert.ok(calls[1].steps.some(step => step[0] === 'eq' && step[1] === 'user_id' && step[2] === 'u1'));
   assert.equal(calls[2].table, 'message_reactions');
   assert.ok(calls[3].steps.some(step => step[0] === 'eq' && step[1] === 'user_id' && step[2] === 'u1'));
