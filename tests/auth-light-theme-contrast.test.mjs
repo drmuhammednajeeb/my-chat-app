@@ -29,6 +29,6 @@ test('light-theme authentication tabs and recovery links use scoped semantic col
 test('light-theme authentication color declarations do not bypass the local semantic palette', () => {
   const block = css.slice(css.indexOf('/* Light-theme contrast repair'));
   const declarations = [...block.matchAll(/(?:^|[;{])\s*(?:color|background(?:-color)?|border(?:-[\w-]+)?-color|outline(?:-color)?|box-shadow|text-shadow|fill|stroke)\s*:\s*([^;{}]+)\s*;/gmi)];
-  assert.ok(declarations.every(([, value]) => !/#(?:[0-9a-f]{3,8})\b|rgba?\(|hsla?\(/i.test(value),
+  assert.ok(declarations.every(([, value]) => !/#(?:[0-9a-f]{3,8})\b|rgba?\(|hsla?\(/i.test(value)),
     'UI color declarations must reference the scoped semantic tokens');
 });
