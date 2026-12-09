@@ -142,8 +142,8 @@ test("directory debounce is cancelled on repeated input and does not fire after 
   h.search.value = "two";
   h.controller.handleSearchInput();
   assert.equal(h.timers.size, 1);
-  const callback = [...h.timers.values()][0];
   h.go("groups");
-  callback();
+  assert.equal(h.timers.size, 0);
+  h.go("users");
   assert.equal(h.calls.directory, 0);
 });
