@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: architecture-safety-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   architecture-safety:
     runs-on: ubuntu-latest
