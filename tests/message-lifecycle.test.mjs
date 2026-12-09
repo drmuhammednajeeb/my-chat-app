@@ -267,7 +267,7 @@ test('global message deletion delegates secure persistence and reconciles only t
   assert.ok(remove.includes('messageLifecycle.deleteForEveryone(message)'));
   assert.ok(remove.includes('handleMessageUpdateRealtime({new:deleted},deleted.conversation_id)'));
   assert.ok(!remove.includes('loadMessages()'));
-  assert.ok(persist.includes('rpc("delete_message_secure"'));
+  assert.ok(repositorySource.includes('delete_message_secure'));
   assert.ok(persist.includes('Array.isArray(result.data) ? result.data[0] : result.data'));
 });
 
@@ -1056,7 +1056,8 @@ test('message lifecycle scopes hidden-message reads, fences stale conversations 
     insert(value) { calls.push(['insert', value]); return Promise.resolve({ error: { code: '23505' } }); }
   };
   const client = { from(table) { calls.push(['from', table]); return builder; } };
-  const lifecycle = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: client, now: () => Date.parse('2026-12-03T12:01:00Z') });
+  const repository = context.window.BizmindChatMessageRepository.create({ supabaseClient: client });
+  const lifecycle = context.window.BizmindMessageLifecycle.create({ state, repository, now: () => Date.parse('2026-12-03T12:01:00Z') });
   assert.equal(await lifecycle.loadHiddenMessageIds('c1'), true);
   assert.deepEqual([...state.hiddenMessageIds], ['hidden-1']);
   assert.deepEqual(calls.slice(0, 4), [
@@ -1096,7 +1097,9 @@ test('secure delete lifecycle accepts only a server-confirmed row and returns it
   const lifecycle = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: client, now: () => Date.parse('2026-12-03T12:02:00Z') });
   assert.deepEqual(JSON.parse(JSON.stringify(await lifecycle.deleteForEveryone({ ...deleted, deleted_at: null }))), deleted);
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [['delete_message_secure', { p_message_id: 'm1' }]]);
-  const failing = context.window.BizmindMessageLifecycle.create({ state, supabaseClient: { rpc: async () => ({ data: null, error: { message: 'denied' } }) }, now: () => Date.parse('2026-12-03T12:02:00Z') });
+  const failingClient = { rpc: async () => ({ data: null, error: { message: 'denied' } }) };
+  const failingRepository = context.window.BizmindChatMessageRepository.create({ supabaseClient: failingClient });
+  const failing = context.window.BizmindMessageLifecycle.create({ state, repository: failingRepository, now: () => Date.parse('2026-12-03T12:02:00Z') });
   await assert.rejects(() => failing.deleteForEveryone({ ...deleted, deleted_at: null }), error => error?.message === 'denied');
 });
 
