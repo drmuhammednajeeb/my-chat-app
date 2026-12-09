@@ -5,6 +5,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const template = read("../index.template.html");
 const html = read("../index.html");
 const shellCss = read("../modules/application-shell.css");
+const backupModule = read("../modules/backup-restore.js");
 const ids = ["appNavigationRail","chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle","myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","logoutBtn","sidebar","chat"];
 test("application shell exposes one navigation rail, one list pane and one workspace in RTL order", () => {
  assert.match(template, /<html lang="ar" dir="rtl">/);
@@ -36,4 +37,9 @@ test("rail controls remain accessible and mobile layout respects safe areas and 
  assert.match(shellCss,/height:calc\(64px \+ env\(safe-area-inset-bottom\)\)/);
  assert.match(shellCss,/#sidebar\.sidebar\.closed\{transform:translateX\(105%\)\}/);
  assert.match(shellCss,/prefers-reduced-motion:reduce/);
+});
+
+test("backup and restore entry mounts inside the relocated navigation rail profile actions", () => {
+ assert.match(backupModule, /document\.querySelector\(\x27#appNavigationRail \.profile\x27\)\|\|document\.querySelector\(\x27#sidebar \.profile\x27\)/);
+ assert.match(backupModule, /profileActions\.insertBefore\(button,logout\)/);
 });
