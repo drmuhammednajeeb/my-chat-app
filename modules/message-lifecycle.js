@@ -5,7 +5,8 @@
   function create(dependencies) {
     const deps = dependencies || {};
     const state = deps.state || {};
-    const repository = deps.repository || (typeof deps.supabaseClient?.from === "function" ? root.BizmindChatMessageRepository?.create({ supabaseClient: deps.supabaseClient }) : null);
+    const hasRepositoryClient = typeof deps.supabaseClient?.from === "function" || typeof deps.supabaseClient?.rpc === "function";
+    const repository = deps.repository || (hasRepositoryClient ? root.BizmindChatMessageRepository?.create({ supabaseClient: deps.supabaseClient }) : null);
 
     const now = typeof deps.now === "function" ? deps.now : Date.now;
     const warn = typeof deps.warn === "function" ? deps.warn : function () {};
