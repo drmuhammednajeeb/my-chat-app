@@ -8,7 +8,9 @@ const source = await readFile(new URL('../index.html', import.meta.url), 'utf8')
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
+const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
+vm.runInNewContext(repositorySource, olderLoaderContext);
 vm.runInNewContext(olderLoaderSource, olderLoaderContext);
 const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
@@ -1020,6 +1022,7 @@ test('message reconciliation excludes rows at or before the cleared-before bound
 
 test('message lifecycle policy enforces sender, conversation type, attachment and the 15-minute boundary', () => {
   const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
   vm.runInNewContext(lifecycleSource, context);
   let currentTime = Date.parse('2026-12-03T12:15:00Z');
   const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
@@ -1100,10 +1103,10 @@ test('message lifecycle module is loaded, contracted and precached without movin
   const worker = await readFile(new URL('../service-worker.js', import.meta.url), 'utf8');
   const html = source;
   assert.equal(html.split('./modules/message-lifecycle.js').length - 1, 1);
-  assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
+  assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository'));
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v92"/);
+  assert.match(worker, /CACHE_VERSION = "v93"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
