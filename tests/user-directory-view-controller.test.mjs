@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
+import RealtimeService from "../services/realtime-service.js";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../index.html"), source = read("../modules/user-directory-view-controller.js");
 const worker = read("../service-worker.js"), contracts = JSON.parse(read("../docs/module-dependency-contracts.json"));
@@ -20,12 +21,13 @@ function harness() {
   const document={createElement:tag=>element(tag),createTextNode:text=>({textContent:text})};
   const warnings=[],opened=[];
   const client={channels:[],removed:[],channel(name,config){const ch={name,config,handlers:{},tracked:[],on(type,filter,fn){this.handlers[type+":"+filter.event]=fn;return this},subscribe(fn){this.statusHandler=fn;return this},presenceState(){return this.presence||{}},async track(value){this.tracked.push(value);return{error:null}}};this.channels.push(ch);return ch},removeChannel(ch){this.removed.push(ch);return Promise.resolve("ok")}};
-  const controller=loadApi().create({state,document,supabaseClient:client,$:id=>elements[id],renderAvatar:(target,p)=>{target.profileId=p.id},formatDirectoryMembershipNumber:v=>"FORMATTED-"+v,directoryMembershipDigits:v=>/^\d+$/.test(v)?v:"",openDirectConversation:(p,b)=>opened.push([p,b]),console:{warn:(...a)=>warnings.push(a)}});
-  return {controller,state,document,elements,client,opened,warnings};
+  const realtimeService=RealtimeService.create({supabaseClient:client});
+  const controller=loadApi().create({state,document,supabaseClient:client,realtimeService,$:id=>elements[id],renderAvatar:(target,p)=>{target.profileId=p.id},formatDirectoryMembershipNumber:v=>"FORMATTED-"+v,directoryMembershipDigits:v=>/^\d+$/.test(v)?v:"",openDirectConversation:(p,b)=>opened.push([p,b]),console:{warn:(...a)=>warnings.push(a)}});
+  return {controller,state,document,elements,client,realtimeService,opened,warnings};
 }
 test("view module is injected, ordered after data controller and registered in architecture contracts",()=>{
   assert.equal(typeof loadApi().create,"function");
-  assert.match(source,/UserDirectoryViewController requires state, supabaseClient, document and \$/);
+  assert.match(source,/UserDirectoryViewController requires state, supabaseClient, realtimeService, document and \$/);
   assert.ok(html.indexOf("./modules/user-directory-view-controller.js")>html.indexOf("./modules/user-directory-data-controller.js"));
   assert.match(html,/function renderDirectory\(\)\{return window\.BizmindUserDirectoryViewController\?\.renderDirectory\(\)\}/);
   assert.match(html,/function startPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.startPresence\(\)\}/);
@@ -51,7 +53,7 @@ test("empty directory state distinguishes membership-number and name searches",(
 });
 test("presence subscription tracks current user and sync updates online IDs",async()=>{
   const h=harness();assert.equal(h.controller.startPresence(),true);const ch=h.client.channels[0];assert.equal(ch.name,"online-users");assert.equal(ch.config.config.presence.key,"viewer-1");
-  assert.equal(h.controller.startPresence(),false);await ch.statusHandler("SUBSCRIBED");assert.equal(ch.tracked.length,1);assert.equal(ch.tracked[0].user_id,"viewer-1");
+  assert.equal(await h.controller.startPresence(),false);await ch.statusHandler("SUBSCRIBED");assert.equal(ch.tracked.length,1);assert.equal(ch.tracked[0].user_id,"viewer-1");
   ch.presence={viewer:[{user_id:"member-1"},{user_id:"member-2"}]};ch.handlers["presence:sync"]();assert.deepEqual([...h.state.onlineUsers].sort(),["member-1","member-2"]);
 });
 test("presence errors clear online state and refresh online-only view",()=>{
@@ -60,7 +62,7 @@ test("presence errors clear online state and refresh online-only view",()=>{
   controller.startPresence();h.client.channels[0].statusHandler("CHANNEL_ERROR");assert.equal(h.state.onlineUsers.size,0);assert.equal(loads,1);
 });
 test("presence cleanup detaches channel and stale callbacks cannot mutate state",async()=>{
-  const h=harness();h.controller.startPresence();const ch=h.client.channels[0];const stopped=h.controller.stopPresence();assert.equal(typeof stopped.then,"function");await stopped;
+  const h=harness();await h.controller.startPresence();const ch=h.client.channels[0];const stopped=h.controller.stopPresence();assert.equal(typeof stopped.then,"function");await stopped;
   assert.equal(h.state.presenceChannel,null);assert.deepEqual(h.client.removed,[ch]);h.state.onlineUsers=new Set(["current"]);ch.presence={stale:[{user_id:"stale-user"}]};
   ch.handlers["presence:sync"]();assert.deepEqual([...h.state.onlineUsers],["current"]);
 });
