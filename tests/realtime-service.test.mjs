@@ -72,6 +72,8 @@ test("a newer conversation generation retires the previous channel before openin
   assert.equal(fake.channels.length, 2);
   assert.equal(old.isCurrent(), false);
   assert.equal(next.isCurrent(), true);
+  assert.equal(await service.release(old), false, "a stale handle must never release its replacement");
+  assert.equal(service.size, 1);
   old.channel.statusHandler("SUBSCRIBED");
   next.channel.statusHandler("SUBSCRIBED");
   assert.equal(oldStatusCalls, 0, "stale status callbacks must be fenced");
