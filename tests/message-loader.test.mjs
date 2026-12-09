@@ -57,6 +57,7 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
   area.append(oldNode);
   const calls = { render: [], receipt: 0, toast: [], logs: [] };
   const supabaseClient = {
+    rpc() { return Promise.resolve({ data: null, error: null }); },
     from(table) {
       if (table === 'chat_messages') return queryResult({ data: rows, error }, {
         then: beforeResolve
