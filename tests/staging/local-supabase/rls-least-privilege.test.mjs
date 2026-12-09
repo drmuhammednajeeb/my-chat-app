@@ -111,6 +111,10 @@ test('CRUD runtime fixture verifies upsert, secure edit, and cross-user isolatio
     'ON CONFLICT(user_id,message_id)',
     'edit_message_secure',
     'message_edit_history',
+    'Account A could not discover Account B through the authenticated directory policy',
+    'Account A directory query included its own profile',
+    'Account B could not discover Account A through the authenticated directory policy',
+    'Account B directory query included its own profile',
     'Cross-user chat list read was not isolated',
     'Cross-user chat list INSERT was accepted',
     'ROLLBACK'

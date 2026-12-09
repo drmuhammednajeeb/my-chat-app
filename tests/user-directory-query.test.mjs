@@ -52,8 +52,16 @@ function makeQueryRecorder(onRange = () => Promise.resolve({ data: [], error: nu
   return { client, calls };
 }
 
-function makeApi({ client, state, elements, pending, overrides = {} } = {}) {
+function makeApi({ client, state, elements, pending, overrides = {}, directoryService: injectedDirectoryService } = {}) {
+  let api;
+  const directoryService = injectedDirectoryService || {
+    async searchDirectoryPage(options) {
+      const query = api.buildDirectoryQuery(client, options.userId, options.search, options.filter, options.onlineIds, options.from, options.to);
+      return query ? await query : { data: [], error: null };
+    }
+  };
   const sandbox = {
+    directoryService,
     state,
     supabaseClient: client,
     client,
@@ -92,10 +100,11 @@ function makeApi({ client, state, elements, pending, overrides = {} } = {}) {
       console: context.console
     })
   };
-  return vm.runInNewContext(
+  api = vm.runInNewContext(
     "(function(){ " + functions + "; return { normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, buildDirectoryQuery, loadDirectory, openDirectConversation }; })()",
     context
   );
+  return api;
 }
 test("builds a verified exact PostgREST filter for a full Arabic member number", async () => {
   const { client, calls } = makeQueryRecorder();
@@ -154,7 +163,7 @@ test("a late search response cannot overwrite the newest directory results", asy
     directoryList: { replaceChildren() {}, append() {} },
     directorySummary: { textContent: "" }
   };
-  const api = makeApi({ client, state, elements });
+  const api = makeApi({ client, state, elements, directoryService: { searchDirectoryPage: () => new Promise(resolve => pending.push(resolve)) } });
   const oldRequest = api.loadDirectory(true);
   state.directorySearch = "الأحدث";
   const newRequest = api.loadDirectory(true);
