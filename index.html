@@ -203,6 +203,7 @@
 
 <script src="./deployment-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
+<script src="./services/auth-service.js"></script>
 <script src="./modules/message-loader.js"></script>
 <script src="./modules/message-timeline-renderer.js"></script>
 <script src="./modules/message-bubble-structure.js"></script>
@@ -248,9 +249,10 @@ if(__localSupabaseTestConfig){
 const SUPABASE_URL=__deploymentConfig.supabaseUrl;
 const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+const authService=window.BizmindAuthService.create({supabaseClient});
 // Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
 const __initialSessionStarted=performance.now();
-const __initialSessionPromise=supabaseClient.auth.getSession();
+const __initialSessionPromise=authService.getSession();
 const __supabaseResource=performance.getEntriesByType('resource').find(entry=>entry.name.includes('supabase.min.js'));
 window.__BIZMIND_BOOT_TIMINGS__={mainScriptStarted:__bootMainScriptStarted,supabaseScriptMs:__supabaseResource?Math.round(__supabaseResource.duration):null,clientReady:performance.now()};
 const $=id=>document.getElementById(id);
@@ -414,7 +416,7 @@ async function sendPasswordReset(){
  $('authError').classList.add('hidden');authProgress('جارٍ إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني...');
  try{
   const redirectTo=window.location.origin+window.location.pathname;
-  const {error}=await withAuthTimeout(supabaseClient.auth.resetPasswordForEmail(email,{redirectTo}),'لم يستجب خادم استعادة كلمة المرور خلال 20 ثانية. حاول مجدداً.');
+  const {error}=await withAuthTimeout(authService.resetPasswordForEmail(email,{redirectTo}),'لم يستجب خادم استعادة كلمة المرور خلال 20 ثانية. حاول مجدداً.');
   if(error)throw error;
   startResetCooldown(email);
   authProgress('إذا كان البريد مسجلاً لدينا، فستصلك رسالة تحتوي على رابط آمن لإعادة تعيين كلمة المرور. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.');
@@ -460,7 +462,7 @@ async function enterApp(user){
  try{return await appEntryPromise}finally{if(appEntryUserId===user.id){appEntryPromise=null;appEntryUserId=null}}
 }
 async function enterAppInternal(user,lifecycleVersion){
- if(!user.email_confirmed_at){await supabaseClient.auth.signOut({scope:'local'});authError('يجب توثيق البريد الإلكتروني قبل دخول المنصة. افتح رسالة التوثيق ثم سجّل الدخول مجدداً.');return false;}
+ if(!user.email_confirmed_at){await authService.signOut({scope:'local'});authError('يجب توثيق البريد الإلكتروني قبل دخول المنصة. افتح رسالة التوثيق ثم سجّل الدخول مجدداً.');return false;}
  const membershipStarted=performance.now();
  let membershipResult;
  try{
@@ -479,7 +481,7 @@ async function enterAppInternal(user,lifecycleVersion){
  recordPerf('startup_membership_check',performance.now()-membershipStarted,{success:!membershipStateError});
  if(lifecycleVersion!==authLifecycleVersion)return false;
  if(membershipStateError){console.error('Membership state check failed:',membershipStateError);authError('تعذر التحقق من حالة العضوية. تحقق من الاتصال وحاول مجدداً.');return false;}
- if(membershipState?.membership_status!=='active'||membershipState?.membership_number_verified!==true||!/^971[0-9]{9}$/.test(membershipState?.membership_number||'')){await supabaseClient.auth.signOut({scope:'local'});authError('هذه العضوية غير نشطة أو غير معتمدة. تواصل مع مسؤول المنصة.');return false;}
+ if(membershipState?.membership_status!=='active'||membershipState?.membership_number_verified!==true||!/^971[0-9]{9}$/.test(membershipState?.membership_number||'')){await authService.signOut({scope:'local'});authError('هذه العضوية غير نشطة أو غير معتمدة. تواصل مع مسؤول المنصة.');return false;}
  state.user=user;state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.activeListId=null;state.starredMessageIds.clear();state.groupSettings=null;state.selectedMessageIds.clear();state.selectionMode=false;subscribePersonalChatData();
  const profileStarted=performance.now();try{authProgress('تم التحقق من الحساب. جارٍ تجهيز ملفك الشخصي...');state.profile=await withAuthTimeout(ensureProfile(user),'استغرق تجهيز الملف الشخصي أكثر من 20 ثانية. تحقق من الاتصال ثم أعد المحاولة.');recordPerf('profile_load',performance.now()-profileStarted,{success:true})}catch(e){recordPerf('profile_load',performance.now()-profileStarted,{success:false});console.error('Profile setup after authentication failed:',e);authError('تم قبول تسجيل الدخول، لكن تعذر تجهيز الملف الشخصي: '+(e.message||'خطأ غير معروف'));return false}
  if(lifecycleVersion!==authLifecycleVersion)return false;
@@ -530,7 +532,7 @@ $('resendSignupVerificationBtn')?.addEventListener('click',async()=>{
  if(!email||!$('email').checkValidity()){authError('أدخل البريد الإلكتروني المستخدم في الدعوة أولاً.');return}
  const button=$('resendSignupVerificationBtn');button.disabled=true;
  try{
-  const {error}=await supabaseClient.auth.resend({type:'signup',email,options:{emailRedirectTo:window.location.href.split('#')[0].split('?')[0]}});
+  const {error}=await authService.resend({type:'signup',email,options:{emailRedirectTo:window.location.href.split('#')[0].split('?')[0]}});
   if(error)throw error;
   authProgress('تم طلب إعادة إرسال رابط التوثيق. تحقق من البريد الوارد والرسائل غير المرغوب فيها.');
  }catch(error){authError(error.message||'تعذر إعادة إرسال رسالة التوثيق. حاول لاحقاً.')}
@@ -559,13 +561,13 @@ $('authForm').addEventListener('submit',async e=>{
    if(!/^971[0-9]{9}$/.test(membershipNumber))throw new Error('أدخل رقم فوريفر الرسمي: 971 ثم تسعة أرقام.');
    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(membershipInviteCode))throw new Error('رمز الدعوة غير صحيح. استخدم الرمز الذي أنشأه مسؤول التطبيق.');
    btn.disabled=true;btn.textContent='جارٍ إنشاء الحساب...';authProgress('جارٍ إنشاء حسابك والتحقق من البيانات...');
-   const {data,error}=await supabaseClient.auth.signUp({email,password,options:{emailRedirectTo:window.location.href.split('#')[0].split('?')[0],data:{username,display_name:display,membership_number:membershipNumber,membership_invite_code:membershipInviteCode}}});
+   const {data,error}=await authService.signUp({email,password,options:{emailRedirectTo:window.location.href.split('#')[0].split('?')[0],data:{username,display_name:display,membership_number:membershipNumber,membership_invite_code:membershipInviteCode}}});
    if(error)throw error;
    if(data.session){window.BizmindAuthLight?.setState('success');authProgress('تم إنشاء الحساب. جارٍ فتح مساحة المحادثات...');await enterApp(data.user)}
    else{window.BizmindAuthLight?.setState('idle');authProgress('تم إنشاء الحساب. أرسلنا رابط توثيق إلى بريدك الإلكتروني. افتح الرسالة ثم سجّل الدخول بعد التوثيق.');$('resendSignupVerification').classList.remove('hidden');}
   }else{
    btn.disabled=true;btn.textContent='جارٍ تسجيل الدخول...';authProgress('جارٍ التحقق من بيانات الدخول مع الخادم...');
-   const {data,error}=await withAuthTimeout(supabaseClient.auth.signInWithPassword({email,password}),'لم يستجب خادم تسجيل الدخول خلال 20 ثانية. تحقق من الاتصال وحاول مجدداً.');
+   const {data,error}=await withAuthTimeout(authService.signInWithPassword({email,password}),'لم يستجب خادم تسجيل الدخول خلال 20 ثانية. تحقق من الاتصال وحاول مجدداً.');
    if(error)throw error;
    if(!data?.user)throw new Error('تم الاتصال بالخادم لكن لم يتم استلام بيانات المستخدم. أعد المحاولة.');
    window.BizmindAuthLight?.setState('success');
@@ -582,7 +584,7 @@ $('authForm').addEventListener('submit',async e=>{
   btn.disabled=false;btn.textContent=state.authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول';
  }
 });
-$('logoutBtn').onclick=async()=>{const {error}=await supabaseClient.auth.signOut({scope:'local'});if(error){toast('تعذر تسجيل الخروج من هذا الجهاز');console.error(error);return}window.BizmindAuthLight?.setState('idle');location.reload()};
+$('logoutBtn').onclick=async()=>{const {error}=await authService.signOut({scope:'local'});if(error){toast('تعذر تسجيل الخروج من هذا الجهاز');console.error(error);return}window.BizmindAuthLight?.setState('idle');location.reload()};
 function renderAvatar(container,profile,className='directory-avatar'){
  container.replaceChildren();container.className=className;
  const fallback=document.createElement('span');fallback.textContent=initials(profile?.display_name||profile?.username);container.append(fallback);
@@ -1521,7 +1523,7 @@ async function sendMessage(){
  state.uploading=true;$('sendBtn').disabled=true;$('messageInput').disabled=false;
  let savedMessage=null;
  try{
-  const {data:{session},error:sessionError}=await supabaseClient.auth.getSession();
+  const {data:{session},error:sessionError}=await authService.getSession();
   if(sessionError)throw sessionError;
   if(!session?.user?.id||session.user.id!==userId)throw new Error('انتهت جلسة الدخول. أعد تسجيل الدخول ثم حاول إرسال الرسالة مجدداً.');
   if(editTarget){
@@ -1890,7 +1892,7 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-supabaseClient.auth.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();stopMessagePolling();stopPresence();if(state.channel){supabaseClient.removeChannel(state.channel);state.channel=null}if(state.profileChannel){supabaseClient.removeChannel(state.profileChannel);state.profileChannel=null}if(state.typingChannel){supabaseClient.removeChannel(state.typingChannel);state.typingChannel=null}notificationsController.reset();if(state.personalChannel){supabaseClient.removeChannel(state.personalChannel);state.personalChannel=null}state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;state.user=null;state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
+authService.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();stopMessagePolling();stopPresence();if(state.channel){supabaseClient.removeChannel(state.channel);state.channel=null}if(state.profileChannel){supabaseClient.removeChannel(state.profileChannel);state.profileChannel=null}if(state.typingChannel){supabaseClient.removeChannel(state.typingChannel);state.typingChannel=null}notificationsController.reset();if(state.personalChannel){supabaseClient.removeChannel(state.personalChannel);state.personalChannel=null}state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;state.user=null;state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
 (async()=>{
  const bootStatus=document.getElementById('bootStatus');
  const bootSupabaseMs=window.__BIZMIND_BOOT_TIMINGS__?.supabaseScriptMs;
