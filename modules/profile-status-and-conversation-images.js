@@ -7,6 +7,9 @@
   const SIGNED_URL_TTL_SECONDS = 3600;
   const signedImageCache = new Map();
   let conversationImageChannel = null;
+  let conversationImageHandle = null;
+  let conversationImageUserId = null;
+  let conversationImageGeneration = 0;
 
   const byId = id => document.getElementById(id);
   const safeText = (value, fallback = '') => String(value || fallback);
@@ -213,23 +216,61 @@
     };
   }
 
-  function subscribeConversationImageRealtime() {
-    if (!currentUserId() || conversationImageChannel) return;
-    conversationImageChannel = supabaseClient.channel('conversation-images:' + currentUserId())
-      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, payload => {
-        const updated = payload?.new;
-        if (!updated?.id) return;
-        const conversation = state.conversations.find(item => item.id === updated.id);
-        if (!conversation || conversation.image_path === updated.image_path) return;
-        conversation.image_path = updated.image_path || null;
-        if (state.active?.id === updated.id) {
-          state.active.image_path = updated.image_path || null;
-          renderChatAvatar(state.active);
-        }
-        renderConversations();
-        if (state.sidebarView === 'channels') renderMyChannels();
-      })
-      .subscribe(status => { if (status !== 'SUBSCRIBED') console.warn('Conversation image realtime:', status); });
+  async function subscribeConversationImageRealtime() {
+    const userId = currentUserId();
+    if (!userId) return false;
+    if (conversationImageUserId && conversationImageUserId !== userId) {
+      const previousUserId = conversationImageUserId;
+      conversationImageGeneration++;
+      conversationImageHandle = null;
+      conversationImageChannel = null;
+      conversationImageUserId = null;
+      void realtimeService.release('conversation-images:' + previousUserId);
+    }
+    if (conversationImageHandle?.isCurrent() && conversationImageUserId === userId) return true;
+    const generation = conversationImageGeneration;
+    let channel = null;
+    const isCurrent = () => conversationImageChannel === channel
+      && currentUserId() === userId
+      && conversationImageGeneration === generation;
+    const handle = await realtimeService.subscribe({
+      key: 'conversation-images:' + userId,
+      topic: 'conversation-images:' + userId,
+      userId,
+      generation,
+      configure: nextChannel => {
+        channel = nextChannel;
+        conversationImageChannel = channel;
+        conversationImageUserId = userId;
+        return channel.on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'conversations' }, payload => {
+          if (!isCurrent()) return;
+          const updated = payload?.new;
+          if (!updated?.id) return;
+          const conversation = state.conversations.find(item => item.id === updated.id);
+          if (!conversation || conversation.image_path === updated.image_path) return;
+          conversation.image_path = updated.image_path || null;
+          if (state.active?.id === updated.id) {
+            state.active.image_path = updated.image_path || null;
+            renderChatAvatar(state.active);
+          }
+          renderConversations();
+          if (state.sidebarView === 'channels') renderMyChannels();
+        });
+      },
+      onStatus: status => {
+        if (!isCurrent()) return;
+        if (status !== 'SUBSCRIBED') console.warn('Conversation image realtime:', status);
+      }
+    });
+    if (!handle || currentUserId() !== userId || conversationImageGeneration !== generation) {
+      if (handle) await realtimeService.release(handle);
+      if (conversationImageChannel === channel) conversationImageChannel = null;
+      return false;
+    }
+    conversationImageHandle = handle;
+    conversationImageChannel = handle.channel;
+    conversationImageUserId = userId;
+    return true;
   }
 
   function initConversationImageSurface() {
@@ -239,13 +280,13 @@
       const opened = [...document.querySelectorAll('.bz-feature-modal.open')].at(-1);
       if (opened) closeModal(opened);
     });
-    if (currentUserId()) subscribeConversationImageRealtime();
+    if (currentUserId()) void subscribeConversationImageRealtime().catch(error => console.warn('Conversation image realtime setup failed:', error?.message || error));
   }
 
   const originalEnterApp = enterApp;
   enterApp = async function(user) {
     const result = await originalEnterApp.apply(this, arguments);
-    if (result) { subscribeConversationImageRealtime(); refreshConversationListImages(); }
+    if (result) { void subscribeConversationImageRealtime().catch(error => console.warn('Conversation image realtime setup failed:', error?.message || error)); refreshConversationListImages(); }
     return result;
   };
 
@@ -253,10 +294,17 @@
   else initConversationImageSurface();
 
   supabaseClient.auth.onAuthStateChange((_event, session) => {
-    if (session?.user) setTimeout(subscribeConversationImageRealtime, 0);
-    else {
-      if (conversationImageChannel) supabaseClient.removeChannel(conversationImageChannel);
+    if (session?.user) {
+      setTimeout(() => {
+        void subscribeConversationImageRealtime().catch(error => console.warn('Conversation image realtime setup failed:', error?.message || error));
+      }, 0);
+    } else {
+      const userId = conversationImageUserId || currentUserId();
+      conversationImageGeneration++;
+      conversationImageHandle = null;
       conversationImageChannel = null;
+      conversationImageUserId = null;
+      if (userId) void realtimeService.release('conversation-images:' + userId);
       signedImageCache.clear();
     }
   });
