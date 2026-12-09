@@ -2,13 +2,13 @@
   'use strict';
   function create(deps) {
     const state = deps?.state, documentRef = deps?.document || root.document;
-    const supabaseClient = deps?.supabaseClient, $ = deps?.$ || (id => documentRef?.getElementById(id));
+    const supabaseClient = deps?.supabaseClient, realtimeService = deps?.realtimeService, $ = deps?.$ || (id => documentRef?.getElementById(id));
     const renderAvatar = deps?.renderAvatar || (() => {});
     const formatDirectoryMembershipNumber = deps?.formatDirectoryMembershipNumber || (value => String(value || ''));
     const directoryMembershipDigits = deps?.directoryMembershipDigits || (() => '');
     const openDirectConversation = deps?.openDirectConversation || (() => {});
     const consoleRef = deps?.console || root.console || { warn() {} };
-    if (!state || !documentRef || !supabaseClient || typeof $ !== 'function') throw new TypeError('UserDirectoryViewController requires state, supabaseClient, document and $');
+    if (!state || !documentRef || !supabaseClient || !realtimeService || typeof $ !== 'function') throw new TypeError('UserDirectoryViewController requires state, supabaseClient, realtimeService, document and $');
     function renderDirectory() {
       const list = $('directoryList'); if (!list) return;
       if (state.directoryLoading && !state.directoryUsers.length) { if (typeof deps?.showListSkeleton === 'function') deps.showListSkeleton(list, 5); return; }
@@ -50,44 +50,58 @@
         row.append(avatar, copy, status, action); list.append(row);
       });
     }
-    function startPresence() {
+    let presenceUserId = null;
+    async function startPresence() {
       if (state.presenceChannel || !state.user) return false;
-      const userId = state.user.id; let channel;
-      try { channel = supabaseClient.channel('online-users', { config: { presence: { key: userId } } }); }
-      catch (error) { consoleRef.warn('Presence tracking unavailable:', error); return false; }
+      const userId = state.user.id;
+      let channel = null;
       const isCurrent = () => state.presenceChannel === channel && state.user?.id === userId;
       const renderPresence = () => { if (state.sidebarView !== 'users') return; if (state.directoryFilter === 'online') deps?.loadDirectory?.(true); else renderDirectory(); };
-      channel.on('presence', { event: 'sync' }, () => {
-        if (!isCurrent()) return;
-        const presence = channel.presenceState(), ids = new Set();
-        Object.values(presence || {}).flat().forEach(item => { if (item?.user_id) ids.add(item.user_id); });
-        state.onlineUsers = ids; renderPresence();
-      });
-      channel.subscribe(async status => {
-        if (!isCurrent()) return;
-        if (status === 'SUBSCRIBED') {
-          try {
-            const { error } = await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+      const handle = await realtimeService.subscribe({
+        key: 'presence:' + userId, topic: 'online-users', userId,
+        channelConfig: { config: { presence: { key: userId } } },
+        configure: nextChannel => {
+          channel = nextChannel; state.presenceChannel = channel;
+          channel.on('presence', { event: 'sync' }, () => {
             if (!isCurrent()) return;
-            if (error) consoleRef.warn('Presence tracking unavailable:', error);
-          } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          state.onlineUsers = new Set(); renderPresence();
+            const presence = channel.presenceState(), ids = new Set();
+            Object.values(presence || {}).flat().forEach(item => { if (item?.user_id) ids.add(item.user_id); });
+            state.onlineUsers = ids; renderPresence();
+          });
+          return channel;
+        },
+        onStatus: async status => {
+          if (!isCurrent()) return;
+          if (status === 'SUBSCRIBED') {
+            try {
+              const { error } = await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+              if (!isCurrent()) return;
+              if (error) consoleRef.warn('Presence tracking unavailable:', error);
+            } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            state.onlineUsers = new Set(); renderPresence();
+          }
         }
       });
-      state.presenceChannel = channel; return true;
+      if (!handle || !isCurrent()) {
+        if (handle) await realtimeService.release(handle);
+        if (state.presenceChannel === channel) state.presenceChannel = null;
+        return false;
+      }
+      presenceUserId = userId;
+      return true;
     }
-    function stopPresence() {
-      const channel = state.presenceChannel; if (!channel) return false;
-      state.presenceChannel = null;
-      try { return supabaseClient.removeChannel(channel); }
-      catch (error) { consoleRef.warn('Presence cleanup failed:', error); return false; }
+    async function stopPresence() {
+      const userId = presenceUserId || state.user?.id;
+      presenceUserId = null; state.presenceChannel = null;
+      if (!userId) return false;
+      return realtimeService.release('presence:' + userId);
     }
     return Object.freeze({ renderDirectory, startPresence, stopPresence });
   }
   const api = Object.freeze({ create }); root.BizmindUserDirectoryView = api;
   // The main application owns state and services; this module owns directory presentation and presence.
   if (root.document && typeof state !== 'undefined' && typeof supabaseClient !== 'undefined' && typeof $ === 'function') {
-    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, console });
+    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, realtimeService, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, console });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

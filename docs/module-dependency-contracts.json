@@ -152,7 +152,8 @@
         "loadConversations",
         "jumpToMessage",
         "isMessagesNearBottom",
-        "playNotificationTone"
+        "playNotificationTone",
+        "realtimeService"
       ]
     },
     {
@@ -264,7 +265,8 @@
       "dependsOn": [
         "state",
         "supabaseClient",
-        "toast"
+        "toast",
+        "realtimeService"
       ],
       "moduleDependencies": [
         "modules/conversation-image-policy.js"
@@ -278,7 +280,8 @@
         "supabaseClient",
         "toast",
         "addEventListener",
-        "enterApp"
+        "enterApp",
+        "realtimeService"
       ]
     },
     {
@@ -436,7 +439,8 @@
         "deps.openDirectConversation",
         "deps.showListSkeleton",
         "deps.loadDirectory",
-        "deps.console"
+        "deps.console",
+        "deps.realtimeService"
       ],
       "dependencyMode": "injected"
     },

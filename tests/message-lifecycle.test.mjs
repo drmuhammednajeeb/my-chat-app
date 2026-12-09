@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 import audioPlayer from '../modules/audio-player.js';
+import RealtimeService from '../services/realtime-service.js';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
@@ -810,7 +811,7 @@ test('document storage filename sanitizer removes path separators and unsafe cha
 });
 
 
-test('stale conversation realtime status callbacks cannot overwrite the active subscription state', () => {
+test('stale conversation realtime status callbacks cannot overwrite the active subscription state', async () => {
   const subscribe = extractFunction('subscribeConversation');
   const channels = [];
   const state = {
@@ -829,9 +830,10 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
     },
     removeChannel() { return Promise.resolve('ok'); }
   };
+  const realtimeService = RealtimeService.create({ supabaseClient });
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
@@ -844,10 +846,10 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
     $: () => ui, console
   };
   const run = vm.runInNewContext('(' + subscribe + ')', context);
-  run();
+  await run();
   const oldChat = channels[0];
   state.active = { id: 'c2' };
-  run();
+  await run();
   const currentChat = channels[2];
   currentChat.statusHandler('SUBSCRIBED');
   assert.equal(state.realtimeStatus, 'SUBSCRIBED');
@@ -856,7 +858,7 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
   assert.equal(ui.textContent, 'متصل');
 });
 
-test('typing events and delayed clears from a previous conversation are ignored', () => {
+test('typing events and delayed clears from a previous conversation are ignored', async () => {
   const subscribe = extractFunction('subscribeConversation');
   const channels = [];
   const timers = new Map();
@@ -876,9 +878,10 @@ test('typing events and delayed clears from a previous conversation are ignored'
     },
     removeChannel() { return Promise.resolve('ok'); }
   };
+  const realtimeService = RealtimeService.create({ supabaseClient });
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
@@ -893,12 +896,12 @@ test('typing events and delayed clears from a previous conversation are ignored'
     setTimeout(callback) { const id = ++nextTimer; timers.set(id, callback); return id; }
   };
   const run = vm.runInNewContext('(' + subscribe + ')', context);
-  run();
+  await run();
   const oldTyping = channels[1].handlers.find(handler => handler.type === 'broadcast').callback;
   oldTyping({ payload: { user_id: 'u2', is_typing: true, name: 'قديم' } });
   const oldTimer = [...timers.values()][0];
   state.active = { id: 'c2' };
-  run();
+  await run();
   const currentTyping = channels[3].handlers.find(handler => handler.type === 'broadcast').callback;
   currentTyping({ payload: { user_id: 'u3', is_typing: true, name: 'حالي' } });
   assert.match(ui.textContent, /حالي/);
@@ -928,7 +931,7 @@ test('approved chat design keeps message copy/export and forwarding absent while
 
 test('per-user hidden-message state fails closed across rendering, polling, search and realtime', () => {
   assert.match(source, /hiddenMessageIdsReady:false/);
-  const loadGate = source.indexOf('const messageLoadPromise=loadHiddenMessageIds(c.id).then(loaded=>');
+  const loadGate = source.indexOf('const messageLoadPromise=loadHiddenMessageIds(c.id).then(async loaded=>{');
   const failedGuard = source.indexOf('if(!loaded)', loadGate);
   const realtimeStart = source.indexOf('subscribeConversation(openToken,userId);', loadGate);
   assert.ok(loadGate >= 0 && failedGuard > loadGate && realtimeStart > failedGuard,
@@ -1112,7 +1115,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository'));
   assert.ok(html.includes('const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});'));
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v93"/);
+  assert.match(worker, /CACHE_VERSION = "v94"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
