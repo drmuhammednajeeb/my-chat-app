@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
+const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 
 class Element {
   constructor(tag = 'div') {
@@ -79,8 +80,10 @@ function makeHarness({ rows = [], fetchError = null, renderFailureAt = 0, metada
   const sandbox = {
     console: { warn() {}, error() {} },
     Date, Set, Map, Array, Number, String, Promise, Object,
-    setTimeout, clearTimeout, performance: { now: () => 10 }
+    setTimeout, clearTimeout, performance: { now: () => 10 }, window: null
   };
+  sandbox.window = sandbox;
+  vm.runInNewContext(repositorySource, sandbox, { filename: 'chat-message-repository.js' });
   vm.runInNewContext(source, sandbox, { filename: 'message-loader.js' });
 
   let renderCount = 0;
@@ -88,6 +91,7 @@ function makeHarness({ rows = [], fetchError = null, renderFailureAt = 0, metada
     state,
     $: () => area,
     supabaseClient: client,
+    repository: sandbox.BizmindChatMessageRepository.create({ supabaseClient: client }),
     document: { visibilityState: 'visible', createElement: tag => new Element(tag) },
     updateNewMessagesIndicator() {},
     diagLog: (...args) => calls.logs.push(args),
