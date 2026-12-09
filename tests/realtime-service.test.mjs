@@ -166,6 +166,36 @@ test("releaseUser removes only subscriptions owned by the requested authenticate
   assert.equal(service.size, 0);
 });
 
+test("a released topic cannot be recreated under another key before channel removal completes", async () => {
+  const fake = fakeClient();
+  const removal = deferred();
+  fake.client.removeChannel = channel => { fake.removed.push(channel); return removal.promise; };
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  const old = await service.subscribe(options());
+  const release = service.release(old);
+  const replacement = service.subscribe(options({ key: "conversation:other-key", conversationId: "other" }));
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(fake.channels.length, 1, "the old topic must remain fenced while removal is pending");
+  removal.resolve("ok");
+  await release;
+  const next = await replacement;
+  assert.ok(next);
+  assert.equal(fake.channels.length, 2);
+  assert.equal(fake.removed.length, 1);
+});
+
+test("changing a topic under the same key replaces the previous channel even when identity is unchanged", async () => {
+  const fake = fakeClient();
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  const old = await service.subscribe(options());
+  const next = await service.subscribe(options({ topic: "chat:conversation-1:secondary" }));
+  assert.notEqual(old, next);
+  assert.equal(fake.removed[0], old.channel);
+  assert.equal(next.topic, "chat:conversation-1:secondary");
+  assert.equal(fake.channels.length, 2);
+});
+
 test("service rejects unscoped subscriptions and duplicate topics", async () => {
   const fake = fakeClient();
   const service = RealtimeService.create({ supabaseClient: fake.client });
