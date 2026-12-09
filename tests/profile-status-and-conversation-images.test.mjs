@@ -67,4 +67,7 @@ test('conversation image changes are published and reconciled through Realtime',
   assert.ok(migration.includes("tablename = 'conversations'") && migration.includes('alter publication supabase_realtime add table public.conversations'));
   assert.ok(client.includes("table: 'conversations'") && client.includes('conversation.image_path = updated.image_path'));
   assert.ok(client.includes('subscribeConversationImageRealtime'));
+  assert.match(client, /realtimeService\\.subscribe/);
+  assert.match(client, /key: 'conversation-images:' \\+ userId/);
+  assert.doesNotMatch(client, /supabaseClient\\.(?:channel|removeChannel)\\s*\\(/);
 });
