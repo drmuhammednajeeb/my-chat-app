@@ -152,7 +152,8 @@
         "loadConversations",
         "jumpToMessage",
         "isMessagesNearBottom",
-        "playNotificationTone"
+        "playNotificationTone",
+        "realtimeService"
       ]
     },
     {
@@ -436,7 +437,8 @@
         "deps.openDirectConversation",
         "deps.showListSkeleton",
         "deps.loadDirectory",
-        "deps.console"
+        "deps.console",
+        "deps.realtimeService"
       ],
       "dependencyMode": "injected"
     },
