@@ -6,7 +6,9 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const window = {};
-vm.runInNewContext(source, { window, Set, Map, Array, Promise, Number, String, Object, console });
+const context = { window, Set, Map, Array, Promise, Number, String, Object, console };
+vm.runInNewContext(repositorySource, context);
+vm.runInNewContext(source, context);
 const api = window.BizmindOlderHistory;
 
 test('module exposes a pagination API', () => {
