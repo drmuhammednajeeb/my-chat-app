@@ -3,6 +3,8 @@
  'use strict';
  async function loadOlderMessages(deps){
  const {state,$,repository,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
+ const repository=deps.repository||root.BizmindChatMessageRepository?.create({supabaseClient:deps.supabaseClient});
+ if(!repository)throw new TypeError('OlderMessageLoader requires a chat message repository');
  const conversationId=state.active?.id,area=$('messages');
  if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
  const oldest=state.messages[0];if(!oldest?.created_at||!oldest?.id)return false;
