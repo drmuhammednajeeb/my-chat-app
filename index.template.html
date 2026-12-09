@@ -52,6 +52,7 @@
 <link rel="stylesheet" href="./app-overrides.css">
 <link rel="stylesheet" href="./modules/auth-light.css">
 <link rel="stylesheet" href="./modules/app-updater.css">
+<link rel="stylesheet" href="./modules/application-shell.css">
 </head>
 <body>
 <div id="boot-screen" role="status" aria-live="polite" aria-atomic="true">
@@ -86,16 +87,24 @@
  </form>
 </div>
 <div id="app" class="app hidden">
- <aside id="sidebar" class="sidebar">
-  <div class="brand"><div class="brandmark"><img src="./icon-1024.png" alt="BZ" width="1024" height="1024" decoding="async"></div><div><h1>BizmindMakers Chat Pro</h1><p>مساحة تواصلك الذكية</p></div><button id="appThemeToggle" class="theme-toggle-btn app-theme-sidebar-btn" type="button" title="التبديل إلى الوضع المظلم" aria-label="التبديل إلى الوضع المظلم" aria-pressed="false"><i class="ph ph-moon"></i></button></div>
-  <div class="profile"><div id="myAvatar" class="avatar profile-avatar-edit" role="button" tabindex="0" title="تغيير الصورة الشخصية" aria-label="تغيير الصورة الشخصية">U</div><input id="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="اختيار صورة شخصية"><div class="profile-info"><strong id="myName">المستخدم</strong><small id="myHandle">@username</small></div><div class="notification-bell-wrap"><button id="notificationBell" type="button" title="مركز الإشعارات" aria-label="فتح مركز الإشعارات" aria-expanded="false"><i class="ph ph-bell"></i><span id="notificationBadge" class="hidden">0</span></button></div><button id="logoutBtn" class="iconbtn" title="تسجيل الخروج"><i class="ph ph-sign-out"></i></button></div>
+ <nav id="appNavigationRail" class="app-navigation-rail" aria-label="التنقل الرئيسي">
+  <div class="app-rail-brand brand" title="BizmindMakers Chat Pro"><div class="brandmark"><img src="./icon-1024.png" alt="BZ" width="1024" height="1024" decoding="async"></div><span class="app-rail-brand-label">BizmindMakers Chat Pro</span></div>
   <div class="sidebar-tabs" role="tablist" aria-label="أقسام التطبيق">
-   <button type="button" id="chatsTab" class="sidebar-tab active" role="tab" aria-selected="true"><i class="ph ph-chat-circle"></i> المحادثات</button>
-   <button type="button" id="statusTab" class="sidebar-tab" role="tab" aria-selected="false"><i class="ph ph-circle-dashed"></i> الحالة</button>
-   <button type="button" id="groupsTab" class="sidebar-tab" role="tab" aria-selected="false"><i class="ph ph-users-three"></i> المجموعات</button>
-   <button type="button" id="channelsTab" class="sidebar-tab" role="tab" aria-selected="false"><i class="ph ph-megaphone"></i> القنوات</button>
-   <button type="button" id="teamTab" class="sidebar-tab hidden" role="tab" aria-selected="false"><i class="ph ph-chart-line-up"></i> إدارة الفريق</button>
+   <button type="button" id="chatsTab" class="sidebar-tab active" role="tab" aria-selected="true" title="المحادثات" aria-label="المحادثات"><i class="ph ph-chat-circle" aria-hidden="true"></i><span class="app-rail-label">المحادثات</span></button>
+   <button type="button" id="statusTab" class="sidebar-tab" role="tab" aria-selected="false" title="الحالة" aria-label="الحالة"><i class="ph ph-circle-dashed" aria-hidden="true"></i><span class="app-rail-label">الحالة</span></button>
+   <button type="button" id="groupsTab" class="sidebar-tab" role="tab" aria-selected="false" title="المجموعات" aria-label="المجموعات"><i class="ph ph-users-three" aria-hidden="true"></i><span class="app-rail-label">المجموعات</span></button>
+   <button type="button" id="channelsTab" class="sidebar-tab" role="tab" aria-selected="false" title="القنوات" aria-label="القنوات"><i class="ph ph-megaphone" aria-hidden="true"></i><span class="app-rail-label">القنوات</span></button>
+   <button type="button" id="teamTab" class="sidebar-tab hidden" role="tab" aria-selected="false" title="إدارة الفريق" aria-label="إدارة الفريق"><i class="ph ph-chart-line-up" aria-hidden="true"></i><span class="app-rail-label">إدارة الفريق</span></button>
   </div>
+  <div class="app-rail-actions">
+   <button id="appThemeToggle" class="theme-toggle-btn app-theme-sidebar-btn" type="button" title="التبديل إلى الوضع المظلم" aria-label="التبديل إلى الوضع المظلم" aria-pressed="false"><i class="ph ph-moon"></i></button>
+  <div class="profile"><div id="myAvatar" class="avatar profile-avatar-edit" role="button" tabindex="0" title="تغيير الصورة الشخصية" aria-label="تغيير الصورة الشخصية">U</div><input id="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="اختيار صورة شخصية"><div class="profile-info"><strong id="myName">المستخدم</strong><small id="myHandle">@username</small></div><div class="notification-bell-wrap"><button id="notificationBell" type="button" title="مركز الإشعارات" aria-label="فتح مركز الإشعارات" aria-expanded="false"><i class="ph ph-bell"></i><span id="notificationBadge" class="hidden">0</span></button></div><button id="logoutBtn" class="iconbtn" title="تسجيل الخروج"><i class="ph ph-sign-out"></i></button></div>
+  </div>
+ </nav>
+ <aside id="sidebar" class="sidebar">
+
+
+
   <div class="searchbox"><i class="ph ph-magnifying-glass"></i><input id="search" placeholder="ابحث في المحادثات…" aria-label="بحث المحادثات"></div>
 <!-- @html-partial:user-directory-panel:filters -->
   <nav id="workspaceInboxTabs" class="workspace-inbox-tabs"><button type="button" data-workspace-category="all" class="active">الكل</button><button type="button" data-workspace-category="personal">شخصي</button><button type="button" data-workspace-category="work">عمل</button></nav><nav id="chatFilters" class="chat-filters" aria-label="تصفية المحادثات"><button type="button" class="chat-filter active" data-filter="all" aria-pressed="true">الكل</button><button type="button" class="chat-filter" data-filter="unread" aria-pressed="false">غير المقروءة</button><button type="button" class="chat-filter" data-filter="favorites" aria-pressed="false">المفضلة</button><button type="button" class="chat-filter" data-filter="groups" aria-pressed="false">المجموعات</button><button type="button" class="chat-filter" data-filter="archived" aria-pressed="false"><i class="ph ph-archive-box"></i> المؤرشفة</button></nav>

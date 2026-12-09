@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+const template = read("../index.template.html");
+const html = read("../index.html");
+const shellCss = read("../modules/application-shell.css");
+const ids = ["appNavigationRail","chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle","myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","logoutBtn","sidebar","chat"];
+test("application shell exposes one navigation rail, one list pane and one workspace in RTL order", () => {
+ assert.match(template, /<html lang="ar" dir="rtl">/);
+ assert.match(template, /<nav id="appNavigationRail" class="app-navigation-rail"/);
+ assert.match(template, /<aside id="sidebar" class="sidebar">/);
+ assert.match(template, /<main id="chat" class="chat">/);
+ assert.ok(template.indexOf('id="appNavigationRail"') < template.indexOf('id="sidebar"'));
+ assert.ok(template.indexOf('id="sidebar"') < template.indexOf('id="chat"'));
+ assert.doesNotMatch(template.slice(template.indexOf('<aside id="sidebar"'), template.indexOf('<main id="chat"')), /class="sidebar-tabs"/);
+});
+test("navigation and account controls retain one stable DOM identity inside the rail", () => {
+ for (const id of ids) {
+  assert.equal((template.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must occur once in template");
+  assert.equal((html.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must occur once in generated entry point");
+ }
+ for (const id of ["chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle","myAvatar","notificationBell","logoutBtn"]) {
+  const pos=template.indexOf('id="'+id+'"'),start=template.indexOf('id="appNavigationRail"'),end=template.indexOf("</nav>",start);
+  assert.ok(pos>start&&pos<end,id+" remains inside the navigation rail");
+ }
+});
+test("rail controls remain accessible and mobile layout respects safe areas and reduced motion", () => {
+ for (const [id,label] of [["chatsTab","المحادثات"],["statusTab","الحالة"],["groupsTab","المجموعات"],["channelsTab","القنوات"],["teamTab","إدارة الفريق"]]) {
+  const start=template.indexOf('id="'+id+'"'),end=template.indexOf("</button>",start),button=template.slice(start,end);
+  assert.ok(button.includes('aria-label="'+label+'"'),id+" accessible label");
+  assert.ok(button.includes('title="'+label+'"'),id+" tooltip");
+ }
+ assert.match(shellCss,/grid-template-columns:76px 340px minmax\(0,1fr\)/);
+ assert.match(shellCss,/@media\(max-width:760px\)/);
+ assert.match(shellCss,/height:calc\(64px \+ env\(safe-area-inset-bottom\)\)/);
+ assert.match(shellCss,/#sidebar\.sidebar\.closed\{transform:translateX\(105%\)\}/);
+ assert.match(shellCss,/prefers-reduced-motion:reduce/);
+});
