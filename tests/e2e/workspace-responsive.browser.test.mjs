@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const cssPaths = ['../../styles/theme-tokens.css','../../modules/app-shell.css','../../modules/application-shell.css','../../modules/responsive-layout.css','../../app-overrides.css'];
+const cssPaths = ['../../modules/app-shell.css','../../modules/responsive-layout.css','../../styles/theme-tokens.css','../../app-overrides.css','../../modules/application-shell.css'];
 const [styles, hostSource] = await Promise.all([
   Promise.all(cssPaths.map(path => readFile(new URL(path, import.meta.url), 'utf8'))),
   readFile(new URL('../../modules/workspace-host-controller.js', import.meta.url), 'utf8')
