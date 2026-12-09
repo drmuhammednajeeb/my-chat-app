@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
+import RealtimeService from '../services/realtime-service.js';
 
 const source = await readFile(new URL('../modules/notifications-controller.js', import.meta.url), 'utf8');
 
@@ -48,16 +49,17 @@ function harness() {
       return query;
     }
   };
+  const realtimeService = RealtimeService.create({ supabaseClient: client });
   const state = { user: { id: 'user-1' }, notifications: [], notificationUnread: 0,
     notificationFilter: 'unread', notificationLoading: false, userConversationSettings: new Map() };
   const sandbox = { window: {}, document, console, Date, Set, Map, Array, Number, String, Object, JSON, Math, Promise };
   vm.runInNewContext(source, sandbox);
   const controller = sandbox.window.BizmindNotificationsController.create({
-    state, supabaseClient: client, document, $: id => elements[id],
+    state, supabaseClient: client, realtimeService, document, $: id => elements[id],
     toast() {}, openConversation: async () => {}, loadConversations: async () => {},
     jumpToMessage: async () => {}, isMessagesNearBottom: () => false, playNotificationTone() {}
   });
-  return { controller, state, elements, document, channels };
+  return { controller, state, elements, document, channels, realtimeService };
 }
 
 test('factory validates required dependencies', () => {
@@ -76,21 +78,21 @@ test('init is idempotent and dispose removes only controller listeners', () => {
   assert.equal(h.controller.init(), false);
 });
 
-test('realtime subscription is idempotent for the same user and reset releases it', () => {
+test('realtime subscription is idempotent for the same user and reset releases it', async () => {
   const h = harness();
-  h.controller.subscribe();
-  h.controller.subscribe();
+  await h.controller.subscribe();
+  await h.controller.subscribe();
   assert.equal(h.channels.length, 1);
   assert.equal(h.channels[0].handlers.length, 2);
-  h.controller.reset();
+  await h.controller.reset();
   assert.equal(h.channels[0].removed, true);
   assert.equal(h.state.notificationChannel, null);
 });
 
-test('insert and update events deduplicate rows and maintain unread count', () => {
+test('insert and update events deduplicate rows and maintain unread count', async () => {
   const h = harness();
   h.controller.init();
-  h.controller.subscribe();
+  await h.controller.subscribe();
   const channel = h.channels[0];
   const insert = channel.handlers.find(item => item.filter.event === 'INSERT').callback;
   const update = channel.handlers.find(item => item.filter.event === 'UPDATE').callback;
@@ -104,11 +106,11 @@ test('insert and update events deduplicate rows and maintain unread count', () =
   assert.ok(h.state.notifications[0].read_at);
 });
 
-test('stale realtime callbacks are ignored after reset', () => {
+test('stale realtime callbacks are ignored after reset', async () => {
   const h = harness();
-  h.controller.subscribe();
+  await h.controller.subscribe();
   const insert = h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback;
-  h.controller.reset();
+  await h.controller.reset();
   insert({ new: { id: 'late', recipient_id: 'user-1', created_at: new Date().toISOString() } });
   assert.equal(h.state.notifications.length, 0);
 });
