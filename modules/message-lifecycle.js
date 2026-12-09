@@ -6,7 +6,7 @@
     const deps = dependencies || {};
     const state = deps.state || {};
     const repository = deps.repository || root.BizmindChatMessageRepository?.create({ supabaseClient: deps.supabaseClient });
-    if (!repository) throw new TypeError("MessageLifecycle requires a chat message repository");
+
     const now = typeof deps.now === "function" ? deps.now : Date.now;
     const warn = typeof deps.warn === "function" ? deps.warn : function () {};
 
