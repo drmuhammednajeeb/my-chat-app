@@ -48,6 +48,18 @@
         });
     }
 
+    function removeTrackedChannel(channel, key, topic) {
+      const removal = removeChannel(channel, key);
+      if (topic) {
+        const topicRecord = { promise: removal };
+        retiringTopics.set(topic, topicRecord);
+        removal.finally(() => {
+          if (retiringTopics.get(topic) === topicRecord) retiringTopics.delete(topic);
+        });
+      }
+      return removal;
+    }
+
     function retire(entry) {
       if (!entry) return Promise.resolve(false);
       if (entry.pending) {
@@ -58,14 +70,7 @@
       if (entry.releasePromise) return entry.releasePromise;
       entry.released = true;
       if (subscriptions.get(entry.key) === entry) subscriptions.delete(entry.key);
-      entry.releasePromise = removeChannel(entry.channel, entry.key);
-      if (entry.topic) {
-        const topicRecord = { promise: entry.releasePromise };
-        retiringTopics.set(entry.topic, topicRecord);
-        entry.releasePromise.finally(() => {
-          if (retiringTopics.get(entry.topic) === topicRecord) retiringTopics.delete(entry.topic);
-        });
-      }
+      entry.releasePromise = removeTrackedChannel(entry.channel, entry.key, entry.topic);
       const record = { key: entry.key, userId: entry.identity.userId, promise: entry.releasePromise };
       releasing.set(entry.key, record);
       entry.releasePromise.finally(() => {
@@ -146,7 +151,7 @@
 
           if (disposed || request.cancelled || subscriptions.get(key) !== request) {
             entry.released = true;
-            await removeChannel(configuredChannel, key);
+            await removeTrackedChannel(configuredChannel, key, topic);
             return null;
           }
 
@@ -169,7 +174,7 @@
           return handle;
         } catch (error) {
           if (subscriptions.get(key) === request) subscriptions.delete(key);
-          if (channel) await removeChannel(channel, key);
+          if (channel) await removeTrackedChannel(channel, key, topic);
           throw error;
         }
       })();
