@@ -78,21 +78,24 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
   assert.doesNotMatch(runner, /SUPABASE_SERVICE_ROLE_KEY/);
 });
 
-test('real browser E2E validates the desktop three-pane shell and mobile bottom navigation', async () => {
+test('real browser E2E validates the actual application shell at mobile and desktop widths and saves visual evidence', async () => {
   const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
   for (const token of [
     'assertApplicationShellLayout',
     'BROWSER_E2E_APPLICATION_SHELL_DESKTOP=PASSED',
     'BROWSER_E2E_APPLICATION_SHELL_MOBILE=PASSED',
-    "viewport: { width: 390, height: 844 }",
+    '[320, 360, 390, 430, 760, 1024, 1440]',
     "railDirection, 'column'",
     "railDirection, 'row'",
     'controlsInsideRail',
     'listDoesNotOwnNavigation',
     'rail.width - 76',
     'sidebar.width - 340',
-    'chatPaddingBottom >= 64'
-  ]) assert.ok(runner.includes(token), 'missing Application Shell browser assertion: ' + token);
+    'chatPaddingBottom >= 64',
+    'BROWSER_E2E_SCREENSHOT=',
+    "path.join(evidenceDir, 'application-shell-desktop-1365x900.png')",
+    "path.join(evidenceDir, 'application-shell-' + mode + '-' + width + 'px.png')"
+  ]) assert.ok(runner.includes(token), 'missing Application Shell browser assertion or visual evidence capture: ' + token);
 });
 
 test('backup restore browser E2E performs real local export, delete, restore, isolation and idempotency', async () => {
