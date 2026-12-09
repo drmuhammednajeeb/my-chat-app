@@ -8,7 +8,7 @@ const updater = readFileSync(new URL("../modules/app-updater.js", import.meta.ur
 
 test("cache namespace is versioned and both runtime caches share the release version", () => {
   assert.match(worker, /const CACHE_PREFIX = ["']ultra-chat-pro["']/);
-  assert.match(worker, /const CACHE_VERSION = ["\']v94["\']/);
+  assert.match(worker, /const CACHE_VERSION = ["\']v95["\']/);
   assert.match(worker, /const SHELL_CACHE = `\$\{CACHE_PREFIX\}-shell-\$\{CACHE_VERSION\}`/);
   assert.match(worker, /const CDN_CACHE = `\$\{CACHE_PREFIX\}-cdn-\$\{CACHE_VERSION\}`/);
 });
@@ -26,6 +26,7 @@ test("install precaches an explicit offline navigation document as well as the s
   assert.ok(worker.includes('new URL("./modules/message-status-presentation.js", base)'));
   assert.ok(worker.includes('new URL("./modules/message-pin-presentation.js", base)'));
   assert.ok(worker.includes('new URL("./modules/conversation-image-policy.js", base)'));
+  assert.ok(worker.includes('new URL("./modules/application-shell.css", base)'));
 });
 
 test("activation removes only obsolete caches owned by this application", () => {
