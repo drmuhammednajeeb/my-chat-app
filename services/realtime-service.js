@@ -14,6 +14,7 @@
     }
 
     const subscriptions = new Map();
+    const releasing = new Map();
     let disposed = false;
 
     function identityOf(options) {
@@ -57,6 +58,11 @@
       entry.released = true;
       if (subscriptions.get(entry.key) === entry) subscriptions.delete(entry.key);
       entry.releasePromise = removeChannel(entry.channel, entry.key);
+      const record = { key: entry.key, userId: entry.identity.userId, promise: entry.releasePromise };
+      releasing.set(entry.key, record);
+      entry.releasePromise.finally(() => {
+        if (releasing.get(entry.key) === record) releasing.delete(entry.key);
+      });
       return entry.releasePromise;
     }
 
@@ -87,6 +93,8 @@
       subscriptions.set(key, request);
       request.promise = (async () => {
         if (existing) await retire(existing);
+        const previousRelease = releasing.get(key);
+        if (previousRelease) await previousRelease.promise;
         if (disposed || request.cancelled || subscriptions.get(key) !== request) return null;
 
         const duplicateTopic = [...subscriptions.values()].find(entry =>
@@ -164,20 +172,25 @@
       if (typeof key !== "string" || !key) return Promise.resolve(false);
       const entry = subscriptions.get(key);
       if (handle && entry?.handle !== handle) return Promise.resolve(false);
+      if (!entry) return releasing.get(key)?.promise || Promise.resolve(false);
       return retire(entry);
     }
 
     async function releaseUser(userId) {
       if (typeof userId !== "string" || !userId) return 0;
       const entries = [...subscriptions.values()].filter(entry => entry.identity.userId === userId);
-      await Promise.all(entries.map(retire));
-      return entries.length;
+      const pendingReleases = [...releasing.values()].filter(record => record.userId === userId);
+      const keys = new Set([...entries.map(entry => entry.key), ...pendingReleases.map(record => record.key)]);
+      await Promise.all([...entries.map(retire), ...pendingReleases.map(record => record.promise)]);
+      return keys.size;
     }
 
     async function releaseAll() {
       const entries = [...subscriptions.values()];
-      await Promise.all(entries.map(retire));
-      return entries.length;
+      const pendingReleases = [...releasing.values()];
+      const keys = new Set([...entries.map(entry => entry.key), ...pendingReleases.map(record => record.key)]);
+      await Promise.all([...entries.map(retire), ...pendingReleases.map(record => record.promise)]);
+      return keys.size;
     }
 
     async function destroy() {
