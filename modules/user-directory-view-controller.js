@@ -98,7 +98,7 @@
       const channel = state.presenceChannel;
       presenceUserId = null;
       state.presenceChannel = null;
-      if (!channel || !userId) return false;
+      if (!userId) return false;
       return realtimeService.release('presence:' + userId);
     }
     return Object.freeze({ renderDirectory, startPresence, stopPresence });
@@ -106,7 +106,7 @@
   const api = Object.freeze({ create }); root.BizmindUserDirectoryView = api;
   // The main application owns state and services; this module owns directory presentation and presence.
   if (root.document && typeof state !== 'undefined' && typeof supabaseClient !== 'undefined' && typeof $ === 'function') {
-    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, console });
+    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, realtimeService, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, console });
   }
 })(typeof window !== 'undefined' ? window : globalThis);
 );
