@@ -1,0 +1,155 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const cssPaths = ['../../styles/theme-tokens.css','../../modules/app-shell.css','../../modules/application-shell.css','../../modules/responsive-layout.css','../../app-overrides.css'];
+const [styles, hostSource] = await Promise.all([
+  Promise.all(cssPaths.map(path => readFile(new URL(path, import.meta.url), 'utf8'))),
+  readFile(new URL('../../modules/workspace-host-controller.js', import.meta.url), 'utf8')
+]);
+const fixture = [
+'<!doctype html><html lang="ar" dir="rtl" class="light" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>',
+'<div id="app" class="app"><nav id="appNavigationRail" class="app-navigation-rail" aria-label="التنقل الرئيسي">',
+'<div class="sidebar-tabs" role="tablist" aria-label="مساحات التطبيق">',
+'<button id="chatsTab" class="sidebar-tab active" type="button" role="tab" aria-label="المحادثات" aria-selected="true">المحادثات</button>',
+'<button id="statusTab" class="sidebar-tab" type="button" role="tab" aria-label="الحالة" aria-selected="false">الحالة</button>',
+'<button id="groupsTab" class="sidebar-tab" type="button" role="tab" aria-label="المجموعات" aria-selected="false">المجموعات</button>',
+'<button id="channelsTab" class="sidebar-tab" type="button" role="tab" aria-label="القنوات" aria-selected="false">القنوات</button>',
+'<button id="teamTab" class="sidebar-tab" type="button" role="tab" aria-label="إدارة الفريق" aria-selected="false">الفريق</button></div>',
+'<div class="app-rail-actions"><button id="logoutBtn" type="button" aria-label="تسجيل الخروج">خروج</button></div></nav>',
+'<aside id="sidebar" class="sidebar"><div class="searchbox"><input id="search" type="search" aria-label="البحث"></div>',
+'<div id="conversationList" class="conversation-list"><button class="conversation active" type="button">محادثة تجريبية</button></div></aside>',
+'<main id="chat" class="chat"><header class="chat-head"><button class="mobile-back" type="button" aria-label="العودة">رجوع</button><h1>مساحة العمل</h1></header>',
+'<section id="messages" class="messages"><div class="message"><div class="bubble">رسالة اختبارية</div></div></section>',
+'<div class="composer-wrap"><div class="composer"><textarea class="field" aria-label="اكتب رسالة"></textarea><button class="send" type="button">إرسال</button></div></div></main>',
+'<section id="statusPage" aria-hidden="true"></section><section id="teamDashboard" aria-hidden="true"></section></div></body></html>'
+].join('');
+
+let browser;
+before(async () => { browser = await chromium.launch({ headless: true }); });
+after(async () => { await browser?.close(); });
+
+async function createPage(width, height = 844) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 1, isMobile: width <= 760, hasTouch: width <= 760 });
+  await page.setContent(fixture);
+  for (const css of styles) await page.addStyleTag({ content: css });
+  await page.addScriptTag({ content: hostSource });
+  await page.evaluate(() => {
+    window.workspaceHost = window.BizmindWorkspaceHost.create({
+      document,
+      isAuthorized: section => section !== 'team' || window.teamAdmin === true
+    });
+  });
+  return page;
+}
+
+test('browser: actual application shell geometry stays within mobile, tablet and desktop viewports', async () => {
+  for (const width of [320, 360, 390, 430, 760, 761, 768, 1024, 1280, 1440]) {
+    const page = await createPage(width);
+    try {
+      const layout = await page.evaluate(() => {
+        const rect = selector => {
+          const box = document.querySelector(selector).getBoundingClientRect();
+          return { x: box.x, y: box.y, right: box.right, bottom: box.bottom, width: box.width, height: box.height };
+        };
+        return {
+          viewport: { width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth },
+          direction: getComputedStyle(document.documentElement).direction,
+          sidebarDirection: getComputedStyle(document.querySelector('#sidebar')).direction,
+          rail: rect('#appNavigationRail'), sidebar: rect('#sidebar'), workspace: rect('#chat'),
+          railDisplay: getComputedStyle(document.querySelector('#appNavigationRail')).flexDirection,
+          sidebarPosition: getComputedStyle(document.querySelector('#sidebar')).position,
+          listOverflow: getComputedStyle(document.querySelector('#conversationList')).overflowY,
+          messagesOverflow: getComputedStyle(document.querySelector('#messages')).overflowY
+        };
+      });
+      assert.equal(layout.direction, 'rtl', width + 'px root direction');
+      assert.equal(layout.sidebarDirection, 'rtl', width + 'px list pane direction');
+      assert.ok(layout.viewport.documentWidth <= width, width + 'px horizontal document overflow: ' + layout.viewport.documentWidth);
+      assert.ok(layout.rail.width > 0 && layout.sidebar.width > 0 && layout.workspace.width > 0, width + 'px shell pane collapsed');
+      assert.match(layout.listOverflow, /auto|scroll/, width + 'px list pane must own vertical scrolling');
+      assert.match(layout.messagesOverflow, /auto|scroll/, width + 'px message timeline must own vertical scrolling');
+      if (width <= 760) {
+        assert.equal(layout.railDisplay, 'row', width + 'px mobile navigation rail');
+        assert.equal(layout.sidebarPosition, 'absolute', width + 'px mobile list pane positioning');
+        assert.ok(layout.rail.y >= layout.viewport.height - 66, width + 'px bottom navigation rail must remain in the bottom safe-area region');
+        assert.ok(layout.sidebar.bottom <= layout.rail.y + 1, width + 'px list pane must stop above the bottom navigation rail');
+      } else {
+        assert.equal(layout.railDisplay, 'column', width + 'px desktop navigation rail');
+        assert.equal(layout.sidebarPosition, 'static', width + 'px desktop list pane positioning');
+        assert.ok(layout.rail.x > layout.sidebar.x && layout.sidebar.x > layout.workspace.x,
+          width + 'px RTL pane order must be rail, list, workspace from right to left');
+      }
+    } finally { await page.close(); }
+  }
+});
+
+test('browser: keyboard navigation exposes labeled tabs, visible focus and reduced-motion behavior', async () => {
+  const page = await createPage(390);
+  try {
+    await page.keyboard.press('Tab');
+    const focus = await page.evaluate(() => ({
+      id: document.activeElement.id,
+      visible: document.activeElement.matches(':focus-visible'),
+      outline: getComputedStyle(document.activeElement).outlineStyle,
+      width: getComputedStyle(document.activeElement).outlineWidth,
+      tabLabels: [...document.querySelectorAll('#appNavigationRail [role="tab"]')].map(node => node.getAttribute('aria-label'))
+    }));
+    assert.equal(focus.id, 'chatsTab');
+    assert.equal(focus.visible, true);
+    assert.equal(focus.outline, 'solid');
+    assert.ok(parseFloat(focus.width) >= 2);
+    assert.deepEqual(focus.tabLabels, ['المحادثات', 'الحالة', 'المجموعات', 'القنوات', 'إدارة الفريق']);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const transition = await page.locator('#sidebar').evaluate(node => getComputedStyle(node).transitionDuration);
+    assert.equal(transition, '0s');
+  } finally { await page.close(); }
+});
+
+test('browser: workspace visibility and team authorization remain isolated in the browser', async () => {
+  const page = await createPage(1024);
+  try {
+    const result = await page.evaluate(() => {
+      const before = window.workspaceHost.getSnapshot();
+      const denied = window.workspaceHost.activate('team');
+      const afterDenied = window.workspaceHost.getSnapshot();
+      window.teamAdmin = true;
+      const allowed = window.workspaceHost.activate('team');
+      const teamVisible = document.querySelector('#teamDashboard').getAttribute('aria-hidden');
+      const statusHidden = document.querySelector('#statusPage').getAttribute('aria-hidden');
+      const statusAllowed = window.workspaceHost.activate('status');
+      return {
+        denied, beforeRevision: before.revision, deniedRevision: afterDenied.revision,
+        allowed, teamVisible, statusHidden, statusAllowed,
+        teamHiddenAfterStatus: document.querySelector('#teamDashboard').getAttribute('aria-hidden'),
+        statusVisible: document.querySelector('#statusPage').getAttribute('aria-hidden')
+      };
+    });
+    assert.equal(result.denied, false);
+    assert.equal(result.deniedRevision, result.beforeRevision);
+    assert.equal(result.allowed, true);
+    assert.equal(result.teamVisible, 'false');
+    assert.equal(result.statusHidden, 'true');
+    assert.equal(result.statusAllowed, true);
+    assert.equal(result.teamHiddenAfterStatus, 'true');
+    assert.equal(result.statusVisible, 'false');
+  } finally { await page.close(); }
+});
+
+test('browser: repeated viewport changes preserve bounded shell geometry without horizontal layout shift', async () => {
+  const page = await createPage(390);
+  try {
+    for (const width of [390, 768, 1280, 360, 1024, 320, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const metrics = await page.evaluate(() => ({
+        documentWidth: document.documentElement.scrollWidth,
+        appWidth: document.querySelector('#app').getBoundingClientRect().width,
+        paneCount: ['#appNavigationRail', '#sidebar', '#chat'].filter(selector => document.querySelector(selector)).length
+      }));
+      assert.ok(metrics.documentWidth <= width, 'resize to ' + width + 'px introduced horizontal overflow');
+      assert.equal(metrics.appWidth, width, 'app shell should track the viewport at ' + width + 'px');
+      assert.equal(metrics.paneCount, 3, 'all three shell regions remain mounted at ' + width + 'px');
+    }
+  } finally { await page.close(); }
+});
