@@ -57,7 +57,8 @@ test("every application Realtime domain uses a stable account-scoped service key
     "conversation:'+userId",
     "typing:'+userId",
     "profile:'+userId",
-    "personal:'+uid"
+    "personal:'+uid",
+    "conversation-images:'+userId"
   ]) assert.ok(template.includes("key:'" + key), "missing scoped subscription key: " + key);
   assert.ok(notifications.includes("key: 'notifications:' + userId"));
   assert.ok(presence.includes("key: 'presence:' + userId"));
