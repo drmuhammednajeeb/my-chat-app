@@ -20,10 +20,10 @@ const fixture = [
 '<div class="app-rail-actions"><button id="logoutBtn" type="button" aria-label="تسجيل الخروج">خروج</button></div></nav>',
 '<aside id="sidebar" class="sidebar"><div class="searchbox"><input id="search" type="search" aria-label="البحث"></div>',
 '<div id="conversationList" class="conversation-list"><button class="conversation active" type="button">محادثة تجريبية</button></div></aside>',
-'<main id="chat" class="chat"><header class="chat-head"><button class="mobile-back" type="button" aria-label="العودة">رجوع</button><h1>مساحة العمل</h1></header>',
+'<main id="chat" class="chat"><section id="statusPage" aria-hidden="true" hidden></section><section id="teamDashboard" aria-hidden="true" hidden></section>',
+'<header class="chat-head"><button class="mobile-back" type="button" aria-label="العودة">رجوع</button><h1>مساحة العمل</h1></header>',
 '<section id="messages" class="messages"><div class="message"><div class="bubble">رسالة اختبارية</div></div></section>',
-'<div class="composer-wrap"><div class="composer"><textarea class="field" aria-label="اكتب رسالة"></textarea><button class="send" type="button">إرسال</button></div></div></main>',
-'<section id="statusPage" aria-hidden="true"></section><section id="teamDashboard" aria-hidden="true"></section></div></body></html>'
+'<div class="composer-wrap"><div class="composer"><textarea class="field" aria-label="اكتب رسالة"></textarea><button class="send" type="button">إرسال</button></div></div></main></div></body></html>'
 ].join('');
 
 let browser;
