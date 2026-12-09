@@ -3,7 +3,7 @@ name: Message lifecycle regression
 on:
   push:
     branches:
-      - "**"
+      - main
   pull_request:
     branches:
       - main
@@ -11,6 +11,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: message-lifecycle-regression-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   source-contract-regression:
