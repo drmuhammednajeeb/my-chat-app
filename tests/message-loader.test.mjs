@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
-const sandbox = { console, Date, Set, Map, Array, Number, String, Promise, Object, setTimeout, clearTimeout };
+const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
+const sandbox = { console, Date, Set, Map, Array, Number, String, Promise, Object, setTimeout, clearTimeout, window: {} };
+vm.runInNewContext(repositorySource, sandbox, { filename: 'chat-message-repository.js' });
 vm.runInNewContext(source, sandbox, { filename: 'message-loader.js' });
 const { loadMessages } = sandbox.BizmindMessageLoader;
 
@@ -61,8 +63,9 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
       throw new Error('Unexpected table: ' + table);
     }
   };
+  const repository = sandbox.window.BizmindChatMessageRepository.create({ supabaseClient });
   const deps = {
-    state, $: () => area, supabaseClient,
+    state, $: () => area, supabaseClient, repository,
     document: { visibilityState: 'visible', createElement: tag => new Element(tag) },
     updateNewMessagesIndicator() {},
     diagLog: (...args) => calls.logs.push(args),
