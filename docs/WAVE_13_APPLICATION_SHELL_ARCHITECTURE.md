@@ -32,17 +32,22 @@ Acceptance:
 ### 13.3 — List Pane isolation
 Implementation and automated acceptance completed on `engineering/wave-13-3-list-pane-isolation-20261209` (PR #300). The stacked draft remains unmerged pending review. Separate section-specific list presentation and preserve independent search/filter state for chats, groups, channels, directory, status and team.
 ### 13.4 — Workspace isolation
-Provide a consistent workspace host for conversation, status, channels and team surfaces without rewriting their data/service layers.
-### 13.4 — Workspace isolation
-Implemented on `engineering/wave-13-4-workspace-isolation-20261209` (PR pending). Add a small injected Workspace Host controller that maps section navigation to a stable workspace identity (conversation, channels, directory, status or team), publishes the active surface on the existing workspace root, and maintains mutually exclusive accessible state for status and team surfaces. Navigation, data loaders, authorization decisions, message lifecycle and Realtime remain in their existing owners.
+Implemented on `engineering/wave-13-4-workspace-isolation-final-20261209` (PR #304; open Draft). Add a small injected Workspace Host controller that maps section navigation to a stable workspace identity (conversation, channels, directory, status or team), publishes the active surface on the existing workspace root, and maintains mutually exclusive accessible state for status and team surfaces. Navigation, data loaders, authorization decisions, message lifecycle and Realtime remain in their existing owners.
 Acceptance:
-- Chats, groups and channels resolve to the conversation workspace identity; directory remains a distinct non-conversation surface.
+- Chats and groups resolve to the conversation workspace identity; channels and directory remain distinct surfaces.
 - Status and team activation expose mutually exclusive `aria-hidden` state.
 - Unauthorized team activation and unknown sections do not mutate the active workspace.
 - Workspace host has no Supabase, data-fetch or Realtime dependency.
 - Both entry documents load the host and Service Worker precaches it; module contracts and safety inventory remain synchronized.
 ### 13.5 — Responsive and regression validation
-Validate desktop/tablet/mobile, RTL, keyboard access, theme contrast, permissions, message lifecycle, Realtime subscription ownership and performance.
+Implemented as a separate stacked validation PR. Exercise the real application shell CSS at mobile (320–760px), breakpoint boundary (761px), tablet and desktop widths. Validate RTL pane geometry, bottom navigation safe-area placement, independently scrollable list/timeline surfaces, keyboard focus, reduced motion, theme contrast, workspace authorization and Realtime ownership contracts. Repeat viewport changes to detect horizontal overflow and shell geometry regressions. Keep performance acceptance deterministic: bounded layout, no horizontal overflow and stable pane count rather than machine-dependent wall-clock thresholds.
+Acceptance:
+- Playwright browser checks cover 320, 360, 390, 430, 760, 761, 768, 1024, 1280 and 1440px.
+- Mobile uses a bottom navigation rail and a single-column active workspace; desktop preserves right-to-left rail/list/workspace ordering.
+- No horizontal document overflow; list and message timeline retain independent vertical scrolling.
+- Keyboard-visible focus and reduced-motion behavior are verified against the application shell CSS.
+- Workspace authorization/ARIA state and existing message lifecycle, theme contrast and Realtime boundary suites pass.
+- Performance evidence is reported from deterministic layout/overflow checks; no unsupported latency claim is made.
 
 ## Scoring rubric
 Every phase receives a phase score out of 100 for implementation quality and acceptance evidence, and a cumulative architecture score out of 1000. Scores must be evidence-based. A passing build is necessary but not sufficient. Unverified browser behavior must be reported as unverified.
