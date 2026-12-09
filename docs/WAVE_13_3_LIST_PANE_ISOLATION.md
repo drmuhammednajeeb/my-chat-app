@@ -1,6 +1,6 @@
 # Wave 13.3 — List Pane Isolation
 
-**Status:** Implementation and CI acceptance passed on commit `e47c1bb21c15bb8bd1cfdc53a8db3b63ba2f756f`. PR #300 remains a stacked draft pending review; no merge or production deployment has occurred.
+**Status:** Implementation and all required non-production CI acceptance passed on commit `c71e5e42ebed16474d578efd008e57fe636d2dbb`, including architecture safety and Chromium browser tests. PR #300 remains a stacked draft pending review; no merge or production deployment has occurred.
 
 ## Objective
 Give each section its own search and filter snapshot so switching sections does not erase or leak the user's current list context.
