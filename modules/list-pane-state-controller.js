@@ -98,6 +98,10 @@
       const next = normalizeSection(nextSection);
       const current = normalizeSection(state.sidebarView);
       snapshots.set(current, capture(current));
+      if (current === 'users' && next !== 'users' && state.directorySearchTimer) {
+        cancel(state.directorySearchTimer);
+        state.directorySearchTimer = null;
+      }
       restore(next);
       return Object.freeze({ previous: current, current: next });
     }
