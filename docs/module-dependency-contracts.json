@@ -490,6 +490,15 @@
         "deps.renderConversations"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/workspace-host-controller.js",
+      "loadOrder": 42,
+      "dependsOn": [
+        "deps.document",
+        "deps.isAuthorized"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
