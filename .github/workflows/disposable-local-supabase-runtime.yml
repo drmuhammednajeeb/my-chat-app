@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - engineering/wave-supabase-service-boundary-20261209
       - test/chaos-resilience-phase-1-20261208
       - test/chaos-resilience-phase-3-20261208
       - test/chaos-resilience-phase-4-20261208
