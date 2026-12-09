@@ -33,7 +33,7 @@ test("workspace host is loaded and precached in both authoritative and generated
   assert.match(template, /modules\/workspace-host-controller\.js/);
   assert.match(html, /modules\/workspace-host-controller\.js/);
   assert.match(worker, /\.\/modules\/workspace-host-controller\.js/);
-  assert.match(navigation, /BizmindWorkspaceHostController\?\.activate\(view\)/);
+  assert.match(navigation, /BizmindWorkspaceHostController && !window\.BizmindWorkspaceHostController\.activate\(view\)/);
 });
 
 test("conversation, channel and directory sections resolve to isolated workspace identities", () => {
