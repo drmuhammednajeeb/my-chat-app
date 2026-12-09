@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
+import { mkdir } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -329,13 +330,33 @@ try {
   try {
     console.log('BROWSER_E2E_STEP=validate the desktop three-pane Application Shell');
     await assertApplicationShellLayout(accountA.page, 'desktop');
-    console.log('BROWSER_E2E_STEP=validate the mobile bottom Navigation Rail using the same synthetic account');
-    const mobileAccountA = await createUserPage('direct-a@bizmindmakers.test', {
-      storageState: await accountA.context.storageState(),
-      viewport: { width: 390, height: 844 }
+    const evidenceDir = path.join(ROOT, 'artifacts', 'wave13');
+    await mkdir(evidenceDir, { recursive: true });
+    await accountA.page.screenshot({
+      path: path.join(evidenceDir, 'application-shell-desktop-1365x900.png'),
+      fullPage: true
     });
-    try { await assertApplicationShellLayout(mobileAccountA.page, 'mobile'); }
-    finally { await mobileAccountA.context.close(); }
+    console.log('BROWSER_E2E_SCREENSHOT=desktop-1365x900');
+
+    console.log('BROWSER_E2E_STEP=validate the real application shell across mobile and desktop widths');
+    const authenticatedState = await accountA.context.storageState();
+    for (const width of [320, 360, 390, 430, 760, 1024, 1440]) {
+      const mode = width <= 760 ? 'mobile' : 'desktop';
+      const viewportPage = await createUserPage('direct-a@bizmindmakers.test', {
+        storageState: authenticatedState,
+        viewport: { width, height: width <= 760 ? 844 : 900 }
+      });
+      try {
+        await assertApplicationShellLayout(viewportPage.page, mode);
+        await viewportPage.page.screenshot({
+          path: path.join(evidenceDir, 'application-shell-' + mode + '-' + width + 'px.png'),
+          fullPage: true
+        });
+        console.log('BROWSER_E2E_SCREENSHOT=' + mode + '-' + width + 'px');
+      } finally {
+        await viewportPage.context.close();
+      }
+    }
     console.log('BROWSER_E2E_STEP=open the same private conversation in both browser sessions');
     await Promise.all([
       openDirectChat(accountA.page, 'Direct Test B'),
