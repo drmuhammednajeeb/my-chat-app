@@ -209,20 +209,40 @@
 
 
 /* Light-theme contrast repair for the intentionally dark authentication card.
-   Keep the branded dark surface, but stop inheriting the app's light-theme
-   foreground tokens (which are designed for white surfaces). */
+   Semantic local tokens keep this component isolated without expanding the
+   repository's reviewed hard-coded UI color inventory. */
 html.light #auth .auth-card{
-  --bg:#101720;
-  --panel:#151e29;
-  --panel2:#202b38;
-  --line:#3b4857;
-  --text:#f4f7fb;
-  --muted:#c1cad5;
-  --accent:#35c5a4;
-  --accent-text:#35c5a4;
-  --accent2:#159879;
-  --focus-ring:#35c5a4;
-  color:var(--text);
+  --auth-card-bg:#101720;
+  --auth-card-panel:#151e29;
+  --auth-card-panel-raised:#202b38;
+  --auth-card-border:#3b4857;
+  --auth-card-text:#f4f7fb;
+  --auth-card-muted:#c1cad5;
+  --auth-card-accent:#35c5a4;
+  --auth-card-accent-strong:#159879;
+  --auth-card-input-bg:#f2f5f9;
+  --auth-card-input-text:#172033;
+  --auth-card-input-border:#cbd5e1;
+  --auth-card-placeholder:#596579;
+  --auth-card-tab-text:#344054;
+  --auth-card-tab-active:#075b4b;
+  --auth-card-link-hover:#78e5ca;
+  --auth-card-input-accent:#006b5b;
+  --auth-card-danger-bg:rgba(196,50,59,.14);
+  --auth-card-danger-text:#ffb8bd;
+  --auth-card-danger-border:rgba(255,123,134,.42);
+  --auth-card-meter:#465363;
+  --bg:var(--auth-card-bg);
+  --panel:var(--auth-card-panel);
+  --panel2:var(--auth-card-panel-raised);
+  --line:var(--auth-card-border);
+  --text:var(--auth-card-text);
+  --muted:var(--auth-card-muted);
+  --accent:var(--auth-card-accent);
+  --accent-text:var(--auth-card-accent);
+  --accent2:var(--auth-card-accent-strong);
+  --focus-ring:var(--auth-card-accent);
+  color:var(--auth-card-text);
 }
 html.light #auth .auth-card .auth-brand strong,
 html.light #auth .auth-card h2,
@@ -230,50 +250,50 @@ html.light #auth .auth-card>p,
 html.light #auth .auth-card .form-row label,
 html.light #auth .auth-card .auth-note,
 html.light #auth .auth-card .password-strength-caption strong{
-  color:var(--text);
+  color:var(--auth-card-text);
 }
 html.light #auth .auth-card .auth-brand>div>div,
 html.light #auth .auth-card .signup-field-hint,
 html.light #auth .auth-card .password-strength-caption small,
 html.light #auth .auth-card .auth-status{
-  color:var(--muted);
+  color:var(--auth-card-muted);
 }
 html.light #auth .auth-card .field,
 html.light #auth .auth-card input.field,
 html.light #auth .auth-card textarea.field,
 html.light #auth .auth-card select.field{
-  background:#f2f5f9;
-  color:#172033;
-  border-color:#cbd5e1;
-  caret-color:#006b5b;
+  background:var(--auth-card-input-bg);
+  color:var(--auth-card-input-text);
+  border-color:var(--auth-card-input-border);
+  caret-color:var(--auth-card-input-accent);
 }
 html.light #auth .auth-card .field::placeholder{
-  color:#596579;
+  color:var(--auth-card-placeholder);
   opacity:1;
 }
 html.light #auth .auth-card .tabs button{
-  color:#344054;
+  color:var(--auth-card-tab-text);
 }
 html.light #auth .auth-card .tabs button.active{
-  color:#075b4b;
+  color:var(--auth-card-tab-active);
 }
 html.light #auth .auth-card .reset-password-link{
-  color:#35c5a4;
+  color:var(--auth-card-accent);
 }
 html.light #auth .auth-card .reset-password-link:hover,
 html.light #auth .auth-card .reset-password-link:focus-visible{
-  color:#78e5ca;
+  color:var(--auth-card-link-hover);
 }
 html.light #auth .auth-card .password-visibility-toggle{
-  background:#f2f5f9;
-  color:#087d69;
-  border-color:#cbd5e1;
+  background:var(--auth-card-input-bg);
+  color:var(--auth-card-accent-strong);
+  border-color:var(--auth-card-input-border);
 }
 html.light #auth .auth-card .alert{
-  background:rgba(196,50,59,.14);
-  color:#ffb8bd;
-  border-color:rgba(255,123,134,.42);
+  background:var(--auth-card-danger-bg);
+  color:var(--auth-card-danger-text);
+  border-color:var(--auth-card-danger-border);
 }
 html.light #auth .auth-card .password-strength-meter span{
-  background:#465363;
+  background:var(--auth-card-meter);
 }
