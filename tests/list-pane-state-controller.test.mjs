@@ -147,3 +147,17 @@ test("directory debounce is cancelled on repeated input and does not fire after 
   h.go("users");
   assert.equal(h.calls.directory, 0);
 });
+
+test("Escape in the directory clears immediately and cancels the pending debounce", () => {
+  const h = harness();
+  h.go("users");
+  h.search.value = "member";
+  h.controller.handleSearchInput();
+  assert.equal(h.timers.size, 1);
+  assert.equal(h.controller.handleSearchKeydown({ key: "Escape" }), true);
+  assert.equal(h.search.value, "");
+  assert.equal(h.state.directorySearch, "");
+  assert.equal(h.state.directorySearchTimer, null);
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.calls.directory, 1);
+});
