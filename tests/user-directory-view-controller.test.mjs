@@ -52,14 +52,14 @@ test("empty directory state distinguishes membership-number and name searches",(
   h.state.directorySearch="محمد";h.controller.renderDirectory();assert.match(h.elements.directoryList.children[0].textContent,/تطابق/);
 });
 test("presence subscription tracks current user and sync updates online IDs",async()=>{
-  const h=harness();assert.equal(h.controller.startPresence(),true);const ch=h.client.channels[0];assert.equal(ch.name,"online-users");assert.equal(ch.config.config.presence.key,"viewer-1");
+  const h=harness();assert.equal(await h.controller.startPresence(),true);const ch=h.client.channels[0];assert.equal(ch.name,"online-users");assert.equal(ch.config.config.presence.key,"viewer-1");
   assert.equal(await h.controller.startPresence(),false);await ch.statusHandler("SUBSCRIBED");assert.equal(ch.tracked.length,1);assert.equal(ch.tracked[0].user_id,"viewer-1");
   ch.presence={viewer:[{user_id:"member-1"},{user_id:"member-2"}]};ch.handlers["presence:sync"]();assert.deepEqual([...h.state.onlineUsers].sort(),["member-1","member-2"]);
 });
-test("presence errors clear online state and refresh online-only view",()=>{
+test("presence errors clear online state and refresh online-only view",async()=>{
   const h=harness();h.state.directoryFilter="online";h.state.onlineUsers=new Set(["member-1"]);let loads=0;
   const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,$:id=>h.elements[id],loadDirectory:()=>loads++});
-  controller.startPresence();h.client.channels[0].statusHandler("CHANNEL_ERROR");assert.equal(h.state.onlineUsers.size,0);assert.equal(loads,1);
+  await controller.startPresence();h.client.channels[0].statusHandler("CHANNEL_ERROR");assert.equal(h.state.onlineUsers.size,0);assert.equal(loads,1);
 });
 test("presence cleanup detaches channel and stale callbacks cannot mutate state",async()=>{
   const h=harness();await h.controller.startPresence();const ch=h.client.channels[0];const stopped=h.controller.stopPresence();assert.equal(typeof stopped.then,"function");await stopped;
