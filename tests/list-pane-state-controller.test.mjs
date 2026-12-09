@@ -55,7 +55,8 @@ function harness() {
     setTimeout(callback) { const id = ++timerId; timers.set(id, callback); return id; },
     clearTimeout(id) { timers.delete(id); }
   });
-  return { state, search, teamSearch, controller, calls, buttons, timers };
+  const go = view => { controller.activate(view); state.sidebarView = view; };
+  return { state, search, teamSearch, controller, calls, buttons, timers, go };
 }
 
 test("List Pane state controller is injected and registered as an eager, offline-safe module", () => {
@@ -67,33 +68,33 @@ test("List Pane state controller is injected and registered as an eager, offline
 test("chat and group panes preserve independent query and custom-list selection", () => {
   const h = harness();
   h.search.value = "sales";
-  h.controller.activate("groups");
+  h.go("groups");
   assert.equal(h.search.value, "");
   assert.equal(h.state.activeListId, null);
   h.search.value = "leadership";
   h.state.activeListId = "group-list";
   h.controller.handleSearchInput();
-  h.controller.activate("chats");
+  h.go("chats");
   assert.equal(h.search.value, "sales");
   assert.equal(h.state.conversationFilter, "unread");
   assert.equal(h.state.activeListId, "list-a");
   assert.equal(h.state.workspaceCategory, "work");
   assert.equal(h.state.workspaceActiveLabelId, "label-a");
-  h.controller.activate("groups");
+  h.go("groups");
   assert.equal(h.search.value, "leadership");
   assert.equal(h.state.activeListId, "group-list");
 });
 
 test("directory search and online filter survive navigation away and back", () => {
   const h = harness();
-  h.controller.activate("users");
+  h.go("users");
   h.search.value = "  MEMBER  ";
   h.controller.handleSearchInput();
   h.state.directoryFilter = "online";
-  h.controller.activate("channels");
+  h.go("channels");
   h.search.value = "announcements";
   h.controller.handleSearchInput();
-  h.controller.activate("users");
+  h.go("users");
   assert.equal(h.search.value, "  MEMBER  ");
   assert.equal(h.state.directorySearch, "member");
   assert.equal(h.state.directoryFilter, "online");
@@ -102,16 +103,16 @@ test("directory search and online filter survive navigation away and back", () =
 
 test("channels and team search state remain isolated from other sections", () => {
   const h = harness();
-  h.controller.activate("channels");
+  h.go("channels");
   h.search.value = "official";
   h.controller.handleSearchInput();
-  h.controller.activate("team");
+  h.go("team");
   h.state.teamSearch = "regional";
   h.teamSearch.value = "regional";
-  h.controller.activate("status");
-  h.controller.activate("channels");
+  h.go("status");
+  h.go("channels");
   assert.equal(h.search.value, "official");
-  h.controller.activate("team");
+  h.go("team");
   assert.equal(h.state.teamSearch, "regional");
   assert.equal(h.teamSearch.value, "regional");
 });
@@ -124,7 +125,7 @@ test("section search handlers dispatch only to the active section and Escape cle
   h.controller.handleSearchKeydown({ key: "Escape" });
   assert.equal(h.search.value, "");
   assert.equal(h.calls.conversations, 2);
-  h.controller.activate("channels");
+  h.go("channels");
   h.search.value = "channel";
   h.controller.handleSearchInput();
   assert.equal(h.calls.channels, 1);
@@ -133,14 +134,14 @@ test("section search handlers dispatch only to the active section and Escape cle
 
 test("directory debounce is cancelled on repeated input and does not fire after leaving the section", () => {
   const h = harness();
-  h.controller.activate("users");
+  h.go("users");
   h.search.value = "one";
   h.controller.handleSearchInput();
   h.search.value = "two";
   h.controller.handleSearchInput();
   assert.equal(h.timers.size, 1);
   const callback = [...h.timers.values()][0];
-  h.controller.activate("groups");
+  h.go("groups");
   callback();
   assert.equal(h.calls.directory, 0);
 });
