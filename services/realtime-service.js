@@ -90,7 +90,7 @@
         if (disposed || request.cancelled || subscriptions.get(key) !== request) return null;
 
         const duplicateTopic = [...subscriptions.values()].find(entry =>
-          entry !== request && !entry.pending && !entry.released && entry.topic === topic
+          entry !== request && !entry.released && entry.topic === topic
         );
         if (duplicateTopic) {
           if (subscriptions.get(key) === request) subscriptions.delete(key);
@@ -136,8 +136,16 @@
           configuredChannel.subscribe(status => {
             if (!isCurrent()) return;
             if (typeof options.onStatus === "function") {
-              try { options.onStatus(status, handle); }
-              catch (error) { warn("Realtime status handler failed for " + key + ":", error); }
+              try {
+                const result = options.onStatus(status, handle);
+                if (result && typeof result.then === "function") {
+                  result.catch(error => warn("Realtime status handler failed for " + key + ":", error));
+                }
+                return result;
+              } catch (error) {
+                warn("Realtime status handler failed for " + key + ":", error);
+                return undefined;
+              }
             }
           });
           return handle;
