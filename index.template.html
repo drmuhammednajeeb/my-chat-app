@@ -1366,7 +1366,6 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   .on('postgres_changes', {event:'INSERT',schema:'public',table:'conversation_member_events',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('groupManagementModal')?.classList.contains('open'))openGroupManagement()},isCurrent))
    },
    onStatus:s=>{
->{
    // A removed subscription may still deliver a final status asynchronously.
    if(!isCurrent())return;
    const reconnected=channelHasSubscribed&&s==='SUBSCRIBED';
