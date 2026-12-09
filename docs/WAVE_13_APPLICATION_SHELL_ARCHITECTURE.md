@@ -21,7 +21,7 @@ This is a progressive refactor, not a rewrite.
 ### 13.1 — Source review and layout specification
 Completed as a read-only review. The current app uses a 340px sidebar and a workspace pane. Navigation is coordinated by ConversationNavigationController.setSidebarView(), which mutates multiple existing UI regions. Existing lifecycle, organization, workspace and Realtime services are to be preserved.
 ### 13.2 — Application Shell and Navigation Rail
-In progress. Establish the three-region DOM shell, move global navigation/account controls into the rail, and provide desktop vertical / mobile horizontal rail presentation. Existing navigation IDs and controller entry points remain stable.
+Completed on the isolated Wave 13.2 branch after desktop/mobile Chromium and disposable Supabase acceptance passed. Establish the three-region DOM shell, move global navigation/account controls into the rail, and provide desktop vertical / mobile horizontal rail presentation. Existing navigation IDs and controller entry points remain stable.
 Acceptance:
 - Exactly one rail, list pane and workspace.
 - Existing IDs remain unique and stable.
@@ -30,7 +30,7 @@ Acceptance:
 - Mobile rail respects safe areas and preserves the current sidebar-open/closed interaction.
 - Template and generated HTML remain byte-for-byte consistent after assembly.
 ### 13.3 — List Pane isolation
-Separate section-specific list presentation and preserve independent search/filter state for chats, groups, channels, directory, status and team.
+In progress on `engineering/wave-13-3-list-pane-isolation-20261209`. Separate section-specific list presentation and preserve independent search/filter state for chats, groups, channels, directory, status and team.
 ### 13.4 — Workspace isolation
 Provide a consistent workspace host for conversation, status, channels and team surfaces without rewriting their data/service layers.
 ### 13.5 — Responsive and regression validation
