@@ -9,6 +9,7 @@ const service = read("../services/realtime-service.js");
 const notifications = read("../modules/notifications-controller.js");
 const presence = read("../modules/user-directory-view-controller.js");
 const conversationImages = read("../modules/profile-status-and-conversation-images.js");
+const statusWorkspace = read("../modules/status-workspace.js");
 const worker = read("../service-worker.js");
 const chaos = read("./staging/local-supabase/realtime-network-partition-chaos-e2e.mjs");
 
@@ -63,6 +64,7 @@ test("every application Realtime domain uses a stable account-scoped service key
   assert.ok(notifications.includes("key: 'notifications:' + userId"));
   assert.ok(presence.includes("key: 'presence:' + userId"));
   assert.ok(conversationImages.includes("key: 'conversation-images:' + userId"));
+  assert.ok(statusWorkspace.includes("key:'status-workspace:'+uid"));
   assert.match(template, /realtimeService\.releaseUser\(signedOutUserId\)/);
   assert.match(template, /releaseConversationRealtimeChannels\(/);
 });
