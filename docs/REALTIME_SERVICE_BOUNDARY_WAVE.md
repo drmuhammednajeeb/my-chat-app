@@ -15,7 +15,7 @@ The service exposes a deliberately small API:
 - `destroy()`
 - `getActiveSubscriptions()`
 
-Every subscription must have a non-empty authenticated `userId` scope. A stable key identifies one logical subscription. Reusing a key with the same user, conversation, and generation returns the existing handle; replacing its identity invalidates the previous handle and waits for its channel removal before creating the replacement. A topic cannot be owned by two live keys. Status callbacks are fenced against stale handles, and asynchronous callback failures are contained.
+Every subscription must have a non-empty authenticated `userId` scope. A stable key identifies one logical subscription. Reusing a key with the same user, conversation, generation, and topic returns the existing handle; replacing its identity or topic invalidates the previous handle and waits for its channel removal before creating the replacement. A topic cannot be owned by two live keys, including while its previous channel is being removed or cleaned up after a failed configuration. Status callbacks are fenced against stale handles, and asynchronous callback failures are contained.
 
 The handle exposes the channel only for domain-specific channel operations such as Presence `track()`; channel creation, `subscribe()`, and `removeChannel()` remain service-owned. Releasing a handle is identity-checked: a stale handle cannot accidentally release a newer subscription that reused the same key.
 
@@ -41,11 +41,11 @@ Feature callbacks retain their existing domain guards: authenticated user, activ
 - Sign-out invalidates the app's open-session generation and releases every subscription owned by the signed-out user.
 - Notification reset/dispose, Presence stop, and conversation-image teardown release their own stable keys, including subscriptions that are still pending creation.
 - Duplicate subscription requests share one pending creation; a cancelled pending request cannot create a late channel.
-- Supabase's native reconnect behavior is retained. Status transitions continue to trigger immediate message reconciliation; polling remains the fallback when Realtime is unavailable. The service does not create a second channel just because a channel reports a reconnect status.
+- Supabase's native reconnect behavior is retained for active conversations and data channels. Status-workspace terminal channel errors use bounded exponential retry; conversation status transitions trigger immediate message reconciliation, with polling as the fallback when Realtime is unavailable. The service does not create a second channel just because a channel reports a reconnect status.
 
 ## Validation
 
-- Unit tests cover de-duplication, replacement ordering, cancellation during pending removal, duplicate-topic rejection, stale status fencing, user-scoped release, cleanup after configuration failure, and permanent disposal.
+- Unit tests cover de-duplication, replacement ordering, explicit-release/topic fencing, cancellation during pending removal, duplicate-topic rejection, stale-handle/status fencing, user/global cleanup waiting, cleanup after configuration failure, and permanent disposal.
 - Boundary tests ensure UI/feature controllers do not call `channel()` or `removeChannel()` directly and that the service is loaded and precached.
 - Conversation-session regressions cover user, conversation, generation, and channel-identity fencing.
 - Existing disposable-local Supabase network-partition chaos E2E covers repeated network loss/recovery, immediate reconciliation, no duplicate delivery, and stable channel topic counts.
