@@ -19,7 +19,7 @@ test('message preview and bubble rendering delegate to the extracted renderer',(
  assert.doesNotMatch(html,/t\.className='message-content';t\.textContent=m\.content/);
 });
 test('service worker precaches the renderer under a new shell cache version',()=>{
- assert.match(worker,/CACHE_VERSION = "v91"/);
+ assert.match(worker,/CACHE_VERSION = "v92"/);
  assert.match(worker,/new URL\("\.\/modules\/message-text-sticker-renderer\.js", base\)\.href/);
 });
 
