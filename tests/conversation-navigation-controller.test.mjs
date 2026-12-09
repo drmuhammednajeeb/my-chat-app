@@ -107,6 +107,7 @@ test("navigation and conversation-list implementations are no longer embedded in
   assert.doesNotMatch(html, /const rows=state\.conversations\.filter/);
   assert.doesNotMatch(html, /function bindConversationSwipe\(/);
   assert.match(html, /function setSidebarView\(view\)\{return window\.BizmindConversationNavigationController/);
+  assert.match(moduleSource, /BizmindListPaneStateController\?\.activate\(view\)/);
   assert.match(html, /function renderConversations\(section\)\{return window\.BizmindConversationNavigationController/);
 });
 
