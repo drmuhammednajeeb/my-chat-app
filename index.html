@@ -2401,7 +2401,6 @@ document.addEventListener('load',event=>{if(__conversationWorkspaceScriptMatches
 document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatches(event))window.__BIZMIND_CONVERSATION_WORKSPACE_READY__?.(false)},true);
 </script>
 <script src="./modules/conversation-workspace.js"></script>
-<script src="./modules/workspace-host-controller.js"></script>
 <script src="./modules/conversation-navigation-controller.js"></script>
 
 <script src="./membership.js"></script>
@@ -2425,6 +2424,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/conversation-organization-controller.js"></script>
 <script src="./modules/conversation-lifecycle-controller.js"></script>
 <script src="./modules/list-pane-state-controller.js"></script>
+<script src="./modules/workspace-host-controller.js"></script>
 <script>
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
  state, document, $, normalizeDirectorySearch, loadDirectory,
