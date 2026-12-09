@@ -99,12 +99,13 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     const $ = id => document.getElementById(id);
     $('messageInput').value = text;
     window.__runSend = new Function(
-      'state', '$', 'toast', 'supabaseClient', 'withAuthTimeout', 'canEditMessage',
+      'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
       'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'composerSnapshotSource',
       rowEquivalentSource + ';' + composerSnapshotSource + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
+      { getSession: (...args) => supabaseClient.auth.getSession(...args) },
       promise => promise, () => true,
       async file => { backend.uploadCalls += 1; return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
