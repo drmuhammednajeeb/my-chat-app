@@ -159,7 +159,16 @@
       const search = $('search');
       if (!search) return false;
       search.value = '';
-      handleSearchInput();
+      const section = normalizeSection(state.sidebarView);
+      if (section === 'users') {
+        state.directorySearch = '';
+        if (state.directorySearchTimer) cancel(state.directorySearchTimer);
+        state.directorySearchTimer = null;
+        updateSnapshot(section);
+        loadDirectory(true);
+      } else {
+        handleSearchInput();
+      }
       return true;
     }
 
