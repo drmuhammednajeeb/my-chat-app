@@ -30,7 +30,7 @@ Acceptance:
 - Mobile rail respects safe areas and preserves the current sidebar-open/closed interaction.
 - Template and generated HTML remain byte-for-byte consistent after assembly.
 ### 13.3 — List Pane isolation
-In progress on `engineering/wave-13-3-list-pane-isolation-20261209`. Separate section-specific list presentation and preserve independent search/filter state for chats, groups, channels, directory, status and team.
+Implementation and automated acceptance completed on `engineering/wave-13-3-list-pane-isolation-20261209` (PR #300). The stacked draft remains unmerged pending review. Separate section-specific list presentation and preserve independent search/filter state for chats, groups, channels, directory, status and team.
 ### 13.4 — Workspace isolation
 Provide a consistent workspace host for conversation, status, channels and team surfaces without rewriting their data/service layers.
 ### 13.5 — Responsive and regression validation
