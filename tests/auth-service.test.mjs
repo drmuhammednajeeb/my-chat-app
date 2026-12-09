@@ -11,10 +11,19 @@ function load() {
 function makeAuth() {
   const calls = [];
   const auth = {};
+  const session = { user: { id: "user-a" } };
+  const subscription = { unsubscribe() {} };
   for (const method of ["getSession","signUp","signInWithPassword","signOut","resetPasswordForEmail","resend","onAuthStateChange"]) {
-    auth[method] = (...args) => { calls.push([method, ...args]); return Promise.resolve({ data: method === "getSession" ? { session: null } : {}, error: null }); };
+    auth[method] = (...args) => {
+      calls.push([method, ...args]);
+      if (method === "onAuthStateChange") {
+        args[0]("TOKEN_REFRESHED", session);
+        return { data: { subscription }, error: null };
+      }
+      return Promise.resolve({ data: method === "getSession" ? { session: null } : {}, error: null });
+    };
   }
-  return { auth, calls };
+  return { auth, calls, session, subscription };
 }
 test("factory requires a Supabase Auth client and the complete supported contract", () => {
   const api = load();
@@ -22,7 +31,7 @@ test("factory requires a Supabase Auth client and the complete supported contrac
   assert.throws(() => api.create({ supabaseClient: { auth: {} } }), /auth.getSession/);
 });
 test("service exposes only the approved Auth operations and keeps the client private", async () => {
-  const api = load(), { auth, calls } = makeAuth();
+  const api = load(), { auth, calls, session, subscription } = makeAuth();
   const service = api.create({ supabaseClient: { auth } });
   assert.deepEqual(Object.keys(service), ["getSession","signUp","signInWithPassword","signOut","resetPasswordForEmail","resend","onAuthStateChange"]);
   assert.equal("client" in service, false);
@@ -33,7 +42,10 @@ test("service exposes only the approved Auth operations and keeps the client pri
   await service.signOut({ scope: "local" });
   await service.resetPasswordForEmail("member@example.test", { redirectTo: "https://example.test/" });
   await service.resend({ type: "signup", email: "member@example.test" });
-  service.onAuthStateChange(() => {});
+  let received = null;
+  const registration = service.onAuthStateChange((event, nextSession) => { received = [event, nextSession]; });
+  assert.equal(registration.data.subscription, subscription);
+  assert.deepEqual(received, ["TOKEN_REFRESHED", session]);
   assert.deepEqual(calls.map(call => call[0]), ["getSession","signUp","signInWithPassword","signOut","resetPasswordForEmail","resend","onAuthStateChange"]);
 });
 test("service preserves Supabase result objects and callback arguments without policy mutation", async () => {
