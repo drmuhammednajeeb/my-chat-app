@@ -917,7 +917,7 @@ test('approved chat design keeps message copy/export and forwarding absent while
   assert.match(tokens, /--chat-font:"IBM Plex Sans Arabic"/);
   assert.match(source, /rpc\('edit_message_secure'/);
   assert.match(source, /p_expected_revision:expectedRevision/);
-  assert.ok(lifecycleSource.includes('rpc("delete_message_secure"'));
+  assert.ok(repositorySource.includes('delete_message_secure'));
   assert.match(source, /function canDeleteMessageForMe\(message\)/);
   assert.match(source, /local\.disabled=!canDeleteMessageForMe\(message\)/);
   assert.ok(lifecycleSource.includes('createdAt + 15 * 60 * 1000'));
@@ -1107,7 +1107,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   const html = source;
   assert.equal(html.split('./modules/message-lifecycle.js').length - 1, 1);
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository'));
-  assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,supabaseClient'));
+  assert.ok(html.includes('const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});'));
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
   assert.match(worker, /CACHE_VERSION = "v93"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
