@@ -109,14 +109,14 @@ test("channels and team search state remain isolated from other sections", () =>
   h.search.value = "official";
   h.controller.handleSearchInput();
   h.go("team");
-  h.state.teamSearch = "regional";
-  h.teamSearch.value = "regional";
+  h.state.teamSearch = "regional sales";
+  h.teamSearch.value = "Regional Sales";
   h.go("status");
   h.go("channels");
   assert.equal(h.search.value, "official");
   h.go("team");
-  assert.equal(h.state.teamSearch, "regional");
-  assert.equal(h.teamSearch.value, "regional");
+  assert.equal(h.state.teamSearch, "regional sales");
+  assert.equal(h.teamSearch.value, "Regional Sales");
 });
 
 test("section search handlers dispatch only to the active section and Escape clears only its query", () => {
