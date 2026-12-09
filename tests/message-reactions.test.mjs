@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import reactions from '../modules/message-reactions.js';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
+const repositoryContext = { window: {} };
+vm.runInNewContext(repositorySource, repositoryContext);
 
 function fakeReactionDatabase(initialRows = [], options = {}) {
   const rows = new Map(initialRows.map(row => [row.message_id + ':' + row.user_id, { ...row }]));
   const calls = [];
   let failedInserts = Number(options.failedInserts || 0);
   const client = {
+    rpc() { return Promise.resolve({ data: null, error: null }); },
     from(table) {
       assert.equal(table, 'message_reactions');
       return {
@@ -62,8 +68,9 @@ function createHarness(database, initialRows = [], notices = []) {
     addEventListener() {},
     documentElement: { dir: 'rtl' }
   };
+  const repository = repositoryContext.window.BizmindChatMessageRepository.create({ supabaseClient: database.client });
   const api = reactions.create({
-    state, supabaseClient: database.client, document,
+    state, repository, document,
     toast: value => notices.push(value)
   });
   return { state, api };

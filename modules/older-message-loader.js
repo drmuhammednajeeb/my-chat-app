@@ -2,9 +2,11 @@
 (function(root){
  'use strict';
  async function loadOlderMessages(deps){
- const {state,$,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
+ const {state,$,repository:injectedRepository,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
  const conversationId=state.active?.id,area=$('messages');
  if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
+ const repository=injectedRepository||root.BizmindChatMessageRepository?.create({supabaseClient:deps.supabaseClient});
+ if(!repository)throw new TypeError('OlderMessageLoader requires a chat message repository');
  const oldest=state.messages[0];if(!oldest?.created_at||!oldest?.id)return false;
  const originalMessages=state.messages.slice(),originalHasMore=state.hasMoreMessages;
  const originalMessageIdSet=new Set(originalMessages.map(message=>message.id));
@@ -18,10 +20,7 @@
  state.loadedHistoryIds ||= new Set();
  const originalLoadedHistoryIds=new Set(state.loadedHistoryIds);
  try{
-  const cursorFilter='created_at.lt.'+oldest.created_at+',and(created_at.eq.'+oldest.created_at+',id.lt.'+oldest.id+')';
-  let olderQuery=supabaseClient.from('chat_messages').select('*').eq('conversation_id',conversationId).or(cursorFilter);
-  if(state.activeChatPreference?.cleared_before)olderQuery=olderQuery.gt('created_at',state.activeChatPreference.cleared_before);
-  const {data,error}=await olderQuery.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(50);
+  const {data,error}=await repository.fetchOlderPage({conversationId,cursor:oldest,clearedBefore:state.activeChatPreference?.cleared_before||null,limit:50});
   if(error)throw error;
   if(requestId!==state.messageLoadVersion||state.active?.id!==conversationId)return false;
   const older=(data||[]).slice().reverse();
@@ -29,7 +28,7 @@
   olderIds=new Set(older.map(message=>message.id));
   requestRowsById=new Map(older.map(message=>[message.id,message]));
   const replyIds=[...new Set(older.map(m=>m.reply_to).filter(id=>id&&!state.messages.some(x=>x.id===id)))];
-  const replyTask=replyIds.length?supabaseClient.from('chat_messages').select('id,conversation_id,sender_id,content,deleted_at,created_at').eq('conversation_id',conversationId).in('id',replyIds):Promise.resolve({data:[],error:null});
+  const replyTask=repository.fetchReplyParents({conversationId,messageIds:replyIds});
   const [, , , replyResult]=await Promise.all([
    loadMessagePins(conversationId,requestId),
    loadPrivateReplyContexts(conversationId,older,requestId),

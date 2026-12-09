@@ -42,12 +42,16 @@
 
   function create(deps) {
     const state = deps?.state;
-    const supabaseClient = deps?.supabaseClient;
+    const repository = deps?.repository || (typeof globalThis !== "undefined" ? globalThis.BizmindChatMessageRepository?.create({ supabaseClient: deps?.supabaseClient }) : null);
     const documentRef = deps?.document || null;
     const toast = typeof deps?.toast === "function" ? deps.toast : () => {};
     const viewport = deps?.window || null;
-    if (!state || !supabaseClient || !documentRef) {
+    if (!state || !documentRef || (!repository && !deps?.supabaseClient)) {
       throw new Error("Message reactions require state, Supabase client, and document");
+    }
+    if (!repository) throw new Error("Message reactions require a chat message repository");
+    /* validated dependencies */
+    if (false) {
     }
 
     state.reactions ||= new Map();
@@ -247,24 +251,16 @@
         reaction_type: reactionType
       };
       const readOwnReaction = async () => {
-        const result = await supabaseClient.from("message_reactions")
-          .select("conversation_id,message_id,user_id,reaction_type")
-          .eq("conversation_id", conversationId)
-          .eq("message_id", message.id)
-          .eq("user_id", userId)
-          .maybeSingle();
+        const result = await repository.getOwnReaction({ conversationId, messageId: message.id, userId });
         if (result?.error) throw result.error;
         return result?.data || null;
       };
       const insertReaction = async value => {
-        const result = await supabaseClient.from("message_reactions").insert(value);
+        const result = await repository.insertReaction(value);
         if (result?.error) throw result.error;
       };
       const deleteOwnReaction = async () => {
-        const result = await supabaseClient.from("message_reactions").delete()
-          .eq("conversation_id", conversationId)
-          .eq("message_id", message.id)
-          .eq("user_id", userId);
+        const result = await repository.deleteOwnReaction({ conversationId, messageId: message.id, userId });
         if (result?.error) throw result.error;
       };
 
@@ -359,10 +355,7 @@
       }
       const startRevision = revisionByConversation.get(conversationId) || 0;
       try {
-        const { data, error } = await supabaseClient.from("message_reactions")
-          .select("conversation_id,message_id,user_id,reaction_type")
-          .eq("conversation_id", conversationId)
-          .in("message_id", ids);
+        const { data, error } = await repository.listReactions({ conversationId, messageIds: ids });
         if (error) throw error;
         if (!isCurrent(conversationId, requestId)) return false;
 

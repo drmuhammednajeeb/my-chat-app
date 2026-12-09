@@ -204,6 +204,7 @@
 <script src="./deployment-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.1/dist/umd/supabase.min.js"></script>
 <script src="./services/auth-service.js"></script>
+<script src="./services/chat-message-repository.js"></script>
 <script src="./modules/message-loader.js"></script>
 <script src="./modules/message-timeline-renderer.js"></script>
 <script src="./modules/message-bubble-structure.js"></script>
@@ -249,6 +250,7 @@ if(__localSupabaseTestConfig){
 const SUPABASE_URL=__deploymentConfig.supabaseUrl;
 const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
+const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});
 const authService=window.BizmindAuthService.create({supabaseClient});
 // Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
 const __initialSessionStarted=performance.now();
@@ -310,7 +312,7 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
 }
 const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSelectedGroupId:'',teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),renderingMessageIds:new Set(),diagnostics:{events:[],lastFetchAt:null,lastFetchCount:null,lastFetchError:null,lastRenderError:null,lastRenderAt:null,lastPollAt:null,lastRealtimeAt:null,lastRealtimeEvent:null,lastRealtimeReceivedConversationId:null,lastRealtimeConversationId:null,lastComposerChange:null,composerInteractions:[],lastHitTest:null}};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
-const messageLifecycle=window.BizmindMessageLifecycle.create({state,supabaseClient,warn:(...args)=>console.warn(...args)});
+const messageLifecycle=window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository,warn:(...args)=>console.warn(...args)});
 // Performance telemetry facade (extracted in Wave 4).
 const perfSamples=BizmindPerformanceAnalytics.getSamples();
 function persistPerfSamples(){BizmindPerformanceAnalytics.persist();}
@@ -325,7 +327,7 @@ const time=s=>new Date(s).toLocaleTimeString('ar-SA',{hour:'2-digit',minute:'2-d
 const toast=(msg)=>{const n=document.createElement('div');n.textContent=msg;n.style.cssText='position:fixed;z-index:20;bottom:28px;left:50%;transform:translateX(-50%);background:#253c50;border:1px solid #426078;color:white;padding:11px 17px;border-radius:12px;font-size:12px;box-shadow:var(--shadow)';document.body.append(n);setTimeout(()=>n.remove(),3200)};
 const userSettingsThemeController=window.BizmindUserSettingsThemeController.create({state,supabaseClient,document,window,$,toast});
 userSettingsThemeController.initialize();
-const messageReactions=window.BizmindMessageReactions.create({state,supabaseClient,document,window,toast});
+const messageReactions=window.BizmindMessageReactions.create({state,repository:chatMessageRepository,document,window,toast});
 const messageTimelineRenderer=window.BizmindMessageTimelineRenderer.create({document});
 const messageTextStickerRenderer=window.BizmindMessageTextStickerRenderer.create({document});
 let messageMediaPresentation=null;

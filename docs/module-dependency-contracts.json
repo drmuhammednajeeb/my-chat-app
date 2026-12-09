@@ -9,7 +9,6 @@
       "dependsOn": [
         "deps.state",
         "deps.$",
-        "deps.supabaseClient",
         "deps.document",
         "deps.performance",
         "deps.compareMessagesChronologically",
@@ -21,7 +20,9 @@
         "deps.updateNewMessagesIndicator",
         "deps.diagLog",
         "deps.recordPerf",
-        "deps.toast"
+        "deps.toast",
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },
@@ -54,10 +55,11 @@
       "loadOrder": 5,
       "dependsOn": [
         "deps.state",
-        "deps.supabaseClient",
         "deps.document",
         "deps.window",
-        "deps.toast"
+        "deps.toast",
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },
@@ -176,9 +178,10 @@
       "loadOrder": 19,
       "dependsOn": [
         "deps.state",
-        "deps.supabaseClient",
         "deps.now",
-        "deps.warn"
+        "deps.warn",
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },
@@ -380,7 +383,6 @@
       "dependsOn": [
         "deps.state",
         "deps.$",
-        "deps.supabaseClient",
         "deps.document",
         "deps.loadMessagePins",
         "deps.loadPrivateReplyContexts",
@@ -389,7 +391,9 @@
         "deps.compareMessagesChronologically",
         "deps.rollbackCancelledOlderHistory",
         "deps.reconcileMessageTimeline",
-        "deps.toast"
+        "deps.toast",
+        "deps.repository",
+        "deps.supabaseClient"
       ],
       "dependencyMode": "injected"
     },

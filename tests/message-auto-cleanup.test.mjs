@@ -7,6 +7,7 @@ const migration = await readFile(new URL("../supabase/migrations/20261117130000_
 const fencingMigration = await readFile(new URL("../supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const lifecycle = await readFile(new URL("../modules/message-lifecycle.js", import.meta.url), "utf8");
+const repository = await readFile(new URL("../services/chat-message-repository.js", import.meta.url), "utf8");
 const overrides = await readFile(new URL("../app-overrides.css", import.meta.url), "utf8");
 const edge = await readFile(new URL("../supabase/functions/message-auto-cleanup/index.ts", import.meta.url), "utf8");
 const localRuntime = await readFile(new URL("./staging/local-supabase/message-auto-cleanup-storage-runtime.mjs", import.meta.url), "utf8");
@@ -49,7 +50,7 @@ test("the UI displays the exact 100-hour retention notice and keeps media paths 
   assert.ok(html.includes("الرسائل والمرفقات تُحذف تلقائياً بعد 100 ساعة من إرسالها تعزيزاً للخصوصية وسرعة الأداء"));
   assert.match(overrides, /\.auto-cleanup-notice/);
   assert.match(html, /messageLifecycle\.deleteForEveryone\(message\)/);
-  assert.match(lifecycle, /rpc\("delete_message_secure"/);
+  assert.match(repository, /rpc\(["']delete_message_secure["']/);
   assert.doesNotMatch(lifecycle, /attachment_path\s*:\s*null|attachment_type\s*:\s*null/);
 });
 
