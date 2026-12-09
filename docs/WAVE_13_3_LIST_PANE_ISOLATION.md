@@ -1,5 +1,7 @@
 # Wave 13.3 — List Pane Isolation
 
+**Status:** Implementation and CI acceptance passed on commit `e47c1bb21c15bb8bd1cfdc53a8db3b63ba2f756f`. PR #300 remains a stacked draft pending review; no merge or production deployment has occurred.
+
 ## Objective
 Give each section its own search and filter snapshot so switching sections does not erase or leak the user's current list context.
 
@@ -29,7 +31,8 @@ Give each section its own search and filter snapshot so switching sections does 
 - Chat filter and workspace category/label state return when revisiting chats.
 - Directory query and online filter return when revisiting the directory.
 - Team search returns to the team dashboard's own search control.
-- Escape clears only the active section's query.
+- Escape clears only the active section's query; directory Escape clears immediately and cancels any pending debounce.
+- Workspace category controls are visible only in the chats pane and reset to neutral in other sections.
 - Directory debounce does not issue a stale request after leaving the directory.
 - Template assembly, module dependency order, architecture safety, regression and browser checks must pass before this wave is accepted.
 
