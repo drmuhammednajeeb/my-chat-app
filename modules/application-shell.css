@@ -33,7 +33,7 @@
  #appNavigationRail .profile{flex-direction:row;gap:2px;width:auto}
  #appNavigationRail .profile-avatar-edit{width:34px;height:34px}
  #appNavigationRail .app-theme-sidebar-btn,#appNavigationRail #notificationBell,#appNavigationRail #logoutBtn{width:34px;height:34px;flex:0 0 34px;border-radius:10px}
- #sidebar.sidebar{position:absolute;inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0;z-index:4;width:min(100%,420px);max-width:100%;grid-column:auto;grid-row:auto;transition:transform .25s;box-shadow:0 0 0 1px var(--line)}
+ #sidebar.sidebar{position:absolute;inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0;height:calc(100% - 64px - env(safe-area-inset-bottom));min-height:0;z-index:4;width:min(100%,420px);max-width:100%;grid-column:auto;grid-row:auto;transition:transform .25s;box-shadow:0 0 0 1px var(--line)}
  #sidebar.sidebar.closed{transform:translateX(105%)}
  #chat.chat{grid-column:1;grid-row:1;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 }

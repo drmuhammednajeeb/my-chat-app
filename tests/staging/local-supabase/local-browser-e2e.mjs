@@ -270,7 +270,7 @@ async function assertApplicationShellLayout(page, mode) {
     assert.equal(metrics.railPosition, 'absolute', 'Mobile navigation rail must be anchored to the application shell.');
     assert.equal(metrics.railDirection, 'row', 'Mobile navigation rail must be horizontal.');
     assert.ok(Math.abs(metrics.rail.bottom - metrics.app.bottom) <= 2, 'Mobile rail must align with the bottom safe-area edge.');
-    assert.ok(metrics.sidebar.bottom <= metrics.rail.top + 1, 'Mobile list pane must stop above the bottom navigation.');
+    assert.ok(metrics.sidebar.bottom <= metrics.rail.top + 1, 'Mobile list pane must stop above the bottom navigation: ' + JSON.stringify({ sidebar: metrics.sidebar, rail: metrics.rail }));
     assert.ok(metrics.chatPaddingBottom >= 64, 'Mobile workspace must reserve room for the bottom navigation.');
     console.log('BROWSER_E2E_APPLICATION_SHELL_MOBILE=PASSED');
   }
