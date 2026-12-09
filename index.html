@@ -486,7 +486,7 @@ async function enterAppInternal(user,lifecycleVersion){
  if(lifecycleVersion!==authLifecycleVersion)return false;
  if(membershipStateError){console.error('Membership state check failed:',membershipStateError);authError('تعذر التحقق من حالة العضوية. تحقق من الاتصال وحاول مجدداً.');return false;}
  if(membershipState?.membership_status!=='active'||membershipState?.membership_number_verified!==true||!/^971[0-9]{9}$/.test(membershipState?.membership_number||'')){await authService.signOut({scope:'local'});authError('هذه العضوية غير نشطة أو غير معتمدة. تواصل مع مسؤول المنصة.');return false;}
- state.user=user;state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.activeListId=null;state.starredMessageIds.clear();state.groupSettings=null;state.selectedMessageIds.clear();state.selectionMode=false;await subscribePersonalChatData();
+ state.user=user;state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.activeListId=null;state.starredMessageIds.clear();state.groupSettings=null;state.selectedMessageIds.clear();state.selectionMode=false;try{await subscribePersonalChatData()}catch(error){console.warn('Personal realtime subscription failed:',error?.message||error)}
  const profileStarted=performance.now();try{authProgress('تم التحقق من الحساب. جارٍ تجهيز ملفك الشخصي...');state.profile=await withAuthTimeout(ensureProfile(user),'استغرق تجهيز الملف الشخصي أكثر من 20 ثانية. تحقق من الاتصال ثم أعد المحاولة.');recordPerf('profile_load',performance.now()-profileStarted,{success:true})}catch(e){recordPerf('profile_load',performance.now()-profileStarted,{success:false});console.error('Profile setup after authentication failed:',e);authError('تم قبول تسجيل الدخول، لكن تعذر تجهيز الملف الشخصي: '+(e.message||'خطأ غير معروف'));return false}
  if(lifecycleVersion!==authLifecycleVersion)return false;
  if(state.profile.membership_status!=='active'||!/^971[0-9]{9}$/.test(state.profile.membership_number||''))throw new Error('هذه العضوية غير نشطة أو غير معتمدة. تواصل مع مسؤول المنصة.');
@@ -506,7 +506,7 @@ async function enterAppInternal(user,lifecycleVersion){
  // Non-critical profile, notification, and admin data load in parallel after the chat shell is ready.
  void Promise.allSettled([
   (async()=>{try{await ensureSelfConversation();if(lifecycleVersion===authLifecycleVersion)renderConversations()}catch(error){console.error('Self chat initialization failed:',error);toast('تعذر تجهيز مساحة مراسلة نفسك. يمكنك إعادة تحميل قائمة المحادثات لاحقاً')}})(),
-  (async()=>{await subscribeNotifications();await loadNotifications()})(),
+  (async()=>{try{await subscribeNotifications()}catch(error){console.warn('Notification realtime subscription failed:',error?.message||error)}await loadNotifications()})(),
   loadTeamDashboard(true)
  ]);
  // Startup must always settle on Home. Loading the conversation list is data hydration only;
