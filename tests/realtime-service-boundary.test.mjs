@@ -35,7 +35,7 @@ test("UI and feature controllers cannot create or remove Supabase channels direc
     ...moduleFiles.map(name => ["modules/" + name, read("../modules/" + name)])
   ];
   for (const [name, source] of managedSources) {
-    assert.doesNotMatch(source, /(?:supabaseClient|client)\\.(?:channel|removeChannel)\\s*\\(/, name + " must delegate channel lifecycle");
+    assert.doesNotMatch(source, /(?:supabaseClient|client)\.(?:channel|removeChannel)\s*\(/, name + " must delegate channel lifecycle");
   }
   assert.match(service, /client\.channel\(topic, options\.channelConfig\)/);
   assert.match(service, /client\.removeChannel\(channel\)/);
