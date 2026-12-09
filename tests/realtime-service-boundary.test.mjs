@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../index.html");
@@ -26,13 +26,16 @@ test("Realtime service loads before app composition and is created only after th
 });
 
 test("UI and feature controllers cannot create or remove Supabase channels directly", () => {
-  for (const [name, source] of [
+  const moduleFiles = readdirSync(new URL("../modules/", import.meta.url)).filter(name => name.endsWith(".js"));
+  const managedSources = [
     ["index.html", html],
     ["index.template.html", template],
     ["notifications-controller", notifications],
-    ["user-directory-view-controller", presence]
-  ]) {
-    assert.doesNotMatch(source, /(?:supabaseClient|client)\.(?:channel|removeChannel)\s*\(/, name + " must delegate channel lifecycle");
+    ["user-directory-view-controller", presence],
+    ...moduleFiles.map(name => ["modules/" + name, read("../modules/" + name)])
+  ];
+  for (const [name, source] of managedSources) {
+    assert.doesNotMatch(source, /(?:supabaseClient|client)\\.(?:channel|removeChannel)\\s*\\(/, name + " must delegate channel lifecycle");
   }
   assert.match(service, /client\.channel\(topic, options\.channelConfig\)/);
   assert.match(service, /client\.removeChannel\(channel\)/);
