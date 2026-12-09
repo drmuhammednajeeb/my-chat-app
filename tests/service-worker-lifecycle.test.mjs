@@ -8,7 +8,7 @@ const updater = readFileSync(new URL("../modules/app-updater.js", import.meta.ur
 
 test("cache namespace is versioned and both runtime caches share the release version", () => {
   assert.match(worker, /const CACHE_PREFIX = ["']ultra-chat-pro["']/);
-  assert.match(worker, /const CACHE_VERSION = ["\']v92["\']/);
+  assert.match(worker, /const CACHE_VERSION = ["\']v93["\']/);
   assert.match(worker, /const SHELL_CACHE = `\$\{CACHE_PREFIX\}-shell-\$\{CACHE_VERSION\}`/);
   assert.match(worker, /const CDN_CACHE = `\$\{CACHE_PREFIX\}-cdn-\$\{CACHE_VERSION\}`/);
 });
@@ -20,6 +20,7 @@ test("install precaches an explicit offline navigation document as well as the s
   assert.ok(worker.includes('new URL("./modules/notifications-controller.js", base)'));
   assert.ok(worker.includes('new URL("./modules/conversation-navigation-controller.js", base)'));
   assert.ok(worker.includes('new URL("./modules/conversation-workspace.js", base)'));
+  assert.ok(worker.includes('new URL("./services/chat-message-repository.js", base)'));
   assert.ok(worker.includes('new URL("./modules/message-timeline-renderer.js", base)'));
   assert.ok(worker.includes('new URL("./modules/message-gesture-presentation.js", base)'));
   assert.ok(worker.includes('new URL("./modules/message-status-presentation.js", base)'));
