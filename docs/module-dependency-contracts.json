@@ -265,7 +265,8 @@
       "dependsOn": [
         "state",
         "supabaseClient",
-        "toast"
+        "toast",
+        "realtimeService"
       ],
       "moduleDependencies": [
         "modules/conversation-image-policy.js"
