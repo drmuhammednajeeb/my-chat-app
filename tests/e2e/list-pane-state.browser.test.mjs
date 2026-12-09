@@ -1,0 +1,126 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const moduleSource = await readFile(new URL('../../modules/list-pane-state-controller.js', import.meta.url), 'utf8');
+let browser;
+
+before(async () => { browser = await chromium.launch({ headless: true }); });
+after(async () => { await browser?.close(); });
+
+async function newPage() {
+  const page = await browser.newPage();
+  await page.setContent(`<!doctype html><html><body>
+    <input id="search" type="search">
+    <input id="teamGroupSearch" type="search">
+    <button class="chat-filter" data-filter="all" aria-pressed="false">All</button>
+    <button class="chat-filter" data-filter="unread" aria-pressed="false">Unread</button>
+    <button class="directory-filter" data-directory-filter="all" aria-pressed="false">All users</button>
+    <button class="directory-filter" data-directory-filter="online" aria-pressed="false">Online</button>
+    <button data-workspace-category="all">All workspace</button>
+    <button data-workspace-category="work">Work</button>
+  </body></html>`);
+  await page.addScriptTag({ content: moduleSource });
+  await page.evaluate(() => {
+    const state = window.__state = {
+      sidebarView: 'chats', conversationFilter: 'unread', activeListId: 'chat-list',
+      workspaceCategory: 'work', workspaceActiveLabelId: 'label-1',
+      directorySearch: '', directoryFilter: 'all', teamSearch: '', directorySearchTimer: null
+    };
+    window.__calls = { directory: 0, team: 0, channels: 0, conversations: 0 };
+    window.__controller = window.BizmindListPaneState.create({
+      state, document, $: id => document.getElementById(id),
+      normalizeDirectorySearch: value => String(value).trim().toLocaleLowerCase('ar'),
+      loadDirectory: () => { window.__calls.directory += 1; },
+      renderTeamDashboard: () => { window.__calls.team += 1; },
+      renderMyChannels: () => { window.__calls.channels += 1; },
+      renderConversations: () => { window.__calls.conversations += 1; }
+    });
+    window.__switchPane = view => {
+      window.__controller.activate(view);
+      state.sidebarView = view;
+    };
+  });
+  return page;
+}
+
+test('browser: chats, groups and channels retain separate search and custom-list context', async () => {
+  const page = await newPage();
+  try {
+    const result = await page.evaluate(() => {
+      const state = window.__state, controller = window.__controller;
+      const search = document.getElementById('search');
+      search.value = 'sales pipeline';
+      controller.handleSearchInput();
+
+      window.__switchPane('groups');
+      const groupStartsNeutral = state.workspaceCategory === 'all' && state.workspaceActiveLabelId === null;
+      search.value = 'regional leaders';
+      controller.handleSearchInput();
+      state.activeListId = 'group-list';
+
+      window.__switchPane('channels');
+      search.value = 'official updates';
+      controller.handleSearchInput();
+
+      window.__switchPane('chats');
+      const chats = {
+        query: search.value, filter: state.conversationFilter, list: state.activeListId,
+        category: state.workspaceCategory, label: state.workspaceActiveLabelId
+      };
+      window.__switchPane('groups');
+      const groups = { query: search.value, list: state.activeListId, category: state.workspaceCategory };
+      window.__switchPane('channels');
+      const channels = search.value;
+      return { chats, groups, channels, groupStartsNeutral };
+    });
+    assert.deepEqual(result, {
+      chats: { query: 'sales pipeline', filter: 'unread', list: 'chat-list', category: 'work', label: 'label-1' },
+      groups: { query: 'regional leaders', list: 'group-list', category: 'all' },
+      channels: 'official updates',
+      groupStartsNeutral: true
+    });
+  } finally { await page.close(); }
+});
+
+test('browser: directory query and filter are restored while pending debounce is cancelled on navigation', async () => {
+  const page = await newPage();
+  try {
+    const result = await page.evaluate(async () => {
+      const state = window.__state, controller = window.__controller;
+      const search = document.getElementById('search');
+      window.__switchPane('users');
+      search.value = '  Member  ';
+      controller.handleSearchInput();
+      controller.setFilter('directoryFilter', 'online');
+      window.__switchPane('chats');
+      await new Promise(resolve => setTimeout(resolve, 300));
+      window.__switchPane('users');
+      return {
+        query: search.value, normalized: state.directorySearch, filter: state.directoryFilter,
+        activeFilter: document.querySelector('.directory-filter[data-directory-filter="online"]').classList.contains('active'),
+        staleLoads: window.__calls.directory
+      };
+    });
+    assert.deepEqual(result, {
+      query: '  Member  ', normalized: 'member', filter: 'online', activeFilter: true, staleLoads: 0
+    });
+  } finally { await page.close(); }
+});
+
+test('browser: team search preserves the exact visible query while filtering with normalized state', async () => {
+  const page = await newPage();
+  try {
+    const result = await page.evaluate(() => {
+      const state = window.__state, input = document.getElementById('teamGroupSearch');
+      window.__switchPane('team');
+      input.value = 'Regional Sales';
+      state.teamSearch = input.value.trim().toLocaleLowerCase('ar');
+      window.__switchPane('status');
+      window.__switchPane('team');
+      return { visible: input.value, normalized: state.teamSearch };
+    });
+    assert.deepEqual(result, { visible: 'Regional Sales', normalized: 'regional sales' });
+  } finally { await page.close(); }
+});
