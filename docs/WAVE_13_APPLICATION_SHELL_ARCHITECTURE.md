@@ -34,7 +34,7 @@ Implementation and automated acceptance completed on `engineering/wave-13-3-list
 ### 13.4 — Workspace isolation
 Provide a consistent workspace host for conversation, status, channels and team surfaces without rewriting their data/service layers.
 ### 13.4 — Workspace isolation
-Implemented on `engineering/wave-13-4-workspace-isolation-20261209` (PR pending). Add a small injected Workspace Host controller that maps section navigation to a stable workspace identity (conversation, directory, status or team), publishes the active surface on the existing workspace root, and maintains mutually exclusive accessible state for status and team surfaces. Navigation, data loaders, authorization decisions, message lifecycle and Realtime remain in their existing owners.
+Implemented on `engineering/wave-13-4-workspace-isolation-20261209` (PR pending). Add a small injected Workspace Host controller that maps section navigation to a stable workspace identity (conversation, channels, directory, status or team), publishes the active surface on the existing workspace root, and maintains mutually exclusive accessible state for status and team surfaces. Navigation, data loaders, authorization decisions, message lifecycle and Realtime remain in their existing owners.
 Acceptance:
 - Chats, groups and channels resolve to the conversation workspace identity; directory remains a distinct non-conversation surface.
 - Status and team activation expose mutually exclusive `aria-hidden` state.
