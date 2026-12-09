@@ -60,9 +60,9 @@ test('message reactions are restored through an isolated realtime module and cac
   assert.match(source, /messageReactions\.attach\(row,m,bubble\.querySelector\('\.message-menu-wrap'\)\)/);
   assert.match(source, /messageReactions\.render\(row,m\)/);
   assert.match(source, /messageReactions\.handleRealtime\(p,id\)/);
-  assert.match(reactionSource, /from\("message_reactions"\)/);
-  assert.match(reactionSource, /\.insert\(value\)/);
-  assert.match(reactionSource, /\.delete\(\)/);
+  assert.match(reactionSource, /repository\.listReactions/);
+  assert.match(reactionSource, /repository\.insertReaction/);
+  assert.match(reactionSource, /repository\.deleteOwnReaction/);
   assert.doesNotMatch(reactionSource, /\.upsert\(/);
   assert.match(reactionSource, /readOwnReaction/);
   assert.match(reactionSource, /applyRealtimeEvent/);
