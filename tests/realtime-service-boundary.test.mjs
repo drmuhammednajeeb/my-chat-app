@@ -29,12 +29,14 @@ test("Realtime service loads before app composition and is created only after th
 
 test("UI and feature controllers cannot create or remove Supabase channels directly", () => {
   const moduleFiles = readdirSync(new URL("../modules/", import.meta.url)).filter(name => name.endsWith(".js"));
+  const serviceFiles = readdirSync(new URL("../services/", import.meta.url)).filter(name => name.endsWith(".js") && name !== "realtime-service.js");
   const managedSources = [
     ["index.html", html],
     ["index.template.html", template],
     ["notifications-controller", notifications],
     ["user-directory-view-controller", presence],
-    ...moduleFiles.map(name => ["modules/" + name, read("../modules/" + name)])
+    ...moduleFiles.map(name => ["modules/" + name, read("../modules/" + name)]),
+    ...serviceFiles.map(name => ["services/" + name, read("../services/" + name)])
   ];
   for (const [name, source] of managedSources) {
     assert.doesNotMatch(source, /(?:supabaseClient|client)\.(?:channel|removeChannel)\s*\(/, name + " must delegate channel lifecycle");
