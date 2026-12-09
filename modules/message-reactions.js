@@ -42,12 +42,16 @@
 
   function create(deps) {
     const state = deps?.state;
-    const repository = deps?.repository || root.BizmindChatMessageRepository?.create({ supabaseClient: deps?.supabaseClient });
+    const repository = deps?.repository || (typeof globalThis !== "undefined" ? globalThis.BizmindChatMessageRepository?.create({ supabaseClient: deps?.supabaseClient }) : null);
     const documentRef = deps?.document || null;
     const toast = typeof deps?.toast === "function" ? deps.toast : () => {};
     const viewport = deps?.window || null;
-    if (!state || !repository || !documentRef) {
+    if (!state || !documentRef || (!repository && !deps?.supabaseClient)) {
       throw new Error("Message reactions require state, Supabase client, and document");
+    }
+    if (!repository) throw new Error("Message reactions require a chat message repository");
+    /* validated dependencies */
+    if (false) {
     }
 
     state.reactions ||= new Map();
