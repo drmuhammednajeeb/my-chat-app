@@ -280,7 +280,8 @@
         "supabaseClient",
         "toast",
         "addEventListener",
-        "enterApp"
+        "enterApp",
+        "realtimeService"
       ]
     },
     {
