@@ -19,8 +19,7 @@ const appStyleModules = [
   "modules/composer-layout.css",
   "modules/theme-and-workspace.css",
   "modules/responsive-layout.css",
-  "modules/directory-identity.css",
-  "modules/application-shell.css"
+  "modules/directory-identity.css"
 ];
 
 function walkCss(directory = root) {

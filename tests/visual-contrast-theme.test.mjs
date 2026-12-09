@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const tokens = readFileSync(new URL('../styles/theme-tokens.css', import.meta.url), 'utf8');
-const appStylePaths = ["modules/app-shell.css","modules/loading-diagnostics.css","modules/interface-polish.css","modules/user-directory-dashboard.css","modules/message-interactions.css","modules/notifications-center.css","modules/composer-layout.css","modules/theme-and-workspace.css","modules/responsive-layout.css","modules/directory-identity.css","modules/application-shell.css"];
-const appCss = appStylePaths.map(path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')).join('');
+const appStylePaths = ["modules/app-shell.css","modules/loading-diagnostics.css","modules/interface-polish.css","modules/user-directory-dashboard.css","modules/message-interactions.css","modules/notifications-center.css","modules/composer-layout.css","modules/theme-and-workspace.css","modules/responsive-layout.css","modules/directory-identity.css"];
+const shellCss = readFileSync(new URL('../modules/application-shell.css', import.meta.url), 'utf8');
+const appCss = appStylePaths.map(path => readFileSync(new URL('../' + path, import.meta.url), 'utf8')).join('') + shellCss;
 const overrides = readFileSync(new URL('../app-overrides.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 

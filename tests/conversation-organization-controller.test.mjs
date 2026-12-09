@@ -54,7 +54,7 @@ test("conversation organization module exposes an injected factory", () => {
   assert.throws(() => api.create({}), /requires state/);
   assert.ok(html.includes('<script src="./modules/conversation-organization-controller.js"></script>'));
   assert.ok(html.indexOf("./modules/conversation-organization-controller.js") > html.indexOf("./modules/conversation-navigation-controller.js"));
-  assert.match(worker, /CACHE_VERSION = "v94"/);
+  assert.match(worker, /CACHE_VERSION = "v95"/);
   assert.match(worker, /\.\/modules\/conversation-organization-controller\.js/);
 });
 
