@@ -151,38 +151,56 @@
         row.append(avatar, copy, status, action); list.append(row);
       });
     }
-    function startPresence() {
+    let presenceUserId = null;
+    async function startPresence() {
       if (state.presenceChannel || !state.user) return false;
-      const userId = state.user.id; let channel;
-      try { channel = supabaseClient.channel('online-users', { config: { presence: { key: userId } } }); }
-      catch (error) { consoleRef.warn('Presence tracking unavailable:', error); return false; }
+      const userId = state.user.id;
+      let channel = null;
       const isCurrent = () => state.presenceChannel === channel && state.user?.id === userId;
       const renderPresence = () => { if (state.sidebarView !== 'users') return; if (state.directoryFilter === 'online') deps?.loadDirectory?.(true); else renderDirectory(); };
-      channel.on('presence', { event: 'sync' }, () => {
-        if (!isCurrent()) return;
-        const presence = channel.presenceState(), ids = new Set();
-        Object.values(presence || {}).flat().forEach(item => { if (item?.user_id) ids.add(item.user_id); });
-        state.onlineUsers = ids; renderPresence();
-      });
-      channel.subscribe(async status => {
-        if (!isCurrent()) return;
-        if (status === 'SUBSCRIBED') {
-          try {
-            const { error } = await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+      const handle = await realtimeService.subscribe({
+        key: 'presence:' + userId,
+        topic: 'online-users',
+        userId,
+        channelConfig: { config: { presence: { key: userId } } },
+        configure: nextChannel => {
+          channel = nextChannel;
+          state.presenceChannel = channel;
+          channel.on('presence', { event: 'sync' }, () => {
             if (!isCurrent()) return;
-            if (error) consoleRef.warn('Presence tracking unavailable:', error);
-          } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-          state.onlineUsers = new Set(); renderPresence();
+            const presence = channel.presenceState(), ids = new Set();
+            Object.values(presence || {}).flat().forEach(item => { if (item?.user_id) ids.add(item.user_id); });
+            state.onlineUsers = ids; renderPresence();
+          });
+          return channel;
+        },
+        onStatus: async status => {
+          if (!isCurrent()) return;
+          if (status === 'SUBSCRIBED') {
+            try {
+              const { error } = await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+              if (!isCurrent()) return;
+              if (error) consoleRef.warn('Presence tracking unavailable:', error);
+            } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+            state.onlineUsers = new Set(); renderPresence();
+          }
         }
       });
-      state.presenceChannel = channel; return true;
+      if (!handle || !isCurrent()) {
+        if (handle) await realtimeService.release(handle);
+        if (state.presenceChannel === channel) state.presenceChannel = null;
+        return false;
+      }
+      presenceUserId = userId;
+      return true;
     }
-    function stopPresence() {
-      const channel = state.presenceChannel; if (!channel) return false;
+    async function stopPresence() {
+      const userId = presenceUserId || state.user?.id;
+      presenceUserId = null;
       state.presenceChannel = null;
-      try { return supabaseClient.removeChannel(channel); }
-      catch (error) { consoleRef.warn('Presence cleanup failed:', error); return false; }
+      if (!userId) return false;
+      return realtimeService.release('presence:' + userId);
     }
     return Object.freeze({ renderDirectory, startPresence, stopPresence });
   }
