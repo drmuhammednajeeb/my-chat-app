@@ -8,11 +8,18 @@ on:
       - test/chaos-resilience-phase-3-20261208
       - test/chaos-resilience-phase-4-20261208
       - test/chaos-resilience-phase-5-20261208
+      - engineering/wave-13-application-shell-20261209
+      - engineering/wave-13-3-list-pane-isolation-20261209
+      - engineering/wave-13-4-workspace-isolation-final-20261209
     types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches:
       - "database/unify-migration-sources-20261112"
       - "engineering/stability-css-extraction-20261109"
+      - "engineering/wave-13-application-shell-20261209"
+      - "engineering/wave-13-3-list-pane-isolation-20261209"
+      - "engineering/wave-13-4-workspace-isolation-final-20261209"
+      - "engineering/wave-13-5-responsive-regression-accepted-20261210"
   workflow_dispatch:
 
 permissions:
@@ -51,6 +58,9 @@ jobs:
 
       - name: Install Chromium for full application E2E
         run: npx playwright install chromium
+
+      - name: Run real-browser application regression suites
+        run: node --test tests/e2e/*.browser.test.mjs
 
       - name: Install pinned Supabase CLI
         uses: supabase/setup-cli@v1
@@ -161,6 +171,15 @@ jobs:
           export LOCAL_SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
           cd "$GITHUB_WORKSPACE"
           node tests/staging/local-supabase/local-supabase-replay-runtime.mjs
+
+      - name: Upload Wave 13 browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave13-browser-evidence-${{ github.run_id }}
+          path: artifacts/wave13/
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Stop and destroy the disposable Supabase stack
         if: always()
