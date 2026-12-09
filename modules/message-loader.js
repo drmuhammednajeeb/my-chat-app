@@ -106,7 +106,7 @@
 
   async function runLoadMessages(deps, requestId, requestedConversationId) {
     const {
-      state, $, supabaseClient, document: documentRef,
+      state, $, repository, supabaseClient, document: documentRef,
       updateNewMessagesIndicator = () => {},
       diagLog = () => {},
       recordPerf = () => {},
@@ -170,16 +170,8 @@
 
     try {
       const fetchStartedAt = performanceRef.now();
-      let query = supabaseClient.from('chat_messages')
-        .select('*')
-        .eq('conversation_id', conversationId);
       const clearedBefore = state.activeChatPreference?.cleared_before;
-      if (clearedBefore) query = query.gt('created_at', clearedBefore);
-
-      const result = await query
-        .order('created_at', { ascending: false })
-        .order('id', { ascending: false })
-        .limit(50);
+      const result = await repository.fetchLatestPage({ conversationId, clearedBefore, limit: 50 });
 
       recordPerf('message_fetch', performanceRef.now() - fetchStartedAt, {
         success: !result?.error,
@@ -209,10 +201,7 @@
       if (replyIds.length) {
         try {
           const parentsResult = await withTimeout(
-            supabaseClient.from('chat_messages')
-              .select('id,conversation_id,sender_id,content,deleted_at,created_at')
-              .eq('conversation_id', conversationId)
-              .in('id', replyIds),
+            repository.fetchReplyParents({ conversationId, messageIds: replyIds }),
             optionalMetadataTimeoutMs,
             'Reply-parent lookup'
           );
