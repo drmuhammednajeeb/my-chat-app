@@ -8,7 +8,7 @@
 
   function create(dependencies) {
     const client = dependencies?.supabaseClient;
-    if (!client || typeof client.from !== 'function') {
+    if (!client || (typeof client.from !== 'function' && typeof client.rpc !== 'function')) {
       throw new TypeError('ChatMessageRepository requires an injected Supabase client');
     }
 
