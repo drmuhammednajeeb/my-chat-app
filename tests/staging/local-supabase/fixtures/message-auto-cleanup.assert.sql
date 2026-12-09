@@ -25,7 +25,7 @@ BEGIN
   WHERE c.conrelid='public.chat_messages'::regclass
     AND c.conname='chat_messages_reply_to_fkey';
 
-  IF v_reply_delete_action <> 'n' THEN
+  IF v_reply_delete_action IS DISTINCT FROM 'n' THEN
     RAISE EXCEPTION 'reply_to must remain SET NULL to preserve separately authored newer replies';
   END IF;
 
@@ -34,7 +34,7 @@ BEGIN
   WHERE c.conrelid='public.user_notifications'::regclass
     AND c.conname='user_notifications_message_id_fkey';
 
-  IF v_notification_delete_action <> 'c' THEN
+  IF v_notification_delete_action IS DISTINCT FROM 'c' THEN
     RAISE EXCEPTION 'message notifications must cascade with their parent message';
   END IF;
 
@@ -64,6 +64,40 @@ BEGIN
 
   IF NOT v_queue_rls THEN
     RAISE EXCEPTION 'private cleanup queue must have RLS enabled';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns
+    WHERE table_schema='app_private' AND table_name='message_cleanup_queue'
+      AND column_name='claim_token' AND data_type='uuid'
+  ) THEN
+    RAISE EXCEPTION 'cleanup queue claim_token UUID fencing column is missing';
+  END IF;
+
+  -- Every public worker RPC is service-role-only; neither browser role nor
+  -- PUBLIC may invoke queue mutation or claim operations.
+  IF has_function_privilege('anon','public.claim_message_cleanup_batch(integer)','EXECUTE')
+     OR has_function_privilege('authenticated','public.claim_message_cleanup_batch(integer)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.claim_message_cleanup_batch(integer)','EXECUTE')
+     OR has_function_privilege('anon','public.mark_message_cleanup_storage_deleted(bigint[],uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.mark_message_cleanup_storage_deleted(bigint[],uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.mark_message_cleanup_storage_deleted(bigint[],uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.release_message_cleanup_batch(bigint[],text,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.release_message_cleanup_batch(bigint[],text,uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.release_message_cleanup_batch(bigint[],text,uuid)','EXECUTE')
+     OR has_function_privilege('anon','public.complete_message_cleanup_batch(bigint[],uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.complete_message_cleanup_batch(bigint[],uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.complete_message_cleanup_batch(bigint[],uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'cleanup worker RPC ACLs must deny anon/authenticated and grant service_role only';
+  END IF;
+
+  IF has_function_privilege('service_role','app_private.claim_message_cleanup_batch(integer)','EXECUTE')
+     OR has_function_privilege('service_role','app_private.mark_message_cleanup_storage_deleted(bigint[],uuid)','EXECUTE')
+     OR has_function_privilege('service_role','app_private.release_message_cleanup_batch(bigint[],text,uuid)','EXECUTE')
+     OR has_function_privilege('service_role','app_private.complete_message_cleanup_batch(bigint[],uuid)','EXECUTE')
+     OR has_function_privilege('service_role','app_private.enqueue_orphan_cleanup_path(text)','EXECUTE')
+     OR has_function_privilege('service_role','app_private.guard_message_attachment_cleanup_path()','EXECUTE') THEN
+    RAISE EXCEPTION 'private cleanup implementation functions must not be directly executable by service_role';
   END IF;
 
   SELECT pg_catalog.pg_get_functiondef('app_private.purge_expired_chat_messages()'::regprocedure)
