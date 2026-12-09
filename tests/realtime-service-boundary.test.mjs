@@ -54,6 +54,9 @@ test("Realtime service requires authenticated scope and fences stale identity ge
   assert.match(service, /left\.generation === right\.generation/);
   assert.match(service, /subscriptions\.get\(key\) === entry/);
   assert.match(service, /async function releaseUser\(userId\)/);
+  assert.match(service, /function removeTrackedChannel\(channel, key, topic\)/);
+  assert.match(service, /const topicRelease = retiringTopics\.get\(topic\)/);
+  assert.match(service, /existing\.topic === topic/);
 });
 
 test("every application Realtime domain uses a stable account-scoped service key", () => {
