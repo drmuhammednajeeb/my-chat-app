@@ -4,7 +4,7 @@ const BUCKET='profile-status-media',MAX_TEXT=280,MAX_BYTES=25*1024*1024;
 const IMAGES=new Set(['image/jpeg','image/png','image/webp']);
 const VIDEOS=new Set(['video/mp4','video/webm','video/quicktime']);
 const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'};
-let grouped=new Map(),channel=null,channelUserId=null,channelGeneration=0,realtimeRetryTimer=null,realtimeRetryAttempt=0,timer=null,request=0,loadEpoch=0,refreshQueued=false,previewUrl=null,viewerUser=null,viewerIndex=0,viewerRequest=0,busy=false;
+let grouped=new Map(),channel=null,channelUserId=null,realtimeHandle=null,channelGeneration=0,realtimeRetryTimer=null,realtimeRetryAttempt=0,timer=null,request=0,loadEpoch=0,refreshQueued=false,previewUrl=null,viewerUser=null,viewerIndex=0,viewerRequest=0,busy=false;
 const $=id=>document.getElementById(id),actor=()=>state.user?.id||null;
 const label=p=>p?.display_name||p?.username||'عضو',profile=r=>r?.profile||r?.profiles||{};
 function message(value){const n=$('statusPageMessage');if(n)n.textContent=value||''}
@@ -193,40 +193,66 @@ async function renderViewer(){
 function isOpen(){return !!$('chat')?.classList.contains('status-mode')&&!$('statusPage')?.classList.contains('hidden')}
 function clearRefreshTimer(){if(timer)clearInterval(timer);timer=null}
 function stopRealtime(){
- channelGeneration++;
- if(realtimeRetryTimer)clearTimeout(realtimeRetryTimer);
- realtimeRetryTimer=null;realtimeRetryAttempt=0;
- const active=channel;channel=null;channelUserId=null;
- if(active)supabaseClient.removeChannel(active);
-}
-function scheduleRealtimeRetry(uid,generation){
- if(realtimeRetryTimer||generation!==channelGeneration)return;
- const delay=Math.min(30000,1000*Math.pow(2,realtimeRetryAttempt++));
- realtimeRetryTimer=setTimeout(()=>{
-  realtimeRetryTimer=null;
-  if(generation===channelGeneration&&actor()===uid&&isOpen())subscribe();
- },delay);
-}
-function subscribe(){
- const uid=actor();if(!uid||!isOpen())return;
- if(channel&&channelUserId===uid)return;
- if(channel)stopRealtime();
- const generation=++channelGeneration;
- const next=supabaseClient.channel('status-workspace:'+uid);
- channel=next;channelUserId=uid;
- next.on('postgres_changes',{event:'*',schema:'public',table:'profile_statuses'},()=>{if(generation===channelGeneration&&actor()===uid&&isOpen())void load()});
- next.subscribe(status=>{
-  if(generation!==channelGeneration||channel!==next)return;
-  if(status==='SUBSCRIBED'){realtimeRetryAttempt=0;void load();return}
-  if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
-   console.warn('Status realtime disconnected:',status);
-   channel=null;channelUserId=null;
-   supabaseClient.removeChannel(next);
-   scheduleRealtimeRetry(uid,generation);
-  }
- });
-}
-function closeWorkspace(){
+  channelGeneration++;
+  if(realtimeRetryTimer)clearTimeout(realtimeRetryTimer);
+  realtimeRetryTimer=null;realtimeRetryAttempt=0;
+  const uid=channelUserId||actor(),active=realtimeHandle;
+  channel=null;channelUserId=null;realtimeHandle=null;
+  if(active)void realtimeService.release(active);
+  else if(uid)void realtimeService.release('status-workspace:'+uid);
+ }
+ function scheduleRealtimeRetry(uid,generation){
+  if(realtimeRetryTimer||generation!==channelGeneration)return;
+  const delay=Math.min(30000,1000*Math.pow(2,realtimeRetryAttempt++));
+  realtimeRetryTimer=setTimeout(()=>{
+   realtimeRetryTimer=null;
+   if(generation===channelGeneration&&actor()===uid&&isOpen())subscribe();
+  },delay);
+ }
+ function subscribe(){
+  const uid=actor();if(!uid||!isOpen())return Promise.resolve(false);
+  if(channel&&channelUserId===uid&&realtimeHandle?.isCurrent())return Promise.resolve(true);
+  if(channel)stopRealtime();
+  const generation=++channelGeneration;
+  let next=null;
+  return realtimeService.subscribe({
+   key:'status-workspace:'+uid,
+   topic:'status-workspace:'+uid,
+   userId:uid,
+   generation,
+   configure:nextChannel=>{
+    next=nextChannel;channel=next;channelUserId=uid;
+    return next.on('postgres_changes',{event:'*',schema:'public',table:'profile_statuses'},()=>{
+     if(generation===channelGeneration&&channel===next&&actor()===uid&&isOpen())void load()
+    });
+   },
+   onStatus:(status,handle)=>{
+    if(generation!==channelGeneration||channel!==next||actor()!==uid||!isOpen())return;
+    if(status==='SUBSCRIBED'){realtimeRetryAttempt=0;void load();return}
+    if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){
+     console.warn('Status realtime disconnected:',status);
+     channel=null;channelUserId=null;realtimeHandle=null;
+     void realtimeService.release(handle);
+     scheduleRealtimeRetry(uid,generation);
+    }
+   }
+  }).then(handle=>{
+   if(!handle)return false;
+   if(generation!==channelGeneration||actor()!==uid||!isOpen()||!handle.isCurrent()){
+    void realtimeService.release(handle);return false
+   }
+   realtimeHandle=handle;channel=handle.channel;channelUserId=uid;
+   return true
+  }).catch(error=>{
+   if(generation===channelGeneration){
+    channel=null;channelUserId=null;realtimeHandle=null;
+    console.warn('Status realtime subscription failed:',error?.message||error);
+    scheduleRealtimeRetry(uid,generation)
+   }
+   return false
+  });
+ }
+ function closeWorkspace(){
  loadEpoch++;request++;viewerRequest++;busy=false;refreshQueued=false;
  stopRealtime();clearRefreshTimer();
  document.querySelectorAll('.status-modal.open').forEach(close);
