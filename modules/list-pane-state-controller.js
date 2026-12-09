@@ -71,6 +71,11 @@
       const snapshot = snapshots.get(section) || initialSnapshot(section);
       const search = $('search');
       if (search) search.value = snapshot.query || '';
+      if (section !== 'chats') {
+        state.workspaceCategory = 'all';
+        state.workspaceActiveLabelId = null;
+        setPressed('[data-workspace-category]', 'workspaceCategory', 'all');
+      }
 
       if (section === 'users') {
         state.directorySearch = snapshot.directorySearch || '';
@@ -89,8 +94,6 @@
         setPressed('[data-workspace-category]', 'workspaceCategory', state.workspaceCategory);
       } else if (section === 'groups') {
         state.activeListId = snapshot.activeListId || null;
-        state.workspaceCategory = 'all';
-        state.workspaceActiveLabelId = null;
       }
     }
 
