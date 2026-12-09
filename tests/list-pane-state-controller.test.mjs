@@ -71,6 +71,8 @@ test("chat and group panes preserve independent query and custom-list selection"
   h.go("groups");
   assert.equal(h.search.value, "");
   assert.equal(h.state.activeListId, null);
+  assert.equal(h.state.workspaceCategory, "all");
+  assert.equal(h.state.workspaceActiveLabelId, null);
   h.search.value = "leadership";
   h.state.activeListId = "group-list";
   h.controller.handleSearchInput();
