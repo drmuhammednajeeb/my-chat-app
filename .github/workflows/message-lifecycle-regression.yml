@@ -8,6 +8,7 @@ on:
     branches:
       - main
       - engineering/wave-13-3-list-pane-isolation-20261209
+      - engineering/wave-13-4-workspace-isolation-final-20261209
   workflow_dispatch:
 
 permissions:
