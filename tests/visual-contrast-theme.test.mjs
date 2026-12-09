@@ -128,12 +128,13 @@ test('global dark theme uses neutral black surfaces rather than blue-green surfa
   assert.match(conversationDark[1], /--panel:#0b0b0b/);
 });
 
-test('global theme switch is mounted in the application sidebar, not chat controls', () => {
+test('global theme switch is mounted in the navigation rail, not list or chat controls', () => {
+  const railStart = html.indexOf('<nav id="appNavigationRail"');
   const sidebarStart = html.indexOf('<aside id="sidebar"');
   const chatStart = html.indexOf('<main id="chat"');
   const toggleStart = html.indexOf('id="appThemeToggle"');
-  assert.ok(sidebarStart >= 0 && chatStart > sidebarStart && toggleStart > sidebarStart && toggleStart < chatStart,
-    'theme switch must live in the global sidebar before the chat workspace');
+  assert.ok(railStart >= 0 && sidebarStart > railStart && chatStart > sidebarStart && toggleStart > railStart && toggleStart < sidebarStart,
+    'theme switch must live in the global navigation rail before the list pane and workspace');
   assert.equal([...html.matchAll(/id="appThemeToggle"/g)].length, 1,
     'the application must expose exactly one global theme switch');
   assert.doesNotMatch(html, /chat-header-menu[^>]*>[\\s\\S]*?id="appThemeToggle"/,
