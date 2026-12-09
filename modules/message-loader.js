@@ -106,7 +106,7 @@
 
   async function runLoadMessages(deps, requestId, requestedConversationId) {
     const {
-      state, $, repository, supabaseClient, document: documentRef,
+      state, $, repository: injectedRepository, supabaseClient, document: documentRef,
       updateNewMessagesIndicator = () => {},
       diagLog = () => {},
       recordPerf = () => {},
@@ -120,6 +120,9 @@
       performance: performanceRef = root.performance,
       optionalMetadataTimeoutMs = 4000
     } = deps || {};
+
+    const repository = injectedRepository || root.BizmindChatMessageRepository?.create({ supabaseClient });
+    if (!repository) throw new TypeError("MessageLoader requires a chat message repository");
 
     const conversationId = requestedConversationId;
     if (!conversationId || typeof renderMessage !== 'function' || typeof compare !== 'function') return false;
