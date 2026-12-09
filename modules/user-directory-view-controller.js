@@ -8,7 +8,8 @@
     const directoryMembershipDigits = deps?.directoryMembershipDigits || (() => '');
     const openDirectConversation = deps?.openDirectConversation || (() => {});
     const consoleRef = deps?.console || root.console || { warn() {} };
-    if (!state || !documentRef || !supabaseClient || !realtimeService || typeof $ !== 'function') throw new TypeError('UserDirectoryViewController requires state, supabaseClient, realtimeService, document and     function renderDirectory() {
+    if (!state || !documentRef || !supabaseClient || !realtimeService || typeof $ !== 'function') throw new TypeError('UserDirectoryViewController requires state, supabaseClient, realtimeService, document and 
+    function renderDirectory() {
       const list = $('directoryList'); if (!list) return;
       if (state.directoryLoading && !state.directoryUsers.length) { if (typeof deps?.showListSkeleton === 'function') deps.showListSkeleton(list, 5); return; }
       list.replaceChildren();
@@ -95,7 +96,6 @@
     }
     async function stopPresence() {
       const userId = presenceUserId || state.user?.id;
-      const channel = state.presenceChannel;
       presenceUserId = null;
       state.presenceChannel = null;
       if (!userId) return false;
