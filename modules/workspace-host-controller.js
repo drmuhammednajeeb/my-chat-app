@@ -4,7 +4,7 @@
   const WORKSPACE_BY_SECTION = Object.freeze({
     chats: 'conversation',
     groups: 'conversation',
-    channels: 'conversation',
+    channels: 'channels',
     users: 'directory',
     status: 'status',
     team: 'team'
