@@ -1045,6 +1045,7 @@ test('message lifecycle policy enforces sender, conversation type, attachment an
 
 test('message lifecycle scopes hidden-message reads, fences stale conversations and tolerates duplicate per-user hides', async () => {
   const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
   vm.runInNewContext(lifecycleSource, context);
   const calls = [];
   const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
@@ -1069,6 +1070,7 @@ test('message lifecycle scopes hidden-message reads, fences stale conversations 
 
 test('message lifecycle does not apply hidden-message results after the active conversation changes', async () => {
   const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
   vm.runInNewContext(lifecycleSource, context);
   let resolveQuery;
   const query = new Promise(resolve => { resolveQuery = resolve; });
@@ -1085,6 +1087,7 @@ test('message lifecycle does not apply hidden-message results after the active c
 
 test('secure delete lifecycle accepts only a server-confirmed row and returns it to the UI facade', async () => {
   const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
   vm.runInNewContext(lifecycleSource, context);
   const calls = [];
   const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
