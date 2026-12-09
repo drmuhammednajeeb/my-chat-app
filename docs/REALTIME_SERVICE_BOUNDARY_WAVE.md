@@ -17,7 +17,7 @@ The service exposes a deliberately small API:
 
 Every subscription must have a non-empty authenticated `userId` scope. A stable key identifies one logical subscription. Reusing a key with the same user, conversation, and generation returns the existing handle; replacing its identity invalidates the previous handle and waits for its channel removal before creating the replacement. A topic cannot be owned by two live keys. Status callbacks are fenced against stale handles, and asynchronous callback failures are contained.
 
-The handle exposes the channel only for domain-specific channel operations such as Presence `track()`; channel creation, `subscribe()`, and `removeChannel()` remain service-owned.
+The handle exposes the channel only for domain-specific channel operations such as Presence `track()`; channel creation, `subscribe()`, and `removeChannel()` remain service-owned. Releasing a handle is identity-checked: a stale handle cannot accidentally release a newer subscription that reused the same key.
 
 ## Integrated domains
 
