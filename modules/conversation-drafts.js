@@ -93,8 +93,13 @@
       persist();
       return true;
     }
-    function resetUser(){
-      persist();
+    function flush(args){
+      const shouldCapture=typeof args?.shouldCapture==="function"?args.shouldCapture():args?.shouldCapture!==false;
+      if(activeConversationId&&shouldCapture)writeDraft(activeConversationId,args?.currentValue??"");
+      return persist();
+    }
+    function resetUser(args){
+      flush(args);
       activeUserId=null;
       activeConversationId=null;
       drafts=new Map();
@@ -108,7 +113,7 @@
       return Object.freeze({userId:activeUserId,conversationId:activeConversationId,drafts:new Map(drafts)});
     }
 
-    return Object.freeze({activate,saveCurrent,deactivate,clearConversation,resetUser,getDraft,snapshot});
+    return Object.freeze({activate,saveCurrent,deactivate,flush,clearConversation,resetUser,getDraft,snapshot});
   }
 
   root.BizmindConversationDrafts=Object.freeze({create});
