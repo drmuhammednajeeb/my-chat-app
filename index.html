@@ -1676,14 +1676,10 @@ $('refreshBtn').onclick=async()=>{
  try{
   const ok=await loadConversations();
   if(!ok)return;
-  // If the active conversation disappeared from local state, restore the most recent valid one.
-  const target=state.active||state.conversations[0]||null;
-  if(target){const refreshed=state.conversations.find(c=>c.id===target.id);await openConversation(refreshed||target)}
-  else{
-   state.active=null;state.messageIds.clear();state.messageLoadVersion++;
-   $('chatTitle').textContent='لا توجد محادثات بعد';$('chatSub').textContent='ابدأ محادثة من دليل المستخدمين';
-   $('messageInput').disabled=true;resizeComposer();
-   $('messages').innerHTML='<div class="welcome"><h2>لا توجد محادثات بعد</h2><p>ابدأ محادثة جديدة من دليل المستخدمين.</p></div>';
+  // Refreshing the list is data hydration only; never select the first or previous chat.
+  const activeId=state.active?.id;
+  if(activeId&&!state.conversations.some(conversation=>conversation.id===activeId)){
+   closeActiveConversation();
   }
  }catch(error){console.error('Chat refresh failed:',error);toast('تعذر تحديث المحادثات. حاول مرة أخرى')}
  finally{$('refreshBtn').disabled=false}

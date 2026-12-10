@@ -188,3 +188,105 @@ test("swipe archive action invokes the existing archive operation", () => {
   action.dispatch("click");
   assert.deepEqual(archived, ["conversation-2", true]);
 });
+
+
+function navigationHarness({ active = true, closeResult = true } = {}) {
+  const api = loadApi();
+  const elements = new Map();
+  const state = {
+    isTeamAdmin: false,
+    sidebarView: "chats",
+    active: active ? { id: "conversation-1" } : null,
+    conversations: [],
+    conversationsLoading: false,
+    conversationFilter: "all",
+    activeListId: null,
+    profile: null,
+    user: { id: "user-1" },
+    chatPrefs: new Map(),
+    userConversationSettings: new Map(),
+    chatListItems: new Map(),
+    pinnedConversationIds: new Set(),
+    workspaceClassifications: new Map(),
+    workspaceLabelItems: new Map(),
+    workspaceActiveLabelId: null,
+    workspaceCategory: "all"
+  };
+  let closeCalls = 0;
+  let hostActivations = 0;
+  let listActivations = 0;
+  const window = {
+    innerWidth: 1024,
+    BizmindWorkspaceHostController: {
+      activate() { hostActivations += 1; return true; }
+    },
+    BizmindListPaneStateController: {
+      activate() { listActivations += 1; }
+    },
+    BizmindStatusWorkspace: { close() {} }
+  };
+  const document = {
+    createElement: () => element(),
+    querySelector: () => element()
+  };
+  const controller = api.create({
+    state,
+    document,
+    window,
+    $: id => {
+      if (!elements.has(id)) elements.set(id, element());
+      return elements.get(id);
+    },
+    closeActiveConversation: () => {
+      closeCalls += 1;
+      if (closeResult) state.active = null;
+      return closeResult;
+    },
+    renderMyChannels: () => {}
+  });
+  return {
+    controller, state,
+    get closeCalls() { return closeCalls; },
+    get hostActivations() { return hostActivations; },
+    get listActivations() { return listActivations; }
+  };
+}
+
+test("switching sections closes the active conversation before changing the workspace", () => {
+  const harness = navigationHarness();
+  harness.controller.setSidebarView("channels");
+  assert.equal(harness.closeCalls, 1);
+  assert.equal(harness.state.active, null);
+  assert.equal(harness.state.sidebarView, "channels");
+  assert.equal(harness.hostActivations, 1);
+  assert.equal(harness.listActivations, 1);
+});
+
+test("returning to the chats section closes the selected conversation and leaves the list visible", () => {
+  const harness = navigationHarness();
+  harness.controller.setSidebarView("chats");
+  assert.equal(harness.closeCalls, 1);
+  assert.equal(harness.state.active, null);
+  assert.equal(harness.state.sidebarView, "chats");
+});
+
+test("navigation is blocked when the active conversation cannot be closed", () => {
+  const harness = navigationHarness({ closeResult: false });
+  harness.controller.setSidebarView("status");
+  assert.equal(harness.closeCalls, 1);
+  assert.equal(harness.state.active.id, "conversation-1");
+  assert.equal(harness.state.sidebarView, "chats");
+  assert.equal(harness.hostActivations, 0);
+  assert.equal(harness.listActivations, 0);
+});
+
+test("list refresh never opens the active or first conversation implicitly", () => {
+  const refreshStart = html.indexOf("$('refreshBtn').onclick=async()=>{");
+  const refreshEnd = html.indexOf("$('chatsTab').onclick=", refreshStart);
+  assert.notEqual(refreshStart, -1);
+  assert.notEqual(refreshEnd, -1);
+  const refreshHandler = html.slice(refreshStart, refreshEnd);
+  assert.match(refreshHandler, /await loadConversations\(\)/);
+  assert.doesNotMatch(refreshHandler, /openConversation\(/);
+  assert.doesNotMatch(refreshHandler, /state\.conversations\[0\]/);
+});
