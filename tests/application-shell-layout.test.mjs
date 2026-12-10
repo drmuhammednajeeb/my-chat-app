@@ -39,9 +39,9 @@ test("rail controls remain accessible and mobile layout respects safe areas and 
  assert.match(shellCss,/prefers-reduced-motion:reduce/);
 });
 
-test("backup and restore entry mounts inside the relocated navigation rail profile actions", () => {
- assert.match(backupModule, /document\.querySelector\(\x27#appNavigationRail \.profile\x27\)\|\|document\.querySelector\(\x27#sidebar \.profile\x27\)/);
- assert.match(backupModule, /profileActions\.insertBefore\(button,logout\)/);
+test("backup and restore entry mounts inside the persistent identity header profile actions", () => {
+ assert.match(backupModule, /#appIdentityHeader \\.profile/);
+ assert.match(backupModule, /profileActions\\.insertBefore\\(button,logout\\)/);
 });
 
 
