@@ -138,6 +138,8 @@ function setSidebarView(view){
  else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(state.teamData)renderTeamDashboard();else showTeamDashboardSkeleton();if(!state.teamLoading&&!state.teamData)loadTeamDashboard(true)}
  else if(users){renderDirectory();if(!state.directoryUsers.length&&!state.directoryLoading)loadDirectory()}
  else if(channels){renderMyChannels()}else renderConversations();
+ window.BizmindNavigationHistoryController?.record({view:state.sidebarView,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
+ window.updateNavigationBackButton?.();
 }
 
     return Object.freeze({ renderConversations, setSidebarView });
