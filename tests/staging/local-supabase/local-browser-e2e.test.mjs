@@ -93,6 +93,8 @@ test('real browser E2E validates the actual application shell at mobile and desk
     'sidebar.width - 340',
     'chatPaddingBottom >= 64',
     'BROWSER_E2E_SCREENSHOT=',
+    "#conversationList button.conversation.swipe-conversation",
+    "waitFor({ state: 'visible', timeout: 30000 })",
     "path.join(evidenceDir, 'application-shell-desktop-1365x900.png')",
     "path.join(evidenceDir, 'application-shell-' + mode + '-' + width + 'px.png')"
   ]) assert.ok(runner.includes(token), 'missing Application Shell browser assertion or visual evidence capture: ' + token);
