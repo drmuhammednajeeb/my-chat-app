@@ -134,11 +134,13 @@
       "path": "modules/diagnostics-controller.js",
       "loadOrder": 16,
       "dependsOn": [
-        "state",
-        "document",
-        "window",
-        "performanceSummary callback"
-      ]
+        "deps.state",
+        "deps.document",
+        "deps.window",
+        "deps.$",
+        "deps.performanceSummary"
+      ],
+      "dependencyMode": "injected"
     },
     {
       "path": "modules/notifications-controller.js",
