@@ -53,7 +53,7 @@ test("message options module is wired, contracted, inventoried and precached",fu
   assert.ok(contracts.modules.some(item=>item.path==="modules/message-options-presentation.js"&&item.dependsOn.includes("deps.document")&&item.dependsOn.includes("deps.window")));
   assert.ok(inventory.modules.includes("message-options-presentation.js"));
   assert.match(worker,/message-options-presentation\.js/);
-  assert.match(worker,/CACHE_VERSION = "v97"/);
+  assert.match(worker,/CACHE_VERSION = "v98"/);
 });
 
 test("menu builds accessible options with textContent and delegates callbacks",function(){

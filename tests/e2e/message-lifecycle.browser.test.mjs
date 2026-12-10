@@ -101,7 +101,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     window.__runSend = new Function(
       'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
-      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'composerSnapshotSource',
+      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'composerSnapshotSource',
       rowEquivalentSource + ';' + composerSnapshotSource + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
@@ -110,7 +110,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       async file => { backend.uploadCalls += 1; return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
       async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
-      () => {}, console, testCrypto, { isActive: () => false }, composerSnapshotSource
+      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), composerSnapshotSource
     );
   }, { source: sendSource, text, attachment, composerSnapshotSource, rowEquivalentSource });
   return page;

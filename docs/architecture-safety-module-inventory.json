@@ -6,6 +6,7 @@
     "auth-light.js",
     "backup-restore.js",
     "conversation-composer-view.js",
+    "conversation-drafts.js",
     "conversation-image-policy.js",
     "conversation-lifecycle-controller.js",
     "conversation-navigation-controller.js",
