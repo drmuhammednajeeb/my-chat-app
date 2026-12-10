@@ -73,3 +73,19 @@ test("persistent identity header is visible on desktop and mobile and owns the l
  assert.match(shellCss,/grid-template-rows:70px minmax\(0,1fr\)/);
  assert.match(shellCss,/@media\(max-width:760px\)/);
 });
+
+test("conversation category and state filters share one horizontally scrollable no-wrap row", () => {
+ const row=template.slice(template.indexOf('id="conversationFilterRow"'),template.indexOf('</div>',template.indexOf('id="conversationFilterRow"')));
+ assert.ok(row.includes('id="workspaceInboxTabs"'));
+ assert.ok(row.includes('id="chatFilters"'));
+ assert.match(template,/<div id="conversationFilterRow" class="conversation-filter-row"/);
+ assert.match(html,/<div id="conversationFilterRow" class="conversation-filter-row"/);
+ assert.match(template,/data-workspace-category="personal"/);
+ assert.match(template,/data-workspace-category="work"/);
+ for(const filter of ["unread","favorites","groups","archived"]) assert.ok(template.includes('data-filter="'+filter+'"'),filter+" filter remains available");
+ const overrides=read("../app-overrides.css");
+ assert.match(overrides,/#sidebar>#conversationFilterRow\.conversation-filter-row\{display:flex/);
+ assert.match(overrides,/overflow-x:auto/);
+ assert.match(overrides,/white-space:nowrap/);
+ assert.match(overrides,/scrollbar-width:none/);
+});
