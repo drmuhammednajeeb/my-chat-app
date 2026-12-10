@@ -47,11 +47,9 @@
     {
       "module": "diagnostics-controller.js",
       "globals": [
-        "state",
-        "document",
         "window"
       ],
-      "reason": "Controller is initialized through the inline facade and observes diagnostic UI state."
+      "reason": "The controller injects state, document, window, DOM lookup and performance summary through create(); window remains only as the classic-script factory export namespace."
     },
     {
       "module": "backup-restore.js",
@@ -83,11 +81,10 @@
     {
       "module": "notifications-controller.js",
       "globals": [
-        "state",
-        "supabaseClient",
+        "window",
         "document"
       ],
-      "reason": "Initialized through an explicit factory contract; receives UI and navigation callbacks from the inline compatibility facade."
+      "reason": "The controller injects application state, Supabase, Realtime and callbacks through create(); its remaining ambient browser coupling is the root.document fallback and classic-script factory export namespace."
     },
     {
       "module": "conversation-workspace.js",
