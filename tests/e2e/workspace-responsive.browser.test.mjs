@@ -44,7 +44,7 @@ async function createPage(width, height = 844) {
   return page;
 }
 
-test('browser: actual application shell geometry stays within mobile, tablet and desktop viewports', async () => {
+test('browser: production shell CSS preserves representative RTL fixture geometry across mobile, tablet and desktop viewports', async () => {
   for (const width of [320, 360, 390, 430, 760, 761, 768, 1024, 1280, 1440]) {
     const page = await createPage(width);
     try {
