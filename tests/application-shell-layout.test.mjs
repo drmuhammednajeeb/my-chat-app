@@ -68,7 +68,7 @@ test("persistent identity header is visible on desktop and mobile and owns the l
   const pos=template.indexOf('id="'+id+'"');
   assert.ok(pos>template.indexOf('id="appIdentityHeader"')&&pos<template.indexOf("</header>",template.indexOf('id="appIdentityHeader"')),id+" is inside persistent identity header");
  }
- assert.match(shellCss,/#appIdentityHeader/);
+ assert.match(shellCss,/\.app-identity-header/);
  assert.match(shellCss,/grid-template-rows:78px minmax\(0,1fr\)/);
  assert.match(shellCss,/grid-template-rows:70px minmax\(0,1fr\)/);
  assert.match(shellCss,/@media\(max-width:760px\)/);
