@@ -504,6 +504,14 @@
         "deps.isAuthorized"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-drafts.js",
+      "loadOrder": 43,
+      "dependsOn": [
+        "deps.storage"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
