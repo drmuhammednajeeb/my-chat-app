@@ -198,3 +198,70 @@
   }
 }
 
+/* Preserve the Application Shell's 70px mobile-header contract while using two compact rows. */
+@media(max-width:760px){
+  #app.app{
+    grid-template-rows:70px minmax(0,1fr);
+  }
+  .app-identity-header{
+    box-sizing:border-box;
+    grid-template-rows:30px 30px;
+    align-content:center;
+    gap:2px;
+    padding:2px 8px;
+  }
+  .app-identity-brand{
+    min-height:30px;
+    gap:6px;
+  }
+  .app-identity-mark{
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+    border-radius:8px;
+  }
+  .app-identity-copy{gap:0}
+  .app-identity-copy strong{
+    font-size:clamp(11px,3.5vw,13px);
+    line-height:1.1;
+  }
+  .app-identity-copy span{
+    font-size:9px;
+    line-height:1.1;
+  }
+  .app-identity-profile{
+    min-height:30px;
+    gap:6px;
+  }
+  .app-identity-profile .profile-avatar-edit{
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+  }
+  .app-identity-profile .profile-info strong{font-size:10px}
+  .app-identity-profile .profile-info small{font-size:9px}
+  .app-identity-profile .notification-bell-wrap{flex-basis:30px}
+  .app-identity-profile #notificationBell,
+  .app-identity-profile #logoutBtn{
+    width:30px;
+    height:30px;
+    flex-basis:30px;
+    border-radius:8px;
+  }
+  #sidebar.sidebar{
+    inset:70px 0 calc(64px + env(safe-area-inset-bottom)) 0;
+    height:calc(100% - 70px - 64px - env(safe-area-inset-bottom));
+  }
+  #chat:has(#messageInput:disabled)>.composer-wrap{display:none!important}
+}
+@media(max-width:380px){
+  .app-identity-header{padding-inline:6px}
+  .app-identity-profile{gap:4px}
+  .app-identity-profile #notificationBell,
+  .app-identity-profile #logoutBtn{
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+  }
+}
+
