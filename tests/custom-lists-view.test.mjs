@@ -13,7 +13,7 @@ class Element{
 function setup(overrides={}){
  const ids=['customListsPanel','customListsItems','customListsToggle','customListsCurrent','customListBody'];const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
  const state={sidebarView:'chats',activeListId:null,customLists:[],chatListItems:new Map(),active:{id:'c1'},...overrides};
- const calls={render:0,manage:[],toggle:[],create:0};const sandbox={window:{},document:{createElement:()=>new Element(),addEventListener(){}},Object,Set,Map,Array,String,Number,Promise};
+ elements.customListsItems.hidden=true;\n const calls={render:0,manage:[],toggle:[],create:0};const sandbox={window:{},document:{createElement:()=>new Element(),addEventListener(){}},Object,Set,Map,Array,String,Number,Promise};
  vm.runInNewContext(source,sandbox);
  const view=sandbox.window.BizmindCustomListsView.create({state,document:sandbox.document,$:id=>elements[id],renderConversations:()=>calls.render++,manageCustomList:x=>calls.manage.push(x),toggleConversationInList:(id,on)=>calls.toggle.push([id,on]),createCustomList:async()=>{calls.create++}});
  return {view,state,elements,calls};
