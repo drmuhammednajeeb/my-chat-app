@@ -5,6 +5,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const template = read("../index.template.html");
 const html = read("../index.html");
 const shellCss = read("../modules/application-shell.css");
+const authCss = read("../modules/auth-light.css");
 const backupModule = read("../modules/backup-restore.js");
 const ids = ["appIdentityHeader","appNavigationRail","chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle","myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","logoutBtn","sidebar","chat"];
 test("application shell exposes one navigation rail, one list pane and one workspace in RTL order", () => {
@@ -72,4 +73,11 @@ test("persistent identity header is visible on desktop and mobile and owns the l
  assert.match(shellCss,/grid-template-rows:78px minmax\(0,1fr\)/);
  assert.match(shellCss,/grid-template-rows:70px minmax\(0,1fr\)/);
  assert.match(shellCss,/@media\(max-width:760px\)/);
+});
+
+
+test("authentication brand image is constrained to its compact logo container", () => {
+ assert.match(template, /<div class="auth-brand"><div class="brandmark"><img src="\.\/icon-1024\.png" alt="BZ" width="1024" height="1024"/);
+ assert.match(authCss, /#auth \.auth-brand \.brandmark\{[^}]*overflow:hidden/s);
+ assert.match(authCss, /#auth \.auth-brand \.brandmark img\{[^}]*width:100%;[^}]*height:100%;[^}]*max-width:100%;[^}]*max-height:100%;[^}]*object-fit:contain;/s);
 });
