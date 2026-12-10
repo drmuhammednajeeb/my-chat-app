@@ -74,18 +74,23 @@ test("persistent identity header is visible on desktop and mobile and owns the l
  assert.match(shellCss,/@media\(max-width:760px\)/);
 });
 
-test("conversation category and state filters share one horizontally scrollable no-wrap row", () => {
- const row=template.slice(template.indexOf('id="conversationFilterRow"'),template.indexOf('</div>',template.indexOf('id="conversationFilterRow"')));
- assert.ok(row.includes('id="workspaceInboxTabs"'));
- assert.ok(row.includes('id="chatFilters"'));
- assert.match(template,/<div id="conversationFilterRow" class="conversation-filter-row"/);
- assert.match(html,/<div id="conversationFilterRow" class="conversation-filter-row"/);
- assert.match(template,/data-workspace-category="personal"/);
- assert.match(template,/data-workspace-category="work"/);
- for(const filter of ["unread","favorites","groups","archived"]) assert.ok(template.includes('data-filter="'+filter+'"'),filter+" filter remains available");
+test("conversation filters use one compact dropdown on desktop and mobile while retaining existing filter event contracts", () => {
+ for (const source of [template, html]) {
+  assert.match(source, /id="conversationFiltersToggle"[^>]*aria-haspopup="true"/);
+  assert.match(source, /id="conversationFiltersMenu"[^>]*role="group"/);
+  assert.match(source, /data-filter-reset="true"/);
+  for (const category of ["personal","work"]) assert.ok(source.includes('data-filter-category="'+category+'"'));
+  for (const filter of ["unread","favorites","groups","archived"]) assert.ok(source.includes('data-filter-status="'+filter+'"'));
+  assert.match(source, /id="workspaceInboxTabs" class="workspace-inbox-tabs filter-source-controls hidden"/);
+  assert.match(source, /id="chatFilters" class="chat-filters filter-source-controls hidden"/);
+  assert.match(source, /conversationFiltersMenu\.addEventListener\('click'/);
+  assert.match(source, /data-filter-reset==='true'/);
+  assert.match(source, /data-filter-category/);
+  assert.match(source, /data-filter-status/);
+ }
  const overrides=read("../app-overrides.css");
- assert.match(overrides,/#sidebar>#conversationFilterRow\.conversation-filter-row\{display:flex/);
- assert.match(overrides,/overflow-x:auto/);
- assert.match(overrides,/white-space:nowrap/);
- assert.match(overrides,/scrollbar-width:none/);
+ assert.match(overrides, /\.conversation-filters-toggle/);
+ assert.match(overrides, /\.conversation-filters-menu\[hidden\]\{display:none!important\}/);
+ assert.match(overrides, /@media\(max-width:760px\)/);
+ assert.match(overrides, /\.conversation-filters-menu\{position:absolute/);
 });
