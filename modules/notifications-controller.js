@@ -14,7 +14,7 @@
     const state = deps.state;
     const supabaseClient = deps.supabaseClient;
     const realtimeService = deps.realtimeService;
-    const doc = deps.document || root.document;
+    const doc = deps.document;
     const $ = deps.$ || (id => doc && doc.getElementById(id));
     const toast = deps.toast || (() => {});
     const openConversation = deps.openConversation || (async () => {});
