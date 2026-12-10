@@ -196,7 +196,21 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   const state = {
     isTeamAdmin: false,
     sidebarView: "chats",
-    active: active ? { id: "conversation-1" } : null
+    active: active ? { id: "conversation-1" } : null,
+    conversations: [],
+    conversationsLoading: false,
+    conversationFilter: "all",
+    activeListId: null,
+    profile: null,
+    user: { id: "user-1" },
+    chatPrefs: new Map(),
+    userConversationSettings: new Map(),
+    chatListItems: new Map(),
+    pinnedConversationIds: new Set(),
+    workspaceClassifications: new Map(),
+    workspaceLabelItems: new Map(),
+    workspaceActiveLabelId: null,
+    workspaceCategory: "all"
   };
   let closeCalls = 0;
   let hostActivations = 0;
