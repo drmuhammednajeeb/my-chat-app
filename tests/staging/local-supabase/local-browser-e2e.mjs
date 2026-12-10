@@ -348,6 +348,8 @@ try {
       });
       try {
         await assertApplicationShellLayout(viewportPage.page, mode);
+        await viewportPage.page.locator('#conversationList button.conversation.swipe-conversation')
+          .first().waitFor({ state: 'visible', timeout: 30000 });
         await viewportPage.page.screenshot({
           path: path.join(evidenceDir, 'application-shell-' + mode + '-' + width + 'px.png'),
           fullPage: true
