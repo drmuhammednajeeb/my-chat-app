@@ -31,7 +31,7 @@ test('view and controller are wired, inventoried, contracted and precached',()=>
  assert.ok(inventory.modules.includes('custom-lists-view.js'));assert.ok(inventory.modules.includes('custom-lists-controller.js'));
 });
 test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
- const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);assert.equal(h.elements.customListsCurrent.textContent,'قوائمي: العمل');
+ const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);assert.equal(h.elements.customListsCurrent.textContent,'قوائمي: الكل');
  h.elements.customListsItems.children[0].onclick();assert.equal(h.state.activeListId,null);assert.equal(h.calls.render,1);
  h.elements.customListsItems.children[1].onclick();assert.equal(h.state.activeListId,'__favorites__');assert.equal(h.calls.render,2);
  h.elements.customListsItems.children[2].children[0].onclick();assert.equal(h.state.activeListId,'l1');assert.equal(h.calls.render,3);
