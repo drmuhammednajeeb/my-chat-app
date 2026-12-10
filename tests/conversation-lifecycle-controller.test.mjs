@@ -91,6 +91,7 @@ test('Home reset invalidates the current open generation and clears active selec
 });
 
 test("successful conversation close records a list navigation snapshot", () => {
+  const api = load();
   const state = { active: { id: "conversation-1" }, conversationOpenVersion: 1, messageLoadVersion: 1 };
   let closeRecords = 0;
   const controller = api.create({
@@ -105,6 +106,7 @@ test("successful conversation close records a list navigation snapshot", () => {
 });
 
 test("section transitions can close a conversation without inserting an intermediate history entry", () => {
+  const api = load();
   const state = { active: { id: "conversation-1" }, conversationOpenVersion: 1, messageLoadVersion: 1 };
   let closeRecords = 0;
   const controller = api.create({
