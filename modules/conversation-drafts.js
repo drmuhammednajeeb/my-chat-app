@@ -57,16 +57,12 @@
       persist();
       return true;
     }
-    function captureActive(value,enabled=true){
-      if(!activeUserId||!activeConversationId||enabled===false)return false;
-      return writeDraft(activeConversationId,value);
-    }
     function activate(args){
       const userId=normalizeId(args?.userId);
       const conversationId=normalizeId(args?.conversationId);
       if(!userId||!conversationId)return "";
       const shouldCapture=typeof args?.shouldCapture==="function"?args.shouldCapture():args?.shouldCapture!==false;
-      if(activeUserId&&activeConversationId&&shouldCapture)writeDraft(activeConversationId,args?.currentValue??"");
+      if(activeUserId===userId&&activeConversationId&&shouldCapture)writeDraft(activeConversationId,args?.currentValue??"");
       if(!ensureUser(userId))return "";
       activeConversationId=conversationId;
       return drafts.get(conversationId)||"";
