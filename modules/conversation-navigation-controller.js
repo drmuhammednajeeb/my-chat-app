@@ -16,6 +16,7 @@
     const time = deps.time || (() => '');
     const initials = deps.initials || (() => '');
     const openConversation = deps.openConversation || (() => {});
+    const closeActiveConversation = deps.closeActiveConversation || (() => window.closeActiveConversation?.() ?? false);
     const archiveConversation = deps.archiveConversation || (() => {});
     const renderDirectory = deps.renderDirectory || (() => {});
     const loadDirectory = deps.loadDirectory || (() => {});
@@ -115,6 +116,9 @@ function bindConversationSwipe(shell,row,action,conversation,archived,list){
 
 function setSidebarView(view){
  if(view==='team'&&!state.isTeamAdmin){toast('لا تملك صلاحية إدارة الفريق');return}
+ // A section switch must first relinquish ownership of the active conversation.
+ // The lifecycle controller invalidates pending opens/message loads before clearing the workspace.
+ if(state.active && closeActiveConversation()===false)return;
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
  if(view==='users'&&state.sidebarView!=='users')state.sidebarReturnView=state.sidebarView;
  if (window.BizmindWorkspaceHostController && !window.BizmindWorkspaceHostController.activate(view)) return;
