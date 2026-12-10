@@ -45,15 +45,6 @@
   ],
   "implicitGlobals": [
     {
-      "module": "diagnostics-controller.js",
-      "globals": [
-        "state",
-        "document",
-        "window"
-      ],
-      "reason": "Controller is initialized through the inline facade and observes diagnostic UI state."
-    },
-    {
       "module": "backup-restore.js",
       "globals": [
         "state",
