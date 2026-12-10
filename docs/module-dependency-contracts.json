@@ -146,17 +146,20 @@
       "path": "modules/notifications-controller.js",
       "loadOrder": 17,
       "dependsOn": [
-        "state",
-        "supabaseClient",
-        "toast",
-        "document",
-        "openConversation",
-        "loadConversations",
-        "jumpToMessage",
-        "isMessagesNearBottom",
-        "playNotificationTone",
-        "realtimeService"
-      ]
+        "deps.state",
+        "deps.supabaseClient",
+        "deps.realtimeService",
+        "deps.document",
+        "deps.$",
+        "deps.toast",
+        "deps.openConversation",
+        "deps.loadConversations",
+        "deps.jumpToMessage",
+        "deps.isMessagesNearBottom",
+        "deps.playNotificationTone",
+        "deps.maxItems"
+      ],
+      "dependencyMode": "injected"
     },
     {
       "path": "modules/message-render-preparation.js",

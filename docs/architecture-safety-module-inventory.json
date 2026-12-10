@@ -81,10 +81,9 @@
     {
       "module": "notifications-controller.js",
       "globals": [
-        "window",
-        "document"
+        "window"
       ],
-      "reason": "The controller injects application state, Supabase, Realtime and callbacks through create(); its remaining ambient browser coupling is the root.document fallback and classic-script factory export namespace."
+      "reason": "The controller receives application state, Supabase, Realtime, DOM access and callbacks through create(); window remains only as the classic-script factory export namespace."
     },
     {
       "module": "conversation-workspace.js",

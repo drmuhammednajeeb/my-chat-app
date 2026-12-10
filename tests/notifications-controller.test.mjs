@@ -68,6 +68,15 @@ test('factory validates required dependencies', () => {
   assert.throws(() => sandbox.window.BizmindNotificationsController.create({}), /requires state/);
 });
 
+test('factory requires an injected document and never falls back to the export namespace', () => {
+  const sandbox = { window: { document: {} } };
+  vm.runInNewContext(source, sandbox);
+  assert.throws(() => sandbox.window.BizmindNotificationsController.create({
+    state: {}, supabaseClient: {}, realtimeService: {}
+  }), /requires state, supabaseClient, realtimeService and document/);
+  assert.doesNotMatch(source, /deps\.document\s*\|\|\s*root\.document/);
+});
+
 test('init is idempotent and dispose removes only controller listeners', () => {
   const h = harness();
   assert.equal(h.controller.init(), true);
