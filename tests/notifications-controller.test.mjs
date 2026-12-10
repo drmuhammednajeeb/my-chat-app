@@ -74,7 +74,7 @@ test('factory requires an injected document and never falls back to the export n
   assert.throws(() => sandbox.window.BizmindNotificationsController.create({
     state: {}, supabaseClient: {}, realtimeService: {}
   }), /requires state, supabaseClient, realtimeService and document/);
-  assert.doesNotMatch(source, /deps\\.document\\s*\\|\\|\\s*root\\.document/);
+  assert.doesNotMatch(source, /deps\.document\s*\|\|\s*root\.document/);
 });
 
 test('init is idempotent and dispose removes only controller listeners', () => {
