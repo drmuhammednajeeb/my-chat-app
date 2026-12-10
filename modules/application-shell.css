@@ -43,7 +43,7 @@
 }
 @media(prefers-reduced-motion:reduce){#sidebar.sidebar{transition:none}}
 
-/* Stage 4 — keep the mobile primary rail focused; move secondary destinations and account actions into More. */
+/* Keep the mobile primary rail focused; move secondary destinations into More while identity stays in the app header. */
 #appNavigationRail .mobile-more-toggle{display:none}
 #mobileMorePanel{display:contents}
 #mobileMorePanel .mobile-more-sections{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:7px;width:100%;min-width:0;margin-top:-5px}
