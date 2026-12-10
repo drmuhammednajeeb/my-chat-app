@@ -105,3 +105,18 @@ test("history recording is suppressed while restoring a browser entry", async ()
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(h.controller.isRestoring(), false);
 });
+
+test("application shell wires the same history controller to browser, section and conversation back actions", () => {
+  const html = read("../index.html");
+  const lifecycle = read("../modules/conversation-lifecycle-controller.js");
+  const navigation = read("../modules/conversation-navigation-controller.js");
+  const worker = read("../service-worker.js");
+  assert.match(html, /id="mobileMenu"[^>]*navigation-back/);
+  assert.match(html, /getNavigationHistoryController\(\)\?\.start/);
+  assert.match(html, /getNavigationHistoryController\(\);if\(!history\?\.back\(\)/);
+  assert.match(lifecycle, /onOpenStart: conversation/);
+  assert.match(lifecycle, /onClose: \(\) =>/);
+  assert.match(navigation, /BizmindNavigationHistoryController\?\.record/);
+  assert.match(worker, /navigation-history-controller\.js/);
+});
+
