@@ -34,7 +34,7 @@ test("view module is injected, ordered after data controller and registered in a
   assert.match(html,/function stopPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.stopPresence\(\)\}/);
   assert.equal(contracts.modules.find(x=>x.path==="modules/user-directory-view-controller.js")?.loadOrder,38);
   assert.match(worker,/new URL\("\.\/modules\/user-directory-view-controller\.js", base\)\.href/);
-  assert.match(worker,/CACHE_VERSION = "v98"/);
+  assert.match(worker,/CACHE_VERSION = "v99"/);
 });
 test("directory rendering preserves presence ordering and verified membership formatting",()=>{
   const h=harness();h.state.directoryUsers=[{id:"offline",username:"z-user",display_name:"زيد"},{id:"online",username:"a-user",display_name:"أحمد",membership_number:"971000000001",membership_number_verified:true}];h.state.onlineUsers=new Set(["online"]);h.controller.renderDirectory();
