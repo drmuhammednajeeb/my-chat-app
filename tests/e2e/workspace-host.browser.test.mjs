@@ -13,13 +13,13 @@ async function newPage({ teamAuthorized = true } = {}) {
   const page = await browser.newPage();
   await page.setContent(`<!doctype html>
     <html lang="ar" dir="rtl"><body>
-      <nav aria-label="التنقل الرئيسي">
-        <button id="chatsTab" type="button" aria-controls="chat" aria-selected="true">المحادثات</button>
-        <button id="groupsTab" type="button" aria-controls="chat" aria-selected="false">المجموعات</button>
-        <button id="channelsTab" type="button" aria-controls="chat" aria-selected="false">القنوات</button>
-        <button id="usersTab" type="button" aria-controls="chat" aria-selected="false">دليل المستخدمين</button>
-        <button id="statusTab" type="button" aria-controls="statusPage" aria-selected="false">الحالة</button>
-        <button id="teamTab" type="button" aria-controls="teamDashboard" aria-selected="false">إدارة الفريق</button>
+      <nav role="tablist" aria-label="التنقل الرئيسي">
+        <button role="tab" id="chatsTab" type="button" aria-controls="chat" aria-selected="true">المحادثات</button>
+        <button role="tab" id="groupsTab" type="button" aria-controls="chat" aria-selected="false">المجموعات</button>
+        <button role="tab" id="channelsTab" type="button" aria-controls="chat" aria-selected="false">القنوات</button>
+        <button role="tab" id="usersTab" type="button" aria-controls="chat" aria-selected="false">دليل المستخدمين</button>
+        <button role="tab" id="statusTab" type="button" aria-controls="statusPage" aria-selected="false">الحالة</button>
+        <button role="tab" id="teamTab" type="button" aria-controls="teamDashboard" aria-selected="false">إدارة الفريق</button>
       </nav>
       <main id="chat" data-active-section="chats" data-active-workspace="conversation"></main>
       <section id="statusPage" aria-label="مساحة الحالة" aria-hidden="true"></section>
