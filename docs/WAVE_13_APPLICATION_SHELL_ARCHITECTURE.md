@@ -23,7 +23,7 @@ This is a progressive refactor, not a rewrite.
 Completed as a read-only review. The original interface used a 340px sidebar and a workspace pane. Navigation was coordinated by ConversationNavigationController.setSidebarView(), which mutated multiple existing UI regions. Existing lifecycle, organization, workspace and Realtime services were preserved during the progressive refactor.
 
 ### 13.2 — Application Shell and Navigation Rail
-Merged into main as part of the Wave 13 application-shell baseline (7d76eed8a8db5fa4805925dc469ae7db59473012). Established the three-region shell, moved global navigation/account controls into the rail, and provided desktop vertical / mobile horizontal rail presentation. Existing navigation IDs and controller entry points remain stable.
+Merged through PR #299 (https://github.com/drmuhammednajeeb/my-chat-app/pull/299), with merge commit 7d76eed8a8db5fa4805925dc469ae7db59473012. Established the three-region shell, moved global navigation/account controls into the rail, and provided desktop vertical / mobile horizontal rail presentation. Existing navigation IDs and controller entry points remain stable.
 
 Acceptance included:
 - Exactly one rail, list pane and workspace.
