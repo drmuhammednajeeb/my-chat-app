@@ -475,6 +475,21 @@
         "deps.toast"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/list-pane-state-controller.js",
+      "loadOrder": 41,
+      "dependsOn": [
+        "deps.state",
+        "deps.document",
+        "deps.$",
+        "deps.normalizeDirectorySearch",
+        "deps.loadDirectory",
+        "deps.renderTeamDashboard",
+        "deps.renderMyChannels",
+        "deps.renderConversations"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

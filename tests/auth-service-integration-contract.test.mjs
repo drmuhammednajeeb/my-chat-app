@@ -39,6 +39,6 @@ test("Auth state lifecycle and membership gate remain present after service wiri
 
 test("offline shell precaches the Auth service under a rotated cache version", () => {
   const sw = read("service-worker.js");
-  assert.match(sw, /const CACHE_VERSION = "v95"/);
+  assert.match(sw, /const CACHE_VERSION = "v96"/);
   assert.match(sw, /new URL\("\.\/services\/auth-service\.js", base\)\.href/);
 });
