@@ -321,6 +321,8 @@ function getNavigationHistoryController(){
   onRestoreError:error=>{console.error('Navigation history restoration failed:',error);toast('تعذر الرجوع إلى الشاشة السابقة. حاول مرة أخرى')}
  });
  window.BizmindNavigationHistoryController=navigationHistoryController;
+ window.updateNavigationBackButton=updateNavigationBackButton;
+ window.addEventListener('resize',updateNavigationBackButton);
  return navigationHistoryController;
 }
 const messageLifecycle=window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository,warn:(...args)=>console.warn(...args)});
@@ -2333,7 +2335,7 @@ function performCloseActiveConversation(){
  closeChatHeaderMenu();stopMessagePolling();void releaseConversationRealtimeChannels();
  state.channel=null;state.typingChannel=null;state.active=null;state.messages=[];state.messageIds.clear();
  $('chatTitle').textContent='اختر محادثة';$('chatSub').textContent='محادثاتك الخاصة والمجموعات';$('messages').innerHTML='<div class="welcome"><h2>تم إغلاق الدردشة</h2><p>اختر محادثة أخرى من القائمة.</p></div>';$('messageInput').disabled=true;$('sendBtn').disabled=true;
- if(innerWidth<=760)$('sidebar').classList.remove('closed');$('chatInfoBtn')?.classList.add('hidden');renderConversations();
+ if(innerWidth<=760)$('sidebar').classList.remove('closed');$('chatInfoBtn')?.classList.add('hidden');renderConversations();updateNavigationBackButton();
 }
 async function leaveActiveGroup(){
  const c=state.active;if(c?.type!=='group')return;
