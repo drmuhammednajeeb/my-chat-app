@@ -30,14 +30,15 @@ Acceptance:
 - Mobile rail respects safe areas and preserves the current sidebar-open/closed interaction.
 - Template and generated HTML remain byte-for-byte consistent after assembly.
 ### 13.3 — List Pane isolation
-Implementation and automated acceptance completed on `engineering/wave-13-3-list-pane-isolation-20261209` (PR #300). The stacked draft remains unmerged pending review. Separate section-specific list presentation and preserve independent search/filter state for chats, groups, channels, directory, status and team.
+Implementation and automated acceptance completed and merged through PR #300 on `engineering/wave-13-3-list-pane-isolation-20261209`. Separate section-specific list presentation and preserve independent search/filter state for chats, groups, channels, directory, status and team.
 ### 13.4 — Workspace isolation
 Provide a consistent workspace host for conversation, status, channels and team surfaces without rewriting their data/service layers.
-### 13.4 — Workspace isolation
+### 13.4 — Workspace isolation implementation
 Implemented on `engineering/wave-13-4-workspace-isolation-20261209` (PR pending). Add a small injected Workspace Host controller that maps section navigation to a stable workspace identity (conversation, channels, directory, status or team), publishes the active surface on the existing workspace root, and maintains mutually exclusive accessible state for status and team surfaces. Navigation, data loaders, authorization decisions, message lifecycle and Realtime remain in their existing owners.
 Acceptance:
-- Chats, groups and channels resolve to the conversation workspace identity; directory remains a distinct non-conversation surface.
-- Status and team activation expose mutually exclusive `aria-hidden` state.
+- Chats and groups resolve to the conversation workspace identity; channels resolve to the distinct `channels` identity; directory remains a distinct `directory` surface.
+- Status and team activation expose mutually exclusive `aria-hidden` state, verified in a Chromium browser test.
+- Browser navigation tests verify section-to-workspace mapping, selected-tab state, accessible surface labels and rejection of unauthorized/unknown activation.
 - Unauthorized team activation and unknown sections do not mutate the active workspace.
 - Workspace host has no Supabase, data-fetch or Realtime dependency.
 - Both entry documents load the host and Service Worker precaches it; module contracts and safety inventory remain synchronized.
