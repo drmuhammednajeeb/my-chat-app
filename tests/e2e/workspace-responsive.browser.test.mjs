@@ -153,3 +153,35 @@ test('browser: repeated viewport changes preserve bounded shell geometry without
     }
   } finally { await page.close(); }
 });
+
+
+test('browser: mobile More menu opens, exposes secondary destinations, closes on selection, outside click and Escape', async () => {
+ const page = await createPage(390);
+ try {
+  await page.setContent(fixture.replace(
+   '<button id="teamTab" class="sidebar-tab" type="button" aria-label="إدارة الفريق" aria-selected="false">الفريق</button></div>',
+   '<button id="mobileMoreToggle" type="button" aria-controls="mobileMorePanel" aria-expanded="false">المزيد</button></div><div id="mobileMorePanel" class="mobile-more-panel"><div class="mobile-more-sections"><button id="channelsTab" type="button">القنوات</button><button id="teamTab" type="button" aria-label="إدارة الفريق" aria-selected="false">الفريق</button></div><div class="app-rail-actions"><button id="appThemeToggle" type="button">المظهر</button><button id="notificationBell" type="button">الإشعارات</button><button id="logoutBtn" type="button">خروج</button></div></div>'
+  ));
+  await page.addStyleTag({content:styles[4]});
+  await page.evaluate(() => {
+   const toggle=document.querySelector('#mobileMoreToggle'),panel=document.querySelector('#mobileMorePanel');
+   const setOpen=open=>{panel.classList.toggle('is-open',open);toggle.setAttribute('aria-expanded',String(open))};
+   toggle.addEventListener('click',()=>setOpen(toggle.getAttribute('aria-expanded')!=='true'));
+   panel.addEventListener('click',event=>{if(event.target.closest('#channelsTab,#teamTab,#appThemeToggle,#notificationBell,#logoutBtn'))setOpen(false)});
+   document.addEventListener('pointerdown',event=>{if(!panel.contains(event.target)&&!toggle.contains(event.target))setOpen(false)});
+   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){setOpen(false);toggle.focus()}});
+  });
+  await page.locator('#mobileMoreToggle').click();
+  assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('#mobileMorePanel').isVisible(),true);
+  await page.locator('#channelsTab').click();
+  assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'false');
+  await page.locator('#mobileMoreToggle').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#mobileMorePanel').isVisible(),false);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'mobileMoreToggle');
+  await page.locator('#mobileMoreToggle').click();
+  await page.locator('#chat').click({position:{x:8,y:8}});
+  assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'false');
+ } finally { await page.close(); }
+});
