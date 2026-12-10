@@ -77,6 +77,7 @@ const expectedColorBaseline = {
   "modules/theme-and-workspace.css": 0,
   "modules/responsive-layout.css": 0,
   "modules/directory-identity.css": 0,
+  "modules/application-shell.css": 0,
   "styles/theme-tokens.css": 0,
   "modules/voice-recorder.css": 8,
   "modules/audio-player.css": 2,

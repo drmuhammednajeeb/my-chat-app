@@ -45,7 +45,7 @@ test('runtime configuration is never precached and is fetched with no-store sema
   assert.match(worker, /url\.pathname\.endsWith\("\/deployment-config\.js"\)/);
   assert.match(worker, /fetch\(request, \{ cache: "no-store" \}\)/);
   assert.match(worker, /Cache-Control", "no-store, max-age=0, must-revalidate"/);
-  assert.match(worker, /CACHE_VERSION = "v94"/);
+  assert.match(worker, /CACHE_VERSION = "v95"/);
 });
 test('Vercel Production deploys every owner-authorized main commit while Preview remains isolated', () => {
   const config = JSON.parse(read('../vercel.json'));

@@ -21,4 +21,4 @@ jobs:
         with:
           node-version: 22
       - name: Run architecture safety contracts
-        run: node --test tests/architecture-safety-contract.test.mjs
+        run: node --test tests/architecture-safety-contract.test.mjs tests/application-shell-layout.test.mjs
