@@ -6,14 +6,14 @@ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8');
 const html=read('../index.html'),source=read('../modules/custom-lists-view.js'),controller=read('../modules/custom-lists-controller.js'),worker=read('../service-worker.js');
 const contracts=JSON.parse(read('../docs/module-dependency-contracts.json')),inventory=JSON.parse(read('../docs/architecture-safety-module-inventory.json'));
 class Element{
- constructor(){this.children=[];this.parentElement=null;this.textContent='';this.className='';this.type='';this.title='';this.checked=false;this.style={};this.classes=new Set();this.classList={toggle:(name,force)=>{const on=force===undefined?!this.classes.has(name):!!force;if(on)this.classes.add(name);else this.classes.delete(name);return on},contains:name=>this.classes.has(name),add:name=>this.classes.add(name),remove:name=>this.classes.delete(name)}}
- append(...nodes){for(const node of nodes){node.parentElement=this;this.children.push(node)}}
+ constructor(){this.children=[];this.parentElement=null;this.textContent='';this.className='';this.type='';this.title='';this.checked=false;this.hidden=false;this.attributes={};this.style={};this.classes=new Set();this.classList={toggle:(name,force)=>{const on=force===undefined?!this.classes.has(name):!!force;if(on)this.classes.add(name);else this.classes.delete(name);return on},contains:name=>this.classes.has(name),add:name=>this.classes.add(name),remove:name=>this.classes.delete(name)}}
+ setAttribute(name,value){this.attributes[name]=String(value)}\n focus(){this.focused=true}\n contains(node){return node===this||this.children.some(child=>child.contains?.(node)||child===node)}\n append(...nodes){for(const node of nodes){node.parentElement=this;this.children.push(node)}}
  replaceChildren(...nodes){this.children=[];this.append(...nodes)}
 }
 function setup(overrides={}){
- const ids=['customListsPanel','customListsItems','customListBody'];const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
+ const ids=['customListsPanel','customListsItems','customListsToggle','customListsCurrent','customListBody'];const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
  const state={sidebarView:'chats',activeListId:null,customLists:[],chatListItems:new Map(),active:{id:'c1'},...overrides};
- const calls={render:0,manage:[],toggle:[],create:0};const sandbox={window:{},document:{createElement:()=>new Element()},Object,Set,Map,Array,String,Number,Promise};
+ const calls={render:0,manage:[],toggle:[],create:0};const sandbox={window:{},document:{createElement:()=>new Element(),addEventListener(){}},Object,Set,Map,Array,String,Number,Promise};
  vm.runInNewContext(source,sandbox);
  const view=sandbox.window.BizmindCustomListsView.create({state,document:sandbox.document,$:id=>elements[id],renderConversations:()=>calls.render++,manageCustomList:x=>calls.manage.push(x),toggleConversationInList:(id,on)=>calls.toggle.push([id,on]),createCustomList:async()=>{calls.create++}});
  return {view,state,elements,calls};
@@ -27,13 +27,13 @@ test('view and controller are wired, inventoried, contracted and precached',()=>
  assert.ok(inventory.modules.includes('custom-lists-view.js'));assert.ok(inventory.modules.includes('custom-lists-controller.js'));
 });
 test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
- const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);
+ const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);assert.equal(h.elements.customListsCurrent.textContent,'قوائمي: العمل');
  h.elements.customListsItems.children[0].onclick();assert.equal(h.state.activeListId,null);assert.equal(h.calls.render,1);
  h.elements.customListsItems.children[1].onclick();assert.equal(h.state.activeListId,'__favorites__');assert.equal(h.calls.render,2);
  h.elements.customListsItems.children[2].children[0].onclick();assert.equal(h.state.activeListId,'l1');assert.equal(h.calls.render,3);
  h.elements.customListsItems.children[2].children[1].onclick();assert.equal(h.calls.manage[0].id,'l1');
 });
-test('sidebar panel hides outside supported views without destroying list state',()=>{
+test('dropdown opens with accessible state and closes after choosing a list',()=>{\n const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();\n h.elements.customListsToggle.onclick({stopPropagation(){}});assert.equal(h.elements.customListsItems.hidden,false);assert.equal(h.elements.customListsToggle.attributes['aria-expanded'],'true');\n h.elements.customListsItems.children[2].children[0].onclick();assert.equal(h.elements.customListsItems.hidden,true);assert.equal(h.elements.customListsToggle.attributes['aria-expanded'],'false');assert.equal(h.elements.customListsCurrent.textContent,'قوائمي: العمل');\n});\ntest('sidebar panel hides outside supported views without destroying list state',()=>{
  const h=setup({sidebarView:'directory',customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();
  assert.equal(h.elements.customListsPanel.classList.contains('hidden'),true);assert.equal(h.elements.customListsItems.children.length,0);assert.equal(h.state.customLists.length,1);
 });
