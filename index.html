@@ -2424,10 +2424,15 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/conversation-organization-controller.js"></script>
 <script src="./modules/conversation-lifecycle-controller.js"></script>
 <script src="./modules/list-pane-state-controller.js"></script>
+<script src="./modules/workspace-host-controller.js"></script>
 <script>
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
  state, document, $, normalizeDirectorySearch, loadDirectory,
  renderTeamDashboard, renderMyChannels, renderConversations
+});
+window.BizmindWorkspaceHostController = window.BizmindWorkspaceHost.create({
+  document,
+  isAuthorized: section => section !== 'team' || !!state.isTeamAdmin
 });
 </script>
 </body></html>

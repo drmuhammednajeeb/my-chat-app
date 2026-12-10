@@ -40,7 +40,8 @@
     "user-directory-query-policy.js",
     "user-directory-view-controller.js",
     "user-settings-theme-controller.js",
-    "voice-recorder.js"
+    "voice-recorder.js",
+    "workspace-host-controller.js"
   ],
   "implicitGlobals": [
     {
