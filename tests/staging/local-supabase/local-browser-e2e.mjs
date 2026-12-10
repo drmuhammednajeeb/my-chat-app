@@ -230,6 +230,7 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
 async function assertApplicationShellLayout(page, mode) {
   const metrics = await page.evaluate(() => {
     const app = document.getElementById('app');
+    const header = document.getElementById('appIdentityHeader');
     const rail = document.getElementById('appNavigationRail');
     const sidebar = document.getElementById('sidebar');
     const chat = document.getElementById('chat');
@@ -238,31 +239,39 @@ async function assertApplicationShellLayout(page, mode) {
       return { left: value.left, right: value.right, top: value.top, bottom: value.bottom, width: value.width, height: value.height };
     };
     const railStyle = rail ? getComputedStyle(rail) : null;
+    const headerStyle = header ? getComputedStyle(header) : null;
     return {
       appVisible: !!app && getComputedStyle(app).display !== 'none' && app.getClientRects().length > 0,
+      headerVisible: !!header && getComputedStyle(header).display !== 'none' && header.getClientRects().length > 0,
       railVisible: !!rail && getComputedStyle(rail).display !== 'none' && rail.getClientRects().length > 0,
       sidebarVisible: !!sidebar && getComputedStyle(sidebar).display !== 'none' && sidebar.getClientRects().length > 0,
       chatVisible: !!chat && getComputedStyle(chat).display !== 'none' && chat.getClientRects().length > 0,
       railDirection: railStyle?.flexDirection || null,
       railPosition: railStyle?.position || null,
+      header: header ? rect(header) : null,
+      headerGridRow: headerStyle?.gridRow || null,
       rail: rail ? rect(rail) : null,
       sidebar: sidebar ? rect(sidebar) : null,
       chat: chat ? rect(chat) : null,
       app: app ? rect(app) : null,
       appDisplay: app ? getComputedStyle(app).display : null,
       appGridTemplateColumns: app ? getComputedStyle(app).gridTemplateColumns : null,
+      appGridTemplateRows: app ? getComputedStyle(app).gridTemplateRows : null,
       chatPaddingBottom: chat ? parseFloat(getComputedStyle(chat).paddingBottom) : 0,
-      controlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab','appThemeToggle','myAvatar','notificationBell','logoutBtn']
+      navigationControlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab','appThemeToggle']
         .every(id => rail?.contains(document.getElementById(id))),
+      accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','logoutBtn']
+        .every(id => header?.contains(document.getElementById(id))),
       listDoesNotOwnNavigation: !!rail && !!sidebar && rail.contains(document.getElementById('chatsTab'))
         && !sidebar.contains(document.getElementById('chatsTab'))
     };
   });
   assert.equal(metrics.appDisplay, 'grid', 'Application Shell must retain its explicit grid formatting context: ' + JSON.stringify({ display: metrics.appDisplay, columns: metrics.appGridTemplateColumns }));
-  for (const key of ['appVisible','railVisible','sidebarVisible','chatVisible','controlsInsideRail','listDoesNotOwnNavigation']) {
+  for (const key of ['appVisible','headerVisible','railVisible','sidebarVisible','chatVisible','navigationControlsInsideRail','accountControlsInsideHeader','listDoesNotOwnNavigation']) {
     assert.equal(metrics[key], true, 'Application Shell ' + mode + ': ' + key);
   }
   if (mode === 'desktop') {
+    assert.ok(Math.abs(metrics.header.height - 78) <= 1, 'Desktop identity header height must be 78px: ' + metrics.header.height);
     assert.equal(metrics.railDirection, 'column', 'Desktop navigation rail must be vertical.');
     assert.ok(Math.abs(metrics.rail.width - 76) <= 1, 'Desktop rail width must be 76px: ' + metrics.rail.width);
     assert.ok(Math.abs(metrics.sidebar.width - 340) <= 1, 'Desktop list pane width must be 340px: ' + metrics.sidebar.width);
@@ -270,6 +279,8 @@ async function assertApplicationShellLayout(page, mode) {
     assert.ok(metrics.sidebar.left >= metrics.chat.right - 1, 'RTL list pane must be right of the workspace.');
     console.log('BROWSER_E2E_APPLICATION_SHELL_DESKTOP=PASSED');
   } else {
+    assert.ok(Math.abs(metrics.header.height - 70) <= 1, 'Mobile identity header height must be 70px: ' + metrics.header.height);
+    assert.ok(metrics.sidebar.top >= metrics.header.bottom - 1, 'Mobile list pane must begin below the persistent identity header.');
     assert.equal(metrics.railPosition, 'absolute', 'Mobile navigation rail must be anchored to the application shell.');
     assert.equal(metrics.railDirection, 'row', 'Mobile navigation rail must be horizontal.');
     assert.ok(Math.abs(metrics.rail.bottom - metrics.app.bottom) <= 2, 'Mobile rail must align with the bottom safe-area edge.');

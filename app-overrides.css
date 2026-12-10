@@ -416,3 +416,57 @@ html body{font-weight:500}
  #sidebar>.sectionhead{padding-block:3px}
  #sidebar>#customListsPanel{max-height:64px}
 }
+
+
+/* Compact custom-list selector: one trigger, one anchored menu and a separate create action. */
+#sidebar>#customListsPanel.custom-lists-panel{position:relative;z-index:20;flex:0 0 auto;max-height:none;overflow:visible;padding:5px 13px 8px}
+.custom-lists-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px;color:var(--muted);font-size:11px}
+.custom-lists-heading-actions{display:flex;align-items:center;gap:6px;min-width:0}
+.custom-lists-heading-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:30px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);cursor:pointer}
+.custom-lists-heading-actions .custom-lists-toggle{gap:7px;max-width:min(260px,65vw);padding:5px 10px;color:var(--text);font-size:11px;font-weight:700}
+.custom-lists-toggle span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.custom-lists-toggle i{flex:none;color:var(--muted)}
+.custom-lists-heading-actions #createCustomListBtn{width:30px;height:30px;flex:0 0 30px;color:var(--accent-text);font-size:15px}
+.custom-lists-items[hidden]{display:none!important}
+#sidebar>#customListsPanel>.custom-lists-items{position:absolute;top:calc(100% - 2px);inset-inline-start:12px;z-index:25;display:flex;flex-direction:column;gap:3px;width:min(300px,calc(100vw - 32px));max-height:min(48vh,360px);overflow:auto;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--panel);box-shadow:var(--menu-shadow);overscroll-behavior:contain}
+.custom-list-menu-option,.custom-list-menu-edit{min-width:0;min-height:38px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;font-size:12px;text-align:start;cursor:pointer}
+.custom-list-menu-option{display:flex;align-items:center;flex:1 1 auto;width:100%;padding:8px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.custom-list-menu-option:hover,.custom-list-menu-option[aria-checked=true]{background:var(--surface-selected);color:var(--surface-selected-text)}
+.custom-list-menu-row{display:flex;align-items:center;gap:4px;min-width:0}
+.custom-list-menu-edit{flex:0 0 36px;width:36px;padding:4px;color:var(--muted);font-size:17px}
+.custom-list-menu-edit:hover{background:var(--surface-hover);color:var(--text)}
+.custom-lists-panel .custom-list-chip{display:none}
+
+/* Conversation category and state filters share one no-wrap horizontal scroll rail. */
+#sidebar>#conversationFilterRow.conversation-filter-row{display:flex;flex:0 0 auto;align-items:center;gap:6px;box-sizing:border-box;width:100%;min-width:0;max-width:100%;padding:3px 13px 8px;overflow-x:auto;overflow-y:hidden;white-space:nowrap;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+#sidebar>#conversationFilterRow::-webkit-scrollbar{display:none}
+#sidebar>#conversationFilterRow>.workspace-inbox-tabs,#sidebar>#conversationFilterRow>.chat-filters{display:flex;flex:0 0 auto;align-items:center;gap:6px;width:max-content;min-width:max-content;max-width:none;margin:0;padding:0;overflow:visible;white-space:nowrap;scrollbar-width:none}
+#sidebar>#conversationFilterRow>.workspace-inbox-tabs button,#sidebar>#conversationFilterRow>.chat-filters>.chat-filter{flex:0 0 auto;white-space:nowrap}
+#sidebar>#conversationFilterRow>.workspace-inbox-tabs button{min-height:32px}
+#sidebar>#conversationFilterRow>.chat-filters>.chat-filter{min-height:32px;padding:7px 11px}
+@media(max-width:760px){
+ #sidebar>#conversationFilterRow.conversation-filter-row{gap:5px;padding:3px 10px 7px}
+ #sidebar>#customListsPanel.custom-lists-panel{max-height:none;overflow:visible}
+}
+
+
+/* Compact, unified conversation filters for desktop and mobile. */
+#sidebar>#conversationFilterRow.conversation-filter-row{position:relative;display:flex;flex:0 0 auto;align-items:center;min-width:0;padding:4px 13px 8px;overflow:visible}
+#conversationFilterRow .filter-source-controls{display:none!important}
+.conversation-filter-dropdown{position:relative;z-index:24;width:100%;min-width:0}
+.conversation-filters-toggle{display:flex;align-items:center;justify-content:center;gap:9px;min-height:36px;max-width:100%;margin-inline-start:auto;padding:7px 13px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+.conversation-filters-toggle span{max-width:min(52vw,260px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.conversation-filters-toggle>i:first-child{color:var(--muted)}
+.conversation-filters-toggle>i:last-child{font-size:11px;color:var(--muted)}
+.conversation-filters-menu[hidden]{display:none!important}
+.conversation-filters-menu{position:absolute;top:calc(100% + 6px);inset-inline-end:0;z-index:50;display:flex;flex-direction:column;gap:5px;width:min(290px,calc(100vw - 36px));max-height:min(62vh,440px);overflow:auto;padding:8px;border:1px solid var(--line);border-radius:13px;background:var(--panel);box-shadow:var(--menu-shadow);overscroll-behavior:contain}
+.conversation-filter-option{display:flex;align-items:center;width:100%;min-height:36px;padding:8px 11px;border:0;border-radius:8px;background:transparent;color:var(--text);font:inherit;font-size:12px;text-align:start;cursor:pointer}
+.conversation-filter-option:hover,.conversation-filter-option:focus-visible{outline:none;background:var(--surface-hover)}
+.conversation-filter-group{display:flex;flex-direction:column;gap:2px;padding-top:5px;border-top:1px solid var(--line)}
+.conversation-filter-group-title{padding:3px 11px;color:var(--muted);font-size:10px;font-weight:800}
+@media(max-width:760px){
+ #sidebar>#conversationFilterRow.conversation-filter-row{padding:3px 10px 7px}
+ .conversation-filter-dropdown{width:100%}
+ .conversation-filters-toggle{width:100%;justify-content:space-between;min-height:38px}
+ .conversation-filters-menu{width:100%;max-height:min(55vh,400px)}
+}

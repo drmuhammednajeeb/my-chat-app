@@ -1,45 +1,49 @@
 /* Wave 13.2 — Application Shell and Navigation Rail.
    Presentation only: existing feature controllers retain navigation actions,
    conversation state, authorization and data-loading ownership. */
-#app.app{display:grid;grid-template-columns:76px 340px minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
-#appNavigationRail.app-navigation-rail{grid-column:1;grid-row:1;display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0;min-height:0;padding:14px 7px;overflow:hidden;background:var(--panel);border-left:1px solid var(--line);z-index:5}
-#sidebar.sidebar{grid-column:2;grid-row:1;min-height:0}
-#chat.chat{grid-column:3;grid-row:1;min-height:0}
-.app-rail-brand{position:relative;width:44px;height:44px;display:grid;place-items:center;flex:0 0 auto;padding:0;margin:0;gap:0}
-.app-rail-brand .brandmark{width:42px;height:42px}
-.app-rail-brand-label,.app-rail-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+#app.app{display:grid;grid-template-columns:76px 340px minmax(0,1fr);grid-template-rows:78px minmax(0,1fr)}
+#appNavigationRail.app-navigation-rail{grid-column:1;grid-row:2;display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0;min-height:0;padding:14px 7px;overflow:hidden;background:var(--panel);border-left:1px solid var(--line);z-index:5}
+#sidebar.sidebar{grid-column:2;grid-row:2;min-height:0}
+#chat.chat{grid-column:3;grid-row:2;min-height:0}
+.app-identity-header{grid-column:1/-1;grid-row:1;display:flex;align-items:center;justify-content:space-between;gap:18px;min-width:0;padding:9px 22px;background:var(--panel);border-bottom:1px solid var(--line);z-index:6}
+.app-identity-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.app-identity-mark{width:54px;height:54px;flex:0 0 54px;overflow:hidden;border-radius:15px;background:var(--surface-raised);display:grid;place-items:center}
+.app-identity-mark img{display:block;width:100%;height:100%;object-fit:contain}
+.app-identity-copy{display:flex;flex-direction:column;gap:3px;min-width:0}
+.app-identity-copy strong{font-size:18px;font-weight:850;line-height:1.35;color:var(--text)}
+.app-identity-copy span{font-size:12px;color:var(--muted)}
+.app-identity-profile{display:flex;align-items:center;gap:10px;min-width:0;margin:0;padding:0;border:0;background:transparent}
+.app-identity-profile .profile-avatar-edit{width:44px;height:44px;flex:0 0 44px;cursor:pointer}
+.app-identity-profile .profile-info{display:flex;flex-direction:column;min-width:0;max-width:260px}
+.app-identity-profile .profile-info strong,.app-identity-profile .profile-info small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-identity-profile .profile-info strong{font-size:14px;color:var(--text)}
+.app-identity-profile .profile-info small{font-size:11px;color:var(--muted)}
+.app-identity-profile #notificationBell,.app-identity-profile #logoutBtn{width:38px;height:38px;flex:0 0 38px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--muted);display:grid;place-items:center}
+.app-identity-profile #notificationBell:hover,.app-identity-profile #logoutBtn:hover{background:var(--surface-hover);color:var(--text)}
+.app-identity-profile .notification-bell-wrap{position:relative;display:grid;place-items:center}
+.app-identity-profile #notificationBadge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:16px}
 #appNavigationRail .sidebar-tabs{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:7px;width:100%;min-width:0;padding:10px 0;overflow:visible}
 #appNavigationRail .sidebar-tab{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;width:100%;min-width:0;min-height:50px;padding:7px 2px;border-radius:12px;text-align:center}
 #appNavigationRail .sidebar-tab i{font-size:21px;line-height:1}
 #appNavigationRail .sidebar-tab:focus-visible,#appNavigationRail button:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
 .app-rail-actions{display:flex;flex:0 0 auto;flex-direction:column;align-items:center;gap:10px;width:100%;margin-top:auto}
 #appNavigationRail .app-theme-sidebar-btn{width:38px;height:38px;margin:0}
-#appNavigationRail .profile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;margin:0;padding:0;border:0;border-radius:0;background:transparent}
-#appNavigationRail .profile-info{display:none}
-#appNavigationRail .profile-avatar-edit{width:38px;height:38px;cursor:pointer}
-#appNavigationRail .notification-bell-wrap{display:grid;place-items:center;position:relative}
-#appNavigationRail #notificationBell,#appNavigationRail #logoutBtn{width:38px;height:38px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--muted)}
-#appNavigationRail #notificationBell:hover,#appNavigationRail #logoutBtn:hover{color:var(--text);background:var(--surface-hover)}
-#appNavigationRail #notificationBadge{position:absolute;top:-4px;inset-inline-end:-4px;min-width:16px}
-#sidebar .brand,#sidebar>.profile,#sidebar>.sidebar-tabs{display:none!important}
+#sidebar>.sidebar-tabs{display:none!important}
 @media(max-width:760px){
- #app.app{position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);max-width:none}
- #appNavigationRail.app-navigation-rail{position:absolute;inset:auto 0 0 0;z-index:5;width:100%;height:calc(64px + env(safe-area-inset-bottom));flex-direction:row;justify-content:space-between;align-items:center;gap:3px;padding:5px 6px max(5px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);overflow:visible;background:var(--panel)}
- #appNavigationRail .app-rail-brand{display:none}
+ #app.app{position:relative;grid-template-columns:minmax(0,1fr);grid-template-rows:70px minmax(0,1fr);max-width:none}
+ #appNavigationRail.app-navigation-rail{position:absolute;grid-row:auto;inset:auto 0 0 0;z-index:5;width:100%;height:calc(64px + env(safe-area-inset-bottom));flex-direction:row;justify-content:space-between;align-items:center;gap:3px;padding:5px 6px max(5px,env(safe-area-inset-bottom));border:0;border-top:1px solid var(--line);overflow:visible;background:var(--panel)}
  #appNavigationRail .sidebar-tabs{flex:1 1 auto;flex-direction:row;align-items:center;justify-content:space-around;gap:2px;width:auto;padding:0}
  #appNavigationRail .sidebar-tab{flex:1 1 0;width:auto;min-width:0;min-height:46px;padding:5px 1px;border-radius:10px}
  #appNavigationRail .sidebar-tab i{font-size:19px}
  #appNavigationRail .app-rail-actions{flex:0 0 auto;flex-direction:row;align-items:center;justify-content:flex-end;gap:2px;width:auto;margin:0}
- #appNavigationRail .profile{flex-direction:row;gap:2px;width:auto}
- #appNavigationRail .profile-avatar-edit{width:34px;height:34px}
- #appNavigationRail .app-theme-sidebar-btn,#appNavigationRail #notificationBell,#appNavigationRail #logoutBtn{width:34px;height:34px;flex:0 0 34px;border-radius:10px}
- #sidebar.sidebar{position:absolute;inset:0 0 calc(64px + env(safe-area-inset-bottom)) 0;height:calc(100% - 64px - env(safe-area-inset-bottom));min-height:0;z-index:4;width:min(100%,420px);max-width:100%;grid-column:auto;grid-row:auto;transition:transform .25s;box-shadow:0 0 0 1px var(--line)}
+ #appNavigationRail .app-theme-sidebar-btn{width:34px;height:34px;flex:0 0 34px;border-radius:10px}
+ #sidebar.sidebar{position:absolute;inset:70px 0 calc(64px + env(safe-area-inset-bottom)) 0;height:calc(100% - 70px - 64px - env(safe-area-inset-bottom));min-height:0;z-index:4;width:min(100%,420px);max-width:100%;grid-column:auto;grid-row:auto;transition:transform .25s;box-shadow:0 0 0 1px var(--line)}
  #sidebar.sidebar.closed{transform:translateX(105%)}
- #chat.chat{grid-column:1;grid-row:1;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+ #chat.chat{grid-column:1;grid-row:2;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){#sidebar.sidebar{transition:none}}
 
-/* Stage 4 — keep the mobile primary rail focused; move secondary destinations and account actions into More. */
+/* Keep the mobile primary rail focused; move secondary destinations into More while identity stays in the app header. */
 #appNavigationRail .mobile-more-toggle{display:none}
 #mobileMorePanel{display:contents}
 #mobileMorePanel .mobile-more-sections{display:flex;flex:0 0 auto;flex-direction:column;align-items:stretch;gap:7px;width:100%;min-width:0;margin-top:-5px}
@@ -52,13 +56,212 @@
  #mobileMorePanel .sidebar-tab{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;min-height:44px;padding:8px 10px;text-align:start;font-size:13px}
  #mobileMorePanel .sidebar-tab i{width:22px;font-size:19px}
  #mobileMorePanel .app-rail-label{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:0!important;overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important}
- #mobileMorePanel .app-rail-actions{flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:10px;width:100%;margin:0;padding-top:10px;border-top:1px solid var(--line)}
- #mobileMorePanel .profile{flex-direction:row;justify-content:flex-start;gap:8px;width:auto;max-width:100%}
- #mobileMorePanel .profile-info{display:flex;min-width:0;flex-direction:column;text-align:start}
- #mobileMorePanel .profile-info strong,#mobileMorePanel .profile-info small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
- #mobileMorePanel .app-theme-sidebar-btn,#mobileMorePanel #notificationBell,#mobileMorePanel #logoutBtn{width:38px;height:38px;flex:0 0 38px}
+ #mobileMorePanel .app-rail-actions{flex:0 0 auto;display:flex;flex-direction:row;justify-content:flex-start;gap:10px;width:100%;margin:0;padding-top:10px;border-top:1px solid var(--line)}
+ #mobileMorePanel .app-theme-sidebar-btn{width:38px;height:38px;flex:0 0 38px}
 }
 @media(max-width:360px){
  #mobileMorePanel{inset-inline:6px;width:auto}
  #mobileMorePanel .app-rail-actions{justify-content:flex-start}
 }
+
+@media(max-width:760px){
+ .app-identity-header{padding:7px 10px;gap:8px}
+ .app-identity-mark{width:42px;height:42px;flex-basis:42px;border-radius:12px}
+ .app-identity-copy strong{font-size:clamp(12px,3.6vw,15px)}
+ .app-identity-copy span{font-size:10px}
+ .app-identity-profile{gap:5px}
+ .app-identity-profile .profile-avatar-edit{width:36px;height:36px;flex-basis:36px}
+ .app-identity-profile .profile-info{max-width:clamp(78px,27vw,150px)}
+ .app-identity-profile .profile-info strong{font-size:11px}
+ .app-identity-profile .profile-info small{font-size:9px}
+ .app-identity-profile #notificationBell,.app-identity-profile #logoutBtn{width:32px;height:32px;flex-basis:32px;border-radius:9px}
+}
+@media(max-width:380px){
+ .app-identity-header{padding-inline:7px;gap:5px}
+ .app-identity-brand{gap:6px}
+ .app-identity-mark{width:36px;height:36px;flex-basis:36px}
+ .app-identity-profile{gap:3px}
+ .app-identity-profile .profile-info{max-width:82px}
+ .app-identity-profile #logoutBtn{display:none}
+}
+
+/* Mobile layout refinement: dedicate a second row to account controls. */
+@media(max-width:760px){
+  #app.app{
+    grid-template-rows:98px minmax(0,1fr);
+  }
+  .app-identity-header{
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto;
+    align-content:center;
+    justify-items:stretch;
+    gap:5px;
+    padding:6px 10px;
+  }
+  .app-identity-brand{
+    grid-row:1;
+    min-height:38px;
+    gap:8px;
+  }
+  .app-identity-mark{
+    width:36px;
+    height:36px;
+    flex-basis:36px;
+  }
+  .app-identity-copy{
+    min-width:0;
+  }
+  .app-identity-copy strong{
+    font-size:clamp(12px,3.8vw,15px);
+    line-height:1.2;
+    white-space:nowrap;
+  }
+  .app-identity-copy span{
+    font-size:10px;
+    line-height:1.2;
+  }
+  .app-identity-profile{
+    grid-row:2;
+    width:100%;
+    min-width:0;
+    justify-content:flex-start;
+    gap:8px;
+    min-height:38px;
+  }
+  .app-identity-profile .profile-avatar-edit{
+    width:34px;
+    height:34px;
+    flex:0 0 34px;
+  }
+  .app-identity-profile .profile-info{
+    flex:1 1 0;
+    min-width:0;
+    max-width:none;
+  }
+  .app-identity-profile .profile-info strong,
+  .app-identity-profile .profile-info small{
+    white-space:normal;
+    overflow:visible;
+    text-overflow:clip;
+    overflow-wrap:anywhere;
+    line-height:1.25;
+  }
+  .app-identity-profile .profile-info strong{font-size:11px}
+  .app-identity-profile .profile-info small{font-size:10px}
+  .app-identity-profile .notification-bell-wrap{
+    flex:0 0 36px;
+  }
+  .app-identity-profile #notificationBell,
+  .app-identity-profile #logoutBtn{
+    display:grid;
+    width:36px;
+    height:36px;
+    flex:0 0 36px;
+    border-radius:10px;
+  }
+  #sidebar.sidebar{
+    inset:98px 0 calc(64px + env(safe-area-inset-bottom)) 0;
+    height:calc(100% - 98px - 64px - env(safe-area-inset-bottom));
+  }
+  #sidebar>#chatFilters{
+    display:flex;
+    flex-wrap:nowrap;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    overflow-x:auto;
+    overflow-y:hidden;
+    white-space:nowrap;
+    touch-action:pan-x pan-y;
+    overscroll-behavior-x:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  #sidebar>#chatFilters>.chat-filter{
+    flex:0 0 auto;
+    white-space:nowrap;
+  }
+  #chat:has(#messageInput:disabled)>.composer-wrap{
+    display:none!important;
+  }
+}
+@media(max-width:380px){
+  .app-identity-header{padding-inline:8px}
+  .app-identity-profile{gap:6px}
+  .app-identity-profile .profile-info{max-width:none}
+  .app-identity-profile #notificationBell,
+  .app-identity-profile #logoutBtn{
+    display:grid;
+    width:34px;
+    height:34px;
+    flex-basis:34px;
+  }
+}
+
+/* Preserve the Application Shell's 70px mobile-header contract while using two compact rows. */
+@media(max-width:760px){
+  #app.app{
+    grid-template-rows:70px minmax(0,1fr);
+  }
+  .app-identity-header{
+    box-sizing:border-box;
+    grid-template-rows:30px 30px;
+    align-content:center;
+    gap:2px;
+    padding:2px 8px;
+  }
+  .app-identity-brand{
+    min-height:30px;
+    gap:6px;
+  }
+  .app-identity-mark{
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+    border-radius:8px;
+  }
+  .app-identity-copy{gap:0}
+  .app-identity-copy strong{
+    font-size:clamp(11px,3.5vw,13px);
+    line-height:1.1;
+  }
+  .app-identity-copy span{
+    font-size:9px;
+    line-height:1.1;
+  }
+  .app-identity-profile{
+    min-height:30px;
+    gap:6px;
+  }
+  .app-identity-profile .profile-avatar-edit{
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+  }
+  .app-identity-profile .profile-info strong{font-size:10px}
+  .app-identity-profile .profile-info small{font-size:9px}
+  .app-identity-profile .notification-bell-wrap{flex-basis:30px}
+  .app-identity-profile #notificationBell,
+  .app-identity-profile #logoutBtn{
+    width:30px;
+    height:30px;
+    flex-basis:30px;
+    border-radius:8px;
+  }
+  #sidebar.sidebar{
+    inset:70px 0 calc(64px + env(safe-area-inset-bottom)) 0;
+    height:calc(100% - 70px - 64px - env(safe-area-inset-bottom));
+  }
+  #chat:has(#messageInput:disabled)>.composer-wrap{display:none!important}
+}
+@media(max-width:380px){
+  .app-identity-header{padding-inline:6px}
+  .app-identity-profile{gap:4px}
+  .app-identity-profile #notificationBell,
+  .app-identity-profile #logoutBtn{
+    width:28px;
+    height:28px;
+    flex-basis:28px;
+  }
+}
+

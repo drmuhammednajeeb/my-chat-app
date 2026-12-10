@@ -538,7 +538,7 @@ function backupOpenModal(){
  document.body.append(modal);modal.classList.add('open');
 }
 function backupInstallEntry(){
- const profileActions=document.querySelector('#appNavigationRail .profile')||document.querySelector('#sidebar .profile');
+ const profileActions=document.querySelector('#appIdentityHeader .profile')||document.querySelector('#appNavigationRail .profile')||document.querySelector('#sidebar .profile');
  if(!profileActions||document.getElementById('backupRestoreOpenBtn'))return;
  const button=document.createElement('button');
  button.id='backupRestoreOpenBtn';button.type='button';button.className='iconbtn';
