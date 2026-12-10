@@ -45,7 +45,7 @@ test("backup and restore entry mounts inside the relocated navigation rail profi
 });
 
 
-test("mobile navigation keeps three primary destinations and relocates secondary tabs and account actions into More", () => {
+test("mobile navigation keeps three primary destinations and relocates secondary tabs into More while profile remains in the identity header", () => {
  const rail=template.slice(template.indexOf('<nav id="appNavigationRail"'),template.indexOf('</nav>',template.indexOf('<nav id="appNavigationRail"')));
  const more=rail.slice(rail.indexOf('id="mobileMorePanel"'));
  assert.match(rail,/id="mobileMoreToggle"[^>]*aria-controls="mobileMorePanel"[^>]*aria-expanded="false"/);
