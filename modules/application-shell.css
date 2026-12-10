@@ -38,3 +38,27 @@
  #chat.chat{grid-column:1;grid-row:1;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:reduce){#sidebar.sidebar{transition:none}}
+
+/* Stage 4 — keep the mobile primary rail focused; move secondary destinations and account actions into More. */
+#appNavigationRail .mobile-more-toggle{display:none}
+#mobileMorePanel{display:contents}
+#mobileMorePanel .mobile-more-sections{display:contents}
+@media(max-width:760px){
+ #appNavigationRail .mobile-more-toggle{display:flex}
+ #appNavigationRail .sidebar-tabs{justify-content:space-around}
+ #mobileMorePanel{position:absolute;inset:auto 8px calc(64px + env(safe-area-inset-bottom) + 8px) auto;z-index:8;display:none;flex-direction:column;gap:10px;width:min(300px,calc(100vw - 16px));max-height:min(70dvh,560px);overflow-y:auto;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 12px 36px rgba(0,0,0,.2);overscroll-behavior:contain}
+ #mobileMorePanel.is-open{display:flex}
+ #mobileMorePanel .mobile-more-sections{display:flex;flex-direction:column;gap:4px;width:100%}
+ #mobileMorePanel .sidebar-tab{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;min-height:44px;padding:8px 10px;text-align:start;font-size:13px}
+ #mobileMorePanel .sidebar-tab i{width:22px;font-size:19px}
+ #mobileMorePanel .app-rail-label{position:static!important;width:auto!important;height:auto!important;padding:0!important;margin:0!important;overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important}
+ #mobileMorePanel .app-rail-actions{flex:0 0 auto;flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:10px;width:100%;margin:0;padding-top:10px;border-top:1px solid var(--line)}
+ #mobileMorePanel .profile{flex-direction:row;justify-content:flex-start;gap:8px;width:auto;max-width:100%}
+ #mobileMorePanel .profile-info{display:flex;min-width:0;flex-direction:column;text-align:start}
+ #mobileMorePanel .profile-info strong,#mobileMorePanel .profile-info small{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #mobileMorePanel .app-theme-sidebar-btn,#mobileMorePanel #notificationBell,#mobileMorePanel #logoutBtn{width:38px;height:38px;flex:0 0 38px}
+}
+@media(max-width:360px){
+ #mobileMorePanel{inset-inline:6px;width:auto}
+ #mobileMorePanel .app-rail-actions{justify-content:flex-start}
+}
