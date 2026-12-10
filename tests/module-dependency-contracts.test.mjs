@@ -135,6 +135,6 @@ test("diagnostics controller uses its injected state and browser capabilities", 
   for (const dependency of ["deps.state", "deps.document", "deps.window", "deps.$", "deps.performanceSummary"]) {
     assert.ok(item.dependsOn.includes(dependency), "diagnostics contract is missing " + dependency);
   }
-  assert.doesNotMatch(source, /global\\.(?:getComputedStyle|MutationObserver)/,
+  assert.doesNotMatch(source, /global\.(?:getComputedStyle|MutationObserver)/,
     "diagnostics must use its injected window rather than ambient browser globals");
 });
