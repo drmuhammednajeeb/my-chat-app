@@ -45,6 +45,13 @@
   ],
   "implicitGlobals": [
     {
+      "module": "diagnostics-controller.js",
+      "globals": [
+        "window"
+      ],
+      "reason": "The controller injects state, document, window, DOM lookup and performance summary through create(); window remains only as the classic-script factory export namespace."
+    },
+    {
       "module": "backup-restore.js",
       "globals": [
         "state",
