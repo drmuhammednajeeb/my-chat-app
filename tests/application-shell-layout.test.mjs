@@ -32,7 +32,7 @@ test("rail controls remain accessible and mobile layout respects safe areas and 
   assert.ok(button.includes('aria-label="'+label+'"'),id+" accessible label");
   assert.ok(button.includes('title="'+label+'"'),id+" tooltip");
  }
- assert.match(shellCss,/grid-template-columns:76px 340px minmax\(0,1fr\)/);
+ assert.match(shellCss,/#app\.app\{display:grid;grid-template-columns:76px 340px minmax\(0,1fr\)/);
  assert.match(shellCss,/@media\(max-width:760px\)/);
  assert.match(shellCss,/height:calc\(64px \+ env\(safe-area-inset-bottom\)\)/);
  assert.match(shellCss,/#sidebar\.sidebar\.closed\{transform:translateX\(105%\)\}/);
@@ -42,4 +42,19 @@ test("rail controls remain accessible and mobile layout respects safe areas and 
 test("backup and restore entry mounts inside the relocated navigation rail profile actions", () => {
  assert.match(backupModule, /document\.querySelector\(\x27#appNavigationRail \.profile\x27\)\|\|document\.querySelector\(\x27#sidebar \.profile\x27\)/);
  assert.match(backupModule, /profileActions\.insertBefore\(button,logout\)/);
+});
+
+
+test("mobile navigation keeps three primary destinations and relocates secondary tabs and account actions into More", () => {
+ const rail=template.slice(template.indexOf('<nav id="appNavigationRail"'),template.indexOf('</nav>',template.indexOf('<nav id="appNavigationRail"')));
+ const more=rail.slice(rail.indexOf('id="mobileMorePanel"'));
+ assert.match(rail,/id="mobileMoreToggle"[^>]*aria-controls="mobileMorePanel"[^>]*aria-expanded="false"/);
+ for(const id of ["chatsTab","statusTab","groupsTab","mobileMoreToggle"]) assert.ok(rail.indexOf('id="'+id+'"')<rail.indexOf('id="mobileMorePanel"'),id+" belongs to the primary mobile rail");
+ for(const id of ["channelsTab","teamTab","appThemeToggle","myAvatar","notificationBell","logoutBtn"]) assert.ok(more.includes('id="'+id+'"'),id+" belongs to the More panel");
+ assert.equal((template.match(/id="mobileMoreToggle"/g)||[]).length,1);
+ assert.equal((html.match(/id="mobileMoreToggle"/g)||[]).length,1);
+ assert.match(template,/id="mobileMorePanel" class="mobile-more-panel"/);
+ assert.match(shellCss,/#mobileMorePanel\{display:contents\}/);
+ assert.match(shellCss,/#mobileMorePanel\.is-open\{display:flex\}/);
+ assert.match(shellCss,/#mobileMorePanel \.app-rail-label\{position:static!important/);
 });

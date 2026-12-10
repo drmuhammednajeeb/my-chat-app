@@ -4,9 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const cssPaths = ['../../modules/app-shell.css','../../modules/responsive-layout.css','../../styles/theme-tokens.css','../../app-overrides.css','../../modules/application-shell.css'];
-const [styles, hostSource] = await Promise.all([
+const [styles, hostSource, templateSource] = await Promise.all([
   Promise.all(cssPaths.map(path => readFile(new URL(path, import.meta.url), 'utf8'))),
-  readFile(new URL('../../modules/workspace-host-controller.js', import.meta.url), 'utf8')
+  readFile(new URL('../../modules/workspace-host-controller.js', import.meta.url), 'utf8'),
+  readFile(new URL('../../index.template.html', import.meta.url), 'utf8')
 ]);
 const fixture = [
 '<!doctype html><html lang="ar" dir="rtl" class="light" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>',
@@ -152,4 +153,41 @@ test('browser: repeated viewport changes preserve bounded shell geometry without
       assert.equal(metrics.paneCount, 3, 'all three shell regions remain mounted at ' + width + 'px');
     }
   } finally { await page.close(); }
+});
+
+
+test('browser: mobile More menu opens, exposes secondary destinations, closes on selection, outside click and Escape', async () => {
+ const page = await createPage(390);
+ try {
+  await page.setContent(fixture);
+  await page.addStyleTag({content:styles[4]});
+  await page.evaluate(() => {
+   const nav=document.querySelector('#appNavigationRail'),tabs=nav.querySelector('.sidebar-tabs');
+   const panel=document.createElement('div');panel.id='mobileMorePanel';panel.className='mobile-more-panel';
+   const sections=document.createElement('div');sections.className='mobile-more-sections';sections.setAttribute('role','tablist');
+   sections.append(document.querySelector('#channelsTab'),document.querySelector('#teamTab'));
+   const actions=nav.querySelector('.app-rail-actions');
+   const theme=document.createElement('button');theme.id='appThemeToggle';theme.type='button';theme.textContent='المظهر';
+   const notifications=document.createElement('button');notifications.id='notificationBell';notifications.type='button';notifications.textContent='الإشعارات';
+   actions.prepend(theme,notifications);panel.append(sections,actions);
+   const toggle=document.createElement('button');toggle.id='mobileMoreToggle';toggle.type='button';toggle.className='sidebar-tab mobile-more-toggle';toggle.setAttribute('aria-controls','mobileMorePanel');toggle.setAttribute('aria-expanded','false');toggle.textContent='المزيد';
+   tabs.append(toggle);nav.append(panel);
+  });
+  const scriptStart=templateSource.indexOf('const mobileMoreToggle=$(');
+  const scriptEnd=templateSource.indexOf("$('browseUsersBtn')",scriptStart);
+  assert.ok(scriptStart>=0&&scriptEnd>scriptStart,'production More-menu controller is present in the application template');
+  await page.addScriptTag({content:`window.$=id=>document.getElementById(id);window.setSidebarView=section=>{window.lastSidebarView=section};${templateSource.slice(scriptStart,scriptEnd)}document.querySelector('#channelsTab').onclick=()=>window.setSidebarView('channels');`});
+  await page.locator('#mobileMoreToggle').click();
+  assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'true');
+  assert.equal(await page.locator('#mobileMorePanel').isVisible(),true);
+  await page.locator('#channelsTab').click();
+  assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'false');
+  await page.locator('#mobileMoreToggle').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#mobileMorePanel').isVisible(),false);
+  assert.equal(await page.evaluate(()=>document.activeElement.id),'mobileMoreToggle');
+  await page.locator('#mobileMoreToggle').click();
+  await page.locator('#chatsTab').click();
+  assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'false');
+ } finally { await page.close(); }
 });
