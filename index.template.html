@@ -89,8 +89,20 @@
  </form>
 </div>
 <div id="app" class="app hidden">
+ <header id="appIdentityHeader" class="app-identity-header" aria-label="هوية التطبيق والحساب">
+  <div class="app-identity-brand">
+   <div class="app-identity-mark"><img src="./icon-1024.png" alt="شعار BizmindMakers" width="1024" height="1024" decoding="async"></div>
+   <div class="app-identity-copy"><strong>BizmindMakers Chat Pro</strong><span>مساحة تواصلك الذكية</span></div>
+  </div>
+  <div class="profile app-identity-profile">
+   <div id="myAvatar" class="avatar profile-avatar-edit" role="button" tabindex="0" title="تغيير الصورة الشخصية" aria-label="تغيير الصورة الشخصية">U</div>
+   <input id="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="اختيار صورة شخصية">
+   <div class="profile-info"><strong id="myName">المستخدم</strong><small id="myHandle">@username</small></div>
+   <div class="notification-bell-wrap"><button id="notificationBell" type="button" title="مركز الإشعارات" aria-label="فتح مركز الإشعارات" aria-expanded="false"><i class="ph ph-bell"></i><span id="notificationBadge" class="hidden">0</span></button></div>
+   <button id="logoutBtn" class="iconbtn" title="تسجيل الخروج" aria-label="تسجيل الخروج"><i class="ph ph-sign-out"></i></button>
+  </div>
+ </header>
  <nav id="appNavigationRail" class="app-navigation-rail" aria-label="التنقل الرئيسي">
-  <div class="app-rail-brand brand" title="BizmindMakers Chat Pro"><div class="brandmark"><img src="./icon-1024.png" alt="BZ" width="1024" height="1024" decoding="async"></div><span class="app-rail-brand-label">BizmindMakers Chat Pro</span></div>
   <div class="sidebar-tabs" role="tablist" aria-label="أقسام التطبيق">
    <button type="button" id="chatsTab" class="sidebar-tab active" role="tab" aria-selected="true" title="المحادثات" aria-label="المحادثات"><i class="ph ph-chat-circle" aria-hidden="true"></i><span class="app-rail-label">المحادثات</span></button>
    <button type="button" id="statusTab" class="sidebar-tab" role="tab" aria-selected="false" title="الحالة" aria-label="الحالة"><i class="ph ph-circle-dashed" aria-hidden="true"></i><span class="app-rail-label">الحالة</span></button>
@@ -104,7 +116,6 @@
    </div>
   <div class="app-rail-actions">
    <button id="appThemeToggle" class="theme-toggle-btn app-theme-sidebar-btn" type="button" title="التبديل إلى الوضع المظلم" aria-label="التبديل إلى الوضع المظلم" aria-pressed="false"><i class="ph ph-moon"></i></button>
-  <div class="profile"><div id="myAvatar" class="avatar profile-avatar-edit" role="button" tabindex="0" title="تغيير الصورة الشخصية" aria-label="تغيير الصورة الشخصية">U</div><input id="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="اختيار صورة شخصية"><div class="profile-info"><strong id="myName">المستخدم</strong><small id="myHandle">@username</small></div><div class="notification-bell-wrap"><button id="notificationBell" type="button" title="مركز الإشعارات" aria-label="فتح مركز الإشعارات" aria-expanded="false"><i class="ph ph-bell"></i><span id="notificationBadge" class="hidden">0</span></button></div><button id="logoutBtn" class="iconbtn" title="تسجيل الخروج"><i class="ph ph-sign-out"></i></button></div>
   </div>
   </div>
  </nav>
