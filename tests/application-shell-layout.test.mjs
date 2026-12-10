@@ -32,7 +32,7 @@ test("rail controls remain accessible and mobile layout respects safe areas and 
   assert.ok(button.includes('aria-label="'+label+'"'),id+" accessible label");
   assert.ok(button.includes('title="'+label+'"'),id+" tooltip");
  }
- assert.match(shellCss,/grid-template-columns:76px 340px minmax\(0,1fr\)/);
+ assert.match(shellCss,/#app\.app\{display:grid;grid-template-columns:76px 340px minmax\(0,1fr\)/);
  assert.match(shellCss,/@media\(max-width:760px\)/);
  assert.match(shellCss,/height:calc\(64px \+ env\(safe-area-inset-bottom\)\)/);
  assert.match(shellCss,/#sidebar\.sidebar\.closed\{transform:translateX\(105%\)\}/);
