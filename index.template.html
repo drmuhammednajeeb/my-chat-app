@@ -841,7 +841,7 @@ function getConversationDraftController(){
  conversationDraftController=factory.create({storage});return conversationDraftController;
 }
 function activateConversationDraft(conversationId,userId){
- const drafts=getConversationDraftController();if(!drafts)return;
+ const drafts=getConversationDraftController();if(!drafts){$('messageInput').value='';return}
  const restored=drafts.activate({userId,conversationId,currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  $('messageInput').value=restored;
 }
