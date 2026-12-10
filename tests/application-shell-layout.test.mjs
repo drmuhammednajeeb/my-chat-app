@@ -77,7 +77,7 @@ test("persistent identity header is visible on desktop and mobile and owns the l
 
 
 test("authentication brand image is constrained to its compact logo container", () => {
- assert.match(template, /<div class="auth-brand"><div class="brandmark"><img src="\\.\\/icon-1024\\.png" alt="BZ" width="1024" height="1024"[^>]*>/);
+ assert.match(template, /<div class="auth-brand"><div class="brandmark"><img src="\.\/icon-1024\.png" alt="BZ" width="1024" height="1024"[^>]*>/);
  assert.match(authCss, /#auth \.auth-brand \.brandmark\{[^}]*overflow:hidden/s);
  assert.match(authCss, /#auth \.auth-brand \.brandmark img\{[^}]*width:100%;[^}]*height:100%;[^}]*max-width:100%;[^}]*max-height:100%;[^}]*object-fit:contain;/s);
 });
