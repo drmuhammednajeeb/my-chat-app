@@ -84,7 +84,7 @@ test("conversation filters use one compact dropdown on desktop and mobile while 
   assert.match(source, /id="workspaceInboxTabs" class="workspace-inbox-tabs filter-source-controls hidden"/);
   assert.match(source, /id="chatFilters" class="chat-filters filter-source-controls hidden"/);
   assert.match(source, /conversationFiltersMenu\.addEventListener\('click'/);
-  assert.match(source, /data-filter-reset==='true'/);
+  assert.match(source, /option\.dataset\.filterReset==='true'/);
   assert.match(source, /data-filter-category/);
   assert.match(source, /data-filter-status/);
  }
