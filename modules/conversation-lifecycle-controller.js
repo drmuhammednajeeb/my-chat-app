@@ -30,6 +30,7 @@
       const userId = state.user.id;
       const openToken = state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.active = conversation;
+      try { deps.onOpenStart?.(conversation); } catch (error) { logger.error('Navigation history open hook failed:', error); }
       const lifecycle = Object.freeze({
         openToken,
         isCurrentOpen: () => isCurrent(openToken, conversation.id, userId)
@@ -147,7 +148,11 @@
       supabaseClient,
       toast,
       console: root.console,
-      afterOpen: () => { applyGroupComposerOnOpen(); updateConversationMenu(); },
+      onOpenStart: conversation => {
+        window.BizmindNavigationHistoryController?.record({ view: state.sidebarView || 'chats', conversationId: conversation.id, sidebarOpen: false });
+        window.updateNavigationBackButton?.();
+      },
+      afterOpen: () => { applyGroupComposerOnOpen(); updateConversationMenu(); window.updateNavigationBackButton?.(); },
       canClose: () => {
         if (!voiceRecorder.isActive()) return true;
         toast('أرسل التسجيل أو ألغِه قبل إغلاق الدردشة');
