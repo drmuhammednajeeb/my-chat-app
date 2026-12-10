@@ -16,7 +16,7 @@
     const time = deps.time || (() => '');
     const initials = deps.initials || (() => '');
     const openConversation = deps.openConversation || (() => {});
-    const closeActiveConversation = deps.closeActiveConversation || (() => window.closeActiveConversation?.() ?? false);
+    const closeActiveConversation = deps.closeActiveConversation || ((...args) => window.closeActiveConversation?.(...args) ?? false);
     const archiveConversation = deps.archiveConversation || (() => {});
     const renderDirectory = deps.renderDirectory || (() => {});
     const loadDirectory = deps.loadDirectory || (() => {});
