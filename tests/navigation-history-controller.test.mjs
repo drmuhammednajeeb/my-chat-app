@@ -39,7 +39,7 @@ function harness({ initialState = null, restore = async () => true, fallback = (
   const context = vm.createContext({ window, globalThis: window });
   vm.runInContext(source, context, { filename: "navigation-history-controller.js" });
   let snapshot = { view: "chats", conversationId: null };
-  const controller = context.BizmindNavigationHistory.create({
+  const controller = window.BizmindNavigationHistory.create({
     window,
     getSnapshot: () => snapshot,
     restoreSnapshot: async target => {
