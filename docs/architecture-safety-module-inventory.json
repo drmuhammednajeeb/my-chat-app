@@ -74,11 +74,10 @@
     {
       "module": "notifications-controller.js",
       "globals": [
-        "state",
-        "supabaseClient",
+        "window",
         "document"
       ],
-      "reason": "Initialized through an explicit factory contract; receives UI and navigation callbacks from the inline compatibility facade."
+      "reason": "The controller injects application state, Supabase, Realtime and callbacks through create(); its remaining ambient browser coupling is the root.document fallback and classic-script factory export namespace."
     },
     {
       "module": "conversation-workspace.js",
