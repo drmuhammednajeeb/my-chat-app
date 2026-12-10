@@ -159,11 +159,20 @@ test('browser: repeated viewport changes preserve bounded shell geometry without
 test('browser: mobile More menu opens, exposes secondary destinations, closes on selection, outside click and Escape', async () => {
  const page = await createPage(390);
  try {
-  await page.setContent(fixture.replace(
-   '<button id="teamTab" class="sidebar-tab" type="button" aria-label="إدارة الفريق" aria-selected="false">الفريق</button></div>',
-   '<button id="mobileMoreToggle" type="button" aria-controls="mobileMorePanel" aria-expanded="false">المزيد</button></div><div id="mobileMorePanel" class="mobile-more-panel"><div class="mobile-more-sections"><button id="channelsTab" type="button">القنوات</button><button id="teamTab" type="button" aria-label="إدارة الفريق" aria-selected="false">الفريق</button></div><div class="app-rail-actions"><button id="appThemeToggle" type="button">المظهر</button><button id="notificationBell" type="button">الإشعارات</button><button id="logoutBtn" type="button">خروج</button></div></div>'
-  ));
+  await page.setContent(fixture);
   await page.addStyleTag({content:styles[4]});
+  await page.evaluate(() => {
+   const nav=document.querySelector('#appNavigationRail'),tabs=nav.querySelector('.sidebar-tabs');
+   const panel=document.createElement('div');panel.id='mobileMorePanel';panel.className='mobile-more-panel';
+   const sections=document.createElement('div');sections.className='mobile-more-sections';sections.setAttribute('role','tablist');
+   sections.append(document.querySelector('#channelsTab'),document.querySelector('#teamTab'));
+   const actions=nav.querySelector('.app-rail-actions');
+   const theme=document.createElement('button');theme.id='appThemeToggle';theme.type='button';theme.textContent='المظهر';
+   const notifications=document.createElement('button');notifications.id='notificationBell';notifications.type='button';notifications.textContent='الإشعارات';
+   actions.prepend(theme,notifications);panel.append(sections,actions);
+   const toggle=document.createElement('button');toggle.id='mobileMoreToggle';toggle.type='button';toggle.className='sidebar-tab mobile-more-toggle';toggle.setAttribute('aria-controls','mobileMorePanel');toggle.setAttribute('aria-expanded','false');toggle.textContent='المزيد';
+   tabs.append(toggle);nav.append(panel);
+  });
   const scriptStart=templateSource.indexOf('const mobileMoreToggle=$(');
   const scriptEnd=templateSource.indexOf("$('browseUsersBtn')",scriptStart);
   assert.ok(scriptStart>=0&&scriptEnd>scriptStart,'production More-menu controller is present in the application template');
