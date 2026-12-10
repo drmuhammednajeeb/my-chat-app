@@ -358,7 +358,7 @@ let conversationOrganizationController=null;
 function getConversationOrganizationController(){
  if(!conversationOrganizationController)conversationOrganizationController=window.BizmindConversationOrganization.create({
   state,supabaseClient,toast,renderConversations,applyDirectChatTheme,updateConversationMenu,isSelfConversation,
-  onActiveArchived:conversation=>{if(state.active?.id!==conversation.id)return;state.active=null;applyDirectChatTheme();stopMessagePolling();void releaseConversationRealtimeChannels();$('chatTitle').textContent='تمت أرشفة المحادثة';$('chatSub').textContent='يمكنك استعادتها من قسم المؤرشفة';$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-archive-box"></i></div><h2>تمت الأرشفة</h2><p>المحادثة ورسائلها محفوظة ويمكن استعادتها في أي وقت.</p></div>'}
+  onActiveArchived:conversation=>{if(state.active?.id!==conversation.id)return;getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});state.active=null;applyDirectChatTheme();stopMessagePolling();void releaseConversationRealtimeChannels();$('chatTitle').textContent='تمت أرشفة المحادثة';$('chatSub').textContent='يمكنك استعادتها من قسم المؤرشفة';$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-archive-box"></i></div><h2>تمت الأرشفة</h2><p>المحادثة ورسائلها محفوظة ويمكن استعادتها في أي وقت.</p></div>'}
  });
  return conversationOrganizationController;
 }
@@ -523,6 +523,7 @@ async function enterAppInternal(user,lifecycleVersion){
  // Startup must always settle on Home. Loading the conversation list is data hydration only;
  // it must never select or open a conversation on behalf of the user.
  stopMessagePolling();
+ getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  void releaseConversationRealtimeChannels();if(window.BizmindConversationLifecycleController?.resetActiveConversation)window.BizmindConversationLifecycleController.resetActiveConversation();else{state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;state.messageLoadVersion++;state.active=null;state.activeChatPreference=null;}
  state.messages=[];state.messageIds.clear();state.renderingMessageIds.clear();
  state.pinnedMessages=new Map();state.replyMessages=new Map();
@@ -799,6 +800,7 @@ async function performOpenConversation(c,lifecycle){
  const conversationOpenStarted=performance.now();
  if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
  if(state.editTarget){$('messageInput').value='';state.attachment=null;$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
+ activateConversationDraft(c.id,userId);
  state.active=c;$('messageInput').disabled=true;$('messageInput').placeholder='جارٍ تحميل المحادثة…';renderConversationStatus('جارٍ تحميل المحادثة','يرجى الانتظار حتى تكتمل تهيئة المحادثة.',true);state.hiddenMessageIds=new Set();state.hiddenMessageIdsReady=false;state.loadedHistoryIds=new Set();messageReactions.reset();state.activeChatPreference=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
  applyDirectChatTheme();state.messages=[];state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;$('messages').style.overflowAnchor='';
  state.messagePollCursor=null;state.messagePollLastCheckedAt=null;state.messagePollOffset=0;state.messagePollOffsetConversationId=c.id;state.newMessageCount=0;updateNewMessagesIndicator();
@@ -889,6 +891,19 @@ async function openMessageEditHistory(message){
  }catch(error){console.error('Message edit history load failed:',error);toast('تعذر تحميل سجل التعديلات أو لا تملك صلاحية الاطلاع عليه')}
 }
 function messagePreview(m){if(!m)return 'رسالة غير متاحة';if(state.hiddenMessageIds?.has(m.id))return 'رسالة مخفية لديك';if(m.deleted_at)return 'تم حذف هذه الرسالة';const stickerPreview=messageTextStickerRenderer.preview(m.content);if(stickerPreview)return stickerPreview;return String(m.content||(m.attachment_path?'مرفق':'رسالة')).slice(0,180)}
+let conversationDraftController=null;
+function getConversationDraftController(){
+ if(conversationDraftController)return conversationDraftController;
+ const factory=window.BizmindConversationDrafts;if(!factory?.create)return null;
+ let storage=null;try{storage=window.localStorage}catch(_error){}
+ conversationDraftController=factory.create({storage});return conversationDraftController;
+}
+function activateConversationDraft(conversationId,userId){
+ const drafts=getConversationDraftController();if(!drafts)return;
+ const restored=drafts.activate({userId,conversationId,currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
+ $('messageInput').value=restored;
+}
+window.addEventListener('pagehide',()=>getConversationDraftController()?.flush({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget}));
 let conversationComposerView=null;
 function renderComposerContext(){if(!conversationComposerView)conversationComposerView=window.BizmindConversationComposerView.create({state,$,messagePreview});return conversationComposerView.renderContext()}
 function beginReply(m){if(!m||m.deleted_at)return;if(state.editTarget)$('messageInput').value='';state.editTarget=null;$('attachBtn').disabled=false;state.replyTarget=m;renderComposerContext();resizeComposer();$('messageInput').focus()}
@@ -1620,6 +1635,7 @@ async function sendMessage(){
    }else savedMessage=data;
    if(!savedMessage?.id)throw new Error('لم يتم تأكيد حفظ الرسالة');
    if(state.pendingMessageSends.get(pendingKey)?.id===pendingSend.id)state.pendingMessageSends.delete(pendingKey);
+   if(!editing)getConversationDraftController()?.clearConversation({userId,conversationId,expectedText:draftValue});
    if(privateContext){const {error:ctxError}=await supabaseClient.from('private_reply_contexts').insert({direct_message_id:savedMessage.id,direct_conversation_id:conversationId,sender_id:userId,source_conversation_id:privateContext.sourceConversationId,source_message_id:privateContext.sourceMessageId,quoted_content:privateContext.quotedContent,quoted_sender_id:privateContext.quotedSenderId});if(ctxError){console.warn(ctxError);toast('أُرسلت الرسالة الخاصة دون اقتباس المجموعة')}else state.privateReplyContexts.set(savedMessage.id,{quoted_content:privateContext.quotedContent});if(state.privateReplyPending?.sourceMessageId===privateContext.sourceMessageId)state.privateReplyPending=null}}
  }catch(error){
   console.error('Message persistence failed:',error);
@@ -1648,8 +1664,8 @@ async function sendMessage(){
  }finally{state.uploading=false;resizeComposer()}
 }
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!state.attachment);updateDiagnostics()}
-$('messageInput').addEventListener('input',()=>{resizeComposer();if($('messageInput').value.trim())publishTyping(true);else publishTyping(false)});
-$('messageInput').addEventListener('blur',()=>publishTyping(false));
+$('messageInput').addEventListener('input',()=>{resizeComposer();getConversationDraftController()?.saveCurrent($('messageInput').value,{userId:state.user?.id,conversationId:state.active?.id,enabled:!state.editTarget});if($('messageInput').value.trim())publishTyping(true);else publishTyping(false)});
+$('messageInput').addEventListener('blur',()=>{publishTyping(false);getConversationDraftController()?.flush({currentValue:$('messageInput').value,shouldCapture:()=>!state.editTarget})});
 $('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.stopPropagation();requestAnimationFrame(resizeComposer)}});
 $('composerContextCancel').onclick=()=>{if(state.editTarget){$('messageInput').value='';state.attachment=null;$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}cancelComposerContext();resizeComposer()};
 $('newMessagesJump').onclick=jumpToLatestMessages;
@@ -1955,7 +1971,7 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-authService.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){const signedOutUserId=state.user?.id;state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();stopMessagePolling();stopPresence();void realtimeService.releaseUser(signedOutUserId);state.channel=null;state.profileChannel=null;state.typingChannel=null;state.personalChannel=null;state.notificationChannel=null;notificationsController.reset();state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;state.user=null;state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
+authService.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){const signedOutUserId=state.user?.id;getConversationDraftController()?.resetUser({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();stopMessagePolling();stopPresence();void realtimeService.releaseUser(signedOutUserId);state.channel=null;state.profileChannel=null;state.typingChannel=null;state.personalChannel=null;state.notificationChannel=null;notificationsController.reset();state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;state.user=null;state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
 (async()=>{
  const bootStatus=document.getElementById('bootStatus');
  const bootSupabaseMs=window.__BIZMIND_BOOT_TIMINGS__?.supabaseScriptMs;
@@ -2286,6 +2302,7 @@ async function clearActiveConversation(){
  state.messages=[];state.messageIds.clear();$('messages').innerHTML='<div class="welcome"><h2>تم مسح الدردشة من طرفك</h2><p>يمكنك متابعة المحادثة من هنا.</p></div>';renderPinnedBanner();toast('تم مسح الدردشة من طرفك فقط');
 }
 function performCloseActiveConversation(){
+ getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  closeChatHeaderMenu();stopMessagePolling();void releaseConversationRealtimeChannels();
  state.channel=null;state.typingChannel=null;state.active=null;state.messages=[];state.messageIds.clear();
  $('chatTitle').textContent='اختر محادثة';$('chatSub').textContent='محادثاتك الخاصة والمجموعات';$('messages').innerHTML='<div class="welcome"><h2>تم إغلاق الدردشة</h2><p>اختر محادثة أخرى من القائمة.</p></div>';$('messageInput').disabled=true;$('sendBtn').disabled=true;
@@ -2405,6 +2422,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/status-workspace.js" defer></script>
 <script src="./modules/backup-restore.js"></script>
 <script src="./modules/conversation-composer-view.js"></script>
+<script src="./modules/conversation-drafts.js"></script>
 <script src="./modules/message-media-presentation.js"></script>
 <script src="./modules/message-options-presentation.js"></script>
 <script src="./modules/message-gesture-presentation.js"></script>
