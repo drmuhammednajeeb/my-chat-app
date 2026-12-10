@@ -521,7 +521,8 @@
         "deps.getSnapshot",
         "deps.restoreSnapshot",
         "deps.fallbackBack",
-        "deps.onRestoreError"
+        "deps.onRestoreError",
+        "deps.state"
       ],
       "dependencyMode": "injected"
     }
