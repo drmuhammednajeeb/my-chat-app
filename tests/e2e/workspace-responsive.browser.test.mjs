@@ -4,9 +4,10 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const cssPaths = ['../../modules/app-shell.css','../../modules/responsive-layout.css','../../styles/theme-tokens.css','../../app-overrides.css','../../modules/application-shell.css'];
-const [styles, hostSource] = await Promise.all([
+const [styles, hostSource, templateSource] = await Promise.all([
   Promise.all(cssPaths.map(path => readFile(new URL(path, import.meta.url), 'utf8'))),
-  readFile(new URL('../../modules/workspace-host-controller.js', import.meta.url), 'utf8')
+  readFile(new URL('../../modules/workspace-host-controller.js', import.meta.url), 'utf8'),
+  readFile(new URL('../../index.template.html', import.meta.url), 'utf8')
 ]);
 const fixture = [
 '<!doctype html><html lang="ar" dir="rtl" class="light" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>',
@@ -163,14 +164,10 @@ test('browser: mobile More menu opens, exposes secondary destinations, closes on
    '<button id="mobileMoreToggle" type="button" aria-controls="mobileMorePanel" aria-expanded="false">المزيد</button></div><div id="mobileMorePanel" class="mobile-more-panel"><div class="mobile-more-sections"><button id="channelsTab" type="button">القنوات</button><button id="teamTab" type="button" aria-label="إدارة الفريق" aria-selected="false">الفريق</button></div><div class="app-rail-actions"><button id="appThemeToggle" type="button">المظهر</button><button id="notificationBell" type="button">الإشعارات</button><button id="logoutBtn" type="button">خروج</button></div></div>'
   ));
   await page.addStyleTag({content:styles[4]});
-  await page.evaluate(() => {
-   const toggle=document.querySelector('#mobileMoreToggle'),panel=document.querySelector('#mobileMorePanel');
-   const setOpen=open=>{panel.classList.toggle('is-open',open);toggle.setAttribute('aria-expanded',String(open))};
-   toggle.addEventListener('click',()=>setOpen(toggle.getAttribute('aria-expanded')!=='true'));
-   panel.addEventListener('click',event=>{if(event.target.closest('#channelsTab,#teamTab,#appThemeToggle,#notificationBell,#logoutBtn'))setOpen(false)});
-   document.addEventListener('pointerdown',event=>{if(!panel.contains(event.target)&&!toggle.contains(event.target))setOpen(false)});
-   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&toggle.getAttribute('aria-expanded')==='true'){setOpen(false);toggle.focus()}});
-  });
+  const scriptStart=templateSource.indexOf('const mobileMoreToggle=$(');
+  const scriptEnd=templateSource.indexOf("$('browseUsersBtn')",scriptStart);
+  assert.ok(scriptStart>=0&&scriptEnd>scriptStart,'production More-menu controller is present in the application template');
+  await page.addScriptTag({content:`window.$=id=>document.getElementById(id);window.setSidebarView=section=>{window.lastSidebarView=section};${templateSource.slice(scriptStart,scriptEnd)}document.querySelector('#channelsTab').onclick=()=>window.setSidebarView('channels');`});
   await page.locator('#mobileMoreToggle').click();
   assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'true');
   assert.equal(await page.locator('#mobileMorePanel').isVisible(),true);
