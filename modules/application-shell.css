@@ -46,7 +46,7 @@
 @media(max-width:760px){
  #appNavigationRail .mobile-more-toggle{display:flex}
  #appNavigationRail .sidebar-tabs{justify-content:space-around}
- #mobileMorePanel{position:absolute;inset:auto 8px calc(64px + env(safe-area-inset-bottom) + 8px) auto;z-index:8;display:none;flex-direction:column;gap:10px;width:min(300px,calc(100vw - 16px));max-height:min(70dvh,560px);overflow-y:auto;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:0 12px 36px rgba(0,0,0,.2);overscroll-behavior:contain}
+ #mobileMorePanel{position:absolute;inset:auto 8px calc(64px + env(safe-area-inset-bottom) + 8px) auto;z-index:8;display:none;flex-direction:column;gap:10px;width:min(300px,calc(100vw - 16px));max-height:min(70dvh,560px);overflow-y:auto;padding:12px;border:1px solid var(--line);border-radius:16px;background:var(--panel);box-shadow:none;overscroll-behavior:contain}
  #mobileMorePanel.is-open{display:flex}
  #mobileMorePanel .mobile-more-sections{display:flex;flex-direction:column;gap:4px;width:100%;margin-top:0}
  #mobileMorePanel .sidebar-tab{flex:0 0 auto;flex-direction:row;justify-content:flex-start;gap:12px;width:100%;min-height:44px;padding:8px 10px;text-align:start;font-size:13px}
