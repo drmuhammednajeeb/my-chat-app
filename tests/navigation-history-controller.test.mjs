@@ -93,6 +93,44 @@ test("back falls through to the app fallback when there is no in-app history", (
   assert.equal(fallbackCalls, 1);
 });
 
+
+test("overlapping popstate events restore serially and keep recording locked until the newest destination completes", async () => {
+  const started = [];
+  const releases = [];
+  const h = harness({
+    restore: target => new Promise(resolve => {
+      started.push(target);
+      releases.push(resolve);
+    })
+  });
+  h.controller.start();
+  h.controller.record({ view: "groups", conversationId: null });
+  h.controller.record({ view: "groups", conversationId: "conversation-1" });
+
+  h.window.history.back();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(started.length, 1);
+  assert.deepEqual(plain(started[0]), { view: "groups", conversationId: null });
+
+  h.window.history.back();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(started.length, 1, "the second destination waits for the first restore to settle");
+  assert.equal(h.controller.isRestoring(), true);
+  assert.equal(h.controller.record({ view: "status", conversationId: null }), false);
+
+  releases[0](true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(started.length, 2);
+  assert.deepEqual(plain(started[1]), { view: "chats", conversationId: null });
+  assert.equal(h.controller.isRestoring(), true);
+  assert.equal(h.controller.record({ view: "channels", conversationId: null }), false);
+
+  releases[1](true);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(plain(h.snapshot), { view: "chats", conversationId: null });
+  assert.equal(h.controller.isRestoring(), false);
+});
+
 test("history recording is suppressed while restoring a browser entry", async () => {
   let release;
   const h = harness({ restore: () => new Promise(resolve => { release = resolve; }) });
