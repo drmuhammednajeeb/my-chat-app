@@ -95,7 +95,7 @@
    <button type="button" id="chatsTab" class="sidebar-tab active" role="tab" aria-selected="true" title="المحادثات" aria-label="المحادثات"><i class="ph ph-chat-circle" aria-hidden="true"></i><span class="app-rail-label">المحادثات</span></button>
    <button type="button" id="statusTab" class="sidebar-tab" role="tab" aria-selected="false" title="الحالة" aria-label="الحالة"><i class="ph ph-circle-dashed" aria-hidden="true"></i><span class="app-rail-label">الحالة</span></button>
    <button type="button" id="groupsTab" class="sidebar-tab" role="tab" aria-selected="false" title="المجموعات" aria-label="المجموعات"><i class="ph ph-users-three" aria-hidden="true"></i><span class="app-rail-label">المجموعات</span></button>
-   <button type="button" id="mobileMoreToggle" class="sidebar-tab mobile-more-toggle" type="button" aria-controls="mobileMorePanel" aria-expanded="false" aria-haspopup="true" title="المزيد" aria-label="المزيد"><i class="ph ph-dots-three-outline" aria-hidden="true"></i><span class="app-rail-label">المزيد</span></button>
+   <button type="button" id="mobileMoreToggle" class="sidebar-tab mobile-more-toggle" aria-controls="mobileMorePanel" aria-expanded="false" aria-haspopup="true" title="المزيد" aria-label="المزيد"><i class="ph ph-dots-three-outline" aria-hidden="true"></i><span class="app-rail-label">المزيد</span></button>
   </div>
   <div id="mobileMorePanel" class="mobile-more-panel">
    <div class="mobile-more-sections" role="tablist" aria-label="أقسام إضافية">
@@ -105,6 +105,7 @@
   <div class="app-rail-actions">
    <button id="appThemeToggle" class="theme-toggle-btn app-theme-sidebar-btn" type="button" title="التبديل إلى الوضع المظلم" aria-label="التبديل إلى الوضع المظلم" aria-pressed="false"><i class="ph ph-moon"></i></button>
   <div class="profile"><div id="myAvatar" class="avatar profile-avatar-edit" role="button" tabindex="0" title="تغيير الصورة الشخصية" aria-label="تغيير الصورة الشخصية">U</div><input id="avatarInput" type="file" accept="image/jpeg,image/png,image/webp" class="hidden" aria-label="اختيار صورة شخصية"><div class="profile-info"><strong id="myName">المستخدم</strong><small id="myHandle">@username</small></div><div class="notification-bell-wrap"><button id="notificationBell" type="button" title="مركز الإشعارات" aria-label="فتح مركز الإشعارات" aria-expanded="false"><i class="ph ph-bell"></i><span id="notificationBadge" class="hidden">0</span></button></div><button id="logoutBtn" class="iconbtn" title="تسجيل الخروج"><i class="ph ph-sign-out"></i></button></div>
+  </div>
   </div>
  </nav>
  <aside id="sidebar" class="sidebar">
@@ -1704,7 +1705,34 @@ $('refreshBtn').onclick=async()=>{
  }catch(error){console.error('Chat refresh failed:',error);toast('تعذر تحديث المحادثات. حاول مرة أخرى')}
  finally{$('refreshBtn').disabled=false}
 };
-$('chatsTab').onclick=()=>setSidebarView('chats');$('statusTab').onclick=()=>setSidebarView('status');$('groupsTab').onclick=()=>setSidebarView('groups');$('channelsTab').onclick=()=>setSidebarView('channels');$('browseUsersBtn').onclick=()=>setSidebarView('users');$('directoryBackBtn').onclick=()=>{const previous=state.sidebarReturnView;state.sidebarReturnView=null;setSidebarView(previous==='groups'||previous==='channels'||(previous==='team'&&state.isTeamAdmin)?previous:'chats')};$('teamTab').onclick=()=>setSidebarView('team');$('refreshDirectory').onclick=()=>loadDirectory(true);$('loadMoreUsers').onclick=()=>loadDirectory(false);
+$('chatsTab').onclick=()=>setSidebarView('chats');$('statusTab').onclick=()=>setSidebarView('status');$('groupsTab').onclick=()=>setSidebarView('groups');$('channelsTab').onclick=()=>setSidebarView('channels');
+const mobileMoreToggle=$('mobileMoreToggle'),mobileMorePanel=$('mobileMorePanel');
+const isMobileNavigation=()=>window.matchMedia?.('(max-width:760px)').matches===true;
+function closeMobileMoreMenu(restoreFocus=false){
+ if(!mobileMoreToggle||!mobileMorePanel)return;
+ mobileMorePanel.classList.remove('is-open');mobileMoreToggle.setAttribute('aria-expanded','false');
+ if(restoreFocus)mobileMoreToggle.focus();
+}
+function openMobileMoreMenu(){
+ if(!mobileMoreToggle||!mobileMorePanel||!isMobileNavigation())return;
+ mobileMorePanel.classList.add('is-open');mobileMoreToggle.setAttribute('aria-expanded','true');
+ mobileMorePanel.querySelector('button:not(.hidden):not([disabled]),[tabindex="0"]')?.focus();
+}
+mobileMoreToggle?.addEventListener('click',()=>{
+ if(mobileMoreToggle.getAttribute('aria-expanded')==='true')closeMobileMoreMenu();
+ else openMobileMoreMenu();
+});
+mobileMorePanel?.addEventListener('click',event=>{
+ if(event.target.closest('button')&&!event.target.closest('#mobileMoreToggle'))closeMobileMoreMenu();
+});
+document.addEventListener('pointerdown',event=>{
+ if(mobileMoreToggle?.getAttribute('aria-expanded')==='true'&&!mobileMorePanel.contains(event.target)&&!mobileMoreToggle.contains(event.target))closeMobileMoreMenu();
+});
+document.addEventListener('keydown',event=>{
+ if(event.key==='Escape'&&mobileMoreToggle?.getAttribute('aria-expanded')==='true'){event.preventDefault();closeMobileMoreMenu(true)}
+});
+window.addEventListener('resize',()=>{if(!isMobileNavigation())closeMobileMoreMenu()});
+$('browseUsersBtn').onclick=()=>setSidebarView('users');$('directoryBackBtn').onclick=()=>{const previous=state.sidebarReturnView;state.sidebarReturnView=null;setSidebarView(previous==='groups'||previous==='channels'||(previous==='team'&&state.isTeamAdmin)?previous:'chats')};$('teamTab').onclick=()=>setSidebarView('team');$('refreshDirectory').onclick=()=>loadDirectory(true);$('loadMoreUsers').onclick=()=>loadDirectory(false);
 document.querySelectorAll('.directory-filter').forEach(button=>button.addEventListener('click',()=>{window.BizmindListPaneStateController?.setFilter('directoryFilter',button.dataset.directoryFilter);document.querySelectorAll('.directory-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});loadDirectory(true)}));
 document.querySelectorAll('.chat-filter').forEach(button=>button.addEventListener('click',()=>{window.BizmindListPaneStateController?.setFilter('conversationFilter',button.dataset.filter);document.querySelectorAll('.chat-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});renderConversations()}));
 $('mobileMenu').onclick=()=>$('sidebar').classList.remove('closed');
