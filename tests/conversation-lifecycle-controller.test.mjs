@@ -89,3 +89,31 @@ test('Home reset invalidates the current open generation and clears active selec
   assert.equal(state.conversationOpenVersion, 4);
   assert.equal(state.messageLoadVersion, 8);
 });
+
+test("successful conversation close records a list navigation snapshot", () => {
+  const state = { active: { id: "conversation-1" }, conversationOpenVersion: 1, messageLoadVersion: 1 };
+  let closeRecords = 0;
+  const controller = api.create({
+    state,
+    performOpenConversation: async () => true,
+    performCloseActiveConversation: () => { state.active = null; return true; },
+    onClose: () => { closeRecords++; }
+  });
+  assert.equal(controller.closeActiveConversation(), true);
+  assert.equal(closeRecords, 1);
+  assert.equal(state.active, null);
+});
+
+test("section transitions can close a conversation without inserting an intermediate history entry", () => {
+  const state = { active: { id: "conversation-1" }, conversationOpenVersion: 1, messageLoadVersion: 1 };
+  let closeRecords = 0;
+  const controller = api.create({
+    state,
+    performOpenConversation: async () => true,
+    performCloseActiveConversation: () => { state.active = null; return true; },
+    onClose: () => { closeRecords++; }
+  });
+  assert.equal(controller.closeActiveConversation({ recordHistory: false }), true);
+  assert.equal(closeRecords, 0);
+});
+
