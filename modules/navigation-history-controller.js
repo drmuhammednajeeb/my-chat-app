@@ -48,6 +48,9 @@
 
     function record(snapshot = getSnapshot()) {
       if (!started || restoring) return false;
+      if (lastSnapshot && lastSnapshot.view === snapshot.view
+          && (lastSnapshot.conversationId || null) === (snapshot.conversationId || null)
+          && (lastSnapshot.sidebarOpen !== false) === (snapshot.sidebarOpen !== false)) return false;
       return write(snapshot, false, lastIndex + 1);
     }
 
