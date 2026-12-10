@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - engineering/wave-13-application-shell-20261209
+      - engineering/wave-13-3-list-pane-isolation-20261209
   push:
     branches: [main]
   workflow_dispatch:
@@ -23,4 +24,4 @@ jobs:
         with:
           node-version: 22
       - name: Run architecture safety contracts
-        run: node --test tests/architecture-safety-contract.test.mjs tests/application-shell-layout.test.mjs
+        run: node --test tests/architecture-safety-contract.test.mjs tests/application-shell-layout.test.mjs tests/workspace-host-controller.test.mjs

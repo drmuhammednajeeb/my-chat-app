@@ -36,7 +36,7 @@ test("gesture module is registered, inventoried, loaded and precached",()=>{
   assert.match(html,/modules\/message-gesture-presentation\.js/);
   assert.ok(contracts.modules.some(item=>item.path==="modules/message-gesture-presentation.js"&&item.loadOrder===30&&item.dependencyMode==="injected"&&item.dependsOn.includes("deps.window")));
   assert.ok(inventory.modules.includes("message-gesture-presentation.js"));
-  assert.match(worker,/CACHE_VERSION = "v96"/);
+  assert.match(worker,/CACHE_VERSION = "v97"/);
   assert.match(worker,/message-gesture-presentation\.js/);
 });
 
