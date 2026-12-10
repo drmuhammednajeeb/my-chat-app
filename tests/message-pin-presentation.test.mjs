@@ -55,7 +55,7 @@ test('module is wired, contracted, inventoried and precached',()=>{
   assert.match(worker,/message-pin-presentation\.js/);
   assert.ok(html.includes(partial));
   assert.equal((html.match(/id="pinnedBanner"/g)||[]).length,1);
-  assert.match(worker,/CACHE_VERSION = "v97"/);
+  assert.match(worker,/CACHE_VERSION = "v98"/);
 });
 
 test('banner hides when no visible pins remain after the cleared-history cutoff',()=>{
