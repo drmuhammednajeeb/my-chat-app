@@ -6,7 +6,7 @@ const template = read("../index.template.html");
 const html = read("../index.html");
 const shellCss = read("../modules/application-shell.css");
 const backupModule = read("../modules/backup-restore.js");
-const ids = ["appNavigationRail","chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle","myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","logoutBtn","sidebar","chat"];
+const ids = ["appIdentityHeader","appNavigationRail","chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle","myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","logoutBtn","sidebar","chat"];
 test("application shell exposes one navigation rail, one list pane and one workspace in RTL order", () => {
  assert.match(template, /<html lang="ar" dir="rtl">/);
  assert.match(template, /<nav id="appNavigationRail" class="app-navigation-rail"/);
@@ -16,12 +16,12 @@ test("application shell exposes one navigation rail, one list pane and one works
  assert.ok(template.indexOf('id="sidebar"') < template.indexOf('id="chat"'));
  assert.doesNotMatch(template.slice(template.indexOf('<aside id="sidebar"'), template.indexOf('<main id="chat"')), /class="sidebar-tabs"/);
 });
-test("navigation and account controls retain one stable DOM identity inside the rail", () => {
+test("navigation and account controls retain one stable DOM identity across header and rail", () => {
  for (const id of ids) {
   assert.equal((template.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must occur once in template");
   assert.equal((html.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must occur once in generated entry point");
  }
- for (const id of ["chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle","myAvatar","notificationBell","logoutBtn"]) {
+ for (const id of ["chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle"]) {
   const pos=template.indexOf('id="'+id+'"'),start=template.indexOf('id="appNavigationRail"'),end=template.indexOf("</nav>",start);
   assert.ok(pos>start&&pos<end,id+" remains inside the navigation rail");
  }
@@ -50,11 +50,26 @@ test("mobile navigation keeps three primary destinations and relocates secondary
  const more=rail.slice(rail.indexOf('id="mobileMorePanel"'));
  assert.match(rail,/id="mobileMoreToggle"[^>]*aria-controls="mobileMorePanel"[^>]*aria-expanded="false"/);
  for(const id of ["chatsTab","statusTab","groupsTab","mobileMoreToggle"]) assert.ok(rail.indexOf('id="'+id+'"')<rail.indexOf('id="mobileMorePanel"'),id+" belongs to the primary mobile rail");
- for(const id of ["channelsTab","teamTab","appThemeToggle","myAvatar","notificationBell","logoutBtn"]) assert.ok(more.includes('id="'+id+'"'),id+" belongs to the More panel");
+ for(const id of ["channelsTab","teamTab","appThemeToggle"]) assert.ok(more.includes('id="'+id+'"'),id+" belongs to the More panel");
  assert.equal((template.match(/id="mobileMoreToggle"/g)||[]).length,1);
  assert.equal((html.match(/id="mobileMoreToggle"/g)||[]).length,1);
  assert.match(template,/id="mobileMorePanel" class="mobile-more-panel"/);
  assert.match(shellCss,/#mobileMorePanel\{display:contents\}/);
  assert.match(shellCss,/#mobileMorePanel\.is-open\{display:flex\}/);
  assert.match(shellCss,/#mobileMorePanel \.app-rail-label\{position:static!important/);
+});
+
+test("persistent identity header is visible on desktop and mobile and owns the live account profile", () => {
+ assert.match(template, /<header id="appIdentityHeader" class="app-identity-header"/);
+ assert.match(template, /BizmindMakers Chat Pro/);
+ assert.match(template, /مساحة تواصلك الذكية/);
+ for(const id of ["myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","logoutBtn"]) {
+  assert.equal((template.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id+" remains unique in identity header");
+  const pos=template.indexOf('id="'+id+'"');
+  assert.ok(pos>template.indexOf('id="appIdentityHeader"')&&pos<template.indexOf("</header>",template.indexOf('id="appIdentityHeader"')),id+" is inside persistent identity header");
+ }
+ assert.match(shellCss,/#appIdentityHeader/);
+ assert.match(shellCss,/grid-template-rows:78px minmax\(0,1fr\)/);
+ assert.match(shellCss,/grid-template-rows:70px minmax\(0,1fr\)/);
+ assert.match(shellCss,/@media\(max-width:760px\)/);
 });
