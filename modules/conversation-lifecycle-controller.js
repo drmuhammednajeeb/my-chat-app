@@ -30,6 +30,7 @@
       const userId = state.user.id;
       const openToken = state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.active = conversation;
+      try { deps.onOpenStart?.(conversation); } catch (error) { logger.error('Navigation history open hook failed:', error); }
       const lifecycle = Object.freeze({
         openToken,
         isCurrentOpen: () => isCurrent(openToken, conversation.id, userId)
@@ -58,13 +59,17 @@
       return true;
     }
 
-    function closeActiveConversation() {
+    function closeActiveConversation(options = {}) {
       if (!state.active) return false;
       if (typeof deps.canClose === 'function' && !deps.canClose()) return false;
       // Invalidate every pending open and message-load continuation before clearing UI state.
       state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
-      return performClose() !== false;
+      const closed = performClose() !== false;
+      if (closed && options.recordHistory !== false) {
+        try { deps.onClose?.(); } catch (error) { logger.error('Navigation history close hook failed:', error); }
+      }
+      return closed;
     }
 
     async function openDirectConversation(profile, button) {
@@ -147,7 +152,15 @@
       supabaseClient,
       toast,
       console: root.console,
-      afterOpen: () => { applyGroupComposerOnOpen(); updateConversationMenu(); },
+      onClose: () => {
+        window.BizmindNavigationHistoryController?.record({ view: state.sidebarView || 'chats', conversationId: null, sidebarOpen: !$('sidebar')?.classList.contains('closed') });
+        window.updateNavigationBackButton?.();
+      },
+      onOpenStart: conversation => {
+        window.BizmindNavigationHistoryController?.record({ view: state.sidebarView || 'chats', conversationId: conversation.id, sidebarOpen: false });
+        window.updateNavigationBackButton?.();
+      },
+      afterOpen: () => { applyGroupComposerOnOpen(); updateConversationMenu(); window.updateNavigationBackButton?.(); },
       canClose: () => {
         if (!voiceRecorder.isActive()) return true;
         toast('أرسل التسجيل أو ألغِه قبل إغلاق الدردشة');

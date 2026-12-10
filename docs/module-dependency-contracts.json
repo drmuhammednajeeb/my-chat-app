@@ -512,6 +512,19 @@
         "deps.storage"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/navigation-history-controller.js",
+      "loadOrder": 44,
+      "dependsOn": [
+        "deps.window",
+        "deps.getSnapshot",
+        "deps.restoreSnapshot",
+        "deps.fallbackBack",
+        "deps.onRestoreError",
+        "deps.state"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }

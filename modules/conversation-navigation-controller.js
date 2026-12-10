@@ -16,7 +16,7 @@
     const time = deps.time || (() => '');
     const initials = deps.initials || (() => '');
     const openConversation = deps.openConversation || (() => {});
-    const closeActiveConversation = deps.closeActiveConversation || (() => window.closeActiveConversation?.() ?? false);
+    const closeActiveConversation = deps.closeActiveConversation || ((...args) => window.closeActiveConversation?.(...args) ?? false);
     const archiveConversation = deps.archiveConversation || (() => {});
     const renderDirectory = deps.renderDirectory || (() => {});
     const loadDirectory = deps.loadDirectory || (() => {});
@@ -118,7 +118,7 @@ function setSidebarView(view){
  if(view==='team'&&!state.isTeamAdmin){toast('لا تملك صلاحية إدارة الفريق');return}
  // A section switch must first relinquish ownership of the active conversation.
  // The lifecycle controller invalidates pending opens/message loads before clearing the workspace.
- if(state.active && closeActiveConversation()===false)return;
+ if(state.active && closeActiveConversation({recordHistory:false})===false)return;
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
  if(view==='users'&&state.sidebarView!=='users')state.sidebarReturnView=state.sidebarView;
  if (window.BizmindWorkspaceHostController && !window.BizmindWorkspaceHostController.activate(view)) return;
@@ -138,6 +138,8 @@ function setSidebarView(view){
  else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(state.teamData)renderTeamDashboard();else showTeamDashboardSkeleton();if(!state.teamLoading&&!state.teamData)loadTeamDashboard(true)}
  else if(users){renderDirectory();if(!state.directoryUsers.length&&!state.directoryLoading)loadDirectory()}
  else if(channels){renderMyChannels()}else renderConversations();
+ window.BizmindNavigationHistoryController?.record({view:state.sidebarView,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
+ window.updateNavigationBackButton?.();
 }
 
     return Object.freeze({ renderConversations, setSidebarView });

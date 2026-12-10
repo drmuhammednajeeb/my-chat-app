@@ -1115,7 +1115,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository'));
   assert.ok(html.includes('const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});'));
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v99"/);
+  assert.match(worker, /CACHE_VERSION = "v100"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });

@@ -134,7 +134,7 @@
    <p id="statusPageMessage" class="status-page-message" role="status" aria-live="polite"></p>
   </section>
   <header class="chat-head">
-   <button id="mobileMenu" class="iconbtn mobile-back" title="المحادثات"><i class="ph ph-list"></i></button>
+   <button id="mobileMenu" class="iconbtn navigation-back hidden" title="المحادثات"><i class="ph ph-list"></i></button>
    <button id="chatAvatar" class="avatar profile-open-trigger" type="button" aria-label="عرض الملف الشخصي">U</button>
    <div class="chat-title"><button id="chatProfileOpen" type="button" class="chat-profile-title"><strong id="chatTitle">اختر محادثة</strong></button><small id="chatSub">محادثاتك الخاصة والمجموعات</small></div>
    <button id="chatInfoBtn" class="iconbtn chat-info-trigger hidden" type="button" aria-label="معلومات المستخدم" title="معلومات المستخدم"><i class="ph ph-info"></i></button>
@@ -330,6 +330,62 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
 }
 const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSelectedGroupId:'',teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),renderingMessageIds:new Set(),diagnostics:{events:[],lastFetchAt:null,lastFetchCount:null,lastFetchError:null,lastRenderError:null,lastRenderAt:null,lastPollAt:null,lastRealtimeAt:null,lastRealtimeEvent:null,lastRealtimeReceivedConversationId:null,lastRealtimeConversationId:null,lastComposerChange:null,composerInteractions:[],lastHitTest:null}};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
+let navigationHistoryController=null;
+function navigationSnapshot(overrides={}){
+ return {
+  view:overrides.view||state.sidebarView||'chats',
+  conversationId:overrides.conversationId===undefined?(state.active?.id||null):overrides.conversationId,
+  sidebarOpen:overrides.sidebarOpen===undefined?!$('sidebar')?.classList.contains('closed'):!!overrides.sidebarOpen
+ };
+}
+function updateNavigationBackButton(){
+ const button=$('mobileMenu');if(!button)return;
+ const mobile=window.matchMedia?.('(max-width:760px)').matches===true;
+ const needsBack=!!state.active||state.sidebarView!=='chats';
+ button.classList.toggle('hidden',!mobile&&!needsBack);
+ button.innerHTML=needsBack?'<i class="ph ph-arrow-right" aria-hidden="true"></i>':'<i class="ph ph-list" aria-hidden="true"></i>';
+ button.title=needsBack?'رجوع':'المحادثات';
+ button.setAttribute('aria-label',needsBack?'الرجوع إلى السياق السابق':'فتح قائمة المحادثات');
+}
+function getNavigationHistoryController(){
+ if(navigationHistoryController)return navigationHistoryController;
+ if(!window.BizmindNavigationHistory?.create)return null;
+ navigationHistoryController=window.BizmindNavigationHistory.create({
+  window,
+  getSnapshot:()=>navigationSnapshot(),
+  restoreSnapshot:async target=>{
+   const allowedViews=new Set(['chats','groups','channels','status','team','users']);
+   if(!allowedViews.has(target.view)||target.view==='team'&&!state.isTeamAdmin)return false;
+   let targetConversation=null;
+   if(target.conversationId){
+    targetConversation=state.conversations.find(item=>item.id===target.conversationId);
+    if(!targetConversation){const loaded=await loadConversations();if(!loaded)return false;targetConversation=state.conversations.find(item=>item.id===target.conversationId)}
+    if(!targetConversation)return false;
+   }
+   if(state.active&&(!target.conversationId||state.active.id!==target.conversationId)){
+    if(window.closeActiveConversation?.()===false)return false;
+   }
+   if(state.sidebarView!==target.view)setSidebarView(target.view);
+   if(targetConversation&&state.active?.id!==targetConversation.id){
+    if(!await openConversation(targetConversation))return false;
+   }
+   if(window.innerWidth<=760)$('sidebar').classList.toggle('closed',target.sidebarOpen===false);
+   updateNavigationBackButton();
+   return true;
+  },
+  fallbackBack:()=>{
+   if(state.active){const closed=window.closeActiveConversation?.();updateNavigationBackButton();return closed!==false}
+   if(state.sidebarView!=='chats'){setSidebarView('chats');return true}
+   if(window.innerWidth<=760){$('sidebar').classList.remove('closed');return true}
+   return false;
+  },
+  onRestoreError:error=>{console.error('Navigation history restoration failed:',error);toast('تعذر الرجوع إلى الشاشة السابقة. حاول مرة أخرى')}
+ });
+ window.BizmindNavigationHistoryController=navigationHistoryController;
+ window.updateNavigationBackButton=updateNavigationBackButton;
+ window.addEventListener('resize',updateNavigationBackButton);
+ return navigationHistoryController;
+}
 const messageLifecycle=window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository,warn:(...args)=>console.warn(...args)});
 // Performance telemetry facade (extracted in Wave 4).
 const perfSamples=BizmindPerformanceAnalytics.getSamples();
@@ -539,6 +595,8 @@ async function enterAppInternal(user,lifecycleVersion){
  $('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-chat-teardrop-text"></i></div><h2>مرحباً بك في BizmindMakers Chat Pro</h2><p>اختر محادثة من القائمة لعرض الرسائل. لن تُفتح أي محادثة تلقائياً عند تشغيل التطبيق.</p></div>';
  applyDirectChatTheme();renderPinnedBanner();resizeComposer();
  setSidebarView('chats');
+ getNavigationHistoryController()?.start(navigationSnapshot({view:'chats',conversationId:null,sidebarOpen:true}));
+ updateNavigationBackButton();
  $('sidebar').classList.remove('closed');
  void startPresence().catch(error=>console.warn("Presence subscription failed:",error));return true;
 }
@@ -1732,10 +1790,10 @@ document.addEventListener('keydown',event=>{
  if(event.key==='Escape'&&mobileMoreToggle?.getAttribute('aria-expanded')==='true'){event.preventDefault();closeMobileMoreMenu(true)}
 });
 window.addEventListener('resize',()=>{if(!isMobileNavigation())closeMobileMoreMenu()});
-$('browseUsersBtn').onclick=()=>setSidebarView('users');$('directoryBackBtn').onclick=()=>{const previous=state.sidebarReturnView;state.sidebarReturnView=null;setSidebarView(previous==='groups'||previous==='channels'||(previous==='team'&&state.isTeamAdmin)?previous:'chats')};$('teamTab').onclick=()=>setSidebarView('team');$('refreshDirectory').onclick=()=>loadDirectory(true);$('loadMoreUsers').onclick=()=>loadDirectory(false);
+$('browseUsersBtn').onclick=()=>setSidebarView('users');$('directoryBackBtn').onclick=()=>{const history=getNavigationHistoryController();if(history?.back())return;const previous=state.sidebarReturnView;state.sidebarReturnView=null;setSidebarView(previous==='groups'||previous==='channels'||(previous==='team'&&state.isTeamAdmin)?previous:'chats')};$('teamTab').onclick=()=>setSidebarView('team');$('refreshDirectory').onclick=()=>loadDirectory(true);$('loadMoreUsers').onclick=()=>loadDirectory(false);
 document.querySelectorAll('.directory-filter').forEach(button=>button.addEventListener('click',()=>{window.BizmindListPaneStateController?.setFilter('directoryFilter',button.dataset.directoryFilter);document.querySelectorAll('.directory-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});loadDirectory(true)}));
 document.querySelectorAll('.chat-filter').forEach(button=>button.addEventListener('click',()=>{window.BizmindListPaneStateController?.setFilter('conversationFilter',button.dataset.filter);document.querySelectorAll('.chat-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});renderConversations()}));
-$('mobileMenu').onclick=()=>$('sidebar').classList.remove('closed');
+$('mobileMenu').onclick=()=>{const history=getNavigationHistoryController();if(!history?.back()&&window.innerWidth<=760)$('sidebar').classList.remove('closed')};
 $('newChat').title='إنشاء مجموعة جديدة';
 $('createChannelOpen').onclick=()=>openChannelModal();
 $('newChat').setAttribute('aria-label','إنشاء مجموعة جديدة');
@@ -2338,7 +2396,7 @@ function performCloseActiveConversation(){
  closeChatHeaderMenu();stopMessagePolling();void releaseConversationRealtimeChannels();
  state.channel=null;state.typingChannel=null;state.active=null;state.messages=[];state.messageIds.clear();
  $('chatTitle').textContent='اختر محادثة';$('chatSub').textContent='محادثاتك الخاصة والمجموعات';$('messages').innerHTML='<div class="welcome"><h2>تم إغلاق الدردشة</h2><p>اختر محادثة أخرى من القائمة.</p></div>';$('messageInput').disabled=true;$('sendBtn').disabled=true;
- if(innerWidth<=760)$('sidebar').classList.remove('closed');$('chatInfoBtn')?.classList.add('hidden');renderConversations();
+ if(innerWidth<=760)$('sidebar').classList.remove('closed');$('chatInfoBtn')?.classList.add('hidden');renderConversations();updateNavigationBackButton();
 }
 async function leaveActiveGroup(){
  const c=state.active;if(c?.type!=='group')return;
@@ -2379,7 +2437,7 @@ function groupMenuActions(){
  $('groupThemeBtn').onclick=()=>openGroupManagement();
  $('favoriteConversationBtn').onclick=toggleFavoriteConversation;
  $('addToCustomListBtn').onclick=openCustomListPicker;
- $('closeConversationBtn').onclick=closeActiveConversation;
+ $('closeConversationBtn').onclick=()=>{const history=getNavigationHistoryController();if(!history?.back())window.closeActiveConversation?.()};
  $('clearConversationBtn').onclick=clearActiveConversation;
  $('leaveGroupBtn').onclick=leaveActiveGroup;
 }
@@ -2471,6 +2529,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/list-pane-state-controller.js"></script>
 <script src="./modules/workspace-host-controller.js"></script>
 <script src="./modules/conversation-drafts.js"></script>
+<script src="./modules/navigation-history-controller.js"></script>
 <script>
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
  state, document, $, normalizeDirectorySearch, loadDirectory,
