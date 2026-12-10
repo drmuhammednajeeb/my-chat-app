@@ -520,7 +520,8 @@
         "deps.window",
         "deps.getSnapshot",
         "deps.restoreSnapshot",
-        "deps.fallbackBack"
+        "deps.fallbackBack",
+        "deps.onRestoreError"
       ],
       "dependencyMode": "injected"
     }
