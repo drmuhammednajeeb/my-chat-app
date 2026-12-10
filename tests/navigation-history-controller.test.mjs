@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+const plain = value => JSON.parse(JSON.stringify(value));
 const source = read("../modules/navigation-history-controller.js");
 
 function harness({ initialState = null, restore = async () => true, fallback = () => false } = {}) {
@@ -56,8 +57,8 @@ test("navigation history seeds the current browser entry without discarding unre
   const harnessState = { router: { page: "app" } };
   const h = harness({ initialState: harnessState });
   assert.equal(h.controller.start(), true);
-  assert.deepEqual(h.window.history.state.router, { page: "app" });
-  assert.deepEqual(h.window.history.state.__bizmindNavigation.snapshot, { view: "chats", conversationId: null });
+  assert.deepEqual(plain(h.window.history.state.router), { page: "app" });
+  assert.deepEqual(plain(h.window.history.state.__bizmindNavigation.snapshot), { view: "chats", conversationId: null });
   assert.equal(h.window.history.state.__bizmindNavigation.index, 0);
 });
 
@@ -70,8 +71,8 @@ test("record pushes view snapshots and browser back restores the previous snapsh
   assert.equal(h.entries.length, 3);
   assert.equal(h.controller.back(), true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(restored, [{ view: "groups", conversationId: null }]);
-  assert.deepEqual(h.snapshot, { view: "groups", conversationId: null });
+  assert.deepEqual(plain(restored), [{ view: "groups", conversationId: null }]);
+  assert.deepEqual(plain(h.snapshot), { view: "groups", conversationId: null });
 });
 
 test("a refused popstate restore re-establishes the prior entry instead of losing the active view", async () => {
@@ -80,7 +81,7 @@ test("a refused popstate restore re-establishes the prior entry instead of losin
   h.controller.record({ view: "channels", conversationId: null });
   assert.equal(h.controller.back(), true);
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(h.window.history.state.__bizmindNavigation.snapshot, { view: "channels", conversationId: null });
+  assert.deepEqual(plain(h.window.history.state.__bizmindNavigation.snapshot), { view: "channels", conversationId: null });
   assert.equal(h.window.history.state.__bizmindNavigation.index, 1);
 });
 
