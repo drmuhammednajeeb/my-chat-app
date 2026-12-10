@@ -187,7 +187,7 @@ test('browser: mobile More menu opens, exposes secondary destinations, closes on
   assert.equal(await page.locator('#mobileMorePanel').isVisible(),false);
   assert.equal(await page.evaluate(()=>document.activeElement.id),'mobileMoreToggle');
   await page.locator('#mobileMoreToggle').click();
-  await page.locator('#chat').click({position:{x:8,y:8}});
+  await page.locator('#chatsTab').click();
   assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'false');
  } finally { await page.close(); }
 });
