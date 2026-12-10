@@ -249,6 +249,8 @@ async function assertApplicationShellLayout(page, mode) {
       sidebar: sidebar ? rect(sidebar) : null,
       chat: chat ? rect(chat) : null,
       app: app ? rect(app) : null,
+      appDisplay: app ? getComputedStyle(app).display : null,
+      appGridTemplateColumns: app ? getComputedStyle(app).gridTemplateColumns : null,
       chatPaddingBottom: chat ? parseFloat(getComputedStyle(chat).paddingBottom) : 0,
       controlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab','appThemeToggle','myAvatar','notificationBell','logoutBtn']
         .every(id => rail?.contains(document.getElementById(id))),
@@ -256,6 +258,7 @@ async function assertApplicationShellLayout(page, mode) {
         && !sidebar.contains(document.getElementById('chatsTab'))
     };
   });
+  assert.equal(metrics.appDisplay, 'grid', 'Application Shell must retain its explicit grid formatting context: ' + JSON.stringify({ display: metrics.appDisplay, columns: metrics.appGridTemplateColumns }));
   for (const key of ['appVisible','railVisible','sidebarVisible','chatVisible','controlsInsideRail','listDoesNotOwnNavigation']) {
     assert.equal(metrics[key], true, 'Application Shell ' + mode + ': ' + key);
   }
