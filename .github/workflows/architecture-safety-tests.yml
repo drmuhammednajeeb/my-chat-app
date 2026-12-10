@@ -2,7 +2,9 @@ name: Architecture safety tests
 
 on:
   pull_request:
-    branches: [main]
+    branches:
+      - main
+      - engineering/wave-13-application-shell-20261209
   push:
     branches: [main]
   workflow_dispatch:

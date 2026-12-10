@@ -1610,14 +1610,9 @@ $('messages').addEventListener('scroll',()=>{
  if(state.loadingOlderMessages||!state.hasMoreMessages||state.isLoadingMessages)return;
  if(area.scrollTop<=110){if(!state.historyScrollFrame){state.historyScrollFrame=requestAnimationFrame(()=>{state.historyScrollFrame=0;if(area.scrollTop<=140)loadOlderMessages()})}}
 },{passive:true});
-$('sendBtn').onclick=()=>voiceRecorder.isActive()?voiceRecorder.send():sendMessage();$('search').oninput=()=>{
- if(state.sidebarView==='team'){state.teamSearch=$('search').value.trim().toLocaleLowerCase('ar');renderTeamDashboard()}
- else if(state.sidebarView==='users'){
-  state.directorySearch=normalizeDirectorySearch($('search').value);
-  if(state.directorySearchTimer)clearTimeout(state.directorySearchTimer);
-  state.directorySearchTimer=setTimeout(()=>loadDirectory(true),250);
- }else if(state.sidebarView==='channels'){renderMyChannels()}else renderConversations();
-};$('search').onkeydown=e=>{if(e.key==='Escape'&&state.sidebarView==='users'){$('search').value='';state.directorySearch='';loadDirectory(true)}else if(e.key==='Escape'&&state.sidebarView==='team'){$('search').value='';state.teamSearch='';renderTeamDashboard()}};
+$('sendBtn').onclick=()=>voiceRecorder.isActive()?voiceRecorder.send():sendMessage();
+$('search').oninput=()=>window.BizmindListPaneStateController?.handleSearchInput();
+$('search').onkeydown=e=>window.BizmindListPaneStateController?.handleSearchKeydown(e);
 $('refreshBtn').onclick=async()=>{
  $('refreshBtn').disabled=true;
  try{
@@ -1636,8 +1631,8 @@ $('refreshBtn').onclick=async()=>{
  finally{$('refreshBtn').disabled=false}
 };
 $('chatsTab').onclick=()=>setSidebarView('chats');$('statusTab').onclick=()=>setSidebarView('status');$('groupsTab').onclick=()=>setSidebarView('groups');$('channelsTab').onclick=()=>setSidebarView('channels');$('browseUsersBtn').onclick=()=>setSidebarView('users');$('directoryBackBtn').onclick=()=>{const previous=state.sidebarReturnView;state.sidebarReturnView=null;setSidebarView(previous==='groups'||previous==='channels'||(previous==='team'&&state.isTeamAdmin)?previous:'chats')};$('teamTab').onclick=()=>setSidebarView('team');$('refreshDirectory').onclick=()=>loadDirectory(true);$('loadMoreUsers').onclick=()=>loadDirectory(false);
-document.querySelectorAll('.directory-filter').forEach(button=>button.addEventListener('click',()=>{state.directoryFilter=button.dataset.directoryFilter;document.querySelectorAll('.directory-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});loadDirectory(true)}));
-document.querySelectorAll('.chat-filter').forEach(button=>button.addEventListener('click',()=>{state.conversationFilter=button.dataset.filter;document.querySelectorAll('.chat-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});renderConversations()}));
+document.querySelectorAll('.directory-filter').forEach(button=>button.addEventListener('click',()=>{window.BizmindListPaneStateController?.setFilter('directoryFilter',button.dataset.directoryFilter);document.querySelectorAll('.directory-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});loadDirectory(true)}));
+document.querySelectorAll('.chat-filter').forEach(button=>button.addEventListener('click',()=>{window.BizmindListPaneStateController?.setFilter('conversationFilter',button.dataset.filter);document.querySelectorAll('.chat-filter').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});renderConversations()}));
 $('mobileMenu').onclick=()=>$('sidebar').classList.remove('closed');
 $('newChat').title='إنشاء مجموعة جديدة';
 $('createChannelOpen').onclick=()=>openChannelModal();
@@ -2370,4 +2365,11 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/user-directory-view-controller.js"></script>
 <script src="./modules/conversation-organization-controller.js"></script>
 <script src="./modules/conversation-lifecycle-controller.js"></script>
+<script src="./modules/list-pane-state-controller.js"></script>
+<script>
+window.BizmindListPaneStateController = window.BizmindListPaneState.create({
+ state, document, $, normalizeDirectorySearch, loadDirectory,
+ renderTeamDashboard, renderMyChannels, renderConversations
+});
+</script>
 </body></html>

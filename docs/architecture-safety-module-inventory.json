@@ -15,6 +15,7 @@
     "custom-lists-controller.js",
     "custom-lists-view.js",
     "diagnostics-controller.js",
+    "list-pane-state-controller.js",
     "message-bubble-structure.js",
     "message-gesture-presentation.js",
     "message-lifecycle.js",
