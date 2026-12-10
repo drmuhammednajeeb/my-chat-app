@@ -356,15 +356,18 @@ function getNavigationHistoryController(){
   restoreSnapshot:async target=>{
    const allowedViews=new Set(['chats','groups','channels','status','team','users']);
    if(!allowedViews.has(target.view)||target.view==='team'&&!state.isTeamAdmin)return false;
+   let targetConversation=null;
+   if(target.conversationId){
+    targetConversation=state.conversations.find(item=>item.id===target.conversationId);
+    if(!targetConversation){const loaded=await loadConversations();if(!loaded)return false;targetConversation=state.conversations.find(item=>item.id===target.conversationId)}
+    if(!targetConversation)return false;
+   }
    if(state.active&&(!target.conversationId||state.active.id!==target.conversationId)){
     if(window.closeActiveConversation?.()===false)return false;
    }
    if(state.sidebarView!==target.view)setSidebarView(target.view);
-   if(target.conversationId&&state.active?.id!==target.conversationId){
-    let conversation=state.conversations.find(item=>item.id===target.conversationId);
-    if(!conversation){const loaded=await loadConversations();if(!loaded)return false;conversation=state.conversations.find(item=>item.id===target.conversationId)}
-    if(!conversation)return false;
-    if(!await openConversation(conversation))return false;
+   if(targetConversation&&state.active?.id!==targetConversation.id){
+    if(!await openConversation(targetConversation))return false;
    }
    if(window.innerWidth<=760)$('sidebar').classList.toggle('closed',target.sidebarOpen===false);
    updateNavigationBackButton();
