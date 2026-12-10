@@ -65,7 +65,6 @@
       const userId=normalizeId(args?.userId);
       const conversationId=normalizeId(args?.conversationId);
       if(!userId||!conversationId)return "";
-      if(activeUserId&&activeConversationId&&typeof args?.shouldCapture!=="function" ? true : false){}
       const shouldCapture=typeof args?.shouldCapture==="function"?args.shouldCapture():args?.shouldCapture!==false;
       if(activeUserId&&activeConversationId&&shouldCapture)writeDraft(activeConversationId,args?.currentValue??"");
       if(!ensureUser(userId))return "";
