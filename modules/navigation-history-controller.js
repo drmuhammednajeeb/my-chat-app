@@ -73,7 +73,7 @@
       if (version !== popVersion) return;
       if (restored === false) {
         // popstate cannot be cancelled; restore the prior app state as a fresh entry.
-        write(previousSnapshot, false, Math.max(previousIndex, Number(target.index) || 0) + 1);
+        write(previousSnapshot, false, Math.max(previousIndex, Number(target.index) || 0));
         return;
       }
       lastSnapshot = { ...target.snapshot };
