@@ -118,7 +118,7 @@ function setSidebarView(view){
  if(view==='team'&&!state.isTeamAdmin){toast('لا تملك صلاحية إدارة الفريق');return}
  // A section switch must first relinquish ownership of the active conversation.
  // The lifecycle controller invalidates pending opens/message loads before clearing the workspace.
- if(state.active && closeActiveConversation()===false)return;
+ if(state.active && closeActiveConversation({recordHistory:false})===false)return;
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
  if(view==='users'&&state.sidebarView!=='users')state.sidebarReturnView=state.sidebarView;
  if (window.BizmindWorkspaceHostController && !window.BizmindWorkspaceHostController.activate(view)) return;
