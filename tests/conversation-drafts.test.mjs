@@ -96,6 +96,10 @@ test("draft module is referenced by the application shell, dependency inventory 
   const inventory=JSON.parse(readFileSync(new URL("../docs/architecture-safety-module-inventory.json",import.meta.url),"utf8"));
   assert.match(html,/\.\/modules\/conversation-drafts\.js/);
   assert.match(template,/\.\/modules\/conversation-drafts\.js/);
+  assert.match(template,/activateConversationDraft\(c\.id,userId\)/);
+  assert.match(template,/saveCurrent\(\$\('messageInput'\)\.value/);
+  assert.match(template,/clearConversation\(\{userId,conversationId,expectedText:draftValue\}\)/);
+  assert.match(template,/resetUser\(\{currentValue:/);
   assert.match(worker,/new URL\("\.\/modules\/conversation-drafts\.js", base\)\.href/);
   assert.ok(contracts.modules.some(item=>item.path==="modules/conversation-drafts.js"&&item.dependencyMode==="injected"));
   assert.ok(inventory.modules.includes("conversation-drafts.js"));
