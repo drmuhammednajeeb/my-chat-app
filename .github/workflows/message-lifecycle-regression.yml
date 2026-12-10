@@ -25,6 +25,8 @@ jobs:
           node-version: 22
       - name: Run source-contract regression checks
         run: node --test tests/message-lifecycle.test.mjs tests/message-auto-cleanup.test.mjs tests/voice-recorder.test.mjs tests/message-loader.test.mjs tests/message-delivery-presence.test.mjs tests/conversation-load-race.test.mjs tests/conversation-session-realtime.test.mjs tests/message-render-preparation.test.mjs tests/user-settings-theme-controller.test.mjs tests/module-dependency-contracts.test.mjs tests/lazy-module-loader.test.mjs
+      - name: Run application shell and authentication logo regression checks
+        run: node --test tests/application-shell-layout.test.mjs
       - name: Run profile status and conversation image regression checks
         run: node --test tests/profile-status-and-conversation-images.test.mjs
       - name: Enforce local/cloud environment separation
