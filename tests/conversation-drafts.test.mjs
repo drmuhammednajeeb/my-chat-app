@@ -68,6 +68,24 @@ test("successful send clears only the exact draft snapshot and preserves newer t
   assert.equal(drafts.getDraft("u1","a"),"");
 });
 
+test("a send confirmed after switching conversations clears only the sent conversation draft",()=>{
+  const drafts=load(memoryStorage());
+  drafts.activate({userId:"u1",conversationId:"a",currentValue:""});
+  drafts.saveCurrent("sent from A",{userId:"u1",conversationId:"a"});
+  assert.equal(drafts.activate({userId:"u1",conversationId:"b",currentValue:"sent from A"}),"");
+  drafts.saveCurrent("unsent from B",{userId:"u1",conversationId:"b"});
+  assert.equal(drafts.clearConversation({userId:"u1",conversationId:"a",expectedText:"sent from A"}),true);
+  assert.equal(drafts.getDraft("u1","a"),"");
+  assert.equal(drafts.getDraft("u1","b"),"unsent from B");
+});
+
+test("failed sends leave the conversation draft available for retry",()=>{
+  const drafts=load(memoryStorage());
+  drafts.activate({userId:"u1",conversationId:"a",currentValue:""});
+  drafts.saveCurrent("retry this message",{userId:"u1",conversationId:"a"});
+  assert.equal(drafts.getDraft("u1","a"),"retry this message");
+});
+
 test("deactivation flushes the active text and resetUser clears only in-memory identity",()=>{
   const storage=memoryStorage();
   const drafts=load(storage);
