@@ -11,9 +11,11 @@
     const fallbackBack = deps?.fallbackBack || (() => false);
     let started = false;
     let restoring = false;
+    let processingPopState = false;
+    let pendingPopState = null;
     let lastSnapshot = null;
     let lastIndex = 0;
-    let popVersion = 0;
+    let lifecycleVersion = 0;
 
     function readEntry(state = window.history?.state) {
       const entry = state && typeof state === 'object' ? state[STATE_KEY] : null;
@@ -54,30 +56,59 @@
       return write(snapshot, false, lastIndex + 1);
     }
 
-    async function handlePopState(event) {
+    function handlePopState(event) {
       if (!started) return;
       const target = event?.state?.[STATE_KEY];
       if (!target || target.version !== 1 || !target.snapshot) return;
-      const version = ++popVersion;
-      const previousSnapshot = lastSnapshot ? { ...lastSnapshot } : { ...getSnapshot() };
-      const previousIndex = lastIndex;
+
+      // Browser history can emit several popstate events while a screen restore is
+      // awaiting data. Keep only the newest destination and restore destinations
+      // serially so an older completion cannot clear the restoring lock or win last.
+      pendingPopState = {
+        snapshot: { ...target.snapshot },
+        index: Number(target.index) || 0
+      };
+      if (!processingPopState) void processPopStateQueue();
+    }
+
+    async function processPopStateQueue() {
+      if (processingPopState) return;
+      processingPopState = true;
       restoring = true;
-      let restored = false;
+      const version = lifecycleVersion;
       try {
-        restored = await restoreSnapshot({ ...target.snapshot });
-      } catch (error) {
-        deps?.onRestoreError?.(error);
+        while (started && version === lifecycleVersion && pendingPopState) {
+          const target = pendingPopState;
+          pendingPopState = null;
+          const previousSnapshot = lastSnapshot ? { ...lastSnapshot } : { ...getSnapshot() };
+          const previousIndex = lastIndex;
+          let restored = false;
+          try {
+            restored = await restoreSnapshot({ ...target.snapshot });
+          } catch (error) {
+            deps?.onRestoreError?.(error);
+          }
+
+          if (!started || version !== lifecycleVersion) break;
+
+          if (restored === false) {
+            // If another browser destination arrived during this restore, process
+            // that newer destination first; only reinstate history when this is
+            // still the latest requested destination.
+            if (pendingPopState) continue;
+            write(previousSnapshot, false, Math.max(previousIndex, target.index));
+            continue;
+          }
+
+          lastSnapshot = { ...target.snapshot };
+          lastIndex = Math.max(0, target.index);
+        }
       } finally {
-        restoring = false;
+        if (version === lifecycleVersion) {
+          restoring = false;
+          processingPopState = false;
+        }
       }
-      if (version !== popVersion) return;
-      if (restored === false) {
-        // popstate cannot be cancelled; restore the prior app state as a fresh entry.
-        write(previousSnapshot, false, Math.max(previousIndex, Number(target.index) || 0));
-        return;
-      }
-      lastSnapshot = { ...target.snapshot };
-      lastIndex = Math.max(0, Number(target.index) || 0);
     }
 
     function back() {
@@ -98,7 +129,10 @@
     function destroy() {
       if (started) window.removeEventListener('popstate', handlePopState);
       started = false;
-      popVersion++;
+      lifecycleVersion++;
+      pendingPopState = null;
+      restoring = false;
+      processingPopState = false;
     }
 
     return Object.freeze({ start, record, back, isRestoring, destroy });
