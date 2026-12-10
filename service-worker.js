@@ -43,6 +43,7 @@ self.addEventListener("install", event => {
       new URL("./modules/workspace-host-controller.js", base).href,
       new URL("./modules/conversation-organization-controller.js", base).href,
       new URL("./modules/conversation-composer-view.js", base).href,
+      new URL("./modules/conversation-drafts.js", base).href,
       new URL("./icon-192.png", base).href,
       new URL("./icon-512.png", base).href,
       new URL("./icon-1024.png", base).href,
