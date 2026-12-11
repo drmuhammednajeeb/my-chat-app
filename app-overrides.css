@@ -2,10 +2,7 @@
 /* Swipe-to-reply and message interaction styling */
 .profile-avatar-edit{cursor:pointer;position:relative;outline-offset:3px}
 .profile-avatar-edit:hover{box-shadow:0 0 0 3px color-mix(in srgb,var(--focus-ring) 20%,transparent)}
-.profile-avatar-edit:after{content:"كاميرا";position:absolute;inset:auto 0 0;background:var(--menu-bg);color:var(--menu-text);text-align:center;font-size:8px;padding:2px 0;opacity:0;transition:opacity .16s}
-.profile-avatar-edit:hover:after,.profile-avatar-edit:focus-visible:after{opacity:1}
 .message .bubble{touch-action:pan-y;transition:transform .16s ease}
-@media(max-width:760px){.profile-avatar-edit:after{opacity:1}}
 .message-detail-overlay{position:fixed;inset:0;z-index:120;display:grid;place-items:center;padding:16px;background:var(--overlay-scrim);backdrop-filter:blur(5px)}
 .message-detail-panel{width:min(520px,100%);max-height:min(78vh,720px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-radius:18px;background:var(--panel);box-shadow:var(--modal-shadow)}
 .message-detail-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}

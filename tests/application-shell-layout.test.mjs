@@ -21,7 +21,7 @@ test("navigation and account controls retain one stable DOM identity across head
   assert.equal((template.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must occur once in template");
   assert.equal((html.match(new RegExp('id="' + id + '"', "g")) || []).length, 1, id + " must occur once in generated entry point");
  }
- for (const id of ["chatsTab","statusTab","groupsTab","channelsTab","teamTab","appThemeToggle"]) {
+ for (const id of ["chatsTab","statusTab","groupsTab","channelsTab","teamTab"]) {
   const pos=template.indexOf('id="'+id+'"'),start=template.indexOf('id="appNavigationRail"'),end=template.indexOf("</nav>",start);
   assert.ok(pos>start&&pos<end,id+" remains inside the navigation rail");
  }
@@ -50,7 +50,8 @@ test("mobile navigation keeps three primary destinations and relocates secondary
  const more=rail.slice(rail.indexOf('id="mobileMorePanel"'));
  assert.match(rail,/id="mobileMoreToggle"[^>]*aria-controls="mobileMorePanel"[^>]*aria-expanded="false"/);
  for(const id of ["chatsTab","statusTab","groupsTab","mobileMoreToggle"]) assert.ok(rail.indexOf('id="'+id+'"')<rail.indexOf('id="mobileMorePanel"'),id+" belongs to the primary mobile rail");
- for(const id of ["channelsTab","teamTab","appThemeToggle"]) assert.ok(more.includes('id="'+id+'"'),id+" belongs to the More panel");
+ for(const id of ["channelsTab","teamTab"]) assert.ok(more.includes('id="'+id+'"'),id+" belongs to the More panel");
+ assert.ok(!more.includes('id="appThemeToggle"'),"theme control is no longer inside the More panel");
  assert.equal((template.match(/id="mobileMoreToggle"/g)||[]).length,1);
  assert.equal((html.match(/id="mobileMoreToggle"/g)||[]).length,1);
  assert.match(template,/id="mobileMorePanel" class="mobile-more-panel"/);
@@ -63,7 +64,7 @@ test("persistent identity header is visible on desktop and mobile and owns the l
  assert.match(template, /<header id="appIdentityHeader" class="app-identity-header"/);
  assert.match(template, /BizmindMakers Chat Pro/);
  assert.match(template, /مساحة تواصلك الذكية/);
- for(const id of ["myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","logoutBtn"]) {
+ for(const id of ["myAvatar","avatarInput","myName","myHandle","notificationBell","notificationBadge","appThemeToggle","logoutBtn"]) {
   assert.equal((template.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id+" remains unique in identity header");
   const pos=template.indexOf('id="'+id+'"');
   assert.ok(pos>template.indexOf('id="appIdentityHeader"')&&pos<template.indexOf("</header>",template.indexOf('id="appIdentityHeader"')),id+" is inside persistent identity header");
@@ -93,4 +94,15 @@ test("conversation filters use one compact dropdown on desktop and mobile while 
  assert.match(overrides, /\.conversation-filters-menu\[hidden\]\{display:none!important\}/);
  assert.match(overrides, /@media\(max-width:760px\)/);
  assert.match(overrides, /\.conversation-filters-menu\{position:absolute/);
+});
+
+test("profile avatar has no camera overlay and theme toggle sits immediately before logout in the identity header", () => {
+ for(const source of [template,html]){
+  const profile=source.slice(source.indexOf('<div class="profile app-identity-profile">'),source.indexOf("</header>",source.indexOf('id="appIdentityHeader"')));
+  assert.ok(profile.indexOf('id="appThemeToggle"')<profile.indexOf('id="logoutBtn"'));
+  assert.match(profile,/id="appThemeToggle"[^>]*aria-label="[^"]+"/);
+ }
+ const overrides=read("../app-overrides.css");
+ assert.doesNotMatch(overrides,/profile-avatar-edit:after|كاميرا/);
+ assert.match(shellCss,/\.app-identity-profile #appThemeToggle\{[^}]*width:38px;[^}]*height:38px;/s);
 });
