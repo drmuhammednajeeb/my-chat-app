@@ -258,9 +258,9 @@ async function assertApplicationShellLayout(page, mode) {
       appGridTemplateColumns: app ? getComputedStyle(app).gridTemplateColumns : null,
       appGridTemplateRows: app ? getComputedStyle(app).gridTemplateRows : null,
       chatPaddingBottom: chat ? parseFloat(getComputedStyle(chat).paddingBottom) : 0,
-      navigationControlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab','appThemeToggle']
+      navigationControlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab']
         .every(id => rail?.contains(document.getElementById(id))),
-      accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','logoutBtn']
+      accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','appThemeToggle','logoutBtn']
         .every(id => header?.contains(document.getElementById(id))),
       listDoesNotOwnNavigation: !!rail && !!sidebar && rail.contains(document.getElementById('chatsTab'))
         && !sidebar.contains(document.getElementById('chatsTab'))
