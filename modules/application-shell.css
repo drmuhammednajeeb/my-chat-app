@@ -84,3 +84,15 @@
  .app-identity-profile .profile-info{max-width:82px}
  .app-identity-profile #logoutBtn{display:none}
 }
+
+/* Theme control lives with account actions in the persistent identity header. */
+.app-identity-profile #appThemeToggle{
+  display:grid;place-items:center;width:38px;height:38px;min-height:0;flex:0 0 38px;
+  padding:0;border:1px solid var(--line);border-radius:11px;background:var(--panel2);color:var(--muted);
+}
+.app-identity-profile #appThemeToggle:hover,.app-identity-profile #appThemeToggle:focus-visible{
+  background:var(--surface-hover);color:var(--text);
+}
+.app-identity-profile #appThemeToggle i{font-size:18px;color:inherit}
+@media(max-width:760px){.app-identity-profile #appThemeToggle{width:30px;height:30px;flex-basis:30px;border-radius:8px}}
+@media(max-width:380px){.app-identity-profile #appThemeToggle{width:28px;height:28px;flex-basis:28px}}
