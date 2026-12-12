@@ -38,10 +38,14 @@ begin
   where schemaname = 'public' and tablename = 'user_hidden_messages'
     and policyname = 'Users hide messages for themselves';
   if v_hidden_insert_check is null
-     or position('clock_timestamp()' in lower(v_hidden_insert_check)) = 0
-     or position('created_at' in lower(v_hidden_insert_check)) = 0
-     or position('deleted_at' in lower(v_hidden_insert_check)) = 0 then
-    raise exception 'delete-for-me policy must enforce the database-clock 15-minute window and reject deleted messages';
+     or position('auth.uid()' in lower(v_hidden_insert_check)) = 0
+     or position('user_id' in lower(v_hidden_insert_check)) = 0
+     or position('is_active_member' in lower(v_hidden_insert_check)) = 0
+     or position('is_conversation_member' in lower(v_hidden_insert_check)) = 0
+     or position('deleted_at' in lower(v_hidden_insert_check)) = 0
+     or position('created_at' in lower(v_hidden_insert_check)) > 0
+     or position('clock_timestamp()' in lower(v_hidden_insert_check)) > 0 then
+    raise exception 'delete-for-me policy must enforce actor, active membership, conversation membership and live messages without a time limit';
   end if;
 
   if not exists (
