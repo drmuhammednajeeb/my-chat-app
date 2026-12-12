@@ -96,19 +96,20 @@ BEGIN
     RAISE EXCEPTION 'User A cannot read their own pinned conversation';
   END IF;
 
-  -- The local-hide operation is also bounded by the original send time.
-  v_rejected := false;
-  BEGIN
-    INSERT INTO public.user_hidden_messages(user_id,conversation_id,message_id)
-    VALUES(v_user_a,v_conversation,v_expired_message);
-  EXCEPTION WHEN insufficient_privilege THEN
-    v_rejected := true;
-  END;
-  IF NOT v_rejected OR EXISTS (
+  -- Hiding for the current user is not time-limited, even for old messages.
+  INSERT INTO public.user_hidden_messages(user_id,conversation_id,message_id)
+  VALUES(v_user_a,v_conversation,v_expired_message);
+  IF NOT EXISTS (
     SELECT 1 FROM public.user_hidden_messages
     WHERE user_id=v_user_a AND message_id=v_expired_message
   ) THEN
-    RAISE EXCEPTION 'Delete-for-me accepted a message outside the 15-minute window';
+    RAISE EXCEPTION 'User A could not hide an older message for their own account';
+  END IF;
+  SELECT count(*) INTO v_count
+  FROM public.get_latest_visible_conversation_messages(ARRAY[v_conversation])
+  WHERE id=v_expired_message;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'User A still sees a message hidden from their own account';
   END IF;
 
   -- B cannot see or remove A's private state, but can still see the underlying message.
@@ -119,6 +120,12 @@ BEGIN
   WHERE id=v_fresh_message;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Conversation preview incorrectly hid A message from User B';
+  END IF;
+  SELECT count(*) INTO v_count
+  FROM public.get_latest_visible_conversation_messages(ARRAY[v_conversation])
+  WHERE id=v_expired_message;
+  IF v_count <> 1 THEN
+    RAISE EXCEPTION 'User A hiding an older message incorrectly hid it from User B';
   END IF;
   IF EXISTS (SELECT 1 FROM public.user_hidden_messages WHERE message_id=v_fresh_message) THEN
     RAISE EXCEPTION 'User B can see User A hidden-message state';
@@ -144,6 +151,16 @@ BEGIN
   GET DIAGNOSTICS v_count = ROW_COUNT;
   IF v_count <> 0 THEN
     RAISE EXCEPTION 'User B removed User A pinned-conversation state';
+  END IF;
+
+  -- B can independently hide the older message in their own account.
+  INSERT INTO public.user_hidden_messages(user_id,conversation_id,message_id)
+  VALUES(v_user_b,v_conversation,v_expired_message);
+  SELECT count(*) INTO v_count
+  FROM public.get_latest_visible_conversation_messages(ARRAY[v_conversation])
+  WHERE id=v_expired_message;
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'User B could not independently hide the older message';
   END IF;
 
   -- B can create their own independent visibility and pin records.
