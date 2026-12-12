@@ -758,17 +758,6 @@
       "parityNote": "Additive leading-column indexes for the three per-user table foreign keys; production migration 20261125230631 is applied and the disposable replay is pending."
     },
     {
-      "nodeId": "chat.message-visibility-unlimited-hide",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
-      "testSources": [
-        "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
-        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
-        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
-      ],
-      "blockedBy": [],
-      "parityNote": "Removes only the per-user hide time limit; user ownership, active membership, conversation membership, non-deleted-message checks, and the 15-minute global-delete rule remain enforced."
-    },
-    {
       "nodeId": "chat.profile-status-combined-content-media",
       "status": "CANONICAL_SOURCE_RECOVERED_NOT_EXECUTED",
       "testSources": [
@@ -819,6 +808,17 @@
         "DAG-016"
       ],
       "parityNote": null
+    },
+    {
+      "nodeId": "chat.message-visibility-unlimited-hide",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Removes only the per-user hide time limit; user ownership, active membership, conversation membership, non-deleted-message checks, and the 15-minute global-delete rule remain enforced."
     },
     {
       "nodeId": "test-fixture.forward-direct-conversation-eligibility",
