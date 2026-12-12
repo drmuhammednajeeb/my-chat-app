@@ -1132,6 +1132,9 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.equal(html.split('./modules/message-lifecycle.js').length - 1, 1);
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository'));
   assert.ok(html.includes('const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});'));
+  assert.ok(html.includes("local.title=local.disabled?'الرسالة غير متاحة للإخفاء':'إخفاء الرسالة من حسابك فقط';"));
+  assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
+  assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
   assert.match(worker, /CACHE_VERSION = "v101"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
