@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const registryPath = path.join(root, 'supabase/migrations/source-registry.json');
 const blobSha = buffer => createHash('sha1').update(`blob ${buffer.length}\0`).update(buffer).digest('hex');
 
-test('production registry records applied PR165 migrations and fifteen pending forward migrations', async () => {
+test('production registry records applied PR165 migrations and sixteen pending forward migrations', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.schemaVersion, 3);
   assert.equal(registry.registryStatus, 'CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED');
@@ -32,12 +32,13 @@ test('production registry records applied PR165 migrations and fifteen pending f
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
   assert.equal(registry.sourceFiles.length, 65);
-  assert.equal(registry.sourceSets.testOnlyFixtureCount, 27);
-  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 27);
+  assert.equal(registry.sourceSets.testOnlyFixtureCount, 28);
+  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 28);
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql'));
+  assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql'));
 
   const versions = registry.productionMigrations.map(item => item.version);
   assert.equal(new Set(versions).size, 65);
@@ -47,7 +48,7 @@ test('production registry records applied PR165 migrations and fifteen pending f
   assert.deepEqual(new Set(registry.sourceFiles.map(item => item.path)), new Set(paths));
 
   const migrationDirectory = await readdir(path.join(root, 'supabase/migrations'));
-  assert.equal(migrationDirectory.filter(name => name.endsWith('.sql')).length, 81);
+  assert.equal(migrationDirectory.filter(name => name.endsWith('.sql')).length, 82);
   for (const migration of registry.productionMigrations) {
     assert.match(migration.version, /^\d{14}$/);
     assert.equal(migration.path, `supabase/migrations/${migration.version}_${migration.name}.sql`);
