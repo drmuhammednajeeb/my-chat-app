@@ -16,7 +16,7 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 81,
+    "canonicalCliMigrationFiles": 82,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
     "testOnlyFixtureCount": 27,
@@ -49,7 +49,7 @@
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
     ],
-    "forwardReconciliationMigrations": 15,
+    "forwardReconciliationMigrations": 16,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1
   },
@@ -2121,12 +2121,24 @@
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
       "productionApplied": false
+    },
+    {
+      "version": "20261212000000",
+      "name": "unlimited_per_user_message_hiding",
+      "path": "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
+      "gitBlobSha": "d04fd2e73f531bfca368c339957d12ed6cad3750",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Allow an authenticated active conversation member to hide any non-deleted message from their own account without a time limit. Preserve auth.uid ownership, active membership, conversation membership, and keep author-only global deletion within 15 minutes.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Fifteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Sixteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 15,
+    "pendingForwardCount": 16,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
