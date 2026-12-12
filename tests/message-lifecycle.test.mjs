@@ -1077,16 +1077,19 @@ test('message lifecycle scopes hidden-message reads, fences stale conversations 
 });
 
 test('message hiding RLS migration removes only the time restriction and preserves membership and ownership checks', () => {
-  const policy = messageVisibilityMigration.match(/create policy "Users hide messages for themselves"[\\s\\S]*?;/i)?.[0] || '';
+  const policyStart = messageVisibilityMigration.indexOf('create policy "Users hide messages for themselves"');
+  const policyEnd = messageVisibilityMigration.indexOf(';', policyStart);
+  const policy = policyStart >= 0 && policyEnd > policyStart
+    ? messageVisibilityMigration.slice(policyStart, policyEnd + 1)
+    : '';
   assert.ok(policy, 'expected replacement per-user hide policy');
-  assert.match(messageVisibilityMigration, /drop policy if exists "Users hide messages for themselves"/i);
-  assert.match(policy, /user_id = \\(select auth\\.uid\\(\\)\\)/i);
-  assert.match(policy, /app_private\\.is_active_member\\(\\)/i);
-  assert.match(policy, /app_private\\.is_conversation_member\\(conversation_id\\)/i);
-  assert.match(policy, /m\\.deleted_at is null/i);
+  assert.ok(messageVisibilityMigration.includes('drop policy if exists "Users hide messages for themselves"'));
+  assert.ok(policy.includes('user_id = (select auth.uid())'));
+  assert.ok(policy.includes('app_private.is_active_member()'));
+  assert.ok(policy.includes('app_private.is_conversation_member(conversation_id)'));
+  assert.ok(policy.includes('m.deleted_at is null'));
   assert.doesNotMatch(policy, /created_at|15 minutes|interval/i);
 });
-
 test('message lifecycle does not apply hidden-message results after the active conversation changes', async () => {
   const context = { window: {} };
   vm.runInNewContext(repositorySource, context);
