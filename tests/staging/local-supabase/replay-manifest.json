@@ -7,7 +7,7 @@
     "mappedSources": 82,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
-    "testOnlySqlFixtures": 28,
+    "testOnlySqlFixtures": 29,
     "testOnlySqlFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -36,7 +36,8 @@
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
     "executedMappedSources": 77,
@@ -44,11 +45,11 @@
     "executedSqlFiles": 102,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "candidateMappedSources": 80,
-    "candidateTestOnlySqlFixtures": 28,
-    "candidateSqlFiles": 108,
+    "candidateTestOnlySqlFixtures": 29,
+    "candidateSqlFiles": 109,
     "localRuntimeRunId": 47042923622,
     "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
-    "testOnlyFixtureCount": 28,
+    "testOnlyFixtureCount": 29,
     "localRuntimeCompletedAt": "2026-12-03T05:31:53Z"
   },
   "execution": {
@@ -761,7 +762,8 @@
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSources": [
         "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
-        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql"
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
       ],
       "blockedBy": [],
       "parityNote": "Removes only the per-user hide time limit; user ownership, active membership, conversation membership, non-deleted-message checks, and the 15-minute global-delete rule remain enforced."
@@ -1338,6 +1340,12 @@
     {
       "path": "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
     }
