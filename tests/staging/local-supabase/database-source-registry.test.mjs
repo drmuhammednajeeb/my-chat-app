@@ -32,13 +32,14 @@ test('production registry records applied PR165 migrations and sixteen pending f
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
   assert.equal(registry.sourceFiles.length, 65);
-  assert.equal(registry.sourceSets.testOnlyFixtureCount, 28);
-  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 28);
+  assert.equal(registry.sourceSets.testOnlyFixtureCount, 29);
+  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 29);
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql'));
+  assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql'));
 
   const versions = registry.productionMigrations.map(item => item.version);
   assert.equal(new Set(versions).size, 65);
