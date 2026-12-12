@@ -961,6 +961,10 @@ test('profile status viewer tracking is sequenced after the status schema and re
   const order = manifest.candidateNodeOrder.map(item => item.nodeId);
   assert.ok(order.indexOf(node.id) > order.indexOf('security.backup-restore-atomic-rpc'));
   assert.ok(order.indexOf(runtime.id) > order.indexOf(node.id));
+  const unlimitedHide = dag.nodes.find(node => node.id === 'chat.message-visibility-unlimited-hide');
+  assert.ok(unlimitedHide.requires.includes('chat.message-visibility-pins-and-delete'));
+  assert.ok(unlimitedHide.requires.includes('chat.latest-visible-conversation-previews'));
+  assert.ok(unlimitedHide.testSource.includes('tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql'));
   assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(fixture));
   assert.equal(manifest.execution.productionAllowed, false);
 });
