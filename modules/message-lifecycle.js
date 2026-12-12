@@ -13,8 +13,7 @@
 
     function canDeleteForMe(message) {
       if (!message || message.deleted_at) return false;
-      const createdAt = Date.parse(message.created_at);
-      return Number.isFinite(createdAt) && now() <= createdAt + 15 * 60 * 1000;
+      return Number.isFinite(Date.parse(message.created_at));
     }
 
     function canEdit(message) {
@@ -26,8 +25,9 @@
     }
 
     function canDeleteForEveryone(message) {
-      return !!message && !message.deleted_at && message.sender_id === state.user?.id
-        && canDeleteForMe(message);
+      if (!message || message.deleted_at || message.sender_id !== state.user?.id) return false;
+      const createdAt = Date.parse(message.created_at);
+      return Number.isFinite(createdAt) && now() <= createdAt + 15 * 60 * 1000;
     }
 
     function isCurrent(requestId, conversationId, userId) {
@@ -60,7 +60,7 @@
     }
 
     async function hideForMe(message) {
-      if (!canDeleteForMe(message)) throw new Error("حذف الرسالة من حسابك متاح خلال أول 15 دقيقة من إرسالها");
+      if (!canDeleteForMe(message)) throw new Error("لا يمكن إخفاء رسالة غير متاحة");
       if (!message?.id || !message.conversation_id || !state.user?.id) return false;
       const result = await repository.hideMessageForUser({
         userId: state.user.id,

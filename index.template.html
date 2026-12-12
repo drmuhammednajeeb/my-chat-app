@@ -1532,7 +1532,7 @@ function canDeleteMessageForMe(message){return messageLifecycle.canDeleteForMe(m
 function canDeleteMessageForEveryone(message){return messageLifecycle.canDeleteForEveryone(message)}
 async function loadHiddenMessageIds(conversationId){return messageLifecycle.loadHiddenMessageIds(conversationId)}
 async function hideMessageForMe(message){
- if(!messageLifecycle.canDeleteForMe(message)){toast('حذف الرسالة من حسابك متاح خلال أول 15 دقيقة من إرسالها');return false}
+ if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}
  if(!message?.id||!message.conversation_id||!state.user?.id)return false;
  try{
   await messageLifecycle.hideForMe(message);
@@ -1556,7 +1556,7 @@ function deleteMessage(message){
  const note=document.createElement('p');note.textContent='اختر مكان حذف الرسالة. حذفها لديك لا يؤثر على بقية المشاركين.';content.append(note);
  const actions=document.createElement('div');actions.className='message-delete-choice-actions';
  const local=document.createElement('button');local.type='button';local.className='message-delete-local';local.textContent='حذف لديّ';local.disabled=!canDeleteMessageForMe(message);
- local.title=local.disabled?'متاح خلال 15 دقيقة من إرسال الرسالة':'حذف الرسالة من حسابك فقط';
+ local.title=local.disabled?'الرسالة غير متاحة للإخفاء':'إخفاء الرسالة من حسابك فقط';
  local.onclick=async()=>{document.querySelector('.message-detail-overlay')?.remove();await hideMessageForMe(message)};
  const everyone=document.createElement('button');everyone.type='button';everyone.className='message-delete-everyone';everyone.textContent='حذف لدى الجميع';everyone.disabled=!canDeleteMessageForEveryone(message);
  everyone.title=everyone.disabled?'متاح لصاحب الرسالة خلال 15 دقيقة من إرسالها':'حذف لدى جميع المشاركين';

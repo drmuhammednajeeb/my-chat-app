@@ -14,14 +14,16 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 15,
-    "canonicalCliMigrationFiles": 81,
-    "testOnlyFixtureCount": 27,
+    "forwardReconciliationMigrations": 16,
+    "canonicalCliMigrationFiles": 82,
+    "testOnlyFixtureCount": 29,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
     ],
     "stage3RemediationMigrationCount": 1
   },
@@ -1853,6 +1855,26 @@
         "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
       ],
       "blockedBy": []
+    },
+    {
+      "id": "chat.message-visibility-unlimited-hide",
+      "source": [
+        "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql"
+      ],
+      "provides": [
+        "public.user_hidden_messages INSERT policy without a 15-minute time restriction"
+      ],
+      "requires": [
+        "chat.message-visibility-pins-and-delete",
+        "chat.latest-visible-conversation-previews"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
+      ],
+      "blockedBy": [],
+      "note": "Forward-only replacement of the per-user hide policy. Retains auth.uid ownership, active membership, conversation membership, and live-message checks; removes only the 15-minute predicate. The secure author-only global-delete RPC remains unchanged and database-enforced within 15 minutes. Runtime validation is pending in disposable local Supabase; production is untouched."
     }
   ],
   "explicitEdges": [
@@ -2903,6 +2925,14 @@
     [
       "test-fixture.direct-chat-runtime",
       "test-fixture.profile-status-audience-runtime"
+    ],
+    [
+      "chat.message-visibility-pins-and-delete",
+      "chat.message-visibility-unlimited-hide"
+    ],
+    [
+      "chat.latest-visible-conversation-previews",
+      "chat.message-visibility-unlimited-hide"
     ]
   ],
   "blockers": [
@@ -3141,6 +3171,16 @@
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
       "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
+    },
+    {
+      "id": "DAG-022",
+      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
+      "issue": "The per-user message-hiding policy now permits old messages while retaining user ownership, active membership, conversation membership, and live-message checks. Validate the migration and two-account hide visibility behavior in disposable local Supabase before separate production approval.",
+      "evidence": [
+        "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql"
+      ],
+      "status": "SOURCE_REVIEWED_RUNTIME_PENDING"
     }
   ],
   "duplicateProvenance": [],
@@ -3151,7 +3191,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 15,
+    "forwardReconciliationMigrations": 16,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [

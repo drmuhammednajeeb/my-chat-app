@@ -9,6 +9,7 @@ const source = await readFile(new URL('../index.html', import.meta.url), 'utf8')
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
+const messageVisibilityMigration = await readFile(new URL('../supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
 vm.runInNewContext(repositorySource, olderLoaderContext);
@@ -1023,7 +1024,7 @@ test('message reconciliation excludes rows at or before the cleared-before bound
 });
 
 
-test('message lifecycle policy enforces sender, conversation type, attachment and the 15-minute boundary', () => {
+test('message lifecycle keeps editing and global deletion time-limited but allows hiding old messages', () => {
   const context = { window: {} };
   vm.runInNewContext(repositorySource, context);
   vm.runInNewContext(lifecycleSource, context);
@@ -1036,7 +1037,10 @@ test('message lifecycle policy enforces sender, conversation type, attachment an
   assert.equal(lifecycle.canDeleteForEveryone(message), true);
   currentTime += 1;
   assert.equal(lifecycle.canEdit(message), false);
-  assert.equal(lifecycle.canDeleteForMe(message), false);
+  assert.equal(lifecycle.canDeleteForMe(message), true);
+  assert.equal(lifecycle.canDeleteForEveryone(message), false);
+  currentTime = Date.parse('2026-12-04T12:00:00Z');
+  assert.equal(lifecycle.canDeleteForMe(message), true);
   assert.equal(lifecycle.canDeleteForEveryone(message), false);
   currentTime = Date.parse('2026-12-03T12:00:00Z');
   assert.equal(lifecycle.canEdit({ ...message, sender_id: 'u2' }), false);
@@ -1067,11 +1071,25 @@ test('message lifecycle scopes hidden-message reads, fences stale conversations 
     ['from', 'user_hidden_messages'], ['select', 'message_id'],
     ['eq', 'user_id', 'u1'], ['eq', 'conversation_id', 'c1']
   ]);
-  assert.equal(await lifecycle.hideForMe({ id: 'm2', conversation_id: 'c1', sender_id: 'u2', created_at: '2026-12-03T12:00:00Z' }), true);
+  assert.equal(await lifecycle.hideForMe({ id: 'm2', conversation_id: 'c1', sender_id: 'u2', created_at: '2026-11-03T12:00:00Z' }), true);
   assert.equal(state.hiddenMessageIds.has('m2'), true);
   assert.deepEqual(JSON.parse(JSON.stringify(calls.at(-1))), ['insert', { user_id: 'u1', conversation_id: 'c1', message_id: 'm2' }]);
 });
 
+test('message hiding RLS migration removes only the time restriction and preserves membership and ownership checks', () => {
+  const policyStart = messageVisibilityMigration.indexOf('create policy "Users hide messages for themselves"');
+  const policyEnd = messageVisibilityMigration.indexOf(';', policyStart);
+  const policy = policyStart >= 0 && policyEnd > policyStart
+    ? messageVisibilityMigration.slice(policyStart, policyEnd + 1)
+    : '';
+  assert.ok(policy, 'expected replacement per-user hide policy');
+  assert.ok(messageVisibilityMigration.includes('drop policy if exists "Users hide messages for themselves"'));
+  assert.ok(policy.includes('user_id = (select auth.uid())'));
+  assert.ok(policy.includes('app_private.is_active_member()'));
+  assert.ok(policy.includes('app_private.is_conversation_member(conversation_id)'));
+  assert.ok(policy.includes('m.deleted_at is null'));
+  assert.doesNotMatch(policy, /created_at|15 minutes|interval/i);
+});
 test('message lifecycle does not apply hidden-message results after the active conversation changes', async () => {
   const context = { window: {} };
   vm.runInNewContext(repositorySource, context);
@@ -1114,8 +1132,11 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.equal(html.split('./modules/message-lifecycle.js').length - 1, 1);
   assert.ok(html.includes('window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository'));
   assert.ok(html.includes('const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});'));
+  assert.ok(html.includes("local.title=local.disabled?'الرسالة غير متاحة للإخفاء':'إخفاء الرسالة من حسابك فقط';"));
+  assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
+  assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v100"/);
+  assert.match(worker, /CACHE_VERSION = "v101"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
