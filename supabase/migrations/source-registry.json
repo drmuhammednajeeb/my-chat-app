@@ -19,7 +19,7 @@
     "canonicalCliMigrationFiles": 82,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
-    "testOnlyFixtureCount": 28,
+    "testOnlyFixtureCount": 29,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -48,7 +48,8 @@
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
     ],
     "forwardReconciliationMigrations": 16,
     "unresolvedProductionEntries": 2,
