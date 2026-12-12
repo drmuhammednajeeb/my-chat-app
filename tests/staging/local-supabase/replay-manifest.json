@@ -1123,6 +1123,16 @@
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
       "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
+    },
+    {
+      "id": "DAG-022",
+      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
+      "issue": "The per-user message-hiding policy now permits old messages while retaining user ownership, active membership, conversation membership, and live-message checks. Validate the migration and two-account hide visibility behavior in disposable local Supabase before separate production approval.",
+      "evidence": [
+        "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
+        "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql"
+      ],
+      "status": "SOURCE_REVIEWED_RUNTIME_PENDING"
     }
   ],
   "requiredSourceRecovery": [
