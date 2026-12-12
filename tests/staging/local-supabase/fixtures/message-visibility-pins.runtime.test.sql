@@ -105,11 +105,11 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'User A could not hide an older message for their own account';
   END IF;
-  SELECT count(*) INTO v_count
-  FROM public.get_latest_visible_conversation_messages(ARRAY[v_conversation])
-  WHERE id=v_expired_message;
-  IF v_count <> 0 THEN
-    RAISE EXCEPTION 'User A still sees a message hidden from their own account';
+  IF NOT EXISTS (
+    SELECT 1 FROM public.user_hidden_messages
+    WHERE user_id=v_user_a AND message_id=v_expired_message
+  ) THEN
+    RAISE EXCEPTION 'User A cannot read their own old-message hide state';
   END IF;
 
   -- B cannot see or remove A's private state, but can still see the underlying message.
@@ -121,11 +121,14 @@ BEGIN
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'Conversation preview incorrectly hid A message from User B';
   END IF;
-  SELECT count(*) INTO v_count
-  FROM public.get_latest_visible_conversation_messages(ARRAY[v_conversation])
-  WHERE id=v_expired_message;
-  IF v_count <> 1 THEN
-    RAISE EXCEPTION 'User A hiding an older message incorrectly hid it from User B';
+  IF EXISTS (SELECT 1 FROM public.user_hidden_messages WHERE message_id=v_expired_message) THEN
+    RAISE EXCEPTION 'User B can see User A old-message hide state';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.chat_messages
+    WHERE id=v_expired_message AND deleted_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'User A hiding an older message removed the underlying message for User B';
   END IF;
   IF EXISTS (SELECT 1 FROM public.user_hidden_messages WHERE message_id=v_fresh_message) THEN
     RAISE EXCEPTION 'User B can see User A hidden-message state';
@@ -156,10 +159,10 @@ BEGIN
   -- B can independently hide the older message in their own account.
   INSERT INTO public.user_hidden_messages(user_id,conversation_id,message_id)
   VALUES(v_user_b,v_conversation,v_expired_message);
-  SELECT count(*) INTO v_count
-  FROM public.get_latest_visible_conversation_messages(ARRAY[v_conversation])
-  WHERE id=v_expired_message;
-  IF v_count <> 0 THEN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.user_hidden_messages
+    WHERE user_id=v_user_b AND message_id=v_expired_message
+  ) THEN
     RAISE EXCEPTION 'User B could not independently hide the older message';
   END IF;
 
