@@ -190,7 +190,7 @@ async function renderViewer(){
  actions.append(prev,next);
  if(viewerUser===actor()){
   const del=document.createElement('button');del.type='button';del.className='status-danger';del.textContent='حذف الحالة';
-  del.onclick=async()=>{del.disabled=true;const removed=await supabaseClient.from('profile_statuses').delete().eq('id',row.id).eq('user_id',actor());if(removed.error){del.disabled=false;inform('تعذر حذف الحالة');return}if(row.image_path){const storage=await supabaseClient.storage.from(BUCKET).remove([row.image_path]);if(storage.error)console.warn('Status object cleanup failed:',storage.error)}await load();const left=grouped.get(viewerUser)||[];if(!left.length)close(m);else{viewerIndex=Math.min(viewerIndex,left.length-1);await renderViewer()}};
+  del.onclick=async()=>{const deleteUid=actor(),deleteGeneration=sessionGeneration;if(deleteUid!==row.user_id)return;del.disabled=true;const removed=await supabaseClient.from('profile_statuses').delete().eq('id',row.id).eq('user_id',deleteUid);if(!isCurrentSession(deleteUid,deleteGeneration))return;if(removed.error){del.disabled=false;inform('تعذر حذف الحالة');return}if(row.image_path){const storage=await supabaseClient.storage.from(BUCKET).remove([row.image_path]);if(!isCurrentSession(deleteUid,deleteGeneration))return;if(storage.error)console.warn('Status object cleanup failed:',storage.error)}await load();if(!isCurrentSession(deleteUid,deleteGeneration))return;const left=grouped.get(viewerUser)||[];if(!left.length)close(m);else{viewerIndex=Math.min(viewerIndex,left.length-1);await renderViewer()}};
   actions.append(del);
  }
  body.append(heading,content,actions);
