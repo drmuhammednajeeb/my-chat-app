@@ -1,3 +1,5 @@
+> **Historical snapshot notice (2026-12-14):** This document preserves the original extraction rationale and earlier wave measurements. Its branch, commit, file counts, and module totals are not the current `main` baseline. Use [`STEP1_ARCHITECTURE_AUDIT_2026-12-14.md`](STEP1_ARCHITECTURE_AUDIT_2026-12-14.md) for current source measurements and findings. Do not use the historical counts below as current repository facts.
+
 # Architecture & Dependency Map
 
 > Reviewed branch: `engineering/wave-user-directory-presence-20261203` (User Directory Presentation & Presence Wave)
