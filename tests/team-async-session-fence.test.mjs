@@ -46,6 +46,7 @@ test("late team dashboard response cannot overwrite a newer account session", as
   const request = load();
   state.user = { id: "account-B" };
   state.teamDashboardRequestId++;
+  state.teamLoading = false;
   pending.resolve({ data: { marker: "private-account-A" }, error: null });
   assert.equal(await request, false);
   assert.equal(state.teamData, null);
