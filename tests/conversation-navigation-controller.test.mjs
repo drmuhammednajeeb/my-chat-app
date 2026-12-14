@@ -290,3 +290,23 @@ test("list refresh never opens the active or first conversation implicitly", () 
   assert.doesNotMatch(refreshHandler, /openConversation\(/);
   assert.doesNotMatch(refreshHandler, /state\.conversations\[0\]/);
 });
+
+
+test("sidebar return-view state is created independently and consumed by its navigation owner", () => {
+  const api = loadApi();
+  const first = api.createState("channels");
+  const second = api.createState();
+  assert.equal(first.sidebarReturnView, "channels");
+  assert.equal(second.sidebarReturnView, null);
+  first.sidebarReturnView = "groups";
+  assert.equal(second.sidebarReturnView, null);
+
+  const harness = navigationHarness({ active: false });
+  harness.state.sidebarView = "channels";
+  harness.state.sidebarReturnView = null;
+  harness.controller.setSidebarView("users");
+  assert.equal(harness.state.sidebarReturnView, "channels");
+  assert.equal(harness.controller.consumeSidebarReturnView(), "channels");
+  assert.equal(harness.state.sidebarReturnView, null);
+  assert.equal(harness.controller.consumeSidebarReturnView(), null);
+});
