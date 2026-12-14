@@ -4,8 +4,8 @@ const BUCKET='profile-status-media',MAX_TEXT=280,MAX_BYTES=25*1024*1024;
 const IMAGES=new Set(['image/jpeg','image/png','image/webp']);
 const VIDEOS=new Set(['video/mp4','video/webm','video/quicktime']);
 const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'};
-let grouped=new Map(),channel=null,channelUserId=null,realtimeHandle=null,channelGeneration=0,realtimeRetryTimer=null,realtimeRetryAttempt=0,timer=null,request=0,loadEpoch=0,refreshQueued=false,previewUrl=null,viewerUser=null,viewerIndex=0,viewerRequest=0,busy=false;
-const $=id=>document.getElementById(id),actor=()=>state.user?.id||null;
+let grouped=new Map(),channel=null,channelUserId=null,realtimeHandle=null,channelGeneration=0,realtimeRetryTimer=null,realtimeRetryAttempt=0,timer=null,request=0,loadEpoch=0,refreshQueued=false,previewUrl=null,viewerUser=null,viewerIndex=0,viewerRequest=0,busy=false,sessionGeneration=0;
+const $=id=>document.getElementById(id),actor=()=>state.user?.id||null,isCurrentSession=(uid,generation)=>actor()===uid&&sessionGeneration===generation;
 const label=p=>p?.display_name||p?.username||'عضو',profile=r=>r?.profile||r?.profiles||{};
 function message(value){const n=$('statusPageMessage');if(n)n.textContent=value||''}
 function inform(value){if(typeof toast==='function')toast(value)}
@@ -96,22 +96,30 @@ async function publishStatus(text,input,button,msg,mode,audienceList){
  if(content.length>MAX_TEXT)return inform('الحد الأقصى للنص 280 حرفاً');
  if(file&&((!IMAGES.has(file.type)&&!VIDEOS.has(file.type))||file.size>MAX_BYTES))return inform('الوسائط غير مدعومة أو تتجاوز 25 ميجابايت');
  if(audienceMode==='selected'&&!selectedIds.length)return inform('اختر شخصاً واحداً على الأقل لمشاهدة الحالة');
- const id=crypto.randomUUID();let path=null;button.disabled=true;msg.textContent='جارٍ رفع الحالة…';
+ const id=crypto.randomUUID(),generation=sessionGeneration;let path=null,persisted=false;button.disabled=true;msg.textContent='جارٍ رفع الحالة…';
  try{
   let mediaType=null;
   if(file){
    mediaType=IMAGES.has(file.type)?'image':'video';path=uid+'/'+id+'.'+EXT[file.type];
    const upload=await supabaseClient.storage.from(BUCKET).upload(path,file,{contentType:file.type,cacheControl:'60',upsert:false});
    if(upload.error)throw upload.error;
+   if(!isCurrentSession(uid,generation)){
+    const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);
+    if(cleanup.error)console.warn('Stale status upload cleanup failed:',cleanup.error);
+    return;
+   }
   }
   const saved=await supabaseClient.rpc('create_profile_status',{
    p_content:content||null,p_image_path:path,p_media_type:mediaType,
    p_audience_mode:audienceMode,p_audience_user_ids:selectedIds
   });
   if(saved.error)throw saved.error;
+  persisted=true;
+  if(!isCurrentSession(uid,generation))return;
   close($('statusComposer'));inform('تم نشر الحالة بنجاح');await load();
  }catch(e){
-  if(path){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}
+  if(path&&!persisted){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}
+  if(!isCurrentSession(uid,generation))return;
   console.error('Status publish failed:',e);msg.textContent=e.message||'تعذر نشر الحالة';inform('تعذر نشر الحالة');button.disabled=false;
  }
 }
@@ -261,7 +269,7 @@ function stopRealtime(){
  $('chat')?.classList.remove('status-mode');$('sidebar')?.classList.remove('status-sidebar-mode');
 }
 function reset(){
- closeWorkspace();grouped=new Map();
+ sessionGeneration++;closeWorkspace();grouped=new Map();
  $('statusOwnCard')?.replaceChildren();$('statusFeed')?.replaceChildren();message('');
  $('statusPage')?.setAttribute('aria-busy','false');
 }
@@ -290,7 +298,7 @@ window.BizmindStatusWorkspace=Object.freeze({open,close:closeWorkspace,refresh:l
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 supabaseClient.auth.onAuthStateChange((_event,session)=>{
  if(session?.user){
-  if(actor()!==session.user.id){closeWorkspace();grouped=new Map();return}
+  if(actor()!==session.user.id){sessionGeneration++;closeWorkspace();grouped=new Map();return}
   if(isOpen()){subscribe();ensureTimer();void load()}
  }else reset();
 });
