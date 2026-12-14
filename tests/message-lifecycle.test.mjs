@@ -1187,3 +1187,65 @@ test('hide-for-me rejects invocation for a conversation that is no longer active
   assert.equal(writes, 0);
   assert.equal(state.hiddenMessageIds.size, 0);
 });
+
+
+test('global delete ignores a late server completion after account replacement', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveWrite;
+  const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+  const originalUser = { id: 'u1' };
+  const state = { user: originalUser, active: { id: 'c1', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { deleteMessageForEveryone: () => pendingWrite },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  const pending = lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  });
+  state.user = { id: 'u2' };
+  resolveWrite({ data: [{ id: 'm1', conversation_id: 'c1' }], error: null });
+  assert.equal(await pending, false);
+});
+
+test('global delete ignores a late completion after same-account reauthentication', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveWrite;
+  const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { deleteMessageForEveryone: () => pendingWrite },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  const pending = lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  });
+  state.user = { id: 'u1' };
+  resolveWrite({ data: [{ id: 'm1', conversation_id: 'c1' }], error: null });
+  assert.equal(await pending, false);
+});
+
+test('global delete rejects invocation for a conversation that is no longer active', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let writes = 0;
+  const state = { user: { id: 'u1' }, active: { id: 'c2', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { deleteMessageForEveryone: async () => { writes++; return { data: [], error: null }; } },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  assert.equal(await lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  }), false);
+  assert.equal(writes, 0);
+});
