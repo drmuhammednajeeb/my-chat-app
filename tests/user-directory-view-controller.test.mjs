@@ -94,7 +94,7 @@ test("stopping a pending presence subscription invalidates its late completion",
   const starting=controller.startPresence();
   await controller.stopPresence();
   const channel=h.client.channel("online-users",{config:{config:{presence:{key:"viewer-1"}}}});
-  pending.resolve({channel,release:async()=>true});
+  pending.resolve({key:"presence:viewer-1",channel,release:async()=>true});
   assert.equal(await starting,false);
   assert.equal(h.state.presenceChannel,null);
   assert.deepEqual(releases,["presence:viewer-1","presence:viewer-1"]);
