@@ -72,10 +72,8 @@
       const generation = ++presenceGeneration;
       presenceStartUserId = userId;
       let channel = null;
-      const isCurrent = () => generation === presenceGeneration
-        && state.user?.id === userId
-        && state.presenceChannel === channel
-        && channel !== null;
+      const isCurrent = () => state.presenceChannel === channel && state.user?.id === userId
+        && generation === presenceGeneration && channel !== null;
       const startPromise = (async () => {
         const handle = await realtimeService.subscribe({
           key: 'presence:' + userId, topic: 'online-users', userId,
