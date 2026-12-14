@@ -1542,7 +1542,8 @@ async function hideMessageForMe(message){
  if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}
  if(!message?.id||!message.conversation_id||!state.user?.id)return false;
  try{
-  await messageLifecycle.hideForMe(message);
+  const hidden=await messageLifecycle.hideForMe(message);
+  if(!hidden)return false;
   state.messageIds.add(message.id);
   const row=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===message.id);row?.remove();
   reconcileMessageTimeline($('messages'));renderPinnedBanner();
