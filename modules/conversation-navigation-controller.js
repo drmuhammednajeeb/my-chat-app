@@ -1,8 +1,13 @@
 (function (root) {
   'use strict';
 
+  function createState(initialReturnView = null) {
+    return { sidebarReturnView: initialReturnView ?? null };
+  }
+
   function create(deps) {
     const state = deps.state;
+    const navigationState = deps.navigationState || createState(state?.sidebarReturnView);
     const document = deps.document;
     const window = deps.window || root;
     const $ = deps.$;
@@ -120,7 +125,10 @@ function setSidebarView(view){
  // The lifecycle controller invalidates pending opens/message loads before clearing the workspace.
  if(state.active && closeActiveConversation({recordHistory:false})===false)return;
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
- if(view==='users'&&state.sidebarView!=='users')state.sidebarReturnView=state.sidebarView;
+ if(view==='users'&&state.sidebarView!=='users'){
+  navigationState.sidebarReturnView=state.sidebarView;
+  state.sidebarReturnView=navigationState.sidebarReturnView; // Compatibility alias for legacy Core callers.
+ }
  if (window.BizmindWorkspaceHostController && !window.BizmindWorkspaceHostController.activate(view)) return;
     window.BizmindListPaneStateController?.activate(view);
  state.sidebarView=view;const users=view==='users',channels=view==='channels',groups=view==='groups',team=view==='team',personal=view==='chats',status=view==='status';
@@ -142,17 +150,26 @@ function setSidebarView(view){
  window.updateNavigationBackButton?.();
 }
 
-    return Object.freeze({ renderConversations, setSidebarView });
+    function consumeSidebarReturnView(){
+      const previous=navigationState.sidebarReturnView;
+      navigationState.sidebarReturnView=null;
+      if(state)state.sidebarReturnView=null; // Keep the legacy alias synchronized until old callers are removed.
+      return previous;
+    }
+
+    return Object.freeze({ renderConversations, setSidebarView, consumeSidebarReturnView });
   }
 
-  const api = Object.freeze({ create });
+  const api = Object.freeze({ create, createState });
   root.BizmindConversationNavigation = api;
 
   // The main inline application script owns state and service operations.
   // This controller is installed only after those declarations have executed.
   if (root.document && typeof state !== 'undefined' && typeof $ === 'function') {
+    const navigationState = createState(state.sidebarReturnView);
     const controller = create({
       state,
+      navigationState,
       document,
       window: root,
       $,
