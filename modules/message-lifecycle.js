@@ -43,7 +43,8 @@
 
     async function loadHiddenMessageIds(conversationId) {
       const requestId = state.hiddenMessageRequestId = (state.hiddenMessageRequestId || 0) + 1;
-      const userId = state.user?.id;
+      const userSnapshot = state.user;
+      const userId = userSnapshot?.id;
       state.hiddenMessageIdsReady = false;
       state.hiddenMessageIds = new Set();
 
@@ -54,7 +55,7 @@
       }
 
       const result = await repository.loadHiddenMessageIds({ userId, conversationId });
-      if (!isCurrent(requestId, conversationId, userId)) return false;
+      if (!isCurrent(requestId, conversationId, userId) || state.user !== userSnapshot) return false;
       if (result.error) {
         warn("Per-user hidden-message state could not be loaded:", result.error.message);
         return false;
