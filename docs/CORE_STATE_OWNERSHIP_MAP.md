@@ -226,3 +226,65 @@ The conversation lifecycle controller increments `conversationOpenVersion` on ea
 5. **Presence teardown:** verify closure-local `presenceUserId`, channel release, and late subscribe completion on sign-out/account replacement.
 
 Do not move the Identity, Directory, Team, Notifications, or Realtime state into new owners yet. The Directory and Team gaps are now concrete test targets, not reasons to perform a broad refactor in this documentation-only pass.
+
+## Semantic trace update — message timeline, interactions, composer/media, diagnostics
+
+Inspected current source: message-loader.js, older-message-loader.js, message-lifecycle.js, message-reactions.js, conversation-composer-view.js, voice-recorder.js, and diagnostics-controller.js. These modules provide useful bounded lifecycle protections, but shared state remains distributed between Core and injected controllers.
+
+### Message timeline and paging
+
+| Field | Initialization / mutation observed | Readers / guards | Reset / cleanup evidence | Status |
+|---|---|---|---|---|
+| messageLoadVersion | Incremented for each latest-message load; conversation close/reset also increments it. | Latest and older loaders compare captured version and active conversation. | Conversation lifecycle invalidates it on close/reset; SIGNED_OUT increments it. | Strong generation fence; shared writer |
+| messageLoadPromise | Latest loader serializes commits behind the prior promise and clears its slot only if it still owns it. | Latest loader. | Slot clears in finally; network work itself is not cancelled. | Bounded async lifecycle |
+| messages, messageIds, replyMessages | Latest loader commits a complete fetched/renderable timeline; older loader merges history and reply parents; rollback restores prior model on cancelled/incomplete render. | Core, composer, message interactions and timeline modules. | Load rollback and conversation generations protect active timeline. SIGNED_OUT invalidates versions but does not explicitly clear all three collections in its inspected handler. | Partial; shared model |
+| messageTimelineConversationId, messageTimelineCommitVersion, messageTimelineRenderOwner | Attached by latest loader during successful commit; render owner marks an in-progress DOM/model commit. | Latest loader rollback and older-history reconciliation. | Render owner clears on success/rollback; conversation generation invalidates stale writes. | Partial |
+| isLoadingMessages, loadingOlderMessages, loadingOlderRequestId | Set by latest and older loaders; older loader clears only when its request ID still owns the slot. | Loader re-entry guards and loading UI. | finally paths clear loading state; stale requests avoid clearing a newer owner's state. | Strong local cleanup |
+| hasMoreMessages, loadedHistoryIds | Latest loader derives page state; older loader adds history IDs and preserves prior set for rollback. | Paging and timeline reconciliation. | Rollback restores prior history IDs; account-wide clearing not established in this pass. | Partial |
+| batchRenderingMessages, batchRenderingConversationId | Older loader sets during paged render and clears in finally/rollback. | Timeline reconciliation and rendering guards. | Cleared by matching request ownership and conversation checks. | Strong bounded lifecycle |
+| historyScrollFrame, messageRenderPromises | Present in state inventory but not fully traced in this pass. | Requires targeted Core/renderer search. | Not reconciled. | Pending |
+
+The latest-message loader uses versioned serialized commits and DOM/model rollback. Older paging checks the same message-load version and active conversation before/after awaits and during each render. These safeguards do not prove every message Map/Set, receipt queue, poll cursor, or render frame is reset on sign-out.
+
+### Message interactions and metadata
+
+| Field / resource | Initialization / mutation observed | Readers / guards | Reset / cleanup evidence | Status |
+|---|---|---|---|---|
+| hiddenMessageIds, hiddenMessageIdsReady, hiddenMessageRequestId | Hidden-message loader increments a request ID, replaces the Set, then commits only if request ID, active conversation and user ID match. | Message lifecycle/presentation and Core. | SIGNED_OUT increments hidden-message request ID, invalidating in-flight load. Explicit Set clear was not found in the inspected handler. | Partial |
+| reactions | Reaction controller optimistically mutates a Map, reconciles persisted state after errors, applies realtime events, and replaces the Map after a guarded load. | Message renderer and reaction picker. | reset() closes picker and clears Map plus per-conversation realtime revision/change Maps. | Partial |
+| Reaction pending/realtime maps | Private Maps track in-flight mutation tokens and per-conversation event revisions. | Toggle and realtime reconciliation. | Pending token removed in finally; reset clears revision/change Maps. Document/viewport listeners are installed at controller creation, but no public dispose removes them. | Listener disposal gap |
+| pinnedMessages, replyMessages, privateReplyContexts, privateReplyPending | Loader/metadata flows populate maps and contexts; Core resets some at startup/sign-out. | Pins, composer reply context and renderer. | SIGNED_OUT clears private reply contexts/pending; startup resets pins/reply map. All conversation-close and pinned metadata invalidation paths remain to be reconciled. | Partial |
+| replyTarget, editTarget | Core composer actions set/clear targets; composer view reads them to render context. | Composer view and send/edit flow. | Startup clears both; inspected SIGNED_OUT handler does not explicitly clear them. | Gap to verify |
+
+The message lifecycle controller checks user and active conversation when loading hidden-message IDs. hideForMe() uses the current user ID for the repository write but does not re-check user/conversation after the awaited mutation before adding the message ID to the in-memory Set. Add a captured-user/conversation guard if this operation can outlive a session or conversation transition. Reaction mutations capture user/conversation and use request-version checks before applying rollback/reconciliation state.
+
+### Composer and media
+
+| Field / resource | Initialization / mutation observed | Readers / guards | Reset / cleanup evidence | Status |
+|---|---|---|---|---|
+| attachment, uploading, voiceDuration | Core file-input handler assigns attachment and clears voice duration; voice recorder reads attachment/uploading from injected context before starting. | Composer view, upload/send flow and voice recorder. | Recorder refuses to start while attachment/upload is active. Full upload cancellation and account-switch cleanup remain untraced. | Pending; high |
+| replyTarget, editTarget, privateReplyPending | Composer context adapter is read-only; Core owns target mutations. | conversation-composer-view.js renders labels/preview and toggles controls. | Adapter has no cleanup API because it does not own target state. | Presentation-only |
+| Voice recorder private state | Recorder owns phase, generation, MediaRecorder, MediaStream, chunks, interval timer, pending promise and snapshot of user/conversation IDs. | Recorder controls and injected callbacks. | reset() releases timer and media tracks; cancel() increments generation during permission request; stale permission results stop acquired tracks; completion verifies captured user/conversation before handoff. | Strong bounded lifecycle |
+| Voice recording handoff | onRecordingReady receives file/duration/MIME; configured send callback performs delivery. | Composer send path. | Recorder settles pending result and catches callback failure; persisted upload state is external. | Partial |
+
+Voice recorder is an isolated low-level resource owner with an internal state machine, generation token, resource cleanup and user/conversation snapshot. It does not own the shared attachment/upload flow; therefore the whole Composer/Media domain is not migrated.
+
+### Diagnostics
+
+| State / resource | Initialization / mutation observed | Readers | Reset / cleanup evidence | Status |
+|---|---|---|---|---|
+| Diagnostics object | Created by createState() and injected explicitly; Core retains state.diagnostics compatibility alias. | Diagnostics controller and Core instrumentation. | dispose() disconnects MutationObserver and removes tracked listeners; object data itself is not cleared. | Partial; shape owner established |
+| Event and interaction buffers | Controller appends bounded event and composer-interaction arrays (18 and 20 entries). | Diagnostics snapshot output. | Bounded by shift; no explicit state reset API. | Partial |
+| Observer/listeners | Init installs delegated document listeners, window error/rejection listeners and MutationObserver. | Diagnostics panel. | dispose() disconnects observer, removes tracked listeners and clears direct button handlers. | Good disposal path |
+
+### Additional lifecycle risks and required tests
+
+- Test hideForMe() while the user signs out or active conversation changes during the repository write; completion must not mutate the next session's Set.
+- Test sign-out while latest/older message loads and metadata requests are pending; old timeline must not repopulate a new session and timers/frames/subscriptions must be released.
+- Test reaction reset and picker closure during conversation change; decide whether explicit dispose is needed for permanent document/viewport listeners.
+- Test attachment/upload completion after account or conversation switch; voice recorder snapshot does not replace upload-flow guards.
+- Test diagnostics disposal against application lifetime and decide whether session-derived diagnostic metadata should survive sign-out.
+
+## Updated ownership selection decision
+
+The message and media inspection does not justify moving the broad Message Timeline, Message Interaction, or Composer/Media domains yet. Voice recorder is already a narrow controller with a strong lifecycle contract; changing its ownership adds little value and risks confusing private recorder resources with shared composer state. The next implementation should first close the concrete Directory request/session fence and Team request/group fences identified above, each with deterministic tests, while continuing remaining Core reconciliation. No database, auth policy, realtime schema, or production operation is part of this source-audit step.
