@@ -85,3 +85,27 @@ test("sign-out invalidation prevents pending team-member rows from being committ
   assert.equal(state.teamMembers.length, 0);
   assert.equal(state.teamMembersLoadedFor, "");
 });
+
+test("latest team-member request clears loading after an account switch without a replacement request", async () => {
+  const pending = deferred();
+  const { state, load } = membersHarness([pending]);
+  const request = load();
+  state.user = { id: "account-B" };
+  pending.resolve({ data: [{ user_id: "private-account-A" }], error: null });
+  await request;
+  assert.equal(state.teamMembersLoading, false);
+  assert.equal(state.teamMembers.length, 0);
+  assert.equal(state.teamMembersLoadedFor, "");
+});
+
+test("latest team-member request clears loading after selection changes without a replacement request", async () => {
+  const pending = deferred();
+  const { state, load } = membersHarness([pending]);
+  const request = load();
+  state.teamSelectedGroupId = "group-B";
+  pending.resolve({ data: [{ user_id: "from-group-A" }], error: null });
+  await request;
+  assert.equal(state.teamMembersLoading, false);
+  assert.equal(state.teamMembers.length, 0);
+  assert.equal(state.teamMembersLoadedFor, "");
+});
