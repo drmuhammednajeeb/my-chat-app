@@ -18,11 +18,11 @@ function harness(){
  const els=Object.fromEntries(['diagnosticsPanel','diagnosticsOutput','debugBtn','testComposerFocus','messageInput','messages'].map(k=>[k,new FakeElement()]));
  const document={activeElement:null,visibilityState:'visible',listeners:{},addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)},removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(x=>x!==fn)},getElementById:id=>els[id]||null,querySelector:selector=>selector==='.composer-wrap'?{contains:target=>target===els.messageInput}:null,elementFromPoint:()=>null};
  const window={listeners:{},addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)},removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(x=>x!==fn)},MutationObserver:class{observe(){}disconnect(){}},getComputedStyle:()=>({display:'block',visibility:'visible',pointerEvents:'auto',zIndex:'auto'})};
- const state={diagnostics:{events:[],composerInteractions:[],lastHitTest:null},active:null,user:null,messages:[],messageIds:new Set(),realtimeStatus:'idle',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0};
+ const state={active:null,user:null,messages:[],messageIds:new Set(),realtimeStatus:'idle',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0};
  const sandbox={window,document,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
  vm.runInNewContext(source,sandbox);
- const controller=sandbox.window.BizmindDiagnosticsController.create({state,document,window,$:id=>els[id],performanceSummary:()=>({})});
- return {controller,state,els,document,window};
+ const diagnosticsState=sandbox.window.BizmindDiagnosticsController.createState();\n state.diagnostics=diagnosticsState; // Compatibility alias for existing Core writers.\n const controller=sandbox.window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$:id=>els[id],performanceSummary:()=>({})});
+ return {controller,state,diagnosticsState,els,document,window};
 }
 test('event log is capped at 18 and diagnostic updates are hidden-panel guarded',()=>{
  const h=harness();h.controller.init();
@@ -53,4 +53,32 @@ test('composer diagnostics never retain literal keys typed into the message fiel
  assert.ok(h.state.diagnostics.composerInteractions.every(item=>!Object.hasOwn(item,'key')),'raw key values must never be retained');
  assert.doesNotMatch(h.els.diagnosticsOutput.textContent,/SecretDraftKey/);
  h.controller.dispose();
+});
+
+test('diagnostics state factory creates independent domain state with bounded collections',()=>{
+ const sandbox={window:{},document:{},console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
+ vm.runInNewContext(source,sandbox);
+ const first=sandbox.window.BizmindDiagnosticsController.createState();
+ const second=sandbox.window.BizmindDiagnosticsController.createState();
+ assert.deepEqual(Object.keys(first).sort(),[
+  'composerInteractions','events','lastComposerChange','lastFetchAt','lastFetchCount','lastFetchError',
+  'lastHitTest','lastPollAt','lastRealtimeAt','lastRealtimeEvent','lastRealtimeConversationId',
+  'lastRealtimeReceivedConversationId','lastRenderAt','lastRenderError'
+ ].sort());
+ assert.notEqual(first,second);
+ assert.notEqual(first.events,second.events);
+ assert.notEqual(first.composerInteractions,second.composerInteractions);
+});
+test('controller writes the injected diagnostics domain while preserving the Core compatibility alias',()=>{
+ const h=harness();
+ assert.equal(h.state.diagnostics,h.diagnosticsState);
+ h.controller.init();
+ h.controller.log('ownership-check',{});
+ assert.equal(h.diagnosticsState.events.at(-1).event,'ownership-check');
+ assert.equal(h.state.diagnostics.events,h.diagnosticsState.events);
+ h.controller.dispose();
+});
+test('controller rejects missing diagnostics-state ownership injection',()=>{
+ const h=harness();
+ assert.throws(()=>h.window.BizmindDiagnosticsController.create({state:h.state,document:h.document,window:h.window,$:id=>h.els[id],performanceSummary:()=>({})}),/requires diagnosticsState/);
 });
