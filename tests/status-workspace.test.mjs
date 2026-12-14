@@ -113,7 +113,7 @@ test('status navigation closes the workspace outside the status tab and preserve
 
 test('successful account entry restores status navigation after an auth identity transition', () => {
   assert.match(client, /if\(result&&state\.sidebarView==='status'\)\{open\(\)\}/);
-  assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{closeWorkspace\(\);grouped=new Map\(\);return\}/);
+  assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{sessionGeneration\+\+;closeWorkspace\(\);grouped=new Map\(\);return\}/);
 });
 
 test('status views are recorded once per distinct viewer and disclosed only to the owner', () => {
