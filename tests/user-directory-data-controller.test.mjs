@@ -55,14 +55,14 @@ test("sign-out reset invalidates an in-flight directory response and clears acco
 
   const loading = controller.loadDirectory(true);
   controller.reset();
-  assert.deepEqual(state.directoryUsers, []);
+  assert.equal(state.directoryUsers.length, 0);
   assert.equal(state.directoryOffset, 0);
   assert.equal(state.directoryHasMore, false);
   assert.equal(state.directoryLoading, false);
 
   pending.resolve({ data: [{ id: "stale-account-A-row" }], error: null });
   await loading;
-  assert.deepEqual(state.directoryUsers, []);
+  assert.equal(state.directoryUsers.length, 0);
   assert.equal(state.directoryLoading, false);
 });
 
@@ -75,6 +75,6 @@ test("directory response is discarded when the authenticated account changes", a
   pending.resolve({ data: [{ id: "account-A-private-row" }], error: null });
   await loading;
 
-  assert.deepEqual(state.directoryUsers, []);
+  assert.equal(state.directoryUsers.length, 0);
   assert.equal(state.directoryLoading, false);
 });
