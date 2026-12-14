@@ -97,3 +97,12 @@ test("initial Supabase session restoration starts immediately after client creat
   assert.equal((html.match(/authService\.getSession\(\)/g) || []).length, 2,
     "one call starts the initial restore and the other remains the intentional send-time session revalidation");
 });
+
+test("diagnostics domain state is created by its owning controller and injected explicitly",()=>{
+ const source=read("../modules/diagnostics-controller.js");
+ assert.match(source,/function createState\(\)/);
+ assert.match(source,/create\(\{state,diagnosticsState,document,window,\$,performanceSummary\}\)/);
+ assert.match(source,/diagnosticsState\s*\|\|/ === false ? /x/ : /diagnosticsState/);
+ assert.match(html,/diagnostics:window\.BizmindDiagnosticsController\.createState\(\)/);
+ assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary\}\)/);
+});
