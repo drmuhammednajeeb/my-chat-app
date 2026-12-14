@@ -60,7 +60,7 @@ test('diagnostics state factory creates independent domain state with bounded co
  vm.runInNewContext(source,sandbox);
  const first=sandbox.window.BizmindDiagnosticsController.createState();
  const second=sandbox.window.BizmindDiagnosticsController.createState();
- assert.deepEqual(Object.keys(first).sort(),[
+ assert.deepEqual(Array.from(Object.keys(first)).sort(),[
   'composerInteractions','events','lastComposerChange','lastFetchAt','lastFetchCount','lastFetchError',
   'lastHitTest','lastPollAt','lastRealtimeAt','lastRealtimeEvent','lastRealtimeConversationId',
   'lastRealtimeReceivedConversationId','lastRenderAt','lastRenderError'
