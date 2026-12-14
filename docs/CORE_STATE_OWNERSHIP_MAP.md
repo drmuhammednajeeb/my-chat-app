@@ -28,11 +28,11 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 | Search and diagnostics | `chatSearchTimer`, `chatSearchRequest`, `diagnostics` | Search controller; diagnostics controller owns diagnostics shape and API | Core; `diagnostics-controller.js`; search module | Medium; diagnostics state creation is already injected, Core compatibility writes remain |
 | Other Core-owned / lifecycle fields | `typingChannel` (Realtime), `voiceDuration` (Composer), `newMessageCount` (Conversation UI) | Assign to the domain above during the next semantic pass; do not create a catch-all store | Core and feature modules | To be refined |
 
-## Complete field inventory
+## Core initializer and dotted-reference inventory
 
-The following 90 names were observed in `state.<field>` references. `[Core-init]` means present in the top-level `const state = { ... }` initializer. `[lazy/other-init]` means referenced but not present in that initializer; its creation path must be located before migration.
+The top-level Core initializer declares 76 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 90 distinct names: 62 overlap with initializer keys and 28 are referenced but absent from that initializer. Fourteen initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
-### Core-initialized fields (76)
+### Core initializer keys (76)
 
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
@@ -44,11 +44,15 @@ The following 90 names were observed in `state.<field>` references. `[Core-init]
 - Composer/media: `voiceDuration`, `attachment`, `uploading`, `newMessageCount`.
 - Search/diagnostics: `chatSearchTimer`, `chatSearchRequest`, `diagnostics`.
 
-### Lazily added or initialized outside the Core initializer (28)
+### Dotted references absent from the Core initializer (28)
 
 `activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `membershipEvents`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`, `workspaceEditingNoteId`, `workspaceLabelItems`, `workspaceLabels`, `workspaceRules`.
 
-> Scope note: the 90-name count and the 28-name lazy list refer only to references found in the assembled Core `index.html`. They are not the union of Core and module references. Some modules reference additional lazily attached fields (for example, message-loader lifecycle fields); those will be added to the reconciled cross-file inventory in the next pass.
+### Initializer keys not seen in Core dotted references (14)
+
+`userSettings`, `directConversationPromises`, `conversationFilter`, `directoryLoading`, `directoryRequestId`, `directorySearch`, `directoryFilter`, `directorySearchTimer`, `directoryOffset`, `directoryHasMore`, `presenceChannel`, `notificationFilter`, `notificationLoading`, `reactions`.
+
+> Scope note: these counts describe only the assembled Core `index.html`. The separate 44-module scan reveals additional consumers and lazily attached fields (for example, message-loader lifecycle fields). The cross-file matrix must reconcile those references and classify aliasing, nested mutations, Map/Set operations, and cleanup paths; this static count is not yet the final semantic matrix.
 
 ## First low-risk ownership migration: sidebar return-view state
 
