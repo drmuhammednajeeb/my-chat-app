@@ -157,3 +157,72 @@ The List Pane module already encapsulates its snapshots Map, but it does not own
 The source pass has increased the precision of the Custom Lists, Workspace, and List Pane rows, but the global matrix is still incomplete. The inspected evidence identifies concrete follow-up work (same-user request ordering and account teardown for Custom Lists; mutation guards and account/conversation lifecycle for Workspace; shared filter-field writers for List Pane). None of these three domains is accepted as a lower-risk full-domain migration yet.
 
 Continue semantic reconciliation across the remaining domains and Core call sites. The next ownership migration must be chosen only after the relevant field set has a complete writer/reader inventory, initialization path, reset/dispose path, and deterministic test seam. Keep `sidebarReturnView` as the only completed field-level ownership slice so far.
+
+
+## Semantic trace update — identity/session, notifications, directory/presence, and team membership
+
+This pass inspected the current source for `auth-light.js`, `user-settings-theme-controller.js`, `notifications-controller.js`, `user-directory-data-controller.js`, `user-directory-view-controller.js`, `conversation-lifecycle-controller.js`, `profile-status-and-conversation-images.js`, and `status-workspace.js`, plus the relevant authentication, team, and group-management sections of assembled `index.html`. The rows below distinguish observed lifecycle fences from gaps; they are not a claim that the entire application-wide state graph is now closed.
+
+### Identity and session
+
+| Field / lifecycle | Initialization and writes observed | Readers / guards | Reset / cleanup observed | Status |
+|---|---|---|---|---|
+| `user` | `enterApp()` assigns the authenticated user after membership verification; token refresh replaces it; initial no-session and SIGNED_OUT paths set it to null. | Core, auth-dependent controllers and data services. Startup uses `authLifecycleVersion` checks after awaited stages. | SIGNED_OUT increments auth lifecycle and conversation/message generations, releases user realtime resources, resets selected user-scoped state, and returns UI to auth. | Partial; broad Core ownership |
+| `profile` | `enterApp()` assigns `ensureProfile(user)`; profile refresh/update flows replace or merge it. | Core profile/avatar surfaces and status/profile modules. | No explicit `state.profile = null` appears in the inspected SIGNED_OUT handler; it remains in memory until a later profile load overwrites it. | Gap to resolve; account data retention in client memory |
+| `userSettings` | `loadUserSettings()` reads `user_settings.settings` for captured user ID and writes the normalized object; `saveUserSetting()` writes the RPC result/fallback. | Theme controller and Core settings consumers. | No explicit sign-out clear found in inspected handler. Listener disposal is implemented by the theme controller, but the settings object itself is not reset there. | Partial; account-scoped |
+| Theme preference | Theme controller owns closure-local preference, system media listener and storage listener; persisted locally under a device-level key and synchronized through `patch_my_user_settings`. | Theme toggle, OS theme changes, browser storage events. | `dispose()` removes click, media-query and storage listeners. Local preference is intentionally device-scoped; do not conflate it with `state.userSettings`. | Bounded controller lifecycle |
+| Auth-light UI | `auth-light.js` owns DOM state and password-visibility listener. | Auth UI only; it does not own authenticated session or `state.user`. | Password visibility controller exposes `dispose()`; the mount path currently creates it without retaining the returned handle in the inspected source. | UI-only; listener ownership needs follow-up |
+
+**Observed lifecycle gaps:** the SIGNED_OUT handler clears many user-scoped collections but does not explicitly clear `state.profile` or `state.userSettings`. Initial no-session boot sets `state.user = null` and switches the shell, but does not run the full SIGNED_OUT reset routine. Therefore account cleanup is not represented by one reusable, idempotent session reset contract. The theme controller's `loadUserSettings()` and `saveUserSetting()` do check the captured user ID after the await; however, same-user overlapping loads have no request generation, and the settings object can remain from a previous session until the next successful load.
+
+### Notifications
+
+| Field | Initialization / mutation observed | Readers | Cleanup / invalidation | Status |
+|---|---|---|---|---|
+| `notifications` | Loaded from `user_notifications`, merged with current rows, sorted and capped; realtime insert/update mutates/replaces rows. | Notification list and open-notification flow. | Core SIGNED_OUT sets array to empty; controller `reset()` increments generation and unsubscribes, invalidating pending load/subscribe callbacks. | Partial; controller owns data operations, Core owns final reset |
+| `notificationUnread` | Loaded from unread count unless a newer realtime revision wins; incremented/decremented on realtime/read operations; mark-all sets zero. | Badge and notification controls. | Core SIGNED_OUT sets zero; realtime revision prevents stale count snapshot from overwriting newer event counts. | Partial |
+| `notificationFilter` | Written by notification tab handlers; read by render. | Notification controller. | No explicit reset on sign-out; this is presentation preference state. | Low-risk shared state |
+| `notificationLoading` | Set true/false by load; reset/dispose sets false. | Load guard and UI flow. | Generation check in finally prevents an old request from clearing a newer request's loading flag. | Good local lifecycle |
+| `notificationChannel` | Set after successful realtime subscribe; cleared in `unsubscribe()`. | Controller and Core compatibility/reset paths. | `reset()` and `dispose()` invalidate generation and release the channel; Core also calls reset on SIGNED_OUT. | Partial; alias retained |
+
+The notifications controller has stronger lifecycle fencing than several other domains: load and realtime callbacks capture a generation and user ID, and mark-read operations re-check the user after the awaited update. `reset()` intentionally does not clear the notifications array or unread count itself; the Core SIGNED_OUT handler currently performs those data resets. The next refactor should make that division explicit rather than silently assuming controller reset clears all state.
+
+### Directory and presence
+
+| Field | Initialization / mutation observed | Readers | Cleanup / invalidation | Status |
+|---|---|---|---|---|
+| `directoryUsers` | Reset to empty on a reset-load; replaced or concatenated with returned page. | Directory view and direct-conversation actions. | No explicit clear in SIGNED_OUT handler found. | Gap; account-scoped cached rows |
+| `directoryRequestId` | Incremented only when `loadDirectory(true)` begins; request captures its value. | Data controller completion guard. | No increment found in SIGNED_OUT handler or `stopPresence()`. | Gap; stale request can survive sign-out |
+| `directoryLoading` | Set true at load start and false when current request completes. | Load-more UI and request guard. | A stale completion returns before setting false if request ID changed; no session reset currently increments the ID. | Partial |
+| `directoryOffset`, `directoryHasMore` | Reset at start of a reset-load; offset advanced and has-more derived from page size. | Load-more flow. | No explicit sign-out reset found. | Gap |
+| `directorySearch`, `directoryFilter` | List Pane writes search/filter; data controller reads them for query; view renders filter state. | Directory search and presence-triggered refresh. | Search debounce timer is canceled on relevant List Pane transitions; filter/search values are retained in List Pane snapshots. | Partial; intentionally persistent UI state |
+| `presenceChannel`, `onlineUsers` | Presence view controller sets channel and replaces online user Set from presence sync. | Online-only directory query and status rendering. | `stopPresence()` clears channel and releases keyed realtime subscription; SIGNED_OUT calls it and clears onlineUsers. | Partial; closure also retains `presenceUserId` |
+| Directory request identity | Query uses current `state.user.id`, search, filter, online IDs and page range. | Directory data controller. | Completion currently checks only `requestId === state.directoryRequestId`; it does not re-check the captured user ID or current session. | Incomplete critical guard |
+
+**Concrete issue requiring a regression test before migration:** if a directory request is in flight when SIGNED_OUT occurs, the sign-out path does not increment `directoryRequestId` or clear `directoryUsers`. The data controller's post-await guard checks only the request ID, not whether the captured user is still the current user. Consequently, a late response can repopulate the in-memory directory after sign-out. This is a client-side stale-state/lifecycle defect; this source evidence alone does not establish a database authorization bypass. The safe fix seam is to capture user ID and re-check it after the await, plus invalidate/reset the request generation and account-scoped directory rows during session teardown. Add a deterministic deferred-promise test for sign-out during page load and account A to account B.
+
+### Team and membership
+
+| Field / operation | Initialization / mutation observed | Readers / guards | Cleanup / invalidation | Status |
+|---|---|---|---|---|
+| `teamData`, `isTeamAdmin`, `teamLoading` | Core `loadTeamDashboard()` sets loading, then writes data/admin flag from `get_team_dashboard_stats`; failure clears admin flag. | Team dashboard and group/member renderers. | No captured user ID or team request generation is checked after the RPC; no explicit sign-out reset for these fields was found in the inspected handler. | Gap; account/role-scoped |
+| `teamSelectedGroupId`, `teamSearch` | Core group selection/search handlers write these values. | Team groups and member list rendering. | Selection is normalized when the selected group no longer exists in loaded team data; no explicit sign-out reset found. | Partial |
+| `teamMembers`, `teamMembersLoading`, `teamMembersLoadedFor` | Core `loadTeamMembers()` writes rows after a query by selected group; selecting no group clears rows and loaded-for marker. | Team member renderer and membership actions. | No request token, captured user ID, or selected-group re-check after await. A late result for a previously selected group can overwrite current member state. | Gap; async race |
+| `membershipEvents` | Populated by `openGroupManagement()` after membership/event queries. | Group-management history UI. | The enclosing flow checks current user, active conversation and conversation-open version after awaits before assigning. No explicit reset on close/sign-out was found in inspected path. | Partial; guarded writer |
+| Membership mutation UI | Role/removal/admin actions are wired from rendered group-member rows. | Core group management flow. | Need separate tracing of every mutation RPC, its post-await guard and current role/member revalidation. | Pending |
+
+**Concrete lifecycle gaps:** `loadTeamDashboard()` does not capture/re-check user ID or a request generation after its RPC, so an older account's response can set `teamData`/`isTeamAdmin` after a session change. `loadTeamMembers()` does not fence the response against either the account or the currently selected group. Both require deferred-promise tests for account switching and rapid group selection. By contrast, `openGroupManagement()` captures user ID, active conversation ID and conversation-open version and re-checks after each awaited read before committing membership events and rendering.
+
+### Conversation lifecycle interaction
+
+The conversation lifecycle controller increments `conversationOpenVersion` on each open and invalidates both conversation and message generations on close/reset. Direct-conversation creation captures user ID and checks it after each awaited load/RPC before opening. Its pending-open Map is controller-private and entries are deleted in `finally`. This is a useful lifecycle pattern, but it does not automatically protect unrelated Team, Directory, Workspace or Notifications async operations.
+
+## Prioritized lifecycle defects and next safe action
+
+1. **Directory session fence:** capture `userId`, re-check it after `searchDirectoryPage()`, and invalidate/clear account-scoped directory state on sign-out. Add deterministic stale-response tests.
+2. **Team request fencing:** add request generations and captured-user/group checks to `loadTeamDashboard()` and `loadTeamMembers()`; reset team-scoped state during sign-out. Test A-to-B and rapid group selection.
+3. **Session reset contract:** centralize the duplicated partial reset behavior so initial no-session, SIGNED_OUT, and account replacement cannot diverge; explicitly decide whether `profile` and `userSettings` are cleared or retained, and test the decision.
+4. **Notifications ownership:** document the split between controller `reset()` (generation/channel/loading) and Core (array/count reset); migrate only after the boundary is covered by tests.
+5. **Presence teardown:** verify closure-local `presenceUserId`, channel release, and late subscribe completion on sign-out/account replacement.
+
+Do not move the Identity, Directory, Team, Notifications, or Realtime state into new owners yet. The Directory and Team gaps are now concrete test targets, not reasons to perform a broad refactor in this documentation-only pass.
