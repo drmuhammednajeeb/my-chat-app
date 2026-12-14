@@ -32,7 +32,7 @@ function harness() {
     addEventListener(type, fn) { (this.listeners[type] ||= []).push(fn); },
     removeEventListener(type, fn) { this.listeners[type] = (this.listeners[type] || []).filter(item => item !== fn); }
   };
-  const channels = [];
+  const channels = [], toasts = [], opened = [], jumped = [];
   const client = {
     channel(name) {
       const handlers = [];
@@ -56,10 +56,10 @@ function harness() {
   vm.runInNewContext(source, sandbox);
   const controller = sandbox.window.BizmindNotificationsController.create({
     state, supabaseClient: client, realtimeService, document, $: id => elements[id],
-    toast() {}, openConversation: async () => {}, loadConversations: async () => {},
-    jumpToMessage: async () => {}, isMessagesNearBottom: () => false, playNotificationTone() {}
+    toast: message => toasts.push(message), openConversation: async conversation => { opened.push(conversation); }, loadConversations: async () => {},
+    jumpToMessage: async id => { jumped.push(id); }, isMessagesNearBottom: () => false, playNotificationTone() {}
   });
-  return { controller, state, elements, document, channels, realtimeService };
+  return { controller, state, elements, document, channels, realtimeService, client, toasts, opened, jumped };
 }
 
 test('factory validates required dependencies', () => {
@@ -122,4 +122,58 @@ test('stale realtime callbacks are ignored after reset', async () => {
   await h.controller.reset();
   insert({ new: { id: 'late', recipient_id: 'user-1', created_at: new Date().toISOString() } });
   assert.equal(h.state.notifications.length, 0);
+});
+
+function deferredQuery() {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  const query = { update() { return this; }, eq() { return this; }, is() { return this; },
+    then(onFulfilled, onRejected) { return promise.then(onFulfilled, onRejected); } };
+  return { query, resolve };
+}
+
+test('late markRead completion is ignored after same-account sign-out and relogin', async () => {
+  const h = harness(), pending = deferredQuery();
+  h.state.notifications = [{ id: 'n-stale', read_at: null }];
+  h.state.notificationUnread = 1;
+  h.client.from = () => pending.query;
+  const request = h.controller.markRead('n-stale');
+  await h.controller.reset();
+  h.state.user = { id: 'user-1' };
+  pending.resolve({ error: null });
+  assert.equal(await request, false);
+  assert.equal(h.state.notifications[0].read_at, null);
+  assert.equal(h.state.notificationUnread, 1);
+});
+
+test('late markAllRead completion cannot update a replacement session or its controls', async () => {
+  const h = harness(), pending = deferredQuery();
+  h.state.notificationUnread = 2;
+  h.state.notifications = [{ id: 'n1', read_at: null }, { id: 'n2', read_at: null }];
+  h.client.from = () => pending.query;
+  const request = h.controller.markAllRead();
+  assert.equal(h.elements.markAllNotificationsRead.disabled, true);
+  await h.controller.reset();
+  h.state.user = { id: 'user-1' };
+  pending.resolve({ error: null });
+  assert.equal(await request, false);
+  assert.equal(h.state.notificationUnread, 2);
+  assert.equal(h.state.notifications.every(item => !item.read_at), true);
+  assert.equal(h.elements.markAllNotificationsRead.disabled, true);
+  assert.deepEqual(h.toasts, []);
+});
+
+test('opening an old notification stops before changing the new session panel', async () => {
+  const h = harness(), pending = deferredQuery();
+  h.state.notifications = [{ id: 'n-stale', read_at: null }];
+  h.client.from = () => pending.query;
+  h.elements.notificationsPanel.classes.delete('hidden');
+  const request = h.controller.open({ id: 'n-stale', conversation_id: 'old-conversation', message_id: 'old-message' });
+  await h.controller.reset();
+  h.state.user = { id: 'user-1' };
+  pending.resolve({ error: null });
+  await request;
+  assert.equal(h.elements.notificationsPanel.classList.contains('hidden'), false);
+  assert.deepEqual(h.opened, []);
+  assert.deepEqual(h.jumped, []);
 });
