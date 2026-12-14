@@ -269,3 +269,73 @@ test("local concurrency runtime refuses a non-disposable target and checks stale
   assert.match(runtime, /staleMark, staleRelease, staleComplete/);
   assert.match(runtime, /LOCAL_MESSAGE_CLEANUP_CLAIM_FENCING_RUNTIME=PASSED/);
 });
+
+
+test("mixed storage-deleted and processing claims release only processing rows after Storage failure", async () => {
+  const calls = [];
+  const client = {
+    rpc: async (name, args) => {
+      calls.push({ name, args });
+      if (name === "claim_message_cleanup_batch") {
+        return { data: [
+          { queue_id: 81, item_kind: "message", message_id: "m81", attachment_path: "already/removed.jpg", storage_deleted: true, claim_token: "mixed-claim" },
+          { queue_id: 82, item_kind: "orphan", message_id: null, attachment_path: "retry/pending.jpg", storage_deleted: false, claim_token: "mixed-claim" },
+          { queue_id: 83, item_kind: "message", message_id: "m83", attachment_path: null, storage_deleted: false, claim_token: "mixed-claim" }
+        ], error: null };
+      }
+      if (name === "release_message_cleanup_batch") return { data: 2, error: null };
+      throw new Error("Unexpected RPC " + name);
+    },
+    storage: {
+      from: bucket => ({
+        remove: async paths => {
+          calls.push({ name: "storage-remove", bucket, paths });
+          return { data: null, error: { message: "temporary storage failure" } };
+        }
+      })
+    }
+  };
+
+  const result = await runMessageCleanupBatch(client);
+  assert.equal(result.retryScheduled, true);
+  assert.equal(result.claimed, 3);
+  const release = calls.find(call => call.name === "release_message_cleanup_batch");
+  assert.deepEqual(release.args.p_queue_ids, [82, 83]);
+  assert.equal(release.args.p_claim_token, "mixed-claim");
+  assert.deepEqual(calls.find(call => call.name === "storage-remove").paths, ["retry/pending.jpg"]);
+  assert.equal(calls.some(call => call.name === "mark_message_cleanup_storage_deleted"), false);
+  assert.equal(calls.some(call => call.name === "complete_message_cleanup_batch"), false);
+});
+
+test("mixed-batch release detects a stale processing claim without counting checkpointed rows", async () => {
+  const client = {
+    rpc: async (name, args) => {
+      if (name === "claim_message_cleanup_batch") {
+        return { data: [
+          { queue_id: 91, attachment_path: "checkpointed.jpg", storage_deleted: true, claim_token: "stale-mixed" },
+          { queue_id: 92, attachment_path: "pending.jpg", storage_deleted: false, claim_token: "stale-mixed" }
+        ], error: null };
+      }
+      if (name === "release_message_cleanup_batch") {
+        assert.deepEqual(args.p_queue_ids, [92]);
+        return { data: 0, error: null };
+      }
+      throw new Error("Unexpected RPC " + name);
+    },
+    storage: { from: () => ({ remove: async () => ({ error: { message: "storage unavailable" } }) }) }
+  };
+
+  await assert.rejects(
+    () => runMessageCleanupBatch(client),
+    /active processing claims expired or were replaced before release/
+  );
+});
+
+test("disposable runtime proves mixed-batch Storage failure, checkpoint preservation, and resume", async () => {
+  const runtime = await readFile(new URL("./staging/local-supabase/message-cleanup-mixed-retry-runtime.mjs", import.meta.url), "utf8");
+  assert.match(runtime, /refusing non-loopback Storage API/);
+  assert.match(runtime, /intentional disposable Storage failure/);
+  assert.match(runtime, /storage_deleted/);
+  assert.match(runtime, /LOCAL_MESSAGE_CLEANUP_MIXED_RETRY_RUNTIME=PASSED/);
+  assert.match(runtime, /LOCAL_MESSAGE_CLEANUP_RESUME_STORAGE_REMOVALS=1/);
+});
