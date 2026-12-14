@@ -30,8 +30,10 @@
       return Number.isFinite(createdAt) && now() <= createdAt + 15 * 60 * 1000;
     }
 
-    function isCurrentIdentity(conversationId, userId) {
-      return state.active?.id === conversationId && state.user?.id === userId;
+    function isCurrentIdentity(conversationId, userId, userSnapshot) {
+      return state.active?.id === conversationId
+        && state.user?.id === userId
+        && (!userSnapshot || state.user === userSnapshot);
     }
 
     function isCurrent(requestId, conversationId, userId) {
@@ -64,7 +66,8 @@
 
     async function hideForMe(message) {
       if (!canDeleteForMe(message)) throw new Error("لا يمكن إخفاء رسالة غير متاحة");
-      const userId = state.user?.id;
+      const userSnapshot = state.user;
+      const userId = userSnapshot?.id;
       const conversationId = message?.conversation_id;
       if (!message?.id || !conversationId || !userId || state.active?.id !== conversationId) return false;
       const result = await repository.hideMessageForUser({
@@ -72,7 +75,7 @@
         conversationId,
         messageId: message.id
       });
-      if (!isCurrentIdentity(conversationId, userId)) return false;
+      if (!isCurrentIdentity(conversationId, userId, userSnapshot)) return false;
       if (result.error && result.error.code !== "23505") throw result.error;
       state.hiddenMessageIds ||= new Set();
       state.hiddenMessageIds.add(message.id);
@@ -83,7 +86,13 @@
       if (!canDeleteForEveryone(message)) {
         throw new Error("حذف الرسالة لدى الجميع متاح لصاحبها خلال أول 15 دقيقة فقط");
       }
+      const userSnapshot = state.user;
+      const userId = userSnapshot?.id;
+      const conversationId = message?.conversation_id;
+      if (!message?.id || !userId || !conversationId || state.active?.id !== conversationId) return false;
+
       const result = await repository.deleteMessageForEveryone(message.id);
+      if (!isCurrentIdentity(conversationId, userId, userSnapshot)) return false;
       if (result.error) throw result.error;
       const deleted = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!deleted?.id) throw new Error("لم يتم تأكيد حذف الرسالة من الخادم");
