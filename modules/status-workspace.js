@@ -43,6 +43,8 @@ function close(m){if(!m)return;m.classList.remove('open');m.setAttribute('aria-h
 function show(m){m.classList.add('open');m.setAttribute('aria-hidden','false')}
 function clearPreview(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;const p=$('statusComposerPreview');if(p){p.replaceChildren();p.hidden=true}}
 async function compose(){
+ const composerUid=actor(),composerGeneration=sessionGeneration;
+ if(!composerUid)return inform('سجّل الدخول أولاً');
  const m=shell('statusComposer','إضافة حالة'),body=m.querySelector('.status-dialog-body');body.replaceChildren();
  const hint=document.createElement('p');hint.className='status-hint';hint.textContent='اكتب تحديثاً أو اختر صورة أو فيديو. الحد الأقصى 25 ميجابايت، وتختفي الحالة بعد 24 ساعة.';
  const text=document.createElement('textarea');text.id='statusComposerText';text.maxLength=MAX_TEXT;text.rows=4;text.placeholder='بماذا تفكر؟';
@@ -69,6 +71,7 @@ async function compose(){
  body.append(hint,text,audienceSection,labelEl,previewEl,actions,msg);show(m);
  try{
   const result=await supabaseClient.rpc('get_profile_status_audience_candidates');
+  if(!isCurrentSession(composerUid,composerGeneration))return;
   if(result.error)throw result.error;
   const candidates=Array.isArray(result.data)?result.data:[];
   audienceList.replaceChildren();
@@ -82,6 +85,7 @@ async function compose(){
    copy.append(name,username);item.append(check,avatar(person),copy);audienceList.append(item);
   });
  }catch(error){
+  if(!isCurrentSession(composerUid,composerGeneration))return;
   console.warn('Status audience candidates failed:',error);
   audienceList.replaceChildren();
   const failed=document.createElement('p');failed.className='status-audience-empty';failed.textContent='تعذر تحميل قائمة الأعضاء. يمكنك النشر لجميع الأعضاء، أو إعادة فتح النافذة للمحاولة مجدداً.';audienceList.append(failed);
