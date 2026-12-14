@@ -75,7 +75,14 @@ test("factory requires explicit injected dependencies and exports a narrow contr
   vm.runInContext(source, context);
   assert.throws(() => context.window.BizmindUserSettingsThemeController.create({}), /requires state, supabaseClient, document and \$/);
   const { api } = setup();
-  assert.deepEqual(Object.keys(api).sort(), ["applyAppTheme", "dispose", "initialize", "loadUserSettings", "saveUserSetting", "toggleAppTheme"].sort());
+  assert.deepEqual(Object.keys(api).sort(), ["applyAppTheme", "dispose", "initialize", "loadUserSettings", "resetUserSettings", "saveUserSetting", "toggleAppTheme"].sort());
+});
+
+test("resetUserSettings clears only the account-scoped settings object", () => {
+  const x = setup();
+  x.state.userSettings = { theme: "dark", language: "ar", privateFlag: true };
+  assert.equal(x.api.resetUserSettings(), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.state.userSettings)), {});
 });
 
 test("initialization applies system theme and registers listeners exactly once", () => {
@@ -188,4 +195,25 @@ test("index, dependency registry, inventory and service-worker cache include Wav
   assert.ok(inventory.modules.includes("user-settings-theme-controller.js"));
   assert.match(worker, /CACHE_VERSION = "v101"/);
   assert.match(worker, /\.\/modules\/user-settings-theme-controller\.js/);
+});
+
+test("shared identity reset clears profile, settings and authenticated user", () => {
+  const start = html.indexOf("function resetSessionIdentityState()");
+  const end = html.indexOf("async function enterApp(user)", start);
+  assert.notEqual(start, -1, "session identity reset helper must exist in assembled source");
+  assert.notEqual(end, -1, "session identity reset helper must end before enterApp");
+  const state = {
+    user: { id: "account-A" },
+    profile: { id: "account-A", display_name: "Private profile" },
+    userSettings: { theme: "dark", language: "ar" }
+  };
+  const userSettingsThemeController = {
+    resetUserSettings() { state.userSettings = {}; }
+  };
+  const context = vm.createContext({ state, userSettingsThemeController });
+  vm.runInContext(html.slice(start, end), context);
+  context.resetSessionIdentityState();
+  assert.equal(state.user, null);
+  assert.equal(state.profile, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.userSettings)), {});
 });
