@@ -78,19 +78,18 @@ function deferred() { let resolve, reject; const promise = new Promise((a, b) =>
 
 test("presence start coalesces concurrent requests for the same account",async()=>{
   const h=harness(), pending=deferred();let subscriptions=0;
-  const service={subscribe(){subscriptions++;return pending.promise},release:async()=>true};
+  const channel=h.client.channel("online-users",{config:{presence:{key:"viewer-1"}}});
+  const service={subscribe(options){subscriptions++;options.configure(channel);return pending.promise},release:async()=>true};
   const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
   const first=controller.startPresence(),second=controller.startPresence();
   assert.equal(subscriptions,1);
-  const channel=h.client.channel("online-users",{config:{presence:{key:"viewer-1"}}});
-  channel.on("presence",{event:"sync"},()=>{});
   pending.resolve({channel,release:async()=>true});
   assert.equal(await first,true);assert.equal(await second,true);
 });
 
 test("stopping a pending presence subscription invalidates its late completion",async()=>{
   const h=harness(), pending=deferred(), releases=[];
-  const service={subscribe:()=>pending.promise,release:async key=>{releases.push(key);return true}};
+  const service={subscribe(options){return pending.promise.then(handle=>{options.configure(handle.channel);return handle})},release:async key=>{releases.push(typeof key==="string"?key:key?.key);return true}};
   const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
   const starting=controller.startPresence();
   await controller.stopPresence();
@@ -98,7 +97,7 @@ test("stopping a pending presence subscription invalidates its late completion",
   pending.resolve({channel,release:async()=>true});
   assert.equal(await starting,false);
   assert.equal(h.state.presenceChannel,null);
-  assert.deepEqual(releases,["presence:viewer-1"]);
+  assert.deepEqual(releases,["presence:viewer-1","presence:viewer-1"]);
 });
 
 test("presence subscription is replaced when the authenticated account changes",async()=>{
