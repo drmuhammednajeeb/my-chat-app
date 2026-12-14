@@ -254,7 +254,7 @@ The latest-message loader uses versioned serialized commits and DOM/model rollba
 | reactions | Reaction controller optimistically mutates a Map, reconciles persisted state after errors, applies realtime events, and replaces the Map after a guarded load. | Message renderer and reaction picker. | reset() closes picker and clears Map plus per-conversation realtime revision/change Maps. | Partial |
 | Reaction pending/realtime maps | Private Maps track in-flight mutation tokens and per-conversation event revisions. | Toggle and realtime reconciliation. | Pending token removed in finally; reset clears revision/change Maps. Document/viewport listeners are installed at controller creation, but no public dispose removes them. | Listener disposal gap |
 | pinnedMessages, replyMessages, privateReplyContexts, privateReplyPending | Loader/metadata flows populate maps and contexts; Core resets some at startup/sign-out. | Pins, composer reply context and renderer. | SIGNED_OUT clears private reply contexts/pending; startup resets pins/reply map. All conversation-close and pinned metadata invalidation paths remain to be reconciled. | Partial |
-| replyTarget, editTarget | Core composer actions set/clear targets; composer view reads them to render context. | Composer view and send/edit flow. | Startup clears both; inspected SIGNED_OUT handler does not explicitly clear them. | Gap to verify |
+| replyTarget, editTarget | Core composer actions set/clear targets; composer view reads them to render context. | Composer view and send/edit flow. | Conversation-open and SIGNED_OUT lifecycle paths now clear both targets; the sign-out reset is mirrored in the assembled and template HTML entry points and covered by a source-contract regression. | Gap to verify |
 
 The message lifecycle controller checks user and active conversation when loading hidden-message IDs. hideForMe() uses the current user ID for the repository write but does not re-check user/conversation after the awaited mutation before adding the message ID to the in-memory Set. Add a captured-user/conversation guard if this operation can outlive a session or conversation transition. Reaction mutations capture user/conversation and use request-version checks before applying rollback/reconciliation state.
 
@@ -313,3 +313,12 @@ Implemented on the same isolated branch:
 - Added deferred-promise regression tests for account replacement during dashboard loading, group A-to-B races, and sign-out during membership loading.
 
 These changes fence stale client responses; they do not replace server-side authorization or RLS. The broader Team state lifecycle and mutation paths (role changes, member removal/addition, and refresh orchestration) remain outside this narrow fix. CI validation for the current branch head is still pending.
+
+
+## Implementation follow-up — message interaction session reset
+
+The current SIGNED_OUT handler in both `index.html` and `index.template.html` now calls `messageReactions.reset()` and clears `state.replyTarget` and `state.editTarget` before the application returns to the authentication screen. This closes the previously documented gap where an active reaction picker/reaction cache or composer reply/edit target could survive the sign-out transition in the long-lived page instance.
+
+A source-contract regression verifies that both HTML entry points contain the same reset sequence. The reset does not dispose the reaction controller's document/viewport listeners: the controller is a page-lifetime singleton and must remain usable after a subsequent sign-in. Its `reset()` closes transient picker/timer state and clears reaction data/realtime revision maps without destroying the controller.
+
+Validation for this follow-up is pending on the new branch head. No production database, deployment, or main-branch change is involved.
