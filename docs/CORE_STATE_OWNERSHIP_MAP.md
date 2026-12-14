@@ -288,3 +288,14 @@ Voice recorder is an isolated low-level resource owner with an internal state ma
 ## Updated ownership selection decision
 
 The message and media inspection does not justify moving the broad Message Timeline, Message Interaction, or Composer/Media domains yet. Voice recorder is already a narrow controller with a strong lifecycle contract; changing its ownership adds little value and risks confusing private recorder resources with shared composer state. The next implementation should first close the concrete Directory request/session fence and Team request/group fences identified above, each with deterministic tests, while continuing remaining Core reconciliation. No database, auth policy, realtime schema, or production operation is part of this source-audit step.
+
+## Implementation follow-up — Directory session fence
+
+Inspected and changed on the working branch after the initial semantic trace:
+
+- `modules/user-directory-data-controller.js` captures the authenticated `userId` before issuing `searchDirectoryPage()` and refuses to commit the result if the active user changed while awaiting the request.
+- The controller now exposes `reset()`. It increments `directoryRequestId` to invalidate outstanding responses and clears `directoryUsers`, pagination offset/has-more state, and the loading flag.
+- The `SIGNED_OUT` handler invokes the directory controller reset before the session user is nulled. The same call is present in both `index.template.html` and the assembled `index.html`.
+- Added deterministic deferred-promise tests for sign-out during a pending page load and account A-to-B replacement during a pending page load.
+
+This closes the specific stale-directory-response path identified above. It does not establish full directory ownership: search/filter inputs, presence-derived online IDs, view lifecycle, and all other account-scoped state still require reconciliation. Team dashboard and team-member request fencing remain the next concrete lifecycle target. Validation is pending on the latest branch head; do not treat this change as accepted until its checks complete.
