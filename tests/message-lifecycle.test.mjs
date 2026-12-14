@@ -1249,3 +1249,31 @@ test('global delete rejects invocation for a conversation that is no longer acti
   }), false);
   assert.equal(writes, 0);
 });
+
+
+test('hidden-message hydration ignores a late result after same-account reauthentication', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveQuery;
+  const query = new Promise(resolve => { resolveQuery = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { loadHiddenMessageIds: () => query }
+  });
+  const pending = lifecycle.loadHiddenMessageIds('c1');
+  state.user = { id: 'u1' };
+  resolveQuery({ data: [{ message_id: 'stale-hidden' }], error: null });
+  assert.equal(await pending, false);
+  assert.equal(state.hiddenMessageIds.has('stale-hidden'), false);
+  assert.equal(state.hiddenMessageIdsReady, false);
+});
+
+test('hide facade does not mutate the timeline when lifecycle rejects a stale completion', async () => {
+  const html = source;
+  const template = readFileSync(new URL('../index.template.html', import.meta.url), 'utf8');
+  for (const entry of [html, template]) {
+    assert.match(entry, /const hidden=await messageLifecycle\.hideForMe\(message\);\s*if\(!hidden\)return false;/);
+  }
+});
