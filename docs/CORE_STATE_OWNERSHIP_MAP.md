@@ -110,3 +110,50 @@ The Diagnostics slice adds `BizmindDiagnosticsController.createState()`, injects
 ## Immediate next action
 
 Correct the inventory reconciliation note, then produce a field-level read/write/lifecycle matrix from the Core source and the modules that touch each domain. The next implementation slice should be selected only after that matrix identifies a low-risk domain and its test seam.
+
+
+## Semantic trace update — custom lists, workspace, and List Pane
+
+This pass inspected the complete current source of `custom-lists-controller.js`, `custom-lists-view.js`, `conversation-workspace.js`, and `list-pane-state-controller.js`. The entries below record concrete operations found in those files; they do not imply that every Core or cross-module call site has already been reconciled.
+
+### Custom lists
+
+| Field | Initialization / authoritative mutation observed | Readers | Cleanup / invalidation observed | Status |
+|---|---|---|---|---|
+| `customLists` | Replaced with `lists.data || []` in `loadLists()`; appended after successful create; filtered after delete. | Custom-list view, custom-list controller, Core conversation rendering. | No explicit sign-out clear or controller dispose in this module. A stale-account response is rejected after the parallel queries, but the previous list remains in state until a later successful load replaces it. | Partial; account-bound |
+| `chatListItems` | Rebuilt as a new `Map` in `loadLists()`; each conversation maps to a `Set` of list IDs. `toggleConversation()` mutates that Set and writes it back to the Map. | Custom-list picker/view and Core conversation filtering. | No explicit sign-out clear. Rebuild occurs only after successful list/item reads. | Partial; account-bound Map/Set |
+| `activeListId` | Set by `custom-lists-view.js:setActiveList()`; normalized to null if the selected custom list disappears in `loadLists()` or is deleted. Also read/written by List Pane snapshots and Core. | Custom-list view and Core conversation rendering; List Pane snapshot/restore. | Selection is normalized when the selected list is absent; no explicit account reset was found in the inspected custom-list files. | Partial; shared writer |
+| Editor-local state | `editorTarget` and `editorBusy` are closure-local variables, not shared `state` fields. | Editor save/delete/open/close handlers. | `closeEditor()` clears target and busy state; async save/delete use `finally` to release busy and button state. | Bounded local lifecycle |
+
+**Concrete lifecycle gap:** `loadLists()` captures `userId` and rejects a result if `state.user.id` changes, which protects account A results from being committed after switching to account B. It does not use a request generation, so two overlapping loads for the same user can complete out of order. On a no-user call it returns without clearing the prior account's in-memory lists. This is a UI-state freshness/reset gap, not evidence of a database authorization bypass. Add a per-load generation and an explicit account teardown/reset contract before treating this domain as owned.
+
+### Workspace and organization
+
+| Field | Initialization / authoritative mutation observed | Readers | Cleanup / invalidation observed | Status |
+|---|---|---|---|---|
+| `workspaceClassifications` | Replaced by a `Map` in `loadWorkspaceData()`; manual category set/delete mutates the Map; automatic rules update it after successful upsert. | Core conversation filtering, workspace category controls, inbox tabs. | Workspace data load is fenced by user ID and `conversationsLoadVersion` when a non-null request ID is supplied. Per-conversation modal close increments `workspaceLoadVersion`, not the collection-load version. | Partial; multiple mutation paths |
+| `workspaceLabels` | Replaced by query results in `loadWorkspaceData()`; `createWorkspaceLabel()` pushes a new row. | Workspace modal and inbox tabs. | No explicit collection reset/dispose in this module was found in this pass. | Partial |
+| `workspaceRules` | Replaced by enabled-rule query results; `createWorkspaceRule()` pushes a new row. | Automatic classification loop and rule creation. | No explicit reset/dispose found in this pass. | Partial |
+| `workspaceLabelItems` | Rebuilt as a `Map<conversationId, Set<labelId>>` during load; `toggleWorkspaceLabel()` mutates a Set and stores it back. | Core filtering and workspace modal. | No explicit sign-out reset found in this pass. | Partial; nested collection mutation |
+| `workspaceCategory`, `workspaceActiveLabelId` | Written by List Pane snapshot restore/filter paths and read by Core rendering. | Core conversation rendering and List Pane controller. | Leaving Chats resets both to defaults; Chats snapshots restore them on re-entry. | Partial; shared ownership |
+| `workspaceEditingNoteId`, `workspaceLoadVersion` | Modal open resets editing ID and increments load version; close increments load version; editing a note sets the note ID. | Workspace note editor and modal lifecycle. | Modal request version invalidates stale modal loads; it does not itself reset every workspace collection. | Partial; modal-scoped |
+
+**Concrete lifecycle gap:** modal note/document reads capture user ID, conversation-open version, and workspace-load version and re-check after awaits. In contrast, category changes, label creation/toggle, rule creation, note save/delete, and document upload/visibility/delete paths do not all share the same captured-user/conversation guard before mutating in-memory state or refreshing the view. These paths need a separate mutation audit and tests before workspace state is moved behind a new owner. Do not infer that read guards cover writes.
+
+### List Pane snapshots and search
+
+| State | Observed behavior | Cleanup / reset | Status |
+|---|---|---|---|
+| Private `snapshots` Map | Created inside `BizmindListPaneState.create()`; stores one snapshot for each of six sidebar sections. `activate()` captures the previous section then restores the next; `snapshot()` returns a frozen shallow copy. | The Map is closure-private and has no public dispose/reset method. It is scoped to the controller instance; no persistence is involved. | Encapsulated, but lifetime is controller lifetime. |
+| `directorySearchTimer` | Debounced search schedules a 250 ms callback; subsequent input cancels the prior timer. | Leaving Users cancels it; Escape cancels it and clears the field. | Partial; timer cancellation paths are explicit. |
+| `directorySearch`, `directoryFilter` | List Pane writes these on restore, search input, Escape, and `setFilter()`; Directory Data Controller reads them for query construction. | Search timer is canceled on relevant section/filter changes; directory result request invalidation is owned by Directory Data Controller. | Partial; cross-controller contract |
+| `teamSearch` | List Pane writes on restore/search and triggers team dashboard rendering. | Snapshot restore preserves section-local query; no async cleanup is owned here. | Partial |
+| `conversationFilter`, `activeListId`, `workspaceCategory`, `workspaceActiveLabelId` | Captured/restored by List Pane; `setFilter()` writes only an allow-listed key for the active section. | Non-Chats sections reset workspace category/label; Chats and Groups restore their own snapshots. | Partial; overlaps Core and feature writers |
+
+The List Pane module already encapsulates its snapshots Map, but it does not own the underlying filter fields; those remain shared on `state`. It is therefore not yet a candidate for declaring the whole filter domain migrated.
+
+## Updated next action and selection gate
+
+The source pass has increased the precision of the Custom Lists, Workspace, and List Pane rows, but the global matrix is still incomplete. The inspected evidence identifies concrete follow-up work (same-user request ordering and account teardown for Custom Lists; mutation guards and account/conversation lifecycle for Workspace; shared filter-field writers for List Pane). None of these three domains is accepted as a lower-risk full-domain migration yet.
+
+Continue semantic reconciliation across the remaining domains and Core call sites. The next ownership migration must be chosen only after the relevant field set has a complete writer/reader inventory, initialization path, reset/dispose path, and deterministic test seam. Keep `sidebarReturnView` as the only completed field-level ownership slice so far.
