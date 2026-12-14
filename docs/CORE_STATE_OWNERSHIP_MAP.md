@@ -299,3 +299,17 @@ Inspected and changed on the working branch after the initial semantic trace:
 - Added deterministic deferred-promise tests for sign-out during a pending page load and account A-to-B replacement during a pending page load.
 
 This closes the specific stale-directory-response path identified above. It does not establish full directory ownership: search/filter inputs, presence-derived online IDs, view lifecycle, and all other account-scoped state still require reconciliation. Team dashboard and team-member request fencing remain the next concrete lifecycle target. Validation is pending on the latest branch head; do not treat this change as accepted until its checks complete.
+
+## Implementation follow-up — Team dashboard and membership request fences
+
+Implemented on the same isolated branch:
+
+- Added independent monotonic request IDs for dashboard statistics and selected-group membership loads.
+- Dashboard requests capture the authenticated user ID. A response or error from a superseded request, or from a different active user, cannot update dashboard/admin state. The loading flag is released only by its owning request.
+- Group membership requests capture both authenticated user ID and selected group ID. Results and errors are ignored if a newer request owns the slot, the session changed, or the selected group changed.
+- Selecting no group invalidates prior membership requests and clears the in-memory member list/loading marker.
+- The `SIGNED_OUT` path increments both request generations and clears dashboard/member account-scoped state before clearing the current user.
+- Mirrored the changes in `index.html` and `index.template.html`.
+- Added deferred-promise regression tests for account replacement during dashboard loading, group A-to-B races, and sign-out during membership loading.
+
+These changes fence stale client responses; they do not replace server-side authorization or RLS. The broader Team state lifecycle and mutation paths (role changes, member removal/addition, and refresh orchestration) remain outside this narrow fix. CI validation for the current branch head is still pending.
