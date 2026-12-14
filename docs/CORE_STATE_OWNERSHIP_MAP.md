@@ -50,6 +50,23 @@ The following 90 names were observed in `state.<field>` references. `[Core-init]
 
 > Scope note: the 90-name count and the 28-name lazy list refer only to references found in the assembled Core `index.html`. They are not the union of Core and module references. Some modules reference additional lazily attached fields (for example, message-loader lifecycle fields); those will be added to the reconciled cross-file inventory in the next pass.
 
+## First low-risk ownership migration: sidebar return-view state
+
+The `sidebarReturnView` field is the first field-level ownership slice selected from the inventory because it is a small, synchronous navigation value with a bounded set of call sites. It is not the broader `sidebarView` state.
+
+| Property | Evidence / contract |
+|---|---|
+| Initialization | Core initializes the compatibility alias as `null`; the navigation module creates its own `navigationState` through `createState(initialReturnView)`. |
+| Authoritative owner | `BizmindConversationNavigationController` private injected `navigationState.sidebarReturnView`. |
+| Writer | `setSidebarView('users')` captures the prior sidebar view when entering the users section. |
+| Reader | Core's directory-back handler calls `consumeSidebarReturnView()`; direct alias fallback remains only if the controller API is unavailable. |
+| Clear / cleanup | `consumeSidebarReturnView()` returns the previous view and clears both authoritative state and the legacy `state.sidebarReturnView` alias. |
+| Compatibility | The legacy alias remains synchronized until any remaining old consumers are removed. |
+| Async / persistence | No async operation or database persistence is involved in this field. |
+| Risk | Low, bounded navigation state; protected by controller tests for independent state instances, capture, consume, and clearing. |
+
+This migration does not claim ownership of `sidebarView`, browser history, active conversation lifecycle, or List Pane filter snapshots. Those remain separate state domains and must not be conflated with this field.
+
 ## First bounded ownership already implemented
 
 The Diagnostics slice adds `BizmindDiagnosticsController.createState()`, injects `diagnosticsState` explicitly, and keeps `state.diagnostics` as a compatibility alias. This establishes explicit state creation/injection, but does not yet centralize every diagnostics write: Core compatibility writers remain.
