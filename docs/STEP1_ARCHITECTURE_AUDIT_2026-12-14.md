@@ -109,3 +109,15 @@ The source audit and regression guard are the first accepted slice, not the end 
 **CI acceptance for this branch: pending.**
 
 No score increase should be attributed to an unexecuted test suite or to file-count changes alone. The architecture score should rise materially only after the core's coupling is reduced and the new boundaries pass regression and lifecycle tests.
+
+## 8. Bounded state-ownership extraction — Diagnostics domain
+
+A first low-risk state-ownership slice is implemented on the working branch:
+
+- `BizmindDiagnosticsController.createState()` now creates a fresh diagnostics-domain object with the existing field schema.
+- The Core state keeps `state.diagnostics` as an intentional compatibility alias to that owned object, so existing Core writers keep their exact paths and behavior.
+- The diagnostics controller now requires and uses an explicit `diagnosticsState` injection rather than reaching through the broad application state object.
+- The dependency registry records `deps.diagnosticsState`; the safety inventory no longer classifies the controller's factory export namespace as an application-state global.
+- Regression tests cover fresh independent state instances, alias identity, explicit injection, and missing-injection rejection.
+
+This slice does not yet claim exclusive write ownership: Core still writes through the compatibility alias. Moving those writers behind domain methods is a later, separately tested stage. No message, auth, persistence, Realtime, or database state was moved.
