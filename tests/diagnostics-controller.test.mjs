@@ -21,7 +21,9 @@ function harness(){
  const state={active:null,user:null,messages:[],messageIds:new Set(),realtimeStatus:'idle',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0};
  const sandbox={window,document,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
  vm.runInNewContext(source,sandbox);
- const diagnosticsState=sandbox.window.BizmindDiagnosticsController.createState();\n state.diagnostics=diagnosticsState; // Compatibility alias for existing Core writers.\n const controller=sandbox.window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$:id=>els[id],performanceSummary:()=>({})});
+ const diagnosticsState=sandbox.window.BizmindDiagnosticsController.createState();
+ state.diagnostics=diagnosticsState; // Compatibility alias for existing Core writers.
+ const controller=sandbox.window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$:id=>els[id],performanceSummary:()=>({})});
  return {controller,state,diagnosticsState,els,document,window};
 }
 test('event log is capped at 18 and diagnostic updates are hidden-panel guarded',()=>{
