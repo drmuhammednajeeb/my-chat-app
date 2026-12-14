@@ -1140,3 +1140,50 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
+
+
+test('hide-for-me ignores a late repository completion after account or conversation replacement', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  for (const replacement of [
+    state => { state.user = { id: 'u2' }; },
+    state => { state.active = { id: 'c2' }; }
+  ]) {
+    let resolveWrite;
+    const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+    const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageIds: new Set() };
+    const lifecycle = context.window.BizmindMessageLifecycle.create({
+      state,
+      repository: { hideMessageForUser: () => pendingWrite },
+      now: () => Date.parse('2026-12-03T12:01:00Z')
+    });
+    const pending = lifecycle.hideForMe({
+      id: 'm-stale', conversation_id: 'c1', sender_id: 'u2',
+      created_at: '2026-11-03T12:00:00Z'
+    });
+    replacement(state);
+    resolveWrite({ error: null });
+    assert.equal(await pending, false);
+    assert.equal(state.hiddenMessageIds.has('m-stale'), false);
+  }
+});
+
+test('hide-for-me rejects invocation for a conversation that is no longer active', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let writes = 0;
+  const state = { user: { id: 'u1' }, active: { id: 'c2' }, hiddenMessageIds: new Set() };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { hideMessageForUser: async () => { writes++; return { error: null }; } },
+    now: () => Date.parse('2026-12-03T12:01:00Z')
+  });
+  assert.equal(await lifecycle.hideForMe({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u2',
+    created_at: '2026-11-03T12:00:00Z'
+  }), false);
+  assert.equal(writes, 0);
+  assert.equal(state.hiddenMessageIds.size, 0);
+});
