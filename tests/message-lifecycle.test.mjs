@@ -6,6 +6,7 @@ import audioPlayer from '../modules/audio-player.js';
 import RealtimeService from '../services/realtime-service.js';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const templateSource = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
@@ -1276,4 +1277,11 @@ test('hide facade does not mutate the timeline when lifecycle rejects a stale co
   for (const entry of [html, template]) {
     assert.match(entry, /const hidden=await messageLifecycle\.hideForMe\(message\);\s*if\(!hidden\)return false;/);
   }
+});
+
+
+test('sign-out resets message reaction and composer interaction state in both HTML entry points', () => {
+  const reset = /if\\(event==='SIGNED_OUT'\\)\\{[\\s\\S]*?messageReactions\\.reset\\(\\);state\\.replyTarget=null;state\\.editTarget=null;/;
+  assert.match(source, reset);
+  assert.match(templateSource, reset);
 });
