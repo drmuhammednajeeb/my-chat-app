@@ -1918,7 +1918,8 @@ async function loadTeamMembers(){
  if(!groupId||!userId){state.teamMembers=[];state.teamMembersLoadedFor='';state.teamMembersLoading=false;renderTeamMembers();return}
  state.teamMembersLoading=true;showListSkeleton($('teamMembersList'),4);
  const {data,error}=await supabaseClient.from('conversation_members').select('conversation_id,user_id,role,joined_at').eq('conversation_id',groupId).order('joined_at',{ascending:true});
- if(requestId!==state.teamMembersRequestId||state.user?.id!==userId||state.teamSelectedGroupId!==groupId)return;
+ if(requestId!==state.teamMembersRequestId)return;
+ if(state.user?.id!==userId||state.teamSelectedGroupId!==groupId){state.teamMembersLoading=false;return}
  state.teamMembersLoading=false;
  if(error){console.error('Team memberships:',error);state.teamMembersLoadedFor=groupId;$('teamMembersList').innerHTML='<div class="team-empty">تعذر تحميل عضويات المجموعة.</div>';return}
  state.teamMembersLoadedFor=groupId;
