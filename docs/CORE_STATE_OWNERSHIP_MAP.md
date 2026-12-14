@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 44 JavaScript files under `modules/` on this branch. The scan records dotted references of the form `state.<field>`. It found 90 distinct referenced field names. The Core initializer declares 76 top-level fields; 27 referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path.
+A static source scan was performed against the assembled `index.html` and all 44 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 90 distinct names in `index.html`. The Core initializer declares 76 top-level fields; 28 of the 90 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership.
 
@@ -44,11 +44,11 @@ The following 90 names were observed in `state.<field>` references. `[Core-init]
 - Composer/media: `voiceDuration`, `attachment`, `uploading`, `newMessageCount`.
 - Search/diagnostics: `chatSearchTimer`, `chatSearchRequest`, `diagnostics`.
 
-### Lazily added or initialized outside the Core initializer (27)
+### Lazily added or initialized outside the Core initializer (28)
 
-`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `membershipEvents`, `messageLoadPromise`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineConversationId`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`, `workspaceEditingNoteId`, `workspaceLabelItems`, `workspaceLabels`, `workspaceRules`.
+`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `membershipEvents`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`, `workspaceEditingNoteId`, `workspaceLabelItems`, `workspaceLabels`, `workspaceRules`.
 
-> Correction to the count above: this list currently contains 30 names after consolidating the full cross-file scan. The initializer count remains 76 and the total referenced-name count is 90; therefore some lazily added names may overlap aliases or be conditional names from the scan. Do not treat the lazy list as a verified 27-field delta until the initializer parser and all scan sources are reconciled. The next pass must correct this discrepancy before any code migration.
+> Scope note: the 90-name count and the 28-name lazy list refer only to references found in the assembled Core `index.html`. They are not the union of Core and module references. Some modules reference additional lazily attached fields (for example, message-loader lifecycle fields); those will be added to the reconciled cross-file inventory in the next pass.
 
 ## First bounded ownership already implemented
 
