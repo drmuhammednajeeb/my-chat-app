@@ -1281,7 +1281,7 @@ test('hide facade does not mutate the timeline when lifecycle rejects a stale co
 
 
 test('sign-out resets message reaction and composer interaction state in both HTML entry points', () => {
-  const reset = /if\\(event==='SIGNED_OUT'\\)\\{[\\s\\S]*?messageReactions\\.reset\\(\\);state\\.replyTarget=null;state\\.editTarget=null;/;
+  const reset = /if\(event==='SIGNED_OUT'\)\{[\s\S]*?messageReactions\.reset\(\);state\.replyTarget=null;state\.editTarget=null;/;
   assert.match(source, reset);
   assert.match(templateSource, reset);
 });
