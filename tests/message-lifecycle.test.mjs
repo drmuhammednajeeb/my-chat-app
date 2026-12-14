@@ -1272,7 +1272,7 @@ test('hidden-message hydration ignores a late result after same-account reauthen
 
 test('hide facade does not mutate the timeline when lifecycle rejects a stale completion', async () => {
   const html = source;
-  const template = readFileSync(new URL('../index.template.html', import.meta.url), 'utf8');
+  const template = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
   for (const entry of [html, template]) {
     assert.match(entry, /const hidden=await messageLifecycle\.hideForMe\(message\);\s*if\(!hidden\)return false;/);
   }
