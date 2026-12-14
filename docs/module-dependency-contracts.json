@@ -138,7 +138,8 @@
         "deps.document",
         "deps.window",
         "deps.$",
-        "deps.performanceSummary"
+        "deps.performanceSummary",
+        "deps.diagnosticsState"
       ],
       "dependencyMode": "injected"
     },
