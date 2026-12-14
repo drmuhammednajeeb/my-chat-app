@@ -246,19 +246,23 @@
       return key ? realtimeService.release(key) : Promise.resolve(false);
     }
 
+    function isCurrentUserRequest(userId, requestGeneration) {
+      return !disposed && requestGeneration === generation && state.user?.id === userId;
+    }
+
     async function markRead(id) {
       if (disposed || !state.user) return false;
       const item = (state.notifications || []).find(row => row.id === id);
       if (!item || item.read_at) return true;
-      const userId = state.user.id;
+      const userId = state.user.id, requestGeneration = generation;
       const stamp = new Date().toISOString();
       const { error } = await supabaseClient.from('user_notifications')
         .update({ read_at: stamp }).eq('id', id).eq('recipient_id', userId);
+      if (!isCurrentUserRequest(userId, requestGeneration)) return false;
       if (error) {
         console.warn('Mark notification read failed:', error.message);
         return false;
       }
-      if (disposed || state.user?.id !== userId) return false;
       item.read_at = stamp;
       state.notificationUnread = Math.max(0, Number(state.notificationUnread || 0) - 1);
       realtimeRevision++;
@@ -270,13 +274,13 @@
       if (disposed || !state.user || !state.notificationUnread) return false;
       const button = $('markAllNotificationsRead');
       if (button) button.disabled = true;
-      const userId = state.user.id;
+      const userId = state.user.id, requestGeneration = generation;
       const stamp = new Date().toISOString();
       try {
         const { error } = await supabaseClient.from('user_notifications')
           .update({ read_at: stamp }).eq('recipient_id', userId).is('read_at', null);
+        if (!isCurrentUserRequest(userId, requestGeneration)) return false;
         if (error) throw error;
-        if (disposed || state.user?.id !== userId) return false;
         (state.notifications || []).forEach(item => { if (!item.read_at) item.read_at = stamp; });
         state.notificationUnread = 0;
         realtimeRevision++;
@@ -284,18 +288,21 @@
         toast('تم تحديد الإشعارات كمقروءة');
         return true;
       } catch (error) {
+        if (!isCurrentUserRequest(userId, requestGeneration)) return false;
         console.error('Mark all notifications read failed:', error);
         toast('تعذر تحديث حالة الإشعارات. حاول مرة أخرى');
         renderBadge();
         return false;
       } finally {
-        if (button && !disposed) button.disabled = false;
+        if (button && isCurrentUserRequest(userId, requestGeneration)) button.disabled = false;
       }
     }
 
     async function open(item) {
-      if (disposed || !item) return;
+      if (disposed || !item || !state.user) return;
+      const userId = state.user.id, requestGeneration = generation;
       await markRead(item.id);
+      if (!isCurrentUserRequest(userId, requestGeneration)) return;
       const panel = $('notificationsPanel');
       if (panel) panel.classList.add('hidden');
       const bell = $('notificationBell');
@@ -304,13 +311,16 @@
       let conversation = (state.conversations || []).find(row => row.id === item.conversation_id);
       if (!conversation) {
         await loadConversations();
+        if (!isCurrentUserRequest(userId, requestGeneration)) return;
         conversation = (state.conversations || []).find(row => row.id === item.conversation_id);
       }
+      if (!isCurrentUserRequest(userId, requestGeneration)) return;
       if (!conversation) {
         toast('لم تعد تملك عضوية هذه المحادثة');
         return;
       }
       await openConversation(conversation);
+      if (!isCurrentUserRequest(userId, requestGeneration)) return;
       if (item.message_id) await jumpToMessage(item.message_id);
     }
 
