@@ -256,7 +256,7 @@ The latest-message loader uses versioned serialized commits and DOM/model rollba
 | pinnedMessages, replyMessages, privateReplyContexts, privateReplyPending | Loader/metadata flows populate maps and contexts; Core resets some at startup/sign-out. | Pins, composer reply context and renderer. | SIGNED_OUT clears private reply contexts/pending; startup resets pins/reply map. All conversation-close and pinned metadata invalidation paths remain to be reconciled. | Partial |
 | replyTarget, editTarget | Core composer actions set/clear targets; composer view reads them to render context. | Composer view and send/edit flow. | Conversation-open and SIGNED_OUT lifecycle paths now clear both targets; the sign-out reset is mirrored in the assembled and template HTML entry points and covered by a source-contract regression. | Gap to verify |
 
-The message lifecycle controller checks user and active conversation when loading hidden-message IDs. hideForMe() uses the current user ID for the repository write but does not re-check user/conversation after the awaited mutation before adding the message ID to the in-memory Set. Add a captured-user/conversation guard if this operation can outlive a session or conversation transition. Reaction mutations capture user/conversation and use request-version checks before applying rollback/reconciliation state.
+The message lifecycle controller checks user and active conversation when loading hidden-message IDs. `hideForMe()` captures the user object, user ID, and conversation ID before the repository write, then calls `isCurrentIdentity()` after the await before inspecting the result or mutating `hiddenMessageIds`. Deterministic deferred-promise tests cover account replacement and conversation replacement; both late completions return `false` and leave the Set unchanged. The facade also returns before timeline/UI mutation when the lifecycle operation reports a stale completion. Reaction mutations capture user/conversation and use request-version checks before applying rollback/reconciliation state.
 
 ### Composer and media
 
@@ -279,7 +279,7 @@ Voice recorder is an isolated low-level resource owner with an internal state ma
 
 ### Additional lifecycle risks and required tests
 
-- Test hideForMe() while the user signs out or active conversation changes during the repository write; completion must not mutate the next session's Set.
+- `hideForMe()` late-completion coverage is implemented for account and conversation replacement. Extend only if a distinct sign-out/re-auth lifecycle path is introduced; current object-identity validation rejects same-account reauthentication as well.
 - Test sign-out while latest/older message loads and metadata requests are pending; old timeline must not repopulate a new session and timers/frames/subscriptions must be released.
 - Test reaction reset and picker closure during conversation change; decide whether explicit dispose is needed for permanent document/viewport listeners.
 - Test attachment/upload completion after account or conversation switch; voice recorder snapshot does not replace upload-flow guards.
@@ -321,4 +321,4 @@ The current SIGNED_OUT handler in both `index.html` and `index.template.html` no
 
 A source-contract regression verifies that both HTML entry points contain the same reset sequence. The reset does not dispose the reaction controller's document/viewport listeners: the controller is a page-lifetime singleton and must remain usable after a subsequent sign-in. Its `reset()` closes transient picker/timer state and clears reaction data/realtime revision maps without destroying the controller.
 
-Validation for this follow-up is pending on the new branch head. No production database, deployment, or main-branch change is involved.
+Latest verified branch head `7e94e69aab5aaad0ed08af5a4c876547dd328bc2` passed 14 checks; two production-only checks were intentionally skipped, with zero failures or pending checks. The disposable local Supabase runtime replay and teardown also succeeded. No production database, deployment, or main-branch change is involved.
