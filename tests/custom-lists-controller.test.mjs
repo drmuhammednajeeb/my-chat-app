@@ -49,3 +49,29 @@ test('membership mutation refuses a list outside the loaded account state',async
  const h=makeController();assert.equal(await h.controller.toggleConversation('not-owned',true),false);
  assert.deepEqual(h.calls.toast,['القائمة غير متاحة']);
 });
+
+function deferredResult() {
+ let resolve;
+ const promise=new Promise(done=>{resolve=done});
+ const query={select(){return query},eq(){return query},order(){return query},upsert(){return query},delete(){return query},then(a,b){return promise.then(a,b)}};
+ return {query,resolve};
+}
+test('same-account sign-out and relogin invalidates a pending custom-list snapshot',async()=>{
+ let resolveLists,resolveItems;
+ const client={from(table){const q={select(){return q},eq(){return q},order(){return q},then(resolve){return new Promise(done=>{if(table==='chat_lists')resolveLists=()=>done(resolve({data:[{id:'late',name:'Late'}],error:null}));else resolveItems=()=>done(resolve({data:[{list_id:'late',conversation_id:'c1'}],error:null}))})}};return q}};
+ const state={user:{id:'u1'},customLists:[{id:'keep',name:'Keep'}],chatListItems:new Map([['c1',new Set(['keep'])]]),activeListId:null};
+ const h=makeController({state,client}),pending=h.controller.loadLists();
+ await Promise.resolve();h.controller.reset();state.user={id:'u1'};resolveLists();resolveItems();
+ assert.equal(await pending,false);assert.equal(state.customLists[0].id,'keep');assert.equal(state.chatListItems.get('c1').has('keep'),true);
+});
+test('late custom-list membership write cannot mutate the relogged session',async()=>{
+ const pending=deferredResult(),client={from(){return pending.query}};
+ const h=makeController({client});h.state.customLists=[{id:'l1',name:'Work'}];
+ const request=h.controller.toggleConversation('l1',true);
+ h.controller.reset();h.state.user={id:'u1'};
+ pending.resolve({data:null,error:null});
+ assert.equal(await request,false);assert.equal(h.state.chatListItems.has('c1'),false);assert.deepEqual(h.calls.toast,[]);
+});
+test('controller exposes a session reset that invalidates pending operations',()=>{
+ const h=makeController();assert.equal(h.controller.reset(),true);assert.equal(typeof h.controller.reset,'function');
+});
