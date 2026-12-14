@@ -73,3 +73,65 @@ test("view module owns presentation and presence, not profile query or sign-out 
   assert.match(html,/diagLog\('auth-signed-out'\)/);
   assert.doesNotMatch(html,/if\(state\.presenceChannel\)\{supabaseClient\.removeChannel/);
 });
+
+function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
+
+test("presence start coalesces concurrent requests for the same account",async()=>{
+  const h=harness(), pending=deferred();let subscriptions=0;
+  const service={subscribe(){subscriptions++;return pending.promise},release:async()=>true};
+  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
+  const first=controller.startPresence(),second=controller.startPresence();
+  assert.equal(subscriptions,1);
+  const channel=h.client.channel("online-users",{config:{presence:{key:"viewer-1"}}});
+  channel.on("presence",{event:"sync"},()=>{});
+  pending.resolve({channel,release:async()=>true});
+  assert.equal(await first,true);assert.equal(await second,true);
+});
+
+test("stopping a pending presence subscription invalidates its late completion",async()=>{
+  const h=harness(), pending=deferred(), releases=[];
+  const service={subscribe:()=>pending.promise,release:async key=>{releases.push(key);return true}};
+  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
+  const starting=controller.startPresence();
+  await controller.stopPresence();
+  const channel=h.client.channel("online-users",{config:{config:{presence:{key:"viewer-1"}}}});
+  pending.resolve({channel,release:async()=>true});
+  assert.equal(await starting,false);
+  assert.equal(h.state.presenceChannel,null);
+  assert.deepEqual(releases,["presence:viewer-1"]);
+});
+
+test("presence subscription is replaced when the authenticated account changes",async()=>{
+  const h=harness();
+  await h.controller.startPresence();
+  const oldChannel=h.client.channels[0];
+  h.state.user={id:"viewer-2"};
+  assert.equal(await h.controller.startPresence(),true);
+  const newChannel=h.client.channels[1];
+  assert.equal(h.client.removed.includes(oldChannel),true);
+  oldChannel.presence={old:[{user_id:"stale-member"}]};
+  oldChannel.handlers["presence:sync"]();
+  assert.equal(h.state.onlineUsers.has("stale-member"),false);
+  await newChannel.statusHandler("SUBSCRIBED");
+  assert.equal(newChannel.tracked[0].user_id,"viewer-2");
+  assert.equal(h.state.presenceChannel,newChannel);
+});
+
+test("presence stop clears online users and stale track completion cannot warn or mutate",async()=>{
+  const h=harness(), track=deferred(), warnings=[];
+  const channel=h.client.channel("online-users",{config:{config:{presence:{key:"viewer-1"}}}});
+  channel.track=()=>track.promise;
+  const service={
+    async subscribe(options){options.configure(channel);const handle={key:options.key,channel};options.onStatus("SUBSCRIBED",handle);return handle},
+    async release(){return true}
+  };
+  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id],console:{warn:(...a)=>warnings.push(a)}});
+  await controller.startPresence();
+  h.state.onlineUsers=new Set(["member"]);
+  const stopped=controller.stopPresence();
+  track.resolve({error:new Error("late failure")});
+  await stopped;
+  await Promise.resolve();
+  assert.equal(h.state.onlineUsers.size,0);
+  assert.equal(warnings.length,0);
+});
