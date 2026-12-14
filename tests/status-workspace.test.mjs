@@ -237,3 +237,10 @@ test('status publication is fenced across sign-out and account replacement', () 
   assert.match(client, /function reset\(\)\{\s*sessionGeneration\+\+;closeWorkspace\(\)/);
   assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{sessionGeneration\+\+;closeWorkspace\(\)/);
 });
+
+
+test('status audience candidate lookup cannot update a composer after session replacement', () => {
+  assert.match(client, /async function compose\(\)\{\s*const composerUid=actor\(\),composerGeneration=sessionGeneration/);
+  assert.match(client, /get_profile_status_audience_candidates'\);\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return/);
+  assert.match(client, /catch\(error\)\{\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return;\s*console\.warn\('Status audience candidates failed:'/);
+});
