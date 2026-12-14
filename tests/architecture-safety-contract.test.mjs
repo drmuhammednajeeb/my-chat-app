@@ -102,7 +102,7 @@ test("diagnostics domain state is created by its owning controller and injected 
  const source=read("../modules/diagnostics-controller.js");
  assert.match(source,/function createState\(\)/);
  assert.match(source,/create\(\{state,diagnosticsState,document,window,\$,performanceSummary\}\)/);
- assert.match(source,/diagnosticsState\s*\|\|/ === false ? /x/ : /diagnosticsState/);
+ assert.doesNotMatch(source,/state\.diagnostics/);
  assert.match(html,/diagnostics:window\.BizmindDiagnosticsController\.createState\(\)/);
  assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary\}\)/);
 });
