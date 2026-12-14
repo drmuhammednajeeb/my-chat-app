@@ -196,6 +196,10 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   const state = {
     isTeamAdmin: false,
     sidebarView: "chats",
+    sidebarReturnView: null,
+    directoryUsers: [],
+    directoryLoading: false,
+    directoryHasMore: false,
     active: active ? { id: "conversation-1" } : null,
     conversations: [],
     conversationsLoading: false,
