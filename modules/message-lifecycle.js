@@ -30,10 +30,13 @@
       return Number.isFinite(createdAt) && now() <= createdAt + 15 * 60 * 1000;
     }
 
+    function isCurrentIdentity(conversationId, userId) {
+      return state.active?.id === conversationId && state.user?.id === userId;
+    }
+
     function isCurrent(requestId, conversationId, userId) {
       return requestId === state.hiddenMessageRequestId
-        && state.active?.id === conversationId
-        && state.user?.id === userId;
+        && isCurrentIdentity(conversationId, userId);
     }
 
     async function loadHiddenMessageIds(conversationId) {
@@ -61,12 +64,15 @@
 
     async function hideForMe(message) {
       if (!canDeleteForMe(message)) throw new Error("لا يمكن إخفاء رسالة غير متاحة");
-      if (!message?.id || !message.conversation_id || !state.user?.id) return false;
+      const userId = state.user?.id;
+      const conversationId = message?.conversation_id;
+      if (!message?.id || !conversationId || !userId || state.active?.id !== conversationId) return false;
       const result = await repository.hideMessageForUser({
-        userId: state.user.id,
-        conversationId: message.conversation_id,
+        userId,
+        conversationId,
         messageId: message.id
       });
+      if (!isCurrentIdentity(conversationId, userId)) return false;
       if (result.error && result.error.code !== "23505") throw result.error;
       state.hiddenMessageIds ||= new Set();
       state.hiddenMessageIds.add(message.id);
