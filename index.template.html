@@ -1553,6 +1553,7 @@ async function deleteMessageForEveryone(message){
  if(!messageLifecycle.canDeleteForEveryone(message)){toast('حذف الرسالة لدى الجميع متاح لصاحبها خلال أول 15 دقيقة فقط');return false}
  try{
   const deleted=await messageLifecycle.deleteForEveryone(message);
+  if(!deleted)return false;
   if(state.replyTarget?.id===message.id)cancelComposerContext();
   handleMessageUpdateRealtime({new:deleted},deleted.conversation_id);return true;
  }catch(error){console.error('Secure message delete failed:',error);toast(error?.message||'تعذر حذف الرسالة لدى الجميع');return false}
