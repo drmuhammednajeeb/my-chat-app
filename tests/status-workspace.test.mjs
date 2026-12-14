@@ -244,3 +244,11 @@ test('status audience candidate lookup cannot update a composer after session re
   assert.match(client, /get_profile_status_audience_candidates'\);\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return/);
   assert.match(client, /catch\(error\)\{\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return;\s*console\.warn\('Status audience candidates failed:'/);
 });
+
+
+test('status deletion completion cannot mutate a replacement session', () => {
+  assert.match(client, /const deleteUid=actor\(\),deleteGeneration=sessionGeneration;if\(deleteUid!==row\.user_id\)return/);
+  assert.match(client, /delete\(\)\.eq\('id',row\.id\)\.eq\('user_id',deleteUid\);if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return/);
+  assert.match(client, /if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return;if\(storage\.error\)/);
+  assert.match(client, /await load\(\);if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return/);
+});
