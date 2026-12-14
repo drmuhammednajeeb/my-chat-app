@@ -31,7 +31,7 @@ function dashboardHarness(rpc) {
 }
 
 function membersHarness(requests) {
-  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamSelectedGroupId: "group-A", teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "", teamData: { users: [] } };
+  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamSelectedGroupId: "group-A", teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "", teamData: { users: [] } };
   const elements = { teamMembersList: { innerHTML: "" } };
   let requestIndex = 0;
   const supabaseClient = { from() { return { select() { return { eq() { return { order() { return requests[requestIndex++].promise; } }; } }; } }; } };
@@ -108,4 +108,73 @@ test("latest team-member request clears loading after selection changes without 
   assert.equal(state.teamMembersLoading, false);
   assert.equal(state.teamMembers.length, 0);
   assert.equal(state.teamMembersLoadedFor, "");
+});
+
+function mutationHarness(operation, pending) {
+  const state = { user: { id: "account-A" }, teamMutationRequestId: 0, teamSelectedGroupId: "group-A", teamData: { groups: [{ id: "group-A", member_count: 1 }] } };
+  const elements = { teamAddMemberSelect: { value: "new-member" }, teamAddMemberBtn: { disabled: false } };
+  const calls = { toasts: [], refreshes: 0, mutations: 0 };
+  const query = {
+    eq() { return this; },
+    then(resolve, reject) { return pending.promise.then(resolve, reject); }
+  };
+  const table = {
+    update() { calls.mutations++; return query; },
+    delete() { calls.mutations++; return query; },
+    insert() { calls.mutations++; return query; }
+  };
+  const sandbox = {
+    state, supabaseClient: { from() { return table; } },
+    $: id => elements[id], toast: value => calls.toasts.push(value),
+    confirm: () => true, console,
+    async refreshTeamDashboard() { calls.refreshes++; }
+  };
+  const source = extract("function captureTeamMutationContext", "$('teamRefreshBtn')");
+  vm.runInNewContext(source, sandbox);
+  return { state, calls, elements, run: sandbox[operation] };
+}
+const member = { conversation_id: "group-A", user_id: "member-1", profile: { display_name: "عضو" } };
+
+test("role mutation ignores a late response after account switch", async () => {
+  const pending = deferred(), h = mutationHarness("changeTeamMemberRole", pending);
+  const request = h.run(member, "admin");
+  h.state.user = { id: "account-B" };
+  pending.resolve({ error: null });
+  assert.equal(await request, false);
+  assert.equal(h.calls.toasts.length, 0);
+  assert.equal(h.calls.refreshes, 0);
+});
+
+test("member removal ignores a late response after sign-out and same-account relogin", async () => {
+  const pending = deferred(), h = mutationHarness("removeTeamMember", pending);
+  const request = h.run(member);
+  h.state.teamMutationRequestId++;
+  h.state.user = null;
+  h.state.user = { id: "account-A" };
+  pending.resolve({ error: null });
+  assert.equal(await request, false);
+  assert.equal(h.calls.toasts.length, 0);
+  assert.equal(h.calls.refreshes, 0);
+});
+
+test("member addition does not re-enable controls or refresh after account switch", async () => {
+  const pending = deferred(), h = mutationHarness("addTeamMember", pending);
+  const request = h.run();
+  assert.equal(h.elements.teamAddMemberBtn.disabled, true);
+  h.state.user = { id: "account-B" };
+  pending.resolve({ error: null });
+  assert.equal(await request, false);
+  assert.equal(h.elements.teamAddMemberBtn.disabled, true);
+  assert.equal(h.calls.toasts.length, 0);
+  assert.equal(h.calls.refreshes, 0);
+});
+
+test("same-user group switch allows completed mutation toast but refreshes current context only", async () => {
+  const pending = deferred(), h = mutationHarness("changeTeamMemberRole", pending);
+  const request = h.run(member, "admin");
+  h.state.teamSelectedGroupId = "group-B";
+  pending.resolve({ error: null });
+  assert.equal(await request, true);
+  assert.equal(h.calls.toasts.length, 1);
+  assert.equal(h.calls.refreshes, 1);
 });
