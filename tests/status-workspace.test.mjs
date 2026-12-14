@@ -225,3 +225,15 @@ test('status audience fixture covers selected recipient, excluded member, media,
   assert.match(fixture, /Direct status INSERT bypassed/);
   assert.match(fixture, /rollback/i);
 });
+
+
+test('status publication is fenced across sign-out and account replacement', () => {
+  assert.match(client, /sessionGeneration=0/);
+  assert.match(client, /isCurrentSession=\(uid,generation\)=>actor\(\)===uid&&sessionGeneration===generation/);
+  assert.match(client, /const id=crypto\.randomUUID\(\),generation=sessionGeneration/);
+  assert.match(client, /if\(!isCurrentSession\(uid,generation\)\)\{[\s\S]*?Stale status upload cleanup failed/);
+  assert.match(client, /persisted=true;\s*if\(!isCurrentSession\(uid,generation\)\)return/);
+  assert.match(client, /if\(path&&!persisted\)/);
+  assert.match(client, /function reset\(\)\{\s*sessionGeneration\+\+;closeWorkspace\(\)/);
+  assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{sessionGeneration\+\+;closeWorkspace\(\)/);
+});
