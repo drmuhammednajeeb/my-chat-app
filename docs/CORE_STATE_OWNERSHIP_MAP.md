@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 48 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 80 distinct names in `index.html`. The Core initializer declares 78 top-level fields; 24 of the 80 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 48 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 79 distinct names in `index.html`. The Core initializer declares 78 top-level fields; 23 of the 79 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership.
 
@@ -30,7 +30,7 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 78 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 80 distinct names: 56 overlap with initializer keys and 24 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares 78 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 79 distinct names: 56 overlap with initializer keys and 23 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
 ### Core initializer keys (78)
 
@@ -44,9 +44,9 @@ The top-level Core initializer declares 78 keys. A separate scan of direct `stat
 - Composer/media: `voiceDuration`, `attachment`, `uploading`, `newMessageCount`, `messageSendGeneration`, `uploadingSendGeneration`.
 - Search/diagnostics: `chatSearchTimer`, `chatSearchRequest`, `diagnostics`.
 
-### Dotted references absent from the Core initializer (24)
+### Dotted references absent from the Core initializer (23)
 
-`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`, `membershipEvents`.
+`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `membershipEvents`.
 
 ### Initializer keys not seen in Core dotted references (22)
 
