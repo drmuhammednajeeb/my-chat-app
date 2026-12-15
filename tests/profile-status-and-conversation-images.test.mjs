@@ -71,3 +71,13 @@ test('conversation image changes are published and reconciled through Realtime',
   assert.match(client, /key: 'conversation-images:' \+ userId/);
   assert.doesNotMatch(client, /supabaseClient\.(?:channel|removeChannel)\s*\(/);
 });
+
+
+test('conversation image async work is fenced by the initiating account generation', () => {
+  assert.match(client, /const editorUserId = currentUserId\(\), editorGeneration = conversationImageGeneration/);
+  assert.match(client, /const isCurrentEditor = \(\) => currentUserId\(\) === editorUserId[\s\S]*?conversationImageGeneration === editorGeneration/);
+  assert.match(client, /await prepareAvatarImage\(file\);\s*if \(!isCurrentEditor\(\)\) return;/);
+  assert.match(client, /if \(!isCurrentEditor\(\)\) return;\s*const oldPath = conversation\.image_path/);
+  assert.match(client, /if \(!isCurrentEditor\(\)\) return;\s*if \(error\)/);
+  assert.match(client, /currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation/);
+});
