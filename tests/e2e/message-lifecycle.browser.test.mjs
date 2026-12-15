@@ -120,8 +120,8 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       promise => promise, () => true,
       async file => { backend.uploadCalls += 1; if (backend.delayUpload) await new Promise(resolve => { backend.releaseUpload = resolve; }); return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
-      async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
-      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), attachmentDraft, composerSnapshotSource, 1, { clear: () => { state.replyTarget = null; state.editTarget = null; state.privateReplyPending = null; } }
+      async message => { state.messageIds.add(message.id); return true; },
+      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), attachmentDraft, composerSnapshotSource, 1, { clear: () => { state.replyTarget = null; state.editTarget = null; state.privateReplyPending = null; } }, messageTimelineStore
     );
   }, { source: sendSource, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
   return page;
@@ -374,7 +374,7 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
       const area = document.getElementById('messages');
       const state = {
         active: { id: 'c1' },
-        messages: [{ id: 'old-1' }, { id: 'recent-1' }],
+        messages: [{ id: 'old-1', conversation_id: 'c1' }, { id: 'recent-1', conversation_id: 'c1' }],
         messageIds: new Set(['old-1', 'recent-1']),
         loadedHistoryIds: new Set(['old-1']),
         messageTimelineRenderOwner: 8,
