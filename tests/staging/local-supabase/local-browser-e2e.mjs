@@ -158,7 +158,7 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
     window.__BIZMIND_LOCAL_SUPABASE_TEST_CONFIG__ = { url, anonKey, expectedApiPort };
   }, { url: api.origin, anonKey, expectedApiPort });
   const page = await context.newPage();
-  page.on('pageerror', error => pageErrors.push(error.message));
+  page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   page.on('console', message => { if (message.type() === 'error') browserConsoleErrors.push(message.text()); });
   await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
   try {
