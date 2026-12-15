@@ -129,11 +129,15 @@ async function publishStatus(text,input,button,msg,mode,audienceList){
 }
 async function view(uid){viewerUser=uid;viewerIndex=0;await renderViewer()}
 async function recordStatusView(row,seq){
- if(!row||row.user_id===actor())return;
+ const viewerId=actor(),generation=sessionGeneration;
+ if(!row||!viewerId||row.user_id===viewerId||seq!==viewerRequest||!isCurrentSession(viewerId,generation))return;
  try{
   const result=await supabaseClient.rpc('record_profile_status_view',{p_status_id:row.id});
+  if(!isCurrentSession(viewerId,generation)||seq!==viewerRequest)return;
   if(result.error)throw result.error;
- }catch(error){console.warn('Status view recording failed:',error)}
+ }catch(error){
+  if(isCurrentSession(viewerId,generation)&&seq===viewerRequest)console.warn('Status view recording failed:',error);
+ }
 }
 async function loadStatusViewers(row,button,panel,seq){
  button.disabled=true;panel.hidden=false;panel.replaceChildren();
