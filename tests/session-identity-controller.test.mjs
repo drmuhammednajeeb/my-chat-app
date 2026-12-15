@@ -10,7 +10,7 @@ function harness() {
   const elements = new Map();
   for (const id of [
     'messageInput', 'sendBtn', 'chatTitle', 'chatSub', 'chatAvatar',
-    'myName', 'myHandle', 'myAvatar', 'notificationsPanel', 'notificationBell'
+    'myName', 'myHandle', 'myAvatar', 'notificationsPanel', 'notificationBell', 'groupManagementModal', 'groupManagementBody'
   ]) {
     elements.set(id, {
       value: 'stale draft',
@@ -19,7 +19,7 @@ function harness() {
       className: 'stale',
       attributes: {},
       children: ['stale'],
-      classList: { add(name) { calls.push(['classAdd', id, name]); } },
+      classList: { add(name) { calls.push(['classAdd', id, name]); }, remove(name) { calls.push(['classRemove', id, name]); } },
       replaceChildren(...children) { this.children = children; },
       setAttribute(name, value) { this.attributes[name] = value; }
     });
@@ -88,6 +88,9 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.teamStateController.admin, false);
   assert.ok(h.calls.some(call => call[0] === 'team.reset'));
   assert.ok(h.calls.some(call => call[0] === 'membershipHistory.reset'));
+  assert.ok(h.calls.some(call => call[0] === 'classRemove' && call[1] === 'groupManagementModal' && call[2] === 'open'));
+  assert.equal(h.elements.get('groupManagementModal').attributes['aria-hidden'], 'true');
+  assert.deepEqual(h.elements.get('groupManagementBody').children, []);
   assert.equal(h.state.notificationLoading, false);
   assert.equal(h.state.directoryLoading, false);
   assert.equal(h.state.messagePollCursor, null);
