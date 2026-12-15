@@ -106,7 +106,7 @@
 
   async function runLoadMessages(deps, requestId, requestedConversationId) {
     const {
-      state, $, repository: injectedRepository, supabaseClient, document: documentRef,
+      state, $, repository: injectedRepository, timelineStore, supabaseClient, document: documentRef,
       updateNewMessagesIndicator = () => {},
       diagLog = () => {},
       recordPerf = () => {},
@@ -125,6 +125,7 @@
     if (!repository) throw new TypeError("MessageLoader requires a chat message repository");
 
     const conversationId = requestedConversationId;
+    const replaceMessages = rows => timelineStore?.replace ? timelineStore.replace(rows, { conversationId }) : (state.messages = rows);
     if (!conversationId || typeof renderMessage !== 'function' || typeof compare !== 'function') return false;
 
     const startedAt = performanceRef.now();
@@ -150,7 +151,7 @@
       area.replaceChildren(...(sameConversationTimeline ? originalNodes : [
         makeStatus(documentRef, 'تعذر عرض الرسائل', 'اضغط تحديث لإعادة المحاولة.', false)
       ]));
-      state.messages = originalMessages;
+      replaceMessages(originalMessages);
       state.messageIds.clear();
       originalIds.forEach(id => state.messageIds.add(id));
       state.replyMessages = originalReplyMessages;
@@ -249,7 +250,7 @@
 
       // Commit the new model and rebuild only after the authoritative fetch succeeded.
       state.messageTimelineRenderOwner = requestId;
-      state.messages = messages;
+      replaceMessages(messages);
       state.replyMessages = nextReplyMessages;
       area.replaceChildren();
       state.messageIds.clear();
