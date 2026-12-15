@@ -254,6 +254,7 @@
 <script src="./modules/user-settings-theme-controller.js"></script>
 <script src="./modules/composer-attachment-state.js"></script>
 <script src="./modules/session-identity-controller.js"></script>
+<script src="./modules/team-state-controller.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -340,8 +341,9 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
  if(messagesScrollFrame)cancelAnimationFrame(messagesScrollFrame);
  messagesScrollFrame=requestAnimationFrame(()=>{messagesScrollFrame=0;if(area.isConnected)area.scrollTo({top:area.scrollHeight,behavior})});
 }
-const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMembersRequestId:0,teamMutationRequestId:0,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSelectedGroupId:'',teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
+const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMembersRequestId:0,teamMutationRequestId:0,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
+const teamStateController=window.BizmindTeamStateController.create();
 const attachmentDraft=window.BizmindComposerAttachmentState.create({state});
 const diagnosticsState=state.diagnostics;
 let navigationHistoryController=null;
@@ -1951,29 +1953,29 @@ function renderTeamGroups(){
  const list=$('teamGroupsList');list.replaceChildren();const groups=state.teamData?.groups||[],term=state.teamSearch;
  const filtered=groups.filter(g=>(g.title||'').toLocaleLowerCase('ar').includes(term));
  if(!filtered.length){const empty=document.createElement('div');empty.className='team-empty';empty.textContent=groups.length?'لا توجد مجموعات تطابق البحث.':'لا توجد مجموعات حتى الآن. أنشئ مجموعة من قسم المحادثات.';list.append(empty);return}
- filtered.forEach(g=>{const button=document.createElement('button');button.type='button';button.className='team-group-item'+(state.teamSelectedGroupId===g.id?' selected':'');const line=document.createElement('div');line.className='team-group-line';const title=document.createElement('strong');title.textContent=g.title||'مجموعة بدون اسم';const count=document.createElement('small');count.textContent=Number(g.member_count||0)+' / 200 عضو';line.append(title,count);const progress=document.createElement('div');progress.className='team-progress';const fill=document.createElement('span');fill.style.width=Math.min(100,Number(g.member_count||0)/200*100)+'%';progress.append(fill);const foot=document.createElement('div');foot.className='team-group-foot';const created=document.createElement('span');created.textContent='تأسست '+teamDate(g.created_at);const last=document.createElement('span');last.textContent=g.last_message_at?'آخر تفاعل '+teamDate(g.last_message_at):'لا توجد رسائل';foot.append(created,last);button.append(line,progress,foot);button.onclick=()=>{state.teamSelectedGroupId=g.id;renderTeamGroups();renderTeamGroupOptions();loadTeamMembers()};list.append(button)});
+ filtered.forEach(g=>{const button=document.createElement('button');button.type='button';button.className='team-group-item'+(teamStateController.getSelectedGroupId()===g.id?' selected':'');const line=document.createElement('div');line.className='team-group-line';const title=document.createElement('strong');title.textContent=g.title||'مجموعة بدون اسم';const count=document.createElement('small');count.textContent=Number(g.member_count||0)+' / 200 عضو';line.append(title,count);const progress=document.createElement('div');progress.className='team-progress';const fill=document.createElement('span');fill.style.width=Math.min(100,Number(g.member_count||0)/200*100)+'%';progress.append(fill);const foot=document.createElement('div');foot.className='team-group-foot';const created=document.createElement('span');created.textContent='تأسست '+teamDate(g.created_at);const last=document.createElement('span');last.textContent=g.last_message_at?'آخر تفاعل '+teamDate(g.last_message_at):'لا توجد رسائل';foot.append(created,last);button.append(line,progress,foot);button.onclick=()=>{teamStateController.selectGroup(g.id);renderTeamGroups();renderTeamGroupOptions();loadTeamMembers()};list.append(button)});
 }
 function renderTeamGroupOptions(){
- const select=$('teamGroupSelect'),old=state.teamSelectedGroupId;select.replaceChildren(new Option('اختر مجموعة',''));
+ const select=$('teamGroupSelect'),old=teamStateController.getSelectedGroupId();select.replaceChildren(new Option('اختر مجموعة',''));
  (state.teamData?.groups||[]).forEach(g=>select.append(new Option((g.title||'مجموعة')+' ('+Number(g.member_count||0)+'/200)',g.id)));
- if((state.teamData?.groups||[]).some(g=>g.id===old))select.value=old;else{state.teamSelectedGroupId='';select.value=''}
+ teamStateController.reconcileGroups(state.teamData?.groups||[]);select.value=teamStateController.getSelectedGroupId();
 }
 async function loadTeamMembers(){
- const groupId=state.teamSelectedGroupId,userId=state.user?.id,requestId=++state.teamMembersRequestId;
+ const groupId=teamStateController.getSelectedGroupId(),userId=state.user?.id,requestId=++state.teamMembersRequestId;
  if(!groupId||!userId){state.teamMembers=[];state.teamMembersLoadedFor='';state.teamMembersLoading=false;renderTeamMembers();return}
  state.teamMembersLoading=true;showListSkeleton($('teamMembersList'),4);
  const {data,error}=await supabaseClient.from('conversation_members').select('conversation_id,user_id,role,joined_at').eq('conversation_id',groupId).order('joined_at',{ascending:true});
  if(requestId!==state.teamMembersRequestId)return;
- if(state.user?.id!==userId||state.teamSelectedGroupId!==groupId){state.teamMembersLoading=false;return}
+ if(state.user?.id!==userId||teamStateController.getSelectedGroupId()!==groupId){state.teamMembersLoading=false;return}
  state.teamMembersLoading=false;
  if(error){console.error('Team memberships:',error);state.teamMembersLoadedFor=groupId;$('teamMembersList').innerHTML='<div class="team-empty">تعذر تحميل عضويات المجموعة.</div>';return}
  state.teamMembersLoadedFor=groupId;
  const userMap=new Map((state.teamData?.users||[]).map(u=>[u.id,u]));state.teamMembers=(data||[]).map(m=>({...m,profile:userMap.get(m.user_id)||{id:m.user_id,display_name:'عضو غير معروف',username:''}}));renderTeamMembers();
 }
 function renderTeamMembers(){
- const list=$('teamMembersList');if(!list)return;const group=(state.teamData?.groups||[]).find(g=>g.id===state.teamSelectedGroupId);
+ const list=$('teamMembersList');if(!list)return;const group=(state.teamData?.groups||[]).find(g=>g.id===teamStateController.getSelectedGroupId());
  if(!group){list.replaceChildren();const empty=document.createElement('div');empty.className='team-empty';empty.textContent='اختر مجموعة لعرض أعضائها وإدارة عضوياتهم.';list.append(empty);$('teamAddMemberSelect').replaceChildren(new Option('اختر عضواً لإضافته',''));$('teamAddMemberBtn').disabled=true;return}
- if(state.teamMembersLoadedFor!==state.teamSelectedGroupId&&!state.teamMembersLoading){loadTeamMembers();return}
+ if(state.teamMembersLoadedFor!==teamStateController.getSelectedGroupId()&&!state.teamMembersLoading){loadTeamMembers();return}
  const term=($('teamMemberSearch')?.value||'').trim().toLocaleLowerCase('ar'),filter=$('teamActivityFilter')?.value||'all';
  const members=state.teamMembers.filter(m=>{const p=m.profile||{},u=(state.teamData?.users||[]).find(x=>x.id===m.user_id)||{},active=teamIsActive(u),matches=((p.display_name||'')+' '+(p.username||'')).toLocaleLowerCase('ar').includes(term);return matches&&(filter==='all'||(filter==='active'&&active)||(filter==='inactive'&&!active))});
  list.replaceChildren();if(!members.length){const empty=document.createElement('div');empty.className='team-empty';empty.textContent='لا يوجد أعضاء يطابقون عوامل البحث والتصفية.';list.append(empty)}
@@ -1983,10 +1985,10 @@ function renderTeamMembers(){
  const add=$('teamAddMemberSelect');add.replaceChildren(new Option('اختر عضواً لإضافته',''));const current=new Set(state.teamMembers.map(m=>m.user_id));(state.teamData?.users||[]).filter(u=>!current.has(u.id)).sort((a,b)=>(a.display_name||'').localeCompare(b.display_name||'','ar')).forEach(u=>add.append(new Option((u.display_name||u.username||'عضو')+(u.username?' · @'+u.username:''),u.id)));
  const full=Number(group.member_count||0)>=200;$('teamAddMemberBtn').disabled=full||!add.value;$('teamAddMemberBtn').title=full?'المجموعة وصلت إلى 200 عضو':'';
 }
-async function refreshTeamDashboard(){const ok=await loadTeamDashboard();if(ok&&state.teamSelectedGroupId)await loadTeamMembers()}
+async function refreshTeamDashboard(){const ok=await loadTeamDashboard();if(ok&&teamStateController.getSelectedGroupId())await loadTeamMembers()}
 function captureTeamMutationContext(groupId){
  const userId=state.user?.id;
- if(!userId||!groupId||state.teamSelectedGroupId!==groupId)return null;
+ if(!userId||!groupId||teamStateController.getSelectedGroupId()!==groupId)return null;
  return {userId,groupId,generation:Number(state.teamMutationRequestId)||0};
 }
 function isCurrentTeamMutation(context){
@@ -2012,7 +2014,7 @@ async function removeTeamMember(member){
  await refreshTeamDashboard();return true;
 }
 async function addTeamMember(){
- const groupId=state.teamSelectedGroupId,userId=$('teamAddMemberSelect').value;if(!groupId||!userId)return;
+ const groupId=teamStateController.getSelectedGroupId(),userId=$('teamAddMemberSelect').value;if(!groupId||!userId)return;
  const context=captureTeamMutationContext(groupId);if(!context)return;
  const group=(state.teamData?.groups||[]).find(g=>g.id===groupId);
  if(Number(group?.member_count||0)>=200){toast('المجموعة وصلت إلى الحد الأقصى: 200 عضو');return}
@@ -2021,13 +2023,13 @@ async function addTeamMember(){
  if(!isCurrentTeamMutation(context))return false;
  if(error){
   console.error(error);toast(error.code==='23514'?'المجموعة وصلت إلى الحد الأقصى: 200 عضو':error.message||'تعذر إضافة العضو');
-  if(state.teamSelectedGroupId===groupId)$('teamAddMemberBtn').disabled=false;
+  if(teamStateController.getSelectedGroupId()===groupId)$('teamAddMemberBtn').disabled=false;
   return false;
  }
  toast('تمت إضافة العضو إلى المجموعة');
  await refreshTeamDashboard();return true;
 }
-$('teamRefreshBtn').onclick=refreshTeamDashboard;$('teamGroupSearch').oninput=()=>window.BizmindListPaneStateController?.handleTeamSearchInput();$('teamBackBtn').onclick=()=>{setSidebarView('chats');$('sidebar').classList.remove('closed')};$('teamGroupSelect').onchange=()=>{state.teamSelectedGroupId=$('teamGroupSelect').value;state.teamMembers=[];state.teamMembersLoadedFor='';renderTeamGroups();loadTeamMembers()};$('teamMemberSearch').oninput=renderTeamMembers;$('teamActivityFilter').onchange=renderTeamMembers;$('teamAddMemberSelect').onchange=()=>{const g=(state.teamData?.groups||[]).find(x=>x.id===state.teamSelectedGroupId);$('teamAddMemberBtn').disabled=!$('teamAddMemberSelect').value||Number(g?.member_count||0)>=200};$('teamAddMemberBtn').onclick=addTeamMember;
+$('teamRefreshBtn').onclick=refreshTeamDashboard;$('teamGroupSearch').oninput=()=>window.BizmindListPaneStateController?.handleTeamSearchInput();$('teamBackBtn').onclick=()=>{setSidebarView('chats');$('sidebar').classList.remove('closed')};$('teamGroupSelect').onchange=()=>{teamStateController.selectGroup($('teamGroupSelect').value);state.teamMembers=[];state.teamMembersLoadedFor='';renderTeamGroups();loadTeamMembers()};$('teamMemberSearch').oninput=renderTeamMembers;$('teamActivityFilter').onchange=renderTeamMembers;$('teamAddMemberSelect').onchange=()=>{const g=(state.teamData?.groups||[]).find(x=>x.id===teamStateController.getSelectedGroupId());$('teamAddMemberBtn').disabled=!$('teamAddMemberSelect').value||Number(g?.member_count||0)>=200};$('teamAddMemberBtn').onclick=addTeamMember;
 function renderMyChannels(){
  const list=$('directoryList');if(!list||state.sidebarView!=='channels')return;
  if(state.conversationsLoading&&!state.conversations.length){showListSkeleton(list,4);return}
@@ -2190,7 +2192,7 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController});
 function handleAuthStateChange(event,session){
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
   authLifecycleVersion++;
