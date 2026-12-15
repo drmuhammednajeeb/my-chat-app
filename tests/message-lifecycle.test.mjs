@@ -1289,7 +1289,7 @@ test('sign-out resets message reaction and composer interaction state in both HT
 
 test('message send context rejects stale account, authentication lifecycle, and conversation completions', () => {
   const helperSource = ['captureMessageSendContext', 'isMessageSendContextCurrent', 'releaseMessageSendOwnership']
-    .map(name => extractFunction(name, source)).join('\\n');
+    .map(name => extractFunction(name, source)).join('\n');
   const state = { user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 4, messageSendGeneration: 0, uploading: false, uploadingSendGeneration: 0 };
   const context = vm.createContext({ state, authLifecycleVersion: 7, resizeComposer() {} });
   vm.runInContext(helperSource, context);
@@ -1309,7 +1309,7 @@ test('message send context rejects stale account, authentication lifecycle, and 
 
 test('an obsolete send cannot release the uploading lock owned by a newer send', () => {
   const helperSource = ['captureMessageSendContext', 'isMessageSendContextCurrent', 'releaseMessageSendOwnership']
-    .map(name => extractFunction(name, source)).join('\\n');
+    .map(name => extractFunction(name, source)).join('\n');
   const state = { user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 1, messageSendGeneration: 0, uploading: true, uploadingSendGeneration: 0 };
   const context = vm.createContext({ state, authLifecycleVersion: 1, resizeComposer() {} });
   vm.runInContext(helperSource, context);
@@ -1327,8 +1327,8 @@ test('an obsolete send cannot release the uploading lock owned by a newer send',
 
 test('both HTML entry points fence upload completion and invalidate pending sends on sign-out', () => {
   for (const entry of [source, templateSource]) {
-    assert.match(entry, /attachment=await uploadAttachment\\(file,conversationId,userId\\);pendingSend\\.attachmentPath=attachment\\.path;pendingSend\\.attachmentType=attachment\\.type;assertCurrentMessageSend\\(sendContext\\)/);
-    assert.match(entry, /p_expected_revision:expectedRevision\\}\\);\\s*assertCurrentMessageSend\\(sendContext\\)/);
-    assert.match(entry, /state\\.messageSendGeneration=\\(Number\\(state\\.messageSendGeneration\\)\\|\\|0\\)\\+1;state\\.uploading=false;state\\.uploadingSendGeneration=0;state\\.pendingMessageSends\\.clear\\(\\)/);
+    assert.match(entry, /attachment=await uploadAttachment\(file,conversationId,userId\);pendingSend\.attachmentPath=attachment\.path;pendingSend\.attachmentType=attachment\.type;assertCurrentMessageSend\(sendContext\)/);
+    assert.match(entry, /p_expected_revision:expectedRevision\}\);\s*assertCurrentMessageSend\(sendContext\)/);
+    assert.match(entry, /state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\.clear\(\)/);
   }
 });
