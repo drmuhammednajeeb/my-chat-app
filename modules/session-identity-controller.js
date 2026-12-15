@@ -53,6 +53,7 @@
       safely('list pane', () => deps.getListPaneStateController()?.reset?.());
       safely('team state', () => deps.getTeamStateController?.()?.reset?.());
       safely('group membership history', () => deps.getGroupMembershipHistoryController?.()?.reset?.());
+      safely('group management modal', () => { $('groupManagementModal')?.classList.remove('open'); $('groupManagementModal')?.setAttribute('aria-hidden', 'true'); $('groupManagementBody')?.replaceChildren(); });
       state.sidebarView = 'chats';
       safely('presence', () => deps.stopPresence());
       if (previousUserId) {
