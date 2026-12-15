@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const templateSource = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/conversation-lifecycle-controller.js', import.meta.url), 'utf8');
@@ -84,6 +85,19 @@ test('sign-out invalidates open sessions and removes the profile realtime subscr
   assert.ok(sessionIdentitySource.includes('state.conversationsLoadVersion = (Number(state.conversationsLoadVersion) || 0) + 1'));
   assert.ok(sessionIdentitySource.includes('state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1'));
   assert.ok(sessionIdentitySource.includes('state.profileChannel = null'));
+});
+
+
+test('conversation INSERT realtime upsert uses the captured conversation identity in both HTML sources', () => {
+  for (const html of [source, templateSource]) {
+    const start = html.indexOf('async function subscribeConversation(openToken=');
+    const end = html.indexOf('\\nasync function editMessage', start);
+    assert.ok(start >= 0 && end > start, 'conversation subscription function must be present');
+    const body = html.slice(start, end);
+    assert.ok(body.includes('messageTimelineStore.upsert(incoming,{conversationId:id})'));
+    assert.doesNotMatch(body, /messageTimelineStore\\.upsert\\(incoming,\\{conversationId\\}\\)/,
+      'Realtime callback must not reference an undeclared conversationId');
+  }
 });
 
 test('all conversation postgres-change handlers are wrapped by the session guard', () => {
