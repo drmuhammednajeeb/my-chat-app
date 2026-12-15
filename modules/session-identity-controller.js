@@ -76,7 +76,6 @@
       state.hiddenMessageRequestId = (Number(state.hiddenMessageRequestId) || 0) + 1;
       state.directoryRequestId = (Number(state.directoryRequestId) || 0) + 1;
       state.teamDashboardRequestId = (Number(state.teamDashboardRequestId) || 0) + 1;
-      state.teamMembersRequestId = (Number(state.teamMembersRequestId) || 0) + 1;
       state.teamMutationRequestId = (Number(state.teamMutationRequestId) || 0) + 1;
       state.chatSearchRequest = (Number(state.chatSearchRequest) || 0) + 1;
       for (const key of ['chatSearchTimer', 'directorySearchTimer', 'typingTimer']) {
@@ -121,9 +120,6 @@
       state.selectionMode = false;
       state.groupSettings = null;
       state.teamLoading = false;
-      state.teamMembers = [];
-      state.teamMembersLoading = false;
-      state.teamMembersLoadedFor = '';
 
       state.notifications = [];
       state.notificationUnread = 0;
