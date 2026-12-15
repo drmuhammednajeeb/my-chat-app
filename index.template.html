@@ -279,7 +279,7 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
  if(messagesScrollFrame)cancelAnimationFrame(messagesScrollFrame);
  messagesScrollFrame=requestAnimationFrame(()=>{messagesScrollFrame=0;if(area.isConnected)area.scrollTo({top:area.scrollHeight,behavior})});
 }
-const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMembersRequestId:0,teamMutationRequestId:0,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSelectedGroupId:'',teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
+const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMembersRequestId:0,teamMutationRequestId:0,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSelectedGroupId:'',teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
 const diagnosticsState=state.diagnostics;
 let navigationHistoryController=null;
@@ -1615,11 +1615,29 @@ function isMessageComposerSnapshotCurrent(snapshot){
  const currentPrivateSource=state.privateReplyPending?.sourceMessageId||null;if(currentPrivateSource&&currentPrivateSource!==snapshot.privateReplySourceMessageId)return false;
  return true;
 }
+function captureMessageSendContext(conversationId,userId){
+ const generation=state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;
+ return {conversationId,userId,authLifecycleVersion,conversationOpenVersion:state.conversationOpenVersion,generation};
+}
+function isMessageSendContextCurrent(context){
+ return !!context&&state.messageSendGeneration===context.generation&&authLifecycleVersion===context.authLifecycleVersion&&state.user?.id===context.userId&&state.active?.id===context.conversationId&&state.conversationOpenVersion===context.conversationOpenVersion;
+}
+function assertCurrentMessageSend(context){
+ if(isMessageSendContextCurrent(context))return;
+ const error=new Error('تغيرت الجلسة أو المحادثة أثناء الإرسال؛ أُوقفت متابعة العملية القديمة.');
+ error.code='STALE_MESSAGE_SEND';
+ throw error;
+}
+function releaseMessageSendOwnership(context){
+ if(!context||state.messageSendGeneration!==context.generation||state.uploadingSendGeneration!==context.generation)return false;
+ state.uploading=false;state.uploadingSendGeneration=0;resizeComposer();return true;
+}
 async function sendMessage(){
  if(voiceRecorder.isActive()){toast('أرسل التسجيل أو ألغِه أولاً قبل إرسال رسالة أخرى');return}
  const activeConversation=state.active,draftValue=$('messageInput').value,content=draftValue.trim(),file=state.attachment,conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
  const activeRole=(activeConversation?.members||[]).find(m=>m.user_id===userId)?.role;if(activeConversation?.type==='channel'&&!['owner','admin'].includes(activeRole)){toast('النشر في هذه القناة مخصص للمشرفين');return}if(activeConversation?.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(activeRole)){toast('الإرسال متاح لمشرفي المجموعة فقط');return}
  if(!conversationId||!userId||(!content&&!file)||state.uploading)return;
+ const sendContext=captureMessageSendContext(conversationId,userId);
  const composerSnapshot={conversationId,draftValue,file,replyTo,editTargetId:editTarget?.id||null,privateReplySourceMessageId:privateContext?.sourceMessageId||null};
  const pendingKey=conversationId+':'+userId;
  let pendingSend=null;
@@ -1630,12 +1648,13 @@ async function sendMessage(){
    ?previous:{id:crypto.randomUUID(),conversationId,userId,content,replyTo,file,attachmentPath:null,attachmentType:null};
   state.pendingMessageSends.set(pendingKey,pendingSend);
  }
- state.uploading=true;$('sendBtn').disabled=true;$('messageInput').disabled=false;
+ state.uploading=true;state.uploadingSendGeneration=sendContext.generation;$('sendBtn').disabled=true;$('messageInput').disabled=false;
  let savedMessage=null;
  try{
   const {data:{session},error:sessionError}=await authService.getSession();
   if(sessionError)throw sessionError;
   if(!session?.user?.id||session.user.id!==userId)throw new Error('انتهت جلسة الدخول. أعد تسجيل الدخول ثم حاول إرسال الرسالة مجدداً.');
+  assertCurrentMessageSend(sendContext);
   if(editTarget){
    if(file)throw new Error('أزل المرفق قبل حفظ تعديل الرسالة');
    const target=editTarget,expectedRevision=Number(target.edit_revision||0);
@@ -1643,14 +1662,16 @@ async function sendMessage(){
    const {data,error}=await supabaseClient.rpc('edit_message_secure',{p_message_id:target.id,p_new_content:content,p_expected_revision:expectedRevision});
    if(error){
     const {data:verified,error:verifyError}=await supabaseClient.from('chat_messages').select('*').eq('id',target.id).eq('conversation_id',conversationId).eq('sender_id',userId).maybeSingle();
+    assertCurrentMessageSend(sendContext);
     if(verifyError||!verified||verified.content!==content||Number(verified.edit_revision||0)<=expectedRevision)throw error;
     savedMessage=verified;
    }else savedMessage=Array.isArray(data)?data[0]:data;
    if(!savedMessage?.id)throw new Error('لم يتم تأكيد حفظ التعديل');
   }else{
    let attachment={path:pendingSend?.attachmentPath||null,type:pendingSend?.attachmentType||null};
-   if(file&&!attachment.path){attachment=await uploadAttachment(file,conversationId,userId);pendingSend.attachmentPath=attachment.path;pendingSend.attachmentType=attachment.type}
+   if(file&&!attachment.path){attachment=await uploadAttachment(file,conversationId,userId);pendingSend.attachmentPath=attachment.path;pendingSend.attachmentType=attachment.type;assertCurrentMessageSend(sendContext)}
    const {data,error}=await supabaseClient.from('chat_messages').insert({id:pendingSend.id,conversation_id:conversationId,sender_id:userId,content,...(replyTo?{reply_to:replyTo}:{}),...(attachment.path?{attachment_path:attachment.path,attachment_type:attachment.type}:{})}).select('*').single();
+   assertCurrentMessageSend(sendContext);
    if(error){
     const {data:verified,error:verifyError}=await supabaseClient.from('chat_messages').select('*').eq('id',pendingSend.id).eq('conversation_id',conversationId).eq('sender_id',userId).maybeSingle();
     if(verifyError||!isPendingMessageSendRowEquivalent(verified,pendingSend,attachment))throw error;
@@ -1659,11 +1680,12 @@ async function sendMessage(){
    if(!savedMessage?.id)throw new Error('لم يتم تأكيد حفظ الرسالة');
    if(state.pendingMessageSends.get(pendingKey)?.id===pendingSend.id)state.pendingMessageSends.delete(pendingKey);
    if(!editing)getConversationDraftController()?.clearConversation({userId,conversationId,expectedText:draftValue});
-   if(privateContext){const {error:ctxError}=await supabaseClient.from('private_reply_contexts').insert({direct_message_id:savedMessage.id,direct_conversation_id:conversationId,sender_id:userId,source_conversation_id:privateContext.sourceConversationId,source_message_id:privateContext.sourceMessageId,quoted_content:privateContext.quotedContent,quoted_sender_id:privateContext.quotedSenderId});if(ctxError){console.warn(ctxError);toast('أُرسلت الرسالة الخاصة دون اقتباس المجموعة')}else state.privateReplyContexts.set(savedMessage.id,{quoted_content:privateContext.quotedContent});if(state.privateReplyPending?.sourceMessageId===privateContext.sourceMessageId)state.privateReplyPending=null}}
+   if(privateContext){assertCurrentMessageSend(sendContext);const {error:ctxError}=await supabaseClient.from('private_reply_contexts').insert({direct_message_id:savedMessage.id,direct_conversation_id:conversationId,sender_id:userId,source_conversation_id:privateContext.sourceConversationId,source_message_id:privateContext.sourceMessageId,quoted_content:privateContext.quotedContent,quoted_sender_id:privateContext.quotedSenderId});assertCurrentMessageSend(sendContext);if(ctxError){console.warn(ctxError);toast('أُرسلت الرسالة الخاصة دون اقتباس المجموعة')}else state.privateReplyContexts.set(savedMessage.id,{quoted_content:privateContext.quotedContent});if(state.privateReplyPending?.sourceMessageId===privateContext.sourceMessageId)state.privateReplyPending=null}}
  }catch(error){
+  if(error?.code==='STALE_MESSAGE_SEND'||!isMessageSendContextCurrent(sendContext)){releaseMessageSendOwnership(sendContext);return}
   console.error('Message persistence failed:',error);
   toast(error.message||'لم يتم تأكيد حفظ الرسالة. احتفظنا بالنص لإعادة المحاولة.');
-  state.uploading=false;resizeComposer();return;
+  releaseMessageSendOwnership(sendContext);return;
  }
  try{
   // Clear only the exact draft that was sent, and only while its conversation remains active.
@@ -1684,7 +1706,7 @@ async function sendMessage(){
    if(conversation){conversation.last_message=savedMessage;conversation.last_message_at=savedMessage.created_at;}
    renderConversations();
   }
- }finally{state.uploading=false;resizeComposer()}
+ }finally{releaseMessageSendOwnership(sendContext)}
 }
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!state.attachment);updateDiagnostics()}
 $('messageInput').addEventListener('input',()=>{resizeComposer();getConversationDraftController()?.saveCurrent($('messageInput').value,{userId:state.user?.id,conversationId:state.active?.id,enabled:!state.editTarget});if($('messageInput').value.trim())publishTyping(true);else publishTyping(false)});
@@ -2095,7 +2117,7 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-authService.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){const signedOutUserId=state.user?.id;getConversationDraftController()?.resetUser({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();messageReactions.reset();state.replyTarget=null;state.editTarget=null;stopMessagePolling();window.BizmindUserDirectoryDataController?.reset?.();customListsController?.reset?.();state.teamDashboardRequestId++;state.teamMembersRequestId++;state.teamMutationRequestId=(Number(state.teamMutationRequestId)||0)+1;state.teamLoading=false;state.teamMembersLoading=false;state.teamData=null;state.isTeamAdmin=false;state.teamSelectedGroupId='';state.teamMembers=[];state.teamMembersLoadedFor='';stopPresence();void realtimeService.releaseUser(signedOutUserId);state.channel=null;state.profileChannel=null;state.typingChannel=null;state.personalChannel=null;state.notificationChannel=null;notificationsController.reset();state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;resetSessionIdentityState();state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
+authService.onAuthStateChange((event,session)=>{if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){const signedOutUserId=state.user?.id;getConversationDraftController()?.resetUser({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;state.uploading=false;state.uploadingSendGeneration=0;state.pendingMessageSends.clear();messageReactions.reset();state.replyTarget=null;state.editTarget=null;stopMessagePolling();window.BizmindUserDirectoryDataController?.reset?.();customListsController?.reset?.();state.teamDashboardRequestId++;state.teamMembersRequestId++;state.teamMutationRequestId=(Number(state.teamMutationRequestId)||0)+1;state.teamLoading=false;state.teamMembersLoading=false;state.teamData=null;state.isTeamAdmin=false;state.teamSelectedGroupId='';state.teamMembers=[];state.teamMembersLoadedFor='';stopPresence();void realtimeService.releaseUser(signedOutUserId);state.channel=null;state.profileChannel=null;state.typingChannel=null;state.personalChannel=null;state.notificationChannel=null;notificationsController.reset();state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;resetSessionIdentityState();state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
 (async()=>{
  const bootStatus=document.getElementById('bootStatus');
  const bootSupabaseMs=window.__BIZMIND_BOOT_TIMINGS__?.supabaseScriptMs;
