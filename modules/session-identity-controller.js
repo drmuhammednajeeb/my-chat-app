@@ -51,6 +51,7 @@
       safely('navigation history', () => deps.getNavigationHistoryController()?.destroy?.());
       safely('conversation navigation', () => deps.getConversationNavigationController()?.consumeSidebarReturnView?.());
       safely('list pane', () => deps.getListPaneStateController()?.reset?.());
+      safely('team state', () => deps.getTeamStateController?.()?.reset?.());
       state.sidebarView = 'chats';
       safely('presence', () => deps.stopPresence());
       if (previousUserId) {
@@ -122,7 +123,6 @@
       state.teamLoading = false;
       state.teamData = null;
       state.isTeamAdmin = false;
-      state.teamSelectedGroupId = '';
       state.teamMembers = [];
       state.teamMembersLoading = false;
       state.teamMembersLoadedFor = '';
