@@ -32,12 +32,22 @@ function dashboardHarness(rpc) {
 }
 
 function membersHarness(requests) {
-  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "" };
+  const state = { user: { id: "account-A" }, teamMutationRequestId: 0 };
+  const owner = {
+    members: [], loading: false, loadedFor: "", requestId: 0,
+    getMembers() { return this.members; }, isMembersLoading() { return this.loading; }, getMembersLoadedFor() { return this.loadedFor; },
+    beginMembersLoad(userId, groupId) { this.loading = true; if (this.loadedFor !== groupId) { this.members = []; this.loadedFor = ""; } return { requestId: ++this.requestId, userId, groupId }; },
+    isCurrentMembersLoad(token, userId, groupId) { return !!token && token.requestId === this.requestId && token.userId === userId && token.groupId === groupId; },
+    setMembers(token, userId, groupId, rows) { if (!this.isCurrentMembersLoad(token, userId, groupId)) return false; this.members = rows; this.loadedFor = groupId; this.loading = false; return true; },
+    markMembersLoadFailed(token, userId, groupId) { if (!this.isCurrentMembersLoad(token, userId, groupId)) return false; this.loadedFor = groupId; this.loading = false; return true; },
+    finishMembersLoad(token) { if (!token || token.requestId !== this.requestId) return false; this.loading = false; return true; },
+    clearMembers() { this.requestId++; this.members = []; this.loadedFor = ""; this.loading = false; }
+  };
   const elements = { teamMembersList: { innerHTML: "" } };
   let requestIndex = 0;
   const supabaseClient = { from() { return { select() { return { eq() { return { order() { return requests[requestIndex++].promise; } }; } }; } }; } };
   let selectedGroupId = "group-A";
-  const teamStateController = { dashboard: { users: [] }, getDashboard() { return this.dashboard; }, isAdmin() { return true; }, getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
+  const teamStateController = { ...owner, dashboard: { users: [] }, getDashboard() { return this.dashboard; }, isAdmin() { return true; }, getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
   const sandbox = { state, teamStateController, supabaseClient, $: id => elements[id], showListSkeleton() {}, renderTeamMembers() {}, console, Map };
   vm.runInNewContext(extract("async function loadTeamMembers", "function renderTeamMembers"), sandbox);
   return { state, teamStateController, load: sandbox.loadTeamMembers, get requestCount() { return requestIndex; } };
@@ -66,27 +76,27 @@ test("late group-A members cannot overwrite group-B members", async () => {
 
   a.resolve({ data: [{ user_id: "from-A" }], error: null });
   await requestA;
-  assert.equal(state.teamMembersLoadedFor, "");
-  assert.equal(state.teamMembers.length, 0);
+  assert.equal(teamStateController.getMembersLoadedFor(), "");
+  assert.equal(teamStateController.getMembers().length, 0);
 
   b.resolve({ data: [{ user_id: "from-B" }], error: null });
   await requestB;
-  assert.equal(state.teamMembersLoadedFor, "group-B");
-  assert.equal(state.teamMembers[0].user_id, "from-B");
+  assert.equal(teamStateController.getMembersLoadedFor(), "group-B");
+  assert.equal(teamStateController.getMembers()[0].user_id, "from-B");
 });
 
 test("sign-out invalidation prevents pending team-member rows from being committed", async () => {
   const pending = deferred();
   const { state, teamStateController, load } = membersHarness([pending]);
   const request = load();
-  state.teamMembersRequestId++;
+  teamStateController.clearMembers();
   state.user = null;
   state.teamMembers = [];
-  state.teamMembersLoadedFor = "";
+  teamStateController.getMembersLoadedFor() = "";
   pending.resolve({ data: [{ user_id: "private-user" }], error: null });
   await request;
-  assert.equal(state.teamMembers.length, 0);
-  assert.equal(state.teamMembersLoadedFor, "");
+  assert.equal(teamStateController.getMembers().length, 0);
+  assert.equal(teamStateController.getMembersLoadedFor(), "");
 });
 
 test("latest team-member request clears loading after an account switch without a replacement request", async () => {
@@ -96,9 +106,9 @@ test("latest team-member request clears loading after an account switch without 
   state.user = { id: "account-B" };
   pending.resolve({ data: [{ user_id: "private-account-A" }], error: null });
   await request;
-  assert.equal(state.teamMembersLoading, false);
-  assert.equal(state.teamMembers.length, 0);
-  assert.equal(state.teamMembersLoadedFor, "");
+  assert.equal(teamStateController.isMembersLoading(), false);
+  assert.equal(teamStateController.getMembers().length, 0);
+  assert.equal(teamStateController.getMembersLoadedFor(), "");
 });
 
 test("latest team-member request clears loading after selection changes without a replacement request", async () => {
@@ -108,9 +118,9 @@ test("latest team-member request clears loading after selection changes without 
   teamStateController.selectGroup("group-B");
   pending.resolve({ data: [{ user_id: "from-group-A" }], error: null });
   await request;
-  assert.equal(state.teamMembersLoading, false);
-  assert.equal(state.teamMembers.length, 0);
-  assert.equal(state.teamMembersLoadedFor, "");
+  assert.equal(teamStateController.isMembersLoading(), false);
+  assert.equal(teamStateController.getMembers().length, 0);
+  assert.equal(teamStateController.getMembersLoadedFor(), "");
 });
 
 function mutationHarness(operation, pending) {
