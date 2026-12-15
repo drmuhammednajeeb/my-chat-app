@@ -322,3 +322,12 @@ The current SIGNED_OUT handler in both `index.html` and `index.template.html` no
 A source-contract regression verifies that both HTML entry points contain the same reset sequence. The reset does not dispose the reaction controller's document/viewport listeners: the controller is a page-lifetime singleton and must remain usable after a subsequent sign-in. Its `reset()` closes transient picker/timer state and clears reaction data/realtime revision maps without destroying the controller.
 
 Latest verified branch head `7e94e69aab5aaad0ed08af5a4c876547dd328bc2` passed 14 checks; two production-only checks were intentionally skipped, with zero failures or pending checks. The disposable local Supabase runtime replay and teardown also succeeded. No production database, deployment, or main-branch change is involved.
+
+
+## Implementation follow-up — message send/upload lifecycle fence
+
+Both assembled `index.html` and source `index.template.html` now capture a message-send context containing the authenticated user ID, `authLifecycleVersion`, `conversationOpenVersion` and a monotonically increasing send generation. The send path revalidates this context after the session lookup, attachment upload, message insert/read-back and private-reply-context persistence; edit RPC/read-back completions are fenced as well.
+
+The `uploadingSendGeneration` token gives one send operation exclusive ownership of the shared composer lock. A stale operation cannot clear the lock or resize the current user's composer after a newer send has acquired it. SIGNED_OUT advances the generation, clears the lock and pending retry map, and thereby invalidates in-flight continuations, including same-account reauthentication.
+
+The upload request itself is not cancellable through the current Storage API. If Storage has accepted an object but the session/conversation becomes stale before the message row is inserted, the client stops before persistence or UI mutation. That object may remain unreferenced; the code deliberately does not attempt deletion with replacement-session credentials. Existing storage cleanup remains responsible for orphan retention policy. Deterministic tests cover account replacement, auth lifecycle replacement, conversation generation changes and stale lock release. This is a lifecycle fence, not a transactional rollback of an already accepted Storage upload.
