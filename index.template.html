@@ -2131,11 +2131,19 @@ $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversatio
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
 const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController});
-authService.onAuthStateChange((event,session)=>{
- if(session?.user&&state.user?.id&&state.user.id!==session.user.id){authLifecycleVersion++;attachmentDraft.clear();state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;state.uploading=false;state.uploadingSendGeneration=0;state.pendingMessageSends?.clear?.()}
- if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}
+function handleAuthStateChange(event,session){
+ if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
+  authLifecycleVersion++;
+  diagLog('auth-account-replaced');
+  $('app').classList.add('hidden');$('auth').classList.remove('hidden');
+  try{resetSessionIdentityState()}catch(error){console.error('Account replacement reset failed; reloading into a clean session:',error);window.location.reload();return}
+  window.BizmindAuthLight?.setState('idle');
+  void enterApp(session.user).catch(error=>{console.error('Account replacement startup failed:',error);authError('تعذر تهيئة الحساب الجديد. أعد تحميل التطبيق وحاول مجدداً.')});
+ }
+ if(event==='TOKEN_REFRESHED'&&session?.user&&state.user?.id===session.user.id){state.user=session.user;$('connectionState').textContent='متصل'}
  if(event==='SIGNED_OUT'){authLifecycleVersion++;diagLog('auth-signed-out');resetSessionIdentityState();window.BizmindAuthLight?.setState('idle');$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}
-});
+}
+authService.onAuthStateChange(handleAuthStateChange);
 (async()=>{
  const bootStatus=document.getElementById('bootStatus');
  const bootSupabaseMs=window.__BIZMIND_BOOT_TIMINGS__?.supabaseScriptMs;

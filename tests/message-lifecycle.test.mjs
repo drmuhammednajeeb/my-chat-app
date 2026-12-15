@@ -758,7 +758,8 @@ test('send lifecycle fences post-render completions and auth account replacement
   for (const entry of [source, templateSource]) {
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!restored\)/);
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!rendered\)/);
-    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{authLifecycleVersion\+\+;attachmentDraft\.clear\(\);state\.messageSendGeneration=/);
+    assert.match(entry, /function handleAuthStateChange\(event,session\)\{[\s\S]*?auth-account-replaced[\s\S]*?resetSessionIdentityState\(\)[\s\S]*?enterApp\(session\.user\)/);
+    assert.match(entry, /if\(event==='TOKEN_REFRESHED'&&session\?\.user&&state\.user\?\.id===session\.user\.id\)/);
     assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?resetSessionIdentityState\(\)/);
   }
 });
@@ -1461,3 +1462,38 @@ test('both HTML entry points fence upload completion and invalidate pending send
   assert.ok(sessionIdentitySource.includes("state.messageSendGeneration = (Number(state.messageSendGeneration) || 0) + 1"));
   assert.ok(sessionIdentitySource.includes("state.pendingMessageSends?.clear?.()"));
 });
+
+
+test('account replacement resets the previous identity before starting the new account in both entry points', () => {
+  for (const [label, entry] of [['index.html', source], ['index.template.html', templateSource]]) {
+    const events = [];
+    const elements = new Map();
+    const element = id => {
+      if (!elements.has(id)) elements.set(id, { classList: {
+        add(value) { events.push([id, 'add', value]); },
+        remove(value) { events.push([id, 'remove', value]); }
+      }, textContent: '' });
+      return elements.get(id);
+    };
+    const state = { user: { id: 'account-a' } };
+    const context = {
+      state, authLifecycleVersion: 8,
+      diagLog: value => events.push(['diag', value]),
+      $: element,
+      resetSessionIdentityState: () => { events.push(['reset']); state.user = null; },
+      enterApp: user => { events.push(['enter', user.id]); return Promise.resolve(true); },
+      window: { BizmindAuthLight: { setState: value => events.push(['auth-state', value]) }, location: { reload: () => events.push(['reload']) } },
+      console: { error: (...args) => events.push(['error', ...args]) },
+      authError: value => events.push(['auth-error', value])
+    };
+    const handler = vm.runInNewContext('(' + extractFunction('handleAuthStateChange', entry) + ')', context);
+    handler('SIGNED_IN', { user: { id: 'account-b' } });
+    assert.equal(context.authLifecycleVersion, 9, label + ': invalidate all prior account work');
+    assert.equal(state.user, null, label + ': reset must clear the prior identity before entry');
+    assert.ok(events.findIndex(event => event[0] === 'reset') < events.findIndex(event => event[0] === 'enter'), label + ': reset must precede new-account startup');
+    assert.ok(events.some(event => event[0] === 'app' && event[1] === 'add' && event[2] === 'hidden'), label + ': old app is hidden before reset');
+    assert.ok(events.some(event => event[0] === 'auth' && event[1] === 'remove' && event[2] === 'hidden'), label + ': auth surface is shown');
+    assert.ok(events.some(event => event[0] === 'enter' && event[1] === 'account-b'), label + ': new account startup is initiated');
+  }
+});
+
