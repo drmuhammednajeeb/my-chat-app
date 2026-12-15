@@ -57,6 +57,11 @@
       state.conversationsLoadVersion = (Number(state.conversationsLoadVersion) || 0) + 1;
       state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
+      // A superseded fetch must not serialize the next account's timeline behind its unresolved promise.
+      state.messageLoadPromise = null;
+      state.messageTimelineConversationId = null;
+      state.messageTimelineCommitVersion = 0;
+      state.messageTimelineRenderOwner = null;
       state.hiddenMessageRequestId = (Number(state.hiddenMessageRequestId) || 0) + 1;
       state.directoryRequestId = (Number(state.directoryRequestId) || 0) + 1;
       state.teamDashboardRequestId = (Number(state.teamDashboardRequestId) || 0) + 1;
