@@ -215,7 +215,7 @@ test('hard-delete realtime handler removes the row and all local message indexes
     state, messageTimelineStore, document, messageReactions: { removeMessage() {} }, $: () => area, reconcileMessageTimeline: () => {}
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
-  assert.deepEqual(state.messages.map(message => message.id), ['m2']);
+  assert.deepEqual(Array.from(state.messages, message => message.id), ['m2']);
   assert.equal(state.messageIds.has('m1'), false);
   assert.equal(state.pinnedMessages.has('m1'), false);
   assert.equal(state.replyMessages.has('m1'), false);
@@ -319,9 +319,10 @@ test('cancelled older-history loading rolls back only its own rows and protects 
     messageIds: new Set(['old-1', 'recent-1', 'realtime-1']),
     messageTimelineRenderOwner: null
   };
-  const run = vm.runInNewContext('(' + rollback + ')', {});
+  const runFor = targetState => vm.runInNewContext('(' + rollback + ')', { messageTimelineStore: createTimelineStore(targetState) });
+  const run = runFor(state);
   assert.equal(run(state, 'c1', new Set(['old-1']), new Set(['old-1']), area, 7, new Set(), new Map([['old-1', state.messages[0]]]), new Set()), true);
-  assert.deepEqual(state.messages.map(message => message.id), ['recent-1', 'realtime-1']);
+  assert.deepEqual(Array.from(state.messages, message => message.id), ['recent-1', 'realtime-1']);
   assert.equal(state.messageIds.has('old-1'), false);
   assert.deepEqual(removed, ['old-1']);
 
@@ -343,8 +344,8 @@ test('cancelled older-history loading rolls back only its own rows and protects 
       }];
     }
   };
-  assert.equal(run(newerState, 'c1', new Set(['old-2']), new Set(['old-2']), newerArea, 7), false, 'a newer render owner must reject rollback');
-  assert.deepEqual(newerState.messages.map(message => message.id), ['old-2', 'recent-2']);
+  assert.equal(runFor(newerState)(newerState, 'c1', new Set(['old-2']), new Set(['old-2']), newerArea, 7), false, 'a newer render owner must reject rollback');
+  assert.deepEqual(Array.from(newerState.messages, message => message.id), ['old-2', 'recent-2']);
   assert.deepEqual(newerRemoved, [], 'a newer render owner must retain both model and DOM');
   assert.ok(newerState.messageIds.has('old-2'), 'the newer timeline owner retains model IDs as well');
   const committedState = {
@@ -363,8 +364,8 @@ test('cancelled older-history loading rolls back only its own rows and protects 
       }];
     }
   };
-  assert.equal(run(committedState, 'c1', new Set(['old-3']), new Set(['old-3']), committedArea, 7), false, 'a newer committed timeline must reject rollback');
-  assert.deepEqual(committedState.messages.map(message => message.id), ['old-3', 'recent-3']);
+  assert.equal(runFor(committedState)(committedState, 'c1', new Set(['old-3']), new Set(['old-3']), committedArea, 7), false, 'a newer committed timeline must reject rollback');
+  assert.deepEqual(Array.from(committedState.messages, message => message.id), ['old-3', 'recent-3']);
   assert.deepEqual(committedRemoved, [], 'a newer committed timeline must never be rolled back by an older request');
 });
 
@@ -1513,7 +1514,7 @@ test('session identity reset completes core cleanup when individual teardown dep
   const context = { window: {}, console: { warn: (...args) => warnings.push(args) } };
   vm.runInNewContext(sessionIdentitySource, context);
   const controller = context.window.BizmindSessionIdentityController.create({
-    state, $, attachmentDraft: { clear() { throw new Error('attachment teardown'); } },
+    state, timelineStore: createTimelineStore(state), $, attachmentDraft: { clear() { throw new Error('attachment teardown'); } },
     userSettingsThemeController: { resetUserSettings() { throw new Error('settings teardown'); } },
     voiceMessagePlayer: { stopAll() { events.push(['voice-stop']); } },
     realtimeService: { releaseUser: async id => { events.push(['release', id]); } },

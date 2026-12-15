@@ -7,6 +7,7 @@ const source = await readFile(new URL("../modules/user-settings-theme-controller
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const templateHtml = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
 const sessionIdentitySource = await readFile(new URL("../modules/session-identity-controller.js", import.meta.url), "utf8");
+const timelineStoreSource = await readFile(new URL("../modules/message-timeline-store.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 const inventory = JSON.parse(await readFile(new URL("../docs/architecture-safety-module-inventory.json", import.meta.url), "utf8"));
@@ -281,8 +282,10 @@ test("shared identity reset clears account data and sensitive UI before the next
     renderNotificationBadge() {}
   });
   vm.runInContext(sessionIdentitySource, context);
+  vm.runInContext(timelineStoreSource, context);
+  const timelineStore = context.window.BizmindMessageTimelineStore.create({ state });
   context.sessionIdentityController = context.window.BizmindSessionIdentityController.create({
-    state, $: context.$, clearTimeout: context.clearTimeout, attachmentDraft,
+    state, timelineStore, $: context.$, clearTimeout: context.clearTimeout, attachmentDraft,
     userSettingsThemeController, voiceMessagePlayer: context.voiceMessagePlayer,
     realtimeService: context.realtimeService, console,
     getVoiceRecorder: () => context.voiceRecorder,
