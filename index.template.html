@@ -926,14 +926,14 @@ function activateConversationDraft(conversationId,userId){
 window.addEventListener('pagehide',()=>getConversationDraftController()?.flush({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget}));
 let conversationComposerView=null;
 function renderComposerContext(){if(!conversationComposerView)conversationComposerView=window.BizmindConversationComposerView.create({state,$,messagePreview});return conversationComposerView.renderContext()}
-function beginReply(m){if(!m||m.deleted_at)return;if(state.editTarget)$('messageInput').value='';state.editTarget=null;$('attachBtn').disabled=false;state.replyTarget=m;renderComposerContext();resizeComposer();$('messageInput').focus()}
+function beginReply(m){if(!m||m.deleted_at)return;if(state.editTarget)$('messageInput').value='';conversationComposerView.setReply(m);$('attachBtn').disabled=false;resizeComposer();$('messageInput').focus()}
 function canEditMessage(message){return messageLifecycle.canEdit(message)}
 function beginEditMessage(m){
  if(!m||m.sender_id!==state.user?.id||m.deleted_at){toast('يمكنك تعديل رسائلك أنت فقط');return}
  if(!canEditMessage(m)){toast('انتهت مهلة تعديل الرسالة أو أن نوعها غير قابل للتعديل');return}
- state.editTarget=m;state.replyTarget=null;$('attachBtn').disabled=true;$('messageInput').value=m.content||'';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden');renderComposerContext();resizeComposer();$('messageInput').focus();$('messageInput').setSelectionRange($('messageInput').value.length,$('messageInput').value.length)
+ conversationComposerView.setEdit(m);$('attachBtn').disabled=true;$('messageInput').value=m.content||'';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden');renderComposerContext();resizeComposer();$('messageInput').focus();$('messageInput').setSelectionRange($('messageInput').value.length,$('messageInput').value.length)
 }
-function cancelComposerContext(){state.replyTarget=null;state.editTarget=null;state.privateReplyPending=null;renderComposerContext()}
+function cancelComposerContext(){conversationComposerView.clear()}
 function renderPinnedBanner(){return getMessagePinPresentation().renderBanner()}
 async function searchActiveConversation(term){
  const panel=$('chatSearchResults'),conversationId=state.active?.id,query=String(term||'').trim();
@@ -1701,7 +1701,7 @@ async function sendMessage(){
  try{
   // Clear the submitted draft only while its snapshot is current.
   if(isMessageComposerSnapshotCurrent(composerSnapshot)){
-   $('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');state.replyTarget=null;state.editTarget=null;state.privateReplyPending=null;renderComposerContext();resizeComposer();publishTyping(false);
+   $('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');conversationComposerView.clear();resizeComposer();publishTyping(false);
   }
   if(state.active?.id===conversationId){
    const existing=state.messages.findIndex(m=>m.id===savedMessage.id);
