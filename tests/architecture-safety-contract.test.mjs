@@ -111,7 +111,8 @@ test("active message collection mutations are owned by the timeline store", () =
   const template = read("index.template.html");
   const loader = read("modules/message-loader.js");
   const olderLoader = read("modules/older-message-loader.js");
-  for (const [label, source] of [["index.html", html], ["index.template.html", template], ["message-loader", loader], ["older-message-loader", olderLoader]]) {
+  const sessionIdentity = read("modules/session-identity-controller.js");
+  for (const [label, source] of [["index.html", html], ["index.template.html", template], ["message-loader", loader], ["older-message-loader", olderLoader], ["session-identity-controller", sessionIdentity]]) {
     assert.equal(source.includes("state.messages ="), false, label + " must not assign the message collection");
     assert.equal(source.includes("state.messages="), false, label + " must not assign the message collection");
     assert.equal(source.includes("state.messages.push("), false, label + " must not append outside MessageTimelineStore");
@@ -123,4 +124,6 @@ test("active message collection mutations are owned by the timeline store", () =
   assert.ok(template.includes("BizmindMessageTimelineStore.create"));
   assert.ok(loader.includes("timelineStore.replace"));
   assert.ok(olderLoader.includes("timelineStore.replace"));
+  assert.ok(sessionIdentity.includes("timelineStore.clear"));
+  assert.ok(html.includes("timelineStore:messageTimelineStore,attachmentDraft"));
 });
