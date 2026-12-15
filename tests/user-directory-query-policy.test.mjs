@@ -21,7 +21,7 @@ test("directory query policy is frozen, DOM-free, and loaded before its controll
   assert.equal(Object.isFrozen(policy), true);
   assert.equal(typeof policy.buildDirectoryQuery, "function");
   assert.ok(html.indexOf("./modules/user-directory-query-policy.js") < html.indexOf("./modules/user-directory-data-controller.js"));
-  assert.equal(contracts.modules.find(item => item.path === "modules/user-directory-query-policy.js")?.loadOrder, 40);
+  assert.equal(contracts.modules.find(item => item.path === "modules/user-directory-query-policy.js")?.loadOrder, 42);
   assert.equal(contracts.modules.find(item => item.path === "modules/user-directory-data-controller.js")?.loadOrder, 41);
   assert.match(worker, /new URL\(["']\.\/modules\/user-directory-query-policy\.js["'], base\)\.href/);
   assert.match(worker, /CACHE_VERSION = ["']v105["']/);
