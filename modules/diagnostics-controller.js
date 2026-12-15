@@ -27,6 +27,11 @@
   }
   function log(event,details={}){if(disposed)return;const d=diagnosticsState;d.events.push({at:new Date().toLocaleTimeString('en-GB'),event,details});if(d.events.length>18)d.events.shift();updateDiagnostics()}
   function recordComposerInteraction(event){if($('diagnosticsPanel')?.hidden||disposed)return;const wrap=document.querySelector('.composer-wrap'),target=event.target;if(!wrap?.contains(target))return;const item={event:event.type,target:target?.id||target?.tagName||'unknown',at:new Date().toLocaleTimeString('en-GB'),activeElement:document.activeElement?.id||document.activeElement?.tagName||'unknown',keyCategory:event.type==='keydown'?classifyKey(event.key):undefined};diagnosticsState.composerInteractions.push(item);if(diagnosticsState.composerInteractions.length>20)diagnosticsState.composerInteractions.shift();updateDiagnostics()}
+  function recordRenderSuccess(at){diagnosticsState.lastRenderAt=at}
+  function recordRenderFailure(error){diagnosticsState.lastRenderError=String(error?.message||error||'unknown');return diagnosticsState.lastRenderError}
+  function recordPoll(at){diagnosticsState.lastPollAt=at}
+  function recordRealtimeReceived(conversationId){diagnosticsState.lastRealtimeReceivedConversationId=conversationId||null}
+  function recordRealtimeApplied(at,conversationId,event='INSERT'){diagnosticsState.lastRealtimeAt=at;diagnosticsState.lastRealtimeEvent=event;diagnosticsState.lastRealtimeConversationId=conversationId||null}
   function init(){if(initialized||disposed)return false;initialized=true;
    const debug=$('debugBtn');if(debug)debug.onclick=()=>{const panel=$('diagnosticsPanel'),show=panel.hidden;panel.hidden=!show;debug.setAttribute('aria-expanded',String(show));updateDiagnostics()};
    const test=$('testComposerFocus');if(test)test.onclick=()=>{const input=$('messageInput');if(!input)return;input.focus();log('composer-focus-test',{focused:document.activeElement===input,disabled:input.disabled,readOnly:input.readOnly})};
@@ -38,7 +43,7 @@
    return true;
   }
   function dispose(){if(disposed)return;disposed=true;observer?.disconnect();observer=null;listeners.splice(0).forEach(fn=>{try{fn()}catch(_){}});if($('debugBtn'))$('debugBtn').onclick=null;if($('testComposerFocus'))$('testComposerFocus').onclick=null}
-  return {init,log,update: updateDiagnostics,dispose};
+  return {init,log,update: updateDiagnostics,dispose,recordRenderSuccess,recordRenderFailure,recordPoll,recordRealtimeReceived,recordRealtimeApplied};
  }
  global.BizmindDiagnosticsController={create,createState};
 })(window);
