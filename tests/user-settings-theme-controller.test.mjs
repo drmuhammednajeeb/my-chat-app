@@ -6,6 +6,7 @@ import vm from "node:vm";
 const source = await readFile(new URL("../modules/user-settings-theme-controller.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const templateHtml = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
+const sessionIdentitySource = await readFile(new URL("../modules/session-identity-controller.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 const inventory = JSON.parse(await readFile(new URL("../docs/architecture-safety-module-inventory.json", import.meta.url), "utf8"));
@@ -194,8 +195,9 @@ test("index, dependency registry, inventory and service-worker cache include Wav
     assert.ok(item.dependsOn.includes(dependency), "missing declared dependency " + dependency);
   }
   assert.ok(inventory.modules.includes("user-settings-theme-controller.js"));
-  assert.match(worker, /CACHE_VERSION = "v101"/);
+  assert.match(worker, /CACHE_VERSION = "v102"/);
   assert.match(worker, /\.\/modules\/user-settings-theme-controller\.js/);
+  assert.match(worker, /\.\/modules\/session-identity-controller\.js/);
 });
 
 test("shared identity reset clears account data and sensitive UI before the next account is revealed", () => {
@@ -268,7 +270,24 @@ test("shared identity reset clears account data and sensitive UI before the next
     customListsController: { reset() {} },
     getConversationDraftController: () => ({ resetUser() {} }),
     realtimeService: { releaseUser: async () => true },
-    stopPresence() {} 
+    stopPresence() {},
+    renderNotificationBadge() {}
+  });
+  vm.runInContext(sessionIdentitySource, context);
+  context.sessionIdentityController = context.window.BizmindSessionIdentityController.create({
+    state, $: context.$, clearTimeout: context.clearTimeout, attachmentDraft,
+    userSettingsThemeController, voiceMessagePlayer: context.voiceMessagePlayer,
+    realtimeService: context.realtimeService, console,
+    getVoiceRecorder: () => context.voiceRecorder,
+    getMessageReactions: () => context.messageReactions,
+    getConversationDraftController: context.getConversationDraftController,
+    stopMessagePolling: context.stopMessagePolling,
+    getUserDirectoryDataController: () => context.window.BizmindUserDirectoryDataController,
+    getCustomListsController: () => context.customListsController,
+    getNotificationsController: () => context.notificationsController,
+    getStatusWorkspace: () => context.window.BizmindStatusWorkspace,
+    stopPresence: context.stopPresence,
+    renderNotificationBadge: context.renderNotificationBadge
   });
   vm.runInContext(html.slice(start, end), context);
   context.resetSessionIdentityState();
