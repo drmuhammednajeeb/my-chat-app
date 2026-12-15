@@ -1,4 +1,4 @@
-/* Wave 13.5 — team dashboard and selected-group state ownership. */
+/* Wave 13.5 — team dashboard and selected-group ownership. */
 (function (root) {
   'use strict';
   function create(options = {}) {
