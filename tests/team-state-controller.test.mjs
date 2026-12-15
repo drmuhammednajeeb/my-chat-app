@@ -48,10 +48,16 @@ test("session reset clears the team selection owner", () => {
   const owner = create("group-A");
   assert.ok(session.includes("deps.getTeamStateController?.()?.reset?.()"));
   owner.setDashboard({ groups: [{ id: "private-group" }] });
+  const token = owner.beginMembersLoad("account-A", "private-group");
+  assert.equal(owner.setMembers(token, "account-A", "private-group", [{ user_id: "private-member" }]), true);
   assert.equal(owner.reset(), true);
   assert.equal(owner.getSelectedGroupId(), "");
   assert.equal(owner.getDashboard(), null);
   assert.equal(owner.isAdmin(), false);
+  assert.equal(owner.getMembers().length, 0);
+  assert.equal(owner.getMembersLoadedFor(), "");
+  assert.equal(owner.isMembersLoading(), false);
+  assert.equal(owner.setMembers(token, "account-A", "private-group", [{ user_id: "late-member" }]), false);
 });
 
 test("Core entry files use the team selection owner without legacy state writes", () => {
@@ -72,4 +78,21 @@ test("Core entry files use the team selection owner without legacy state writes"
     assert.match(html, /teamStateController[.]clearMembers\(/);
     assert.ok(html.includes("getTeamStateController:()=>teamStateController"));
   }
+});
+
+test("changing or reconciling the selected group invalidates member rows and requests", () => {
+  const owner = create("group-A");
+  const token = owner.beginMembersLoad("account-A", "group-A");
+  assert.equal(owner.setMembers(token, "account-A", "group-A", [{ user_id: "member-A" }]), true);
+  owner.selectGroup("group-B");
+  assert.equal(owner.getMembers().length, 0);
+  assert.equal(owner.getMembersLoadedFor(), "");
+  assert.equal(owner.isMembersLoading(), false);
+  assert.equal(owner.setMembers(token, "account-A", "group-A", [{ user_id: "late-A" }]), false);
+  const groupB = owner.beginMembersLoad("account-A", "group-B");
+  owner.setMembers(groupB, "account-A", "group-B", [{ user_id: "member-B" }]);
+  owner.reconcileGroups([]);
+  assert.equal(owner.getSelectedGroupId(), "");
+  assert.equal(owner.getMembers().length, 0);
+  assert.equal(owner.setMembers(groupB, "account-A", "group-B", [{ user_id: "late-B" }]), false);
 });
