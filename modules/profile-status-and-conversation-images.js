@@ -61,9 +61,12 @@
 
   async function decorateConversationAvatar(container, conversation) {
     if (!container || !conversation?.image_path) return;
+    const userId = currentUserId(), generation = conversationImageGeneration;
+    if (!userId) return;
     const path = conversation.image_path;
     const url = await getConversationImageUrl(path);
-    if (!url || !container.isConnected || conversation.image_path !== path) return;
+    if (!url || currentUserId() !== userId || conversationImageGeneration !== generation
+      || !container.isConnected || conversation.image_path !== path) return;
     if (container.id === 'chatAvatar' && state.active?.id !== conversation.id) return;
     if (container.dataset.conversationId && container.dataset.conversationId !== conversation.id) return;
     const image = document.createElement('img');
@@ -86,6 +89,11 @@
   function openConversationImageEditor() {
     const conversation = state.active;
     if (!canManageConversation(conversation)) return toast('تغيير الصورة متاح لمالك المجموعة أو القناة أو المشرف فقط');
+    const editorUserId = currentUserId(), editorGeneration = conversationImageGeneration;
+    const conversationId = conversation.id;
+    const isCurrentEditor = () => currentUserId() === editorUserId
+      && conversationImageGeneration === editorGeneration
+      && state.conversations.some(item => item.id === conversationId);
     const modal = makeModal('conversationImageEditor', 'bz-conversation-image-editor', 'صورة المحادثة');
     const body = modal.querySelector('.bz-feature-body');
     body.replaceChildren();
@@ -116,29 +124,33 @@
       let newPath = null;
       try {
         const prepared = await prepareAvatarImage(file);
+        if (!isCurrentEditor()) return;
         const extension = conversationImagePolicy.extensionForPreparedImageType(prepared.type);
-        newPath = conversation.id + '/' + currentUserId() + '/' + crypto.randomUUID() + '.' + extension;
+        newPath = conversationId + '/' + editorUserId + '/' + crypto.randomUUID() + '.' + extension;
         const { error: uploadError } = await supabaseClient.storage.from(CONVERSATION_BUCKET).upload(newPath, prepared.blob, {
           contentType: prepared.type, cacheControl: '3600', upsert: false
         });
         if (uploadError) throw uploadError;
+        if (!isCurrentEditor()) return;
         const oldPath = conversation.image_path || null;
         const { error: updateError } = await supabaseClient.rpc('set_conversation_image', {
-          p_conversation_id: conversation.id, p_image_path: newPath
+          p_conversation_id: conversationId, p_image_path: newPath
         });
         if (updateError) throw updateError;
+        if (!isCurrentEditor()) return;
         conversation.image_path = newPath;
         state.conversations.forEach(item => { if (item.id === conversation.id) item.image_path = newPath; });
         if (oldPath) await supabaseClient.storage.from(CONVERSATION_BUCKET).remove([oldPath]);
         signedImageCache.delete(oldPath);
         signedImageCache.delete(newPath);
         renderConversations();
-        renderChatAvatar(conversation);
+        if (state.active?.id === conversationId) renderChatAvatar(conversation);
         toast('تم تحديث صورة المحادثة');
         if (previewUrl) URL.revokeObjectURL(previewUrl);
         closeModal(modal);
       } catch (error) {
-        if (newPath) await supabaseClient.storage.from(CONVERSATION_BUCKET).remove([newPath]);
+        if (newPath && isCurrentEditor()) await supabaseClient.storage.from(CONVERSATION_BUCKET).remove([newPath]);
+        if (!isCurrentEditor()) return;
         console.error('Conversation image update failed:', error);
         toast(error.message || 'تعذر تحديث صورة المحادثة');
         save.disabled = false;
@@ -149,13 +161,17 @@
       remove.onclick = async () => {
         remove.disabled = true;
         const oldPath = conversation.image_path;
-        const { error } = await supabaseClient.rpc('set_conversation_image', { p_conversation_id: conversation.id, p_image_path: null });
+        const { error } = await supabaseClient.rpc('set_conversation_image', { p_conversation_id: conversationId, p_image_path: null });
+        if (!isCurrentEditor()) return;
         if (error) { remove.disabled = false; toast('تعذر إزالة الصورة'); return; }
         conversation.image_path = null;
         state.conversations.forEach(item => { if (item.id === conversation.id) item.image_path = null; });
         await supabaseClient.storage.from(CONVERSATION_BUCKET).remove([oldPath]);
+        if (!isCurrentEditor()) return;
         signedImageCache.delete(oldPath);
-        renderConversations(); renderChatAvatar(conversation); closeModal(modal); toast('تمت إزالة الصورة');
+        renderConversations();
+        if (state.active?.id === conversationId) renderChatAvatar(conversation);
+        closeModal(modal); toast('تمت إزالة الصورة');
       };
       actions.append(remove);
     }
