@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
 const voiceModuleSource = await readFile(new URL('../../modules/voice-recorder.js', import.meta.url), 'utf8');
 const attachmentStateSource = await readFile(new URL('../../modules/composer-attachment-state.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../../modules/message-timeline-store.js', import.meta.url), 'utf8');
 
 function extractFunction(name) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -54,7 +55,7 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment, attachmentStateSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
+  await page.evaluate(({ source, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
@@ -65,6 +66,8 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       messageIds: new Set(), messages: [], conversations: [{ id: 'conversation-1' }]
     };
     new Function(attachmentStateSource)();
+    new Function(timelineStoreSource)();
+    const messageTimelineStore = window.BizmindMessageTimelineStore.create({ state });
     const attachmentDraft = window.BizmindComposerAttachmentState.create({ state });
     const backend = window.__backend = {
       insertCalls: [], insertMode: 'success', verifyCommitted: false,
@@ -109,7 +112,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     window.__runSend = new Function(
       'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
-      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'attachmentDraft', 'composerSnapshotSource', 'authLifecycleVersion', 'conversationComposerView',
+      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'attachmentDraft', 'composerSnapshotSource', 'authLifecycleVersion', 'conversationComposerView', 'messageTimelineStore',
       rowEquivalentSource + ';' + composerSnapshotSource + ';' + sendLifecycleSources.join(';') + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
@@ -120,7 +123,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
       () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), attachmentDraft, composerSnapshotSource, 1, { clear: () => { state.replyTarget = null; state.editTarget = null; state.privateReplyPending = null; } }
     );
-  }, { source: sendSource, text, attachment, attachmentStateSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
+  }, { source: sendSource, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
   return page;
 }
 
@@ -366,7 +369,8 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
   const page = await newPage();
   try {
     await page.setContent('<!doctype html><html><body><div id="messages"><div class="message" data-message-id="old-1"></div><div class="message" data-message-id="recent-1"></div></div></body></html>');
-    const result = await page.evaluate(({ source }) => {
+    const result = await page.evaluate(({ source, timelineStoreSource }) => {
+      new Function(timelineStoreSource)();
       const area = document.getElementById('messages');
       const state = {
         active: { id: 'c1' },
@@ -376,7 +380,8 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
         messageTimelineRenderOwner: 8,
         messageTimelineCommitVersion: 0
       };
-      const rollback = new Function('return (' + source + ');')();
+      const messageTimelineStore = window.BizmindMessageTimelineStore.create({ state });
+      const rollback = new Function('messageTimelineStore', 'return (' + source + ');')(messageTimelineStore);
       rollback(state, 'c1', new Set(['old-1']), new Set(['old-1']), area, 7,
         new Set(), new Map([['old-1', state.messages[0]]]), new Set());
       const protectedState = {
@@ -392,7 +397,7 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
         rolledBack: state.messages.map(message => message.id),
         remainingDom: [...area.querySelectorAll('.message')].map(node => node.dataset.messageId)
       };
-    }, { source: rollbackSource });
+    }, { source: rollbackSource, timelineStoreSource });
     assert.deepEqual(result.protectedState, {
       model: ['old-1', 'recent-1'],
       dom: ['old-1', 'recent-1'],
