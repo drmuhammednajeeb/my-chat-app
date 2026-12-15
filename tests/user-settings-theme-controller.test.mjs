@@ -325,7 +325,10 @@ test("shared identity reset clears account data and sensitive UI before the next
 
   const entryStart = html.indexOf("async function enterAppInternal");
   const resetAt = html.indexOf("resetSessionIdentityState();state.user=user", entryStart);
+  const homeViewAt = html.indexOf("setSidebarView('chats')", entryStart);
   const revealAt = html.indexOf("$('app').classList.remove('hidden')", entryStart);
   assert.ok(resetAt >= 0 && revealAt > resetAt,
     "previous-account data must be cleared before the next account's app shell is revealed");
+  assert.ok(homeViewAt >= 0 && revealAt > homeViewAt,
+    "the previous account's active workspace must be switched to Home before the app shell is revealed");
 });
