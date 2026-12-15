@@ -26,18 +26,32 @@ test("team state owner selects, reads, clears and reconciles group identity", ()
   assert.equal(owner.selectGroup(null), "");
   assert.equal(owner.selectGroup("group-C"), "group-C");
   assert.equal(owner.clearSelection(), "");
+  assert.equal(owner.setDashboard({ groups: [{ id: "group-A" }] }).groups.length, 1);
+  assert.equal(owner.isAdmin(), true);
+  assert.equal(owner.getDashboard().groups[0].id, "group-A");
+  owner.clearDashboard();
+  assert.equal(owner.getDashboard(), null);
+  assert.equal(owner.isAdmin(), false);
 });
 
 test("session reset clears the team selection owner", () => {
   const owner = create("group-A");
   assert.ok(session.includes("deps.getTeamStateController?.()?.reset?.()"));
+  owner.setDashboard({ groups: [{ id: "private-group" }] });
   assert.equal(owner.reset(), true);
   assert.equal(owner.getSelectedGroupId(), "");
+  assert.equal(owner.getDashboard(), null);
+  assert.equal(owner.isAdmin(), false);
 });
 
 test("Core entry files use the team selection owner without legacy state writes", () => {
   for (const html of [template, assembled]) {
     assert.doesNotMatch(html, /state[.]teamSelectedGroupId/);
+    assert.doesNotMatch(html, /state[.](?:teamData|isTeamAdmin)/);
+    assert.match(html, /teamStateController[.]setDashboard\(/);
+    assert.match(html, /teamStateController[.]clearDashboard\(/);
+    assert.match(html, /teamStateController[.]getDashboard\(\)/);
+    assert.match(html, /teamStateController[.]isAdmin\(\)/);
     assert.match(html, /BizmindTeamStateController[.]create/);
     assert.match(html, /teamStateController[.]getSelectedGroupId\(\)/);
     assert.match(html, /teamStateController[.]selectGroup\(/);
