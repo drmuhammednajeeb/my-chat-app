@@ -1523,7 +1523,7 @@ test('session identity reset completes core cleanup when individual teardown dep
   });
   assert.equal(controller.reset(), true); assert.equal(state.user, null);
   assert.deepEqual(JSON.parse(JSON.stringify(state.userSettings)), {});
-  assert.deepEqual(state.conversations, []); assert.deepEqual(state.messages, []); assert.equal(state.messageIds.size, 0);
+  assert.equal(state.conversations.length, 0); assert.equal(state.messages.length, 0); assert.equal(state.messageIds.size, 0);
   assert.ok(events.some(event => event[0] === 'poll-stop'));
   assert.ok(events.some(event => event[0] === 'directory-reset'));
   assert.ok(events.some(event => event[0] === 'presence-stop'));
