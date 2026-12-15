@@ -1718,6 +1718,7 @@ async function sendMessage(){
    const target=editTarget,expectedRevision=Number(target.edit_revision||0);
    if(target.conversation_id!==conversationId||target.sender_id!==userId||!canEditMessage(target))throw new Error('انتهت مهلة التعديل أو لا تملك صلاحية تعديل الرسالة');
    const {data,error}=await supabaseClient.rpc('edit_message_secure',{p_message_id:target.id,p_new_content:content,p_expected_revision:expectedRevision});
+   assertCurrentMessageSend(sendContext);
    if(error){
     const {data:verified,error:verifyError}=await supabaseClient.from('chat_messages').select('*').eq('id',target.id).eq('conversation_id',conversationId).eq('sender_id',userId).maybeSingle();
     assertCurrentMessageSend(sendContext);
