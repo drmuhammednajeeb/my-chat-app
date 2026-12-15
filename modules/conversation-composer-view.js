@@ -42,7 +42,6 @@
     function setReply(message){
       if(!message||message.deleted_at)return false;
       state.editTarget=null;
-      state.privateReplyPending=null;
       state.replyTarget=message;
       renderContext();
       return true;
@@ -50,7 +49,6 @@
     function setEdit(message){
       if(!message)return false;
       state.replyTarget=null;
-      state.privateReplyPending=null;
       state.editTarget=message;
       renderContext();
       return true;
