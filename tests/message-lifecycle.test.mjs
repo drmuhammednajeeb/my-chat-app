@@ -1028,7 +1028,7 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   assert.ok(lifecycleSource.includes('state.active?.id === conversationId'));
   assert.ok(lifecycleSource.includes('state.user?.id === identity.userId'));
   assert.ok(lifecycleSource.includes('getAuthLifecycleVersion() === identity.authLifecycleVersion'));
-  assert.match(source, /messageLifecycle\.create\(\{state,repository:chatMessageRepository,getAuthLifecycleVersion:\(\)=>authLifecycleVersion/);
+  assert.ok(source.includes('const messageLifecycle=window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository,getAuthLifecycleVersion:()=>authLifecycleVersion,'));
   assert.ok(lifecycleSource.includes('if (result.error)'));
 });
 
