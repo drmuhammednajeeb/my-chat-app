@@ -212,7 +212,8 @@ test("shared identity reset clears profile, settings and authenticated user", ()
   const userSettingsThemeController = {
     resetUserSettings() { state.userSettings = {}; }
   };
-  const composerAttachmentState = { clear() { state.attachment = null; state.voiceDuration = 0; } };\n  const context = vm.createContext({ state, userSettingsThemeController, composerAttachmentState });
+  const composerAttachmentState = { clear() { state.attachment = null; state.voiceDuration = 0; } };
+  const context = vm.createContext({ state, userSettingsThemeController, composerAttachmentState });
   vm.runInContext(html.slice(start, end), context);
   context.resetSessionIdentityState();
   assert.equal(state.user, null);
