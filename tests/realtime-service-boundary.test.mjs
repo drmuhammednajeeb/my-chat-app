@@ -76,7 +76,7 @@ test("every application Realtime domain uses a stable account-scoped service key
 });
 
 test("Realtime service is precached under a new shell cache revision", () => {
-  assert.match(worker, /CACHE_VERSION = "v104"/);
+  assert.match(worker, /CACHE_VERSION = "v105"/);
   assert.match(worker, /new URL\("\.\/services\/realtime-service\.js", base\)\.href/);
 });
 
