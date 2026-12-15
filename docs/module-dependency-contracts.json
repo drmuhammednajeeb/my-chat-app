@@ -248,7 +248,8 @@
         "deps.renderNotificationBadge",
         "deps.getNavigationHistoryController",
         "deps.getConversationNavigationController",
-        "deps.getListPaneStateController"
+        "deps.getListPaneStateController",
+        "deps.timelineStore"
       ],
       "dependencyMode": "injected"
     },

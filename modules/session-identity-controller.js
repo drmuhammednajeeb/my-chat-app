@@ -3,6 +3,7 @@
 
   function create(deps) {
     const state = deps?.state;
+    const timelineStore = deps?.timelineStore;
     const $ = deps?.$;
     const attachmentDraft = deps?.attachmentDraft;
     const userSettingsThemeController = deps?.userSettingsThemeController;
@@ -24,7 +25,7 @@
       'getNotificationsController', 'getStatusWorkspace', 'stopPresence', 'renderNotificationBadge',
       'getNavigationHistoryController', 'getConversationNavigationController', 'getListPaneStateController'
     ];
-    if (!state || typeof $ !== 'function' || !attachmentDraft?.clear
+    if (!state || !timelineStore?.clear || typeof $ !== 'function' || !attachmentDraft?.clear
       || !userSettingsThemeController?.resetUserSettings || !voiceMessagePlayer?.stopAll
       || !realtimeService?.releaseUser || typeof clearTimeoutFn !== 'function'
       || requiredFunctions.some(name => typeof deps[name] !== 'function')) {
@@ -90,7 +91,7 @@
       state.pinnedConversationIds?.clear?.();
       state.activeChatPreference = null;
       state.active = null;
-      state.messages = [];
+      safely('message timeline', () => timelineStore.clear());
       state.messageIds?.clear?.();
       state.renderingMessageIds?.clear?.();
       state.reactions?.clear?.();
