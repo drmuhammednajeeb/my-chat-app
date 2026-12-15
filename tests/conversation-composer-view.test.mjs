@@ -114,7 +114,8 @@ test("composer state transitions own reply, edit and clear mutations", () => {
   assert.equal(state.replyTarget, reply);
   assert.equal(state.editTarget, null);
   assert.equal(state.privateReplyPending.sourceMessageId, "s1");
-  assert.equal(elements.composerContextLabel.textContent, "الرد على الرسالة");
+  assert.equal(elements.composerContextLabel.textContent, "رد خاص من المجموعة");
+  assert.equal(elements.composerContextText.textContent, "رسالة مقتبسة من المجموعة");
   const edit = { id: "edit-2", content: "تعديل" };
   assert.equal(view.setEdit(edit), true);
   assert.equal(state.editTarget, edit);
