@@ -2109,7 +2109,7 @@ $('createGroupBtn').onclick=async()=>{
 })();
 
 const voiceRecorder=window.BizmindVoiceRecorder.create({
- getContext:()=>({active:state.active,user:state.user,groupSettings:state.groupSettings,uploading:state.uploading,attachment:state.attachment}),
+ getContext:()=>({active:state.active,user:state.user,groupSettings:state.groupSettings,uploading:state.uploading,attachment:state.attachment,conversationOpenVersion:state.conversationOpenVersion,authLifecycleVersion}),
  elements:{composer:$('voiceRecordBtn').closest('.composer'),recordButton:$('voiceRecordBtn'),controls:$('voiceRecordingControls'),pauseButton:$('voicePauseBtn'),trashButton:$('voiceTrashBtn'),time:$('voiceRecordingTime'),status:$('voiceRecordingStatus'),sendButton:$('sendBtn')},
  toast,
  isSecureContext:()=>window.isSecureContext,
