@@ -85,6 +85,8 @@ test('conversation image async work is fenced by the initiating account generati
 
 test('signed conversation image URLs cannot repopulate the cache after an account transition', () => {
   assert.match(client, /async function getConversationImageUrl\(path\)[\s\S]*?const userId = currentUserId\(\), generation = conversationImageGeneration/);
+  assert.match(client, /let signedImageCacheUserId = null/);
+  assert.match(client, /if \(signedImageCacheUserId !== userId\) \{\s*signedImageCache\.clear\(\);\s*signedImageCacheUserId = userId;/);
   assert.match(client, /createSignedUrl\(path, SIGNED_URL_TTL_SECONDS\);\s*if \(currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation\) return null;/);
   assert.match(client, /if \(!url \|\| currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation/);
 });
