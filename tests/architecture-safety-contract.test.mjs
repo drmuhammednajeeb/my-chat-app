@@ -122,6 +122,7 @@ test("active message collection mutations are owned by the timeline store", () =
   assert.ok(html.includes("BizmindMessageTimelineStore.create"));
   assert.ok(html.includes("timelineStore:messageTimelineStore"));
   assert.ok(template.includes("BizmindMessageTimelineStore.create"));
+  assert.ok(template.includes("timelineStore:messageTimelineStore,attachmentDraft"));
   assert.ok(loader.includes("timelineStore.replace"));
   assert.ok(olderLoader.includes("timelineStore.replace"));
   assert.ok(sessionIdentity.includes("timelineStore.clear"));
