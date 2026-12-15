@@ -258,8 +258,17 @@ test("shared identity reset clears account data and sensitive UI before the next
   const context = vm.createContext({
     state, userSettingsThemeController, attachmentDraft,
     $: id => nodes[id] || null,
+    window: { BizmindUserDirectoryDataController: { reset() {} }, BizmindStatusWorkspace: { reset() {} } },
     clearTimeout: id => clearedTimers.push(id),
-    stopMessagePolling() { pollStops++; }
+    stopMessagePolling() { pollStops++; },
+    voiceMessagePlayer: { stopAll() {} },
+    voiceRecorder: { isActive: () => false, cancel() {} },
+    messageReactions: { reset() {} },
+    notificationsController: { reset() {} },
+    customListsController: { reset() {} },
+    getConversationDraftController: () => ({ resetUser() {} }),
+    realtimeService: { releaseUser: async () => true },
+    stopPresence() {} 
   });
   vm.runInContext(html.slice(start, end), context);
   context.resetSessionIdentityState();
