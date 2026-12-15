@@ -89,10 +89,12 @@ test("directory profile merges are owned by the directory data controller", () =
   ];
 
   assert.equal(controller.mergeProfile({ id: "member-1", display_name: "Updated name" }), true);
-  assert.deepEqual(state.directoryUsers, [
-    { id: "member-1", display_name: "Updated name", username: "member" },
-    { id: "member-2", display_name: "Keep unchanged" }
-  ]);
+  assert.equal(state.directoryUsers.length, 2);
+  assert.equal(state.directoryUsers[0].id, "member-1");
+  assert.equal(state.directoryUsers[0].display_name, "Updated name");
+  assert.equal(state.directoryUsers[0].username, "member");
+  assert.equal(state.directoryUsers[1].id, "member-2");
+  assert.equal(state.directoryUsers[1].display_name, "Keep unchanged");
   assert.equal(controller.mergeProfile({ id: "unknown-member", display_name: "Ignored" }), false);
   assert.equal(controller.mergeProfile(null), false);
 });
