@@ -75,11 +75,11 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.state.user, null);
   assert.equal(h.state.profile, null);
   assert.equal(h.state.active, null);
-  assert.deepEqual(h.state.conversations, []);
-  assert.deepEqual(h.state.notifications, []);
+  assert.equal(h.state.conversations.length, 0);
+  assert.equal(h.state.notifications.length, 0);
   assert.equal(h.state.notificationUnread, 0);
-  assert.deepEqual(h.state.directoryUsers, []);
-  assert.deepEqual(h.state.teamMembers, []);
+  assert.equal(h.state.directoryUsers.length, 0);
+  assert.equal(h.state.teamMembers.length, 0);
   assert.equal(h.state.teamData, null);
   assert.equal(h.state.notificationLoading, false);
   assert.equal(h.state.directoryLoading, false);
