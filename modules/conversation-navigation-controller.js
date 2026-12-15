@@ -11,7 +11,7 @@
     const document = deps.document;
     const window = deps.window || root;
     const $ = deps.$;
-    const toast = deps.toast || (() => {});
+    const toast = deps.toast || root.BizmindToast || (() => {});
     const showListSkeleton = deps.showListSkeleton || (() => {});
     const isSelfConversation = deps.isSelfConversation || (() => false);
     const convName = deps.convName || (conversation => conversation?.title || 'محادثة');
@@ -173,7 +173,7 @@ function setSidebarView(view){
       document,
       window: root,
       $,
-      toast,
+      toast: root.BizmindToast,
       showListSkeleton,
       isSelfConversation,
       convName,
