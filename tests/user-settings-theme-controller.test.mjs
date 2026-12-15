@@ -205,7 +205,9 @@ test("shared identity reset clears profile, settings and authenticated user", ()
   const state = {
     user: { id: "account-A" },
     profile: { id: "account-A", display_name: "Private profile" },
-    userSettings: { theme: "dark", language: "ar" }
+    userSettings: { theme: "dark", language: "ar" },
+    messageSendGeneration: 0, uploading: true, uploadingSendGeneration: 1,
+    pendingMessageSends: new Map()
   };
   const userSettingsThemeController = {
     resetUserSettings() { state.userSettings = {}; }
