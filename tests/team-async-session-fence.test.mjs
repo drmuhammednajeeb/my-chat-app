@@ -91,8 +91,7 @@ test("sign-out invalidation prevents pending team-member rows from being committ
   const request = load();
   teamStateController.clearMembers();
   state.user = null;
-  state.teamMembers = [];
-  teamStateController.getMembersLoadedFor() = "";
+  teamStateController.clearMembers();
   pending.resolve({ data: [{ user_id: "private-user" }], error: null });
   await request;
   assert.equal(teamStateController.getMembers().length, 0);
