@@ -27,6 +27,17 @@
       state.directoryHasMore = false;
       state.directoryLoading = false;
     }
+    function mergeProfile(profile) {
+      if (!profile || !profile.id) return false;
+      const current = Array.isArray(state.directoryUsers) ? state.directoryUsers : [];
+      let changed = false;
+      state.directoryUsers = current.map(item => {
+        if (item.id !== profile.id) return item;
+        changed = true;
+        return { ...item, ...profile };
+      });
+      return changed;
+    }
     async function loadDirectory(resetPage = true) {
       if (!state.user || (!resetPage && state.directoryLoading)) return;
       const userId = state.user.id;
@@ -73,7 +84,7 @@
       $('loadMoreUsers').disabled = false;
       $('loadMoreUsers').textContent = 'عرض المزيد من المستخدمين';
     }
-    return Object.freeze({ loadDirectory, reset });
+    return Object.freeze({ loadDirectory, reset, mergeProfile });
   }
   const api = Object.freeze({ create, normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, formatDirectoryMembershipNumber, buildDirectoryQuery });
   root.BizmindUserDirectoryData = api;
