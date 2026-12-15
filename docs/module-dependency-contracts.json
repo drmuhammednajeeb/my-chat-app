@@ -575,6 +575,11 @@
         "deps.state"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/team-state-controller.js",
+      "loadOrder": 48,
+      "dependsOn": []
     }
   ]
 }
