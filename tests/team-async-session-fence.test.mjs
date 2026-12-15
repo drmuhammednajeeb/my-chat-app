@@ -23,20 +23,21 @@ function deferred() {
 }
 
 function dashboardHarness(rpc) {
-  const state = { user: { id: "account-A" }, teamDashboardRequestId: 0, teamLoading: false, sidebarView: "team", teamData: null, isTeamAdmin: false };
+  const state = { user: { id: "account-A" }, teamDashboardRequestId: 0, teamLoading: false, sidebarView: "team" };
+  const teamStateController = { dashboard: null, admin: false, getDashboard() { return this.dashboard; }, setDashboard(data) { this.dashboard = data; this.admin = true; return data; }, clearDashboard() { this.dashboard = null; this.admin = false; }, isAdmin() { return this.admin; } };
   const elements = { teamTab: { classList: { add() {}, remove() {} } }, teamKpis: { innerHTML: "" }, teamDashboard: { setAttribute() {} } };
-  const sandbox = { state, supabaseClient: { rpc }, $: id => elements[id], showTeamDashboardSkeleton() {}, renderTeamDashboard() {}, toast() {}, console };
+  const sandbox = { state, teamStateController, supabaseClient: { rpc }, $: id => elements[id], showTeamDashboardSkeleton() {}, renderTeamDashboard() {}, toast() {}, console };
   vm.runInNewContext(extract("async function loadTeamDashboard", "function teamDate"), sandbox);
-  return { state, load: sandbox.loadTeamDashboard };
+  return { state, teamStateController, load: sandbox.loadTeamDashboard };
 }
 
 function membersHarness(requests) {
-  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "", teamData: { users: [] } };
+  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "",  };
   const elements = { teamMembersList: { innerHTML: "" } };
   let requestIndex = 0;
   const supabaseClient = { from() { return { select() { return { eq() { return { order() { return requests[requestIndex++].promise; } }; } }; } }; } };
   let selectedGroupId = "group-A";
-  const teamStateController = { getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
+  const teamStateController = { dashboard: { users: [] }, getDashboard() { return this.dashboard; }, isAdmin() { return true; }, getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
   const sandbox = { state, teamStateController, supabaseClient, $: id => elements[id], showListSkeleton() {}, renderTeamMembers() {}, console, Map };
   vm.runInNewContext(extract("async function loadTeamMembers", "function renderTeamMembers"), sandbox);
   return { state, teamStateController, load: sandbox.loadTeamMembers, get requestCount() { return requestIndex; } };
@@ -44,15 +45,15 @@ function membersHarness(requests) {
 
 test("late team dashboard response cannot overwrite a newer account session", async () => {
   const pending = deferred();
-  const { state, load } = dashboardHarness(() => pending.promise);
+  const { state, teamStateController, load } = dashboardHarness(() => pending.promise);
   const request = load();
   state.user = { id: "account-B" };
   state.teamDashboardRequestId++;
   state.teamLoading = false;
   pending.resolve({ data: { marker: "private-account-A" }, error: null });
   assert.equal(await request, false);
-  assert.equal(state.teamData, null);
-  assert.equal(state.isTeamAdmin, false);
+  assert.equal(teamStateController.getDashboard(), null);
+  assert.equal(teamStateController.isAdmin(), false);
   assert.equal(state.teamLoading, false);
 });
 
@@ -113,7 +114,7 @@ test("latest team-member request clears loading after selection changes without 
 });
 
 function mutationHarness(operation, pending) {
-  const state = { user: { id: "account-A" }, teamMutationRequestId: 0, teamData: { groups: [{ id: "group-A", member_count: 1 }] } };
+  const state = { user: { id: "account-A" }, teamMutationRequestId: 0,  };
   const elements = { teamAddMemberSelect: { value: "new-member" }, teamAddMemberBtn: { disabled: false } };
   const calls = { toasts: [], refreshes: 0, mutations: 0 };
   const query = {
@@ -126,7 +127,7 @@ function mutationHarness(operation, pending) {
     insert() { calls.mutations++; return query; }
   };
   let selectedGroupId = "group-A";
-  const teamStateController = { getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
+  const teamStateController = { dashboard: { groups: [{ id: "group-A", member_count: 1 }] }, getDashboard() { return this.dashboard; }, isAdmin() { return true; }, getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
   const sandbox = {
     state, teamStateController, supabaseClient: { from() { return table; } },
     $: id => elements[id], toast: value => calls.toasts.push(value),
