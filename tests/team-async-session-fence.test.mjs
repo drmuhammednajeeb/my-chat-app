@@ -58,7 +58,7 @@ test("late team dashboard response cannot overwrite a newer account session", as
 
 test("late group-A members cannot overwrite group-B members", async () => {
   const a = deferred(), b = deferred();
-  const { state, load } = membersHarness([a, b]);
+  const { state, teamStateController, load } = membersHarness([a, b]);
   const requestA = load();
   teamStateController.selectGroup("group-B");
   const requestB = load();
@@ -76,7 +76,7 @@ test("late group-A members cannot overwrite group-B members", async () => {
 
 test("sign-out invalidation prevents pending team-member rows from being committed", async () => {
   const pending = deferred();
-  const { state, load } = membersHarness([pending]);
+  const { state, teamStateController, load } = membersHarness([pending]);
   const request = load();
   state.teamMembersRequestId++;
   state.user = null;
@@ -90,7 +90,7 @@ test("sign-out invalidation prevents pending team-member rows from being committ
 
 test("latest team-member request clears loading after an account switch without a replacement request", async () => {
   const pending = deferred();
-  const { state, load } = membersHarness([pending]);
+  const { state, teamStateController, load } = membersHarness([pending]);
   const request = load();
   state.user = { id: "account-B" };
   pending.resolve({ data: [{ user_id: "private-account-A" }], error: null });
@@ -102,7 +102,7 @@ test("latest team-member request clears loading after an account switch without 
 
 test("latest team-member request clears loading after selection changes without a replacement request", async () => {
   const pending = deferred();
-  const { state, load } = membersHarness([pending]);
+  const { state, teamStateController, load } = membersHarness([pending]);
   const request = load();
   teamStateController.selectGroup("group-B");
   pending.resolve({ data: [{ user_id: "from-group-A" }], error: null });
@@ -125,15 +125,17 @@ function mutationHarness(operation, pending) {
     delete() { calls.mutations++; return query; },
     insert() { calls.mutations++; return query; }
   };
+  let selectedGroupId = "group-A";
+  const teamStateController = { getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
   const sandbox = {
-    state, supabaseClient: { from() { return table; } },
+    state, teamStateController, supabaseClient: { from() { return table; } },
     $: id => elements[id], toast: value => calls.toasts.push(value),
     confirm: () => true, console,
     async refreshTeamDashboard() { calls.refreshes++; }
   };
   const source = extract("function captureTeamMutationContext", "$('teamRefreshBtn')");
   vm.runInNewContext(source, sandbox);
-  return { state, calls, elements, run: sandbox[operation] };
+  return { state, teamStateController, calls, elements, run: sandbox[operation] };
 }
 const member = { conversation_id: "group-A", user_id: "member-1", profile: { display_name: "عضو" } };
 
