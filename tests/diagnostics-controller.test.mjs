@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source=await readFile(new URL('../modules/diagnostics-controller.js',import.meta.url),'utf8');
+const templateSource=await readFile(new URL('../index.template.html',import.meta.url),'utf8');
+const assembledSource=await readFile(new URL('../index.html',import.meta.url),'utf8');
 class FakeElement{
  constructor(){this.hidden=true;this.listeners={};this.attributes={};this.value='';this.disabled=false;this.readOnly=false;this.children=[];this.className='';this.textContent='';this.onclick=null;this.dataset={};}
  addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)}
@@ -100,4 +102,14 @@ test('Core diagnostics mutations are exposed through the diagnostics owner API',
  assert.equal(h.diagnosticsState.lastRealtimeConversationId,'active-conversation');
  assert.equal(h.diagnosticsState.lastRealtimeEvent,'INSERT');
  assert.equal(h.state.diagnostics,h.diagnosticsState,'legacy alias remains identity-compatible');
+});
+
+test('Core routes diagnostics domain mutations through its owner in template and assembled HTML',()=>{
+ const directWrite=/state\\.diagnostics\\.(?:lastRenderAt|lastRenderError|lastPollAt|lastRealtimeReceivedConversationId|lastRealtimeAt|lastRealtimeEvent|lastRealtimeConversationId)\\s*=/;
+ for(const [name,html] of [['template',templateSource],['assembled',assembledSource]]){
+  assert.doesNotMatch(html,directWrite, name+' must not mutate diagnostics-owned fields directly');
+  for(const method of ['recordRenderSuccess','recordRenderFailure','recordPoll','recordRealtimeReceived','recordRealtimeApplied']){
+   assert.ok(html.includes('diagnosticsController.'+method+'('),name+' must use '+method);
+  }
+ }
 });
