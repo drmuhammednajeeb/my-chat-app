@@ -10,6 +10,13 @@
     const realtimeService = deps?.realtimeService;
     const clearTimeoutFn = deps?.clearTimeout;
     const log = deps?.console || root.console;
+    function safely(label, operation) {
+      try { return operation(); }
+      catch (error) {
+        try { log?.warn?.('Session reset step failed (' + label + '):', error?.message || error); } catch (_) {}
+        return undefined;
+      }
+    }
 
     const requiredFunctions = [
       'getVoiceRecorder', 'getMessageReactions', 'getConversationDraftController',
@@ -26,28 +33,30 @@
 
     function reset() {
       const previousUserId = state.user?.id || null;
-      deps.getConversationDraftController()?.resetUser({
+      safely('conversation draft', () => deps.getConversationDraftController()?.resetUser({
         currentValue: $('messageInput')?.value || '',
         shouldCapture: () => !state.editTarget
-      });
-      attachmentDraft.clear();
-      voiceMessagePlayer.stopAll();
-      const recorder = deps.getVoiceRecorder();
-      if (recorder?.isActive?.()) recorder.cancel();
-      deps.getMessageReactions()?.reset?.();
-      deps.stopMessagePolling();
-      deps.getUserDirectoryDataController()?.reset?.();
-      deps.getCustomListsController()?.reset?.();
-      deps.getNotificationsController()?.reset?.();
-      deps.getStatusWorkspace()?.reset?.();
-      deps.getNavigationHistoryController()?.destroy?.();
-      deps.getConversationNavigationController()?.consumeSidebarReturnView?.();
-      deps.getListPaneStateController()?.reset?.();
+      }));
+      safely('attachment draft', () => attachmentDraft.clear());
+      safely('voice playback', () => voiceMessagePlayer.stopAll());
+      const recorder = safely('voice recorder lookup', () => deps.getVoiceRecorder());
+      if (recorder?.isActive?.()) safely('voice recorder cancellation', () => recorder.cancel());
+      safely('message reactions', () => deps.getMessageReactions()?.reset?.());
+      safely('message polling', () => deps.stopMessagePolling());
+      safely('user directory', () => deps.getUserDirectoryDataController()?.reset?.());
+      safely('custom lists', () => deps.getCustomListsController()?.reset?.());
+      safely('notifications', () => deps.getNotificationsController()?.reset?.());
+      safely('status workspace', () => deps.getStatusWorkspace()?.reset?.());
+      safely('navigation history', () => deps.getNavigationHistoryController()?.destroy?.());
+      safely('conversation navigation', () => deps.getConversationNavigationController()?.consumeSidebarReturnView?.());
+      safely('list pane', () => deps.getListPaneStateController()?.reset?.());
       state.sidebarView = 'chats';
-      deps.stopPresence();
+      safely('presence', () => deps.stopPresence());
       if (previousUserId) {
-        Promise.resolve(realtimeService.releaseUser(previousUserId))
-          .catch(error => log?.warn?.('Session channel cleanup failed:', error?.message || error));
+        safely('realtime release', () => {
+          Promise.resolve(realtimeService.releaseUser(previousUserId))
+            .catch(error => safely('realtime release rejection logging', () => log?.warn?.('Session channel cleanup failed:', error?.message || error)));
+        });
       }
 
       state.messageSendGeneration = (Number(state.messageSendGeneration) || 0) + 1;
@@ -69,7 +78,7 @@
       state.teamMutationRequestId = (Number(state.teamMutationRequestId) || 0) + 1;
       state.chatSearchRequest = (Number(state.chatSearchRequest) || 0) + 1;
       for (const key of ['chatSearchTimer', 'directorySearchTimer', 'typingTimer']) {
-        if (state[key]) clearTimeoutFn(state[key]);
+        if (state[key]) safely('timer ' + key, () => clearTimeoutFn(state[key]));
         state[key] = null;
       }
 
@@ -149,29 +158,23 @@
       state.messagePollOffset = 0;
       state.messagePollOffsetConversationId = null;
       state.profile = null;
-      userSettingsThemeController.resetUserSettings();
+      safely('user settings', () => userSettingsThemeController.resetUserSettings());
+      state.userSettings = {};
       state.user = null;
 
-      const clearNode = id => $(id)?.replaceChildren?.();
+      const clearNode = id => safely('DOM node ' + id, () => $(id)?.replaceChildren?.());
       ['conversationList', 'directoryList', 'messages', 'teamMembersList'].forEach(clearNode);
-      const input = $('messageInput');
-      if (input) { input.value = ''; input.disabled = true; }
-      const send = $('sendBtn');
-      if (send) send.disabled = true;
-      const title = $('chatTitle');
-      if (title) title.textContent = 'اختر محادثة';
-      const subtitle = $('chatSub');
-      if (subtitle) subtitle.textContent = 'اختر محادثة من القائمة لبدء التواصل';
-      const avatar = $('chatAvatar');
-      if (avatar) { avatar.replaceChildren(); avatar.className = 'avatar'; }
-      const name = $('myName');
-      if (name) name.textContent = '';
-      const handle = $('myHandle');
-      if (handle) handle.textContent = '';
-      $('myAvatar')?.replaceChildren?.();
-      $('notificationsPanel')?.classList.add('hidden');
-      $('notificationBell')?.setAttribute('aria-expanded', 'false');
-      deps.renderNotificationBadge();
+      safely('message input', () => { const input = $('messageInput'); if (input) { input.value = ''; input.disabled = true; } });
+      safely('send button', () => { const send = $('sendBtn'); if (send) send.disabled = true; });
+      safely('chat title', () => { const title = $('chatTitle'); if (title) title.textContent = 'اختر محادثة'; });
+      safely('chat subtitle', () => { const subtitle = $('chatSub'); if (subtitle) subtitle.textContent = 'اختر محادثة من القائمة لبدء التواصل'; });
+      safely('chat avatar', () => { const avatar = $('chatAvatar'); if (avatar) { avatar.replaceChildren(); avatar.className = 'avatar'; } });
+      safely('profile name', () => { const name = $('myName'); if (name) name.textContent = ''; });
+      safely('profile handle', () => { const handle = $('myHandle'); if (handle) handle.textContent = ''; });
+      safely('profile avatar', () => $('myAvatar')?.replaceChildren?.());
+      safely('notifications panel', () => $('notificationsPanel')?.classList.add('hidden'));
+      safely('notification disclosure', () => $('notificationBell')?.setAttribute('aria-expanded', 'false'));
+      safely('notification badge', () => deps.renderNotificationBadge());
       return true;
     }
 

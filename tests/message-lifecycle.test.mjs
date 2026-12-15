@@ -1497,3 +1497,37 @@ test('account replacement resets the previous identity before starting the new a
   }
 });
 
+
+test('session identity reset completes core cleanup when individual teardown dependencies throw', () => {
+  const events = []; const warnings = [];
+  const state = { user: { id: 'account-A' }, userSettings: { theme: 'dark' }, conversations: [{ id: 'private' }], messages: [{ id: 'private' }], messageIds: new Set(['private']), chatSearchTimer: 17 };
+  const nodes = new Map();
+  const $ = id => { if (!nodes.has(id)) nodes.set(id, { value: 'private', disabled: false, textContent: 'private', classList: { add() { events.push(['hidden', id]); } }, replaceChildren() { events.push(['clear', id]); }, setAttribute() {} }); return nodes.get(id); };
+  const context = { window: {}, console: { warn: (...args) => warnings.push(args) } };
+  vm.runInNewContext(sessionIdentitySource, context);
+  const controller = context.window.BizmindSessionIdentityController.create({
+    state, $, attachmentDraft: { clear() { throw new Error('attachment teardown'); } },
+    userSettingsThemeController: { resetUserSettings() { throw new Error('settings teardown'); } },
+    voiceMessagePlayer: { stopAll() { events.push(['voice-stop']); } },
+    realtimeService: { releaseUser: async id => { events.push(['release', id]); } },
+    clearTimeout: id => events.push(['timer-clear', id]), console: context.console, getVoiceRecorder: () => null,
+    getMessageReactions: () => ({ reset() { throw new Error('reaction teardown'); } }),
+    getConversationDraftController: () => null, stopMessagePolling: () => events.push(['poll-stop']),
+    getUserDirectoryDataController: () => ({ reset() { events.push(['directory-reset']); } }),
+    getCustomListsController: () => ({ reset() {} }), getNotificationsController: () => ({ reset() {} }),
+    getStatusWorkspace: () => ({ reset() {} }), stopPresence: () => events.push(['presence-stop']),
+    renderNotificationBadge: () => events.push(['badge']),
+    getNavigationHistoryController: () => ({ destroy() {} }),
+    getConversationNavigationController: () => ({ consumeSidebarReturnView() {} }),
+    getListPaneStateController: () => ({ reset() {} })
+  });
+  assert.equal(controller.reset(), true); assert.equal(state.user, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.userSettings)), {});
+  assert.deepEqual(state.conversations, []); assert.deepEqual(state.messages, []); assert.equal(state.messageIds.size, 0);
+  assert.ok(events.some(event => event[0] === 'poll-stop'));
+  assert.ok(events.some(event => event[0] === 'directory-reset'));
+  assert.ok(events.some(event => event[0] === 'presence-stop'));
+  assert.ok(events.some(event => event[0] === 'badge'));
+  assert.ok(events.some(event => event[0] === 'release' && event[1] === 'account-A'));
+  assert.ok(warnings.length >= 3, 'each failed teardown should be reported without aborting reset');
+});
