@@ -5,6 +5,7 @@
     "auth-error-messages.js",
     "auth-light.js",
     "backup-restore.js",
+    "composer-attachment-state.js",
     "conversation-composer-view.js",
     "conversation-drafts.js",
     "conversation-image-policy.js",
