@@ -6,6 +6,7 @@
   if (!conversationImagePolicy) throw new Error('Conversation image policy module is required before its controller');
   const SIGNED_URL_TTL_SECONDS = 3600;
   const signedImageCache = new Map();
+  let signedImageCacheUserId = null;
   let conversationImageChannel = null;
   let conversationImageHandle = null;
   let conversationImageUserId = null;
@@ -50,6 +51,10 @@
     if (!path) return null;
     const userId = currentUserId(), generation = conversationImageGeneration;
     if (!userId) return null;
+    if (signedImageCacheUserId !== userId) {
+      signedImageCache.clear();
+      signedImageCacheUserId = userId;
+    }
     const cached = signedImageCache.get(path);
     if (cached && cached.expiresAt > Date.now()) return cached.url;
     const { data, error } = await supabaseClient.storage.from(CONVERSATION_BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
@@ -324,6 +329,7 @@
         conversationImageChannel = null;
         conversationImageUserId = null;
         signedImageCache.clear();
+        signedImageCacheUserId = session.user.id;
         void realtimeService.release('conversation-images:' + previousUserId);
       }
       setTimeout(() => {
