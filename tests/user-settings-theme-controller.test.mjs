@@ -219,7 +219,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     pendingMessageSends: new Map([["pending", {}]]),
     conversationsLoadVersion: 0, conversationOpenVersion: 0, messageLoadVersion: 0,
     hiddenMessageRequestId: 0, directoryRequestId: 0, teamDashboardRequestId: 0,
-    teamMembersRequestId: 0, teamMutationRequestId: 0, chatSearchRequest: 0,
+    teamMutationRequestId: 0, chatSearchRequest: 0,
     conversations: [{ id: "private-conversation-A" }], conversationsLoading: true,
     memberReads: { "private-conversation-A": "read" }, chatPrefs: new Map([["private-conversation-A", {}]]),
     pinnedConversationIds: new Set(["private-conversation-A"]), activeChatPreference: { cleared_before: "private" },
@@ -240,9 +240,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     customLists: [{ id: "private-list-A" }], chatListItems: new Map([["private-conversation-A", new Set(["private-list-A"])]]),
     userConversationSettings: new Map([["private-conversation-A", {}]]), starredMessageIds: new Set(["private-message-A"]),
     activeListId: "private-list-A", selectedMessageIds: new Set(["private-message-A"]), selectionMode: true,
-    groupSettings: { private: true }, teamLoading: true, teamData: { private: true }, isTeamAdmin: true,
-    teamSelectedGroupId: "private-group-A", teamMembers: [{ user_id: "private-user-A" }],
-    teamMembersLoading: true, teamMembersLoadedFor: "private-group-A",
+    groupSettings: { private: true }, teamLoading: true,
     notifications: [{ id: "private-notification-A" }], notificationUnread: 1, notificationLoading: true,
     onlineUsers: new Set(["account-A"]), directoryUsers: [{ id: "private-user-A" }],
     directoryLoading: true, directoryOffset: 50, directoryHasMore: true,
@@ -260,6 +258,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     children: ["private"], value: "private", disabled: false, textContent: "private", className: "private",
     classList: { add() {} }, setAttribute() {}, replaceChildren() { this.children = []; }
   }]));
+  const teamStateController = { members: [{ user_id: "private-user-A" }], loading: true, loadedFor: "private-group-A", reset() { this.members = []; this.loading = false; this.loadedFor = ""; } };
   const userSettingsThemeController = { resetUserSettings() { state.userSettings = {}; } };
   const attachmentDraft = { clear() { state.attachment = null; state.voiceDuration = 0; } };
   const clearedTimers = [];
@@ -300,7 +299,8 @@ test("shared identity reset clears account data and sensitive UI before the next
     renderNotificationBadge: context.renderNotificationBadge,
     getNavigationHistoryController: () => ({ destroy() { sessionBoundaryCalls.history++; } }),
     getConversationNavigationController: () => ({ consumeSidebarReturnView() { sessionBoundaryCalls.conversation++; } }),
-    getListPaneStateController: () => ({ reset() { sessionBoundaryCalls.listPane++; } })
+    getListPaneStateController: () => ({ reset() { sessionBoundaryCalls.listPane++; } }),
+    getTeamStateController: () => teamStateController
   });
   vm.runInContext(html.slice(start, end), context);
   context.resetSessionIdentityState();
@@ -326,7 +326,9 @@ test("shared identity reset clears account data and sensitive UI before the next
   assert.equal(state.messageTimelineCommitVersion, 0);
   assert.equal(state.messageTimelineRenderOwner, null);
   assert.equal(state.notifications.length, 0);
-  assert.equal(state.teamMembers.length, 0);
+  assert.equal(teamStateController.members.length, 0);
+  assert.equal(teamStateController.loading, false);
+  assert.equal(teamStateController.loadedFor, '');
   assert.equal(state.directoryUsers.length, 0);
   assert.equal(state.pendingMessageSends.size, 0);
   assert.equal(state.uploading, false);
