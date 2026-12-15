@@ -1324,6 +1324,7 @@ test('an obsolete send cannot release the uploading lock owned by a newer send',
   assert.equal(state.uploading, false);
   assert.equal(state.uploadingSendGeneration, 0);
   const replacedAccountSend = context.captureMessageSendContext('c1', 'u1');
+  state.uploading = true;
   state.uploadingSendGeneration = replacedAccountSend.generation;
   state.user = { id: 'u2' };
   assert.equal(context.releaseMessageSendOwnership(replacedAccountSend), false);
