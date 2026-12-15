@@ -742,7 +742,7 @@ async function uploadProfileAvatar(file){
 }
 $('myAvatar').onclick=()=>openProfileModal(state.profile,true);
 $('myAvatar').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfileModal(state.profile,true)}});
-// Photo selection is preview-only. Upload is triggered exclusively by profilePhotoApprove.
+// Photo selection previews only; approval triggers upload.
 
 function setSidebarView(view){return window.BizmindConversationNavigationController?.setSidebarView(view)}
 function normalizeDirectoryDigits(value){return window.BizmindUserDirectoryData?.normalizeDirectoryDigits(value)??String(value??'')}
@@ -833,7 +833,7 @@ function applyDirectChatTheme(){
  const pref=state.activeChatPreference;
  const direct=state.active?.type==='direct';
  const hasConversation=!!state.active;
- /* Theme is global and account-synchronized; pins are account-scoped across all conversation types. */
+ /* Theme is global; pins are account-scoped. */
  $('directShortcutBtn').classList.toggle('hidden',!hasConversation);
  $('directClearBtn').classList.toggle('hidden',!direct);
  $('archiveConversationBtn').classList.toggle('hidden',!state.active);
@@ -1041,7 +1041,7 @@ async function jumpToMessage(id){
   if(!isCurrent())return;
   if(beforeResult.error||afterResult.error)throw beforeResult.error||afterResult.error;
   const merged=new Map([...(beforeResult.data||[]),target,...(afterResult.data||[])].map(message=>[message.id,message]));
-  // Preserve Realtime INSERTs received while the target window was being fetched.
+  // Preserve Realtime inserts received during history fetch.
   (state.messages||[]).filter(m=>m.conversation_id===conversationId&&!initialMessageIds.has(m.id)).forEach(m=>merged.set(m.id,m));
   const rows=Array.from(merged.values()).sort(compareMessagesChronologically);
   state.messages=rows;state.replyMessages=new Map();
@@ -1243,7 +1243,7 @@ function rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHis
  const removedIds=new Set();
  state.messages=before.filter(message=>{
   if(!olderIds.has(message.id)||originalMessageIdSet?.has(message.id))return true;
-  // A newer realtime replacement is not owned by this history request.
+  // A newer realtime row is not owned by this request.
   if(requestRowsById?.get(message.id)!==message)return true;
   removedIds.add(message.id);
   return false;
@@ -1263,12 +1263,12 @@ async function loadOlderMessages(){
  });
 }
 function messagePollingDelay(){
- // Do not repeatedly hit Supabase while the browser reports no network.
- // The online event below triggers an immediate reconciliation when connectivity returns.
+ // Avoid Supabase retries while offline.
+ // Reconcile immediately when connectivity returns.
  if(typeof navigator!=='undefined'&&navigator.onLine===false)return 60000;
  if(document.visibilityState!=='visible')return 60000;
- // Realtime is the primary delivery path. Poll frequently only while its channel
- // is not subscribed; retain a low-frequency reconciliation while healthy.
+ // Realtime is primary; poll slowly when unsubscribed.
+ 
  return state.realtimeStatus==='SUBSCRIBED'?15000:1200;
 }
 function scheduleMessagePolling(conversationId,generation,delay=messagePollingDelay()){
@@ -1308,7 +1308,7 @@ function stopMessagePolling(){
  if(state.messagePollTimer){clearTimeout(state.messagePollTimer);state.messagePollTimer=null}
  state.messagePollBusy=false;state.isLoadingMessages=false;state.loadingOlderMessages=false;
  state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;
- // Stopping the timer must not reset the loaded timeline or its history cursor.
+ // Stop polling without resetting the loaded timeline.
  diagLog('poll-stopped',{generation:state.messagePollGeneration});
 }
 function startMessagePolling(conversationId){
@@ -1534,7 +1534,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   .on('postgres_changes', {event:'INSERT',schema:'public',table:'conversation_member_events',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('groupManagementModal')?.classList.contains('open'))openGroupManagement()},isCurrent))
    },
    onStatus:s=>{
-   // A removed subscription may still deliver a final status asynchronously.
+   // Removed subscriptions may still emit a final status.
    if(!isCurrent())return;
    const reconnected=channelHasSubscribed&&s==='SUBSCRIBED';
    if(s==='SUBSCRIBED'){
