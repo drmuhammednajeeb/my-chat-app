@@ -311,6 +311,15 @@
 
   supabaseClient.auth.onAuthStateChange((_event, session) => {
     if (session?.user) {
+      if (conversationImageUserId && conversationImageUserId !== session.user.id) {
+        const previousUserId = conversationImageUserId;
+        conversationImageGeneration++;
+        conversationImageHandle = null;
+        conversationImageChannel = null;
+        conversationImageUserId = null;
+        signedImageCache.clear();
+        void realtimeService.release('conversation-images:' + previousUserId);
+      }
       setTimeout(() => {
         void subscribeConversationImageRealtime().catch(error => console.warn('Conversation image realtime setup failed:', error?.message || error));
       }, 0);
