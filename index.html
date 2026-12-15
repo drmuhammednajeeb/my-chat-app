@@ -2441,7 +2441,7 @@ function updateConversationMenu(){
 async function openGroupManagement(){
  const c=state.active,openToken=state.conversationOpenVersion,userId=state.user?.id;
  const isCurrent=()=>!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&state.active?.id===c?.id;
- if(c?.type!=='group'||!isCurrent())return;
+if(c?.type!=='group'||!isCurrent())return;
 const historyToken=membershipHistoryController.beginLoad(userId,c.id,openToken);
 const isCurrentHistory=()=>isCurrent()&&membershipHistoryController.isCurrentLoad(historyToken,state.user?.id,state.active?.id,state.conversationOpenVersion);
  ensureGroupModal();await loadGroupSettings(c.id,openToken,userId);
