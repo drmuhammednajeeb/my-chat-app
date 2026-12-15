@@ -673,9 +673,9 @@ test('message-send composer snapshot prevents clearing a newer draft or conversa
   const state = { active: { id: 'c1' }, attachment: file, voiceDuration: 0, replyTarget: null, editTarget: null, privateReplyPending: null };
   const ownerContext = vm.createContext({ state });
   vm.runInContext(composerAttachmentSource, ownerContext);
-  const composerAttachmentState = ownerContext.BizmindComposerAttachmentState.create({ state });
-  const attachmentState = composerAttachmentState.snapshot();
-  const check = vm.runInNewContext('(' + guard + ')', { state, composerAttachmentState, $: id => id === 'messageInput' ? input : null });
+  const attachmentDraft = ownerContext.BizmindComposerAttachmentState.create({ state });
+  const attachmentState = attachmentDraft.snapshot();
+  const check = vm.runInNewContext('(' + guard + ')', { state, attachmentDraft, $: id => id === 'messageInput' ? input : null });
   const snapshot = { conversationId: 'c1', draftValue: 'hello', file, attachmentState, replyTo: null, editTargetId: null, privateReplySourceMessageId: null };
   assert.equal(check(snapshot), true);
   input.value = 'new draft'; assert.equal(check(snapshot), false); input.value = 'hello';
@@ -757,7 +757,7 @@ test('send lifecycle fences post-render completions and auth account replacement
   for (const entry of [source, templateSource]) {
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!restored\)/);
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!rendered\)/);
-    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{composerAttachmentState\.clear\(\);state\.messageSendGeneration=/);
+    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{attachmentDraft\.clear\(\);state\.messageSendGeneration=/);
     assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?resetSessionIdentityState\(\)/);
   }
 });
