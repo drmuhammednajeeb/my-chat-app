@@ -580,6 +580,12 @@
       "path": "modules/team-state-controller.js",
       "loadOrder": 24,
       "dependsOn": []
+    },
+    {
+      "path": "modules/group-membership-history-controller.js",
+      "loadOrder": 49,
+      "dependsOn": [],
+      "dependencyMode": "injected"
     }
   ]
 }
