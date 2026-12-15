@@ -30,32 +30,39 @@
       return Number.isFinite(createdAt) && now() <= createdAt + 15 * 60 * 1000;
     }
 
-    function isCurrentIdentity(conversationId, userId, userSnapshot) {
-      return state.active?.id === conversationId
-        && state.user?.id === userId
-        && (!userSnapshot || state.user === userSnapshot);
+    const getAuthLifecycleVersion = typeof deps.getAuthLifecycleVersion === "function"
+      ? deps.getAuthLifecycleVersion : () => 0;
+
+    function captureIdentity() {
+      return { userId: state.user?.id || null, authLifecycleVersion: getAuthLifecycleVersion() };
     }
 
-    function isCurrent(requestId, conversationId, userId) {
+    function isCurrentIdentity(conversationId, identity) {
+      return state.active?.id === conversationId
+        && state.user?.id === identity.userId
+        && getAuthLifecycleVersion() === identity.authLifecycleVersion;
+    }
+
+    function isCurrent(requestId, conversationId, identity) {
       return requestId === state.hiddenMessageRequestId
-        && isCurrentIdentity(conversationId, userId);
+        && isCurrentIdentity(conversationId, identity);
     }
 
     async function loadHiddenMessageIds(conversationId) {
       const requestId = state.hiddenMessageRequestId = (state.hiddenMessageRequestId || 0) + 1;
-      const userSnapshot = state.user;
-      const userId = userSnapshot?.id;
+      const identity = captureIdentity();
+      const userId = identity.userId;
       state.hiddenMessageIdsReady = false;
       state.hiddenMessageIds = new Set();
 
       if (!userId || !conversationId) {
-        if (!isCurrent(requestId, conversationId, userId)) return false;
+        if (!isCurrent(requestId, conversationId, identity)) return false;
         state.hiddenMessageIdsReady = true;
         return true;
       }
 
       const result = await repository.loadHiddenMessageIds({ userId, conversationId });
-      if (!isCurrent(requestId, conversationId, userId) || state.user !== userSnapshot) return false;
+      if (!isCurrent(requestId, conversationId, identity)) return false;
       if (result.error) {
         warn("Per-user hidden-message state could not be loaded:", result.error.message);
         return false;
@@ -67,8 +74,8 @@
 
     async function hideForMe(message) {
       if (!canDeleteForMe(message)) throw new Error("لا يمكن إخفاء رسالة غير متاحة");
-      const userSnapshot = state.user;
-      const userId = userSnapshot?.id;
+      const identity = captureIdentity();
+      const userId = identity.userId;
       const conversationId = message?.conversation_id;
       if (!message?.id || !conversationId || !userId || state.active?.id !== conversationId) return false;
       const result = await repository.hideMessageForUser({
@@ -76,7 +83,7 @@
         conversationId,
         messageId: message.id
       });
-      if (!isCurrentIdentity(conversationId, userId, userSnapshot)) return false;
+      if (!isCurrentIdentity(conversationId, identity)) return false;
       if (result.error && result.error.code !== "23505") throw result.error;
       state.hiddenMessageIds ||= new Set();
       state.hiddenMessageIds.add(message.id);
@@ -87,13 +94,13 @@
       if (!canDeleteForEveryone(message)) {
         throw new Error("حذف الرسالة لدى الجميع متاح لصاحبها خلال أول 15 دقيقة فقط");
       }
-      const userSnapshot = state.user;
-      const userId = userSnapshot?.id;
+      const identity = captureIdentity();
+      const userId = identity.userId;
       const conversationId = message?.conversation_id;
       if (!message?.id || !userId || !conversationId || state.active?.id !== conversationId) return false;
 
       const result = await repository.deleteMessageForEveryone(message.id);
-      if (!isCurrentIdentity(conversationId, userId, userSnapshot)) return false;
+      if (!isCurrentIdentity(conversationId, identity)) return false;
       if (result.error) throw result.error;
       const deleted = Array.isArray(result.data) ? result.data[0] : result.data;
       if (!deleted?.id) throw new Error("لم يتم تأكيد حذف الرسالة من الخادم");

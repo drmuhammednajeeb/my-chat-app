@@ -1283,15 +1283,37 @@ test('global delete ignores a late server completion after account replacement',
   assert.equal(await pending, false);
 });
 
-test('global delete ignores a late completion after same-account reauthentication', async () => {
+test('global delete ignores a late completion after same-account sign-out and reauthentication', async () => {
   const context = { window: {} };
   vm.runInNewContext(repositorySource, context);
   vm.runInNewContext(lifecycleSource, context);
-  let resolveWrite;
+  let resolveWrite, authLifecycleVersion = 0;
   const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
   const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
   const lifecycle = context.window.BizmindMessageLifecycle.create({
-    state,
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
+    repository: { deleteMessageForEveryone: () => pendingWrite },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  const pending = lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  });
+  authLifecycleVersion++;
+  state.user = { id: 'u1' };
+  resolveWrite({ data: [{ id: 'm1', conversation_id: 'c1' }], error: null });
+  assert.equal(await pending, false);
+});
+
+test('global delete remains valid across same-user token refresh', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveWrite, authLifecycleVersion = 0;
+  const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
     repository: { deleteMessageForEveryone: () => pendingWrite },
     now: () => Date.parse('2026-12-03T12:02:00Z')
   });
@@ -1301,7 +1323,7 @@ test('global delete ignores a late completion after same-account reauthenticatio
   });
   state.user = { id: 'u1' };
   resolveWrite({ data: [{ id: 'm1', conversation_id: 'c1' }], error: null });
-  assert.equal(await pending, false);
+  assert.deepEqual(await pending, { id: 'm1', conversation_id: 'c1' });
 });
 
 test('global delete rejects invocation for a conversation that is no longer active', async () => {
@@ -1323,23 +1345,43 @@ test('global delete rejects invocation for a conversation that is no longer acti
 });
 
 
-test('hidden-message hydration ignores a late result after same-account reauthentication', async () => {
+test('hidden-message hydration ignores a late result after same-account sign-out and reauthentication', async () => {
   const context = { window: {} };
   vm.runInNewContext(repositorySource, context);
   vm.runInNewContext(lifecycleSource, context);
-  let resolveQuery;
+  let resolveQuery, authLifecycleVersion = 0;
   const query = new Promise(resolve => { resolveQuery = resolve; });
   const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
   const lifecycle = context.window.BizmindMessageLifecycle.create({
-    state,
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
     repository: { loadHiddenMessageIds: () => query }
   });
   const pending = lifecycle.loadHiddenMessageIds('c1');
+  authLifecycleVersion++;
   state.user = { id: 'u1' };
   resolveQuery({ data: [{ message_id: 'stale-hidden' }], error: null });
   assert.equal(await pending, false);
   assert.equal(state.hiddenMessageIds.has('stale-hidden'), false);
   assert.equal(state.hiddenMessageIdsReady, false);
+});
+
+test('hidden-message hydration remains valid across same-user token refresh', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveQuery, authLifecycleVersion = 0;
+  const query = new Promise(resolve => { resolveQuery = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
+    repository: { loadHiddenMessageIds: () => query }
+  });
+  const pending = lifecycle.loadHiddenMessageIds('c1');
+  state.user = { id: 'u1' };
+  resolveQuery({ data: [{ message_id: 'visible-to-user' }], error: null });
+  assert.equal(await pending, true);
+  assert.equal(state.hiddenMessageIds.has('visible-to-user'), true);
+  assert.equal(state.hiddenMessageIdsReady, true);
 });
 
 test('hide facade does not mutate the timeline when lifecycle rejects a stale completion', async () => {

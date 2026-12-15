@@ -340,7 +340,7 @@ function getNavigationHistoryController(){
  window.addEventListener('resize',updateNavigationBackButton);
  return navigationHistoryController;
 }
-const messageLifecycle=window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository,warn:(...args)=>console.warn(...args)});
+const messageLifecycle=window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository,getAuthLifecycleVersion:()=>authLifecycleVersion,warn:(...args)=>console.warn(...args)});
 // Performance telemetry facade (extracted in Wave 4).
 const perfSamples=BizmindPerformanceAnalytics.getSamples();
 function persistPerfSamples(){BizmindPerformanceAnalytics.persist();}
