@@ -1323,12 +1323,17 @@ test('an obsolete send cannot release the uploading lock owned by a newer send',
   assert.equal(context.releaseMessageSendOwnership(newSend), true);
   assert.equal(state.uploading, false);
   assert.equal(state.uploadingSendGeneration, 0);
+  const replacedAccountSend = context.captureMessageSendContext('c1', 'u1');
+  state.uploadingSendGeneration = replacedAccountSend.generation;
+  state.user = { id: 'u2' };
+  assert.equal(context.releaseMessageSendOwnership(replacedAccountSend), false);
+  assert.equal(state.uploading, true);
 });
 
 test('both HTML entry points fence upload completion and invalidate pending sends on sign-out', () => {
   for (const entry of [source, templateSource]) {
     assert.match(entry, /attachment=await uploadAttachment\(file,conversationId,userId\);pendingSend\.attachmentPath=attachment\.path;pendingSend\.attachmentType=attachment\.type;assertCurrentMessageSend\(sendContext\)/);
     assert.match(entry, /p_expected_revision:expectedRevision\}\);\s*assertCurrentMessageSend\(sendContext\)/);
-    assert.match(entry, /state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\.clear\(\)/);
+    assert.match(entry, /function resetSessionIdentityState\(\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\.clear\(\)/);
   }
 });
