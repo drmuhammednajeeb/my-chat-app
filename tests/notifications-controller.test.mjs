@@ -177,3 +177,27 @@ test('opening an old notification stops before changing the new session panel', 
   assert.deepEqual(h.opened, []);
   assert.deepEqual(h.jumped, []);
 });
+
+
+test('a notification subscribe suspended during channel release cannot adopt a replacement session generation', async () => {
+  const h = harness();
+  await h.controller.subscribe();
+  const originalRelease = h.realtimeService.release.bind(h.realtimeService);
+  let finishRelease;
+  h.realtimeService.release = key => new Promise(resolve => {
+    finishRelease = async () => resolve(await originalRelease(key));
+  });
+
+  h.state.user = { id: 'user-2' };
+  const staleSubscribe = h.controller.subscribe();
+  await Promise.resolve();
+  assert.equal(typeof finishRelease, 'function');
+
+  await h.controller.reset();
+  h.state.user = { id: 'user-2' };
+  await finishRelease();
+
+  assert.equal(await staleSubscribe, false);
+  assert.equal(h.controller.getChannel(), null);
+  assert.equal(h.channels.length, 1, 'stale subscribe must not create a channel after session reset');
+});
