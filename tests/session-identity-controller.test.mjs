@@ -1,0 +1,116 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
+
+const source = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
+
+function harness() {
+  const calls = [];
+  const elements = new Map();
+  for (const id of [
+    'messageInput', 'sendBtn', 'chatTitle', 'chatSub', 'chatAvatar',
+    'myName', 'myHandle', 'myAvatar', 'notificationsPanel', 'notificationBell'
+  ]) {
+    elements.set(id, {
+      value: 'stale draft',
+      disabled: false,
+      textContent: 'stale',
+      className: 'stale',
+      attributes: {},
+      children: ['stale'],
+      classList: { add(name) { calls.push(['classAdd', id, name]); } },
+      replaceChildren(...children) { this.children = children; },
+      setAttribute(name, value) { this.attributes[name] = value; }
+    });
+  }
+  const $ = id => elements.get(id) || null;
+  const state = {
+    user: { id: 'account-A' }, profile: { id: 'profile-A' },
+    conversations: [{ id: 'conversation-A' }], active: { id: 'conversation-A' },
+    notifications: [{ id: 'notification-A' }], notificationUnread: 1,
+    directoryUsers: [{ id: 'directory-A' }], teamMembers: [{ id: 'member-A' }],
+    messageSendGeneration: 2, conversationOpenVersion: 3, messageLoadVersion: 4,
+    pendingMessageSends: new Map([['send-A', true]]),
+    messageIds: new Set(['message-A']), hiddenMessageIds: new Set(['hidden-A']),
+    chatPrefs: new Map([['conversation-A', {}]]),
+    userConversationSettings: new Map([['conversation-A', {}]]),
+    receiptQueues: new Map([['message-A', []]]),
+    messagePollCursor: 'cursor-A', sidebarReturnView: 'team',
+    teamData: { groups: [] }, teamMembersLoading: true,
+    notificationLoading: true, directoryLoading: true
+  };
+  const timelineStore = { clear() { calls.push(['timeline.clear']); } };
+  const attachmentDraft = { clear() { calls.push(['attachment.clear']); } };
+  const userSettingsThemeController = { resetUserSettings() { calls.push(['settings.reset']); } };
+  const voiceMessagePlayer = { stopAll() { calls.push(['voice.stopAll']); } };
+  const realtimeService = { releaseUser(id) { calls.push(['realtime.releaseUser', id]); return Promise.resolve(5); } };
+  const controllerDeps = {
+    state, timelineStore, $, attachmentDraft, userSettingsThemeController, voiceMessagePlayer,
+    realtimeService, clearTimeout() {},
+    getVoiceRecorder: () => ({ isActive: () => false, cancel() { calls.push(['recorder.cancel']); } }),
+    getMessageReactions: () => ({ reset() { calls.push(['reactions.reset']); } }),
+    getConversationDraftController: () => ({ resetUser() { calls.push(['draft.reset']); } }),
+    stopMessagePolling() { calls.push(['polling.stop']); },
+    getUserDirectoryDataController: () => ({ reset() { calls.push(['directory.reset']); } }),
+    getCustomListsController: () => ({ reset() { calls.push(['lists.reset']); } }),
+    getNotificationsController: () => ({ reset() { calls.push(['notifications.reset']); } }),
+    getStatusWorkspace: () => ({ reset() { calls.push(['workspace.reset']); } }),
+    stopPresence() { calls.push(['presence.stop']); },
+    renderNotificationBadge() { calls.push(['notificationBadge.render']); },
+    getNavigationHistoryController: () => ({ destroy() { calls.push(['history.destroy']); } }),
+    getConversationNavigationController: () => ({ consumeSidebarReturnView() { calls.push(['navigation.consumeReturn']); } }),
+    getListPaneStateController: () => ({ reset() { calls.push(['listPane.reset']); } }),
+    console
+  };
+  const sandbox = { window: {}, console, Promise, Map, Set, Number, String, Object };
+  vm.runInNewContext(source, sandbox);
+  return { controller: sandbox.window.BizmindSessionIdentityController.create(controllerDeps), state, calls, elements };
+}
+
+test('session reset invalidates and clears account-scoped state before returning', () => {
+  const h = harness();
+  assert.equal(h.controller.reset(), true);
+
+  assert.equal(h.state.user, null);
+  assert.equal(h.state.profile, null);
+  assert.equal(h.state.active, null);
+  assert.deepEqual(h.state.conversations, []);
+  assert.deepEqual(h.state.notifications, []);
+  assert.equal(h.state.notificationUnread, 0);
+  assert.deepEqual(h.state.directoryUsers, []);
+  assert.deepEqual(h.state.teamMembers, []);
+  assert.equal(h.state.teamData, null);
+  assert.equal(h.state.notificationLoading, false);
+  assert.equal(h.state.directoryLoading, false);
+  assert.equal(h.state.teamMembersLoading, false);
+  assert.equal(h.state.messagePollCursor, null);
+  assert.equal(h.state.sidebarReturnView, null);
+  assert.equal(h.state.messageSendGeneration, 3);
+  assert.equal(h.state.conversationOpenVersion, 4);
+  assert.equal(h.state.messageLoadVersion, 5);
+  assert.equal(h.state.messageLoadPromise, null);
+  assert.equal(h.state.messageIds.size, 0);
+  assert.equal(h.state.hiddenMessageIds.size, 0);
+  assert.equal(h.state.pendingMessageSends.size, 0);
+  assert.equal(h.state.chatPrefs.size, 0);
+  assert.equal(h.state.userConversationSettings.size, 0);
+  assert.equal(h.state.receiptQueues.size, 0);
+  assert.ok(h.calls.some(call => call[0] === 'timeline.clear'));
+  assert.ok(h.calls.some(call => call[0] === 'realtime.releaseUser' && call[1] === 'account-A'));
+});
+
+test('session reset clears sensitive composer and notification UI surfaces', () => {
+  const h = harness();
+  h.controller.reset();
+
+  assert.equal(h.elements.get('messageInput').value, '');
+  assert.equal(h.elements.get('messageInput').disabled, true);
+  assert.equal(h.elements.get('sendBtn').disabled, true);
+  assert.equal(h.elements.get('chatTitle').textContent, 'اختر محادثة');
+  assert.deepEqual(h.elements.get('chatAvatar').children, []);
+  assert.deepEqual(h.elements.get('myAvatar').children, []);
+  assert.ok(h.calls.some(call => call[0] === 'notifications.reset'));
+  assert.ok(h.calls.some(call => call[0] === 'history.destroy'));
+  assert.ok(h.calls.some(call => call[0] === 'listPane.reset'));
+});
