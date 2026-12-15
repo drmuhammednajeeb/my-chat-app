@@ -21,7 +21,7 @@ test("composer attachment owner is loaded, precached, and registered in architec
   for(const source of [html,template]){
     assert.match(source,/<script src="\.\/modules\/composer-attachment-state\.js"><\/script>/);
     assert.match(source,/BizmindComposerAttachmentState\.create\(\{state\}\)/);
-    assert.match(source,/composerAttachmentState\.getFile\(\)/);
+    assert.match(source,/attachmentDraft\.getFile\(\)/);
     assert.doesNotMatch(source,/state\.(?:attachment|voiceDuration)\s*=/);
     assert.doesNotMatch(source,/state\.(?:attachment|voiceDuration)(?![\w])/);
   }
