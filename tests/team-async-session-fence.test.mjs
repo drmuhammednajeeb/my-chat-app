@@ -31,7 +31,7 @@ function dashboardHarness(rpc) {
 }
 
 function membersHarness(requests) {
-  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamSelectedGroupId: "group-A", teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "", teamData: { users: [] } };
+  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "", teamData: { users: [] } };
   const elements = { teamMembersList: { innerHTML: "" } };
   let requestIndex = 0;
   const supabaseClient = { from() { return { select() { return { eq() { return { order() { return requests[requestIndex++].promise; } }; } }; } }; } };
@@ -113,7 +113,7 @@ test("latest team-member request clears loading after selection changes without 
 });
 
 function mutationHarness(operation, pending) {
-  const state = { user: { id: "account-A" }, teamMutationRequestId: 0, teamSelectedGroupId: "group-A", teamData: { groups: [{ id: "group-A", member_count: 1 }] } };
+  const state = { user: { id: "account-A" }, teamMutationRequestId: 0, teamData: { groups: [{ id: "group-A", member_count: 1 }] } };
   const elements = { teamAddMemberSelect: { value: "new-member" }, teamAddMemberBtn: { disabled: false } };
   const calls = { toasts: [], refreshes: 0, mutations: 0 };
   const query = {
