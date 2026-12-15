@@ -196,7 +196,7 @@ test("index, dependency registry, inventory and service-worker cache include Wav
     assert.ok(item.dependsOn.includes(dependency), "missing declared dependency " + dependency);
   }
   assert.ok(inventory.modules.includes("user-settings-theme-controller.js"));
-  assert.match(worker, /CACHE_VERSION = "v103"/);
+  assert.match(worker, /CACHE_VERSION = "v104"/);
   assert.match(worker, /\.\/modules\/user-settings-theme-controller\.js/);
   assert.match(worker, /\.\/modules\/session-identity-controller\.js/);
 });
