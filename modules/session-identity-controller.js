@@ -52,6 +52,7 @@
       safely('conversation navigation', () => deps.getConversationNavigationController()?.consumeSidebarReturnView?.());
       safely('list pane', () => deps.getListPaneStateController()?.reset?.());
       safely('team state', () => deps.getTeamStateController?.()?.reset?.());
+      safely('group membership history', () => deps.getGroupMembershipHistoryController?.()?.reset?.());
       state.sidebarView = 'chats';
       safely('presence', () => deps.stopPresence());
       if (previousUserId) {
