@@ -94,8 +94,8 @@ test("initial Supabase session restoration starts immediately after client creat
   assert.ok(bootStart > sessionPrefetch, "session prefetch begins before the boot sequence and overlaps controller setup");
   assert.match(html, /sessionResult=await withAuthTimeout\(\s*__initialSessionPromise,/);
   assert.match(html, /const sessionStarted=__initialSessionStarted;/);
-  assert.equal((html.match(/authService\.getSession\(\)/g) || []).length, 2,
-    "one call starts the initial restore and the other remains the intentional send-time session revalidation");
+  assert.equal((html.match(/authService\.getSession\(\)/g) || []).length, 3,
+    "initial restore, send-time revalidation, and same-owner stale-upload compensation each revalidate the session");
 });
 
 test("diagnostics domain state is created by its owning controller and injected explicitly",()=>{
