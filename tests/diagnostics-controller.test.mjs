@@ -84,3 +84,20 @@ test('controller rejects missing diagnostics-state ownership injection',()=>{
  const h=harness();
  assert.throws(()=>h.window.BizmindDiagnosticsController.create({state:h.state,document:h.document,window:h.window,$:id=>h.els[id],performanceSummary:()=>({})}),/requires diagnosticsState/);
 });
+
+test('Core diagnostics mutations are exposed through the diagnostics owner API',()=>{
+ const h=harness();
+ assert.equal(h.controller.recordRenderSuccess('render-at'),undefined);
+ assert.equal(h.diagnosticsState.lastRenderAt,'render-at');
+ assert.equal(h.controller.recordRenderFailure(new Error('render-failed')),'render-failed');
+ assert.equal(h.diagnosticsState.lastRenderError,'render-failed');
+ h.controller.recordPoll('poll-at');
+ assert.equal(h.diagnosticsState.lastPollAt,'poll-at');
+ h.controller.recordRealtimeReceived('received-conversation');
+ assert.equal(h.diagnosticsState.lastRealtimeReceivedConversationId,'received-conversation');
+ h.controller.recordRealtimeApplied('realtime-at','active-conversation','INSERT');
+ assert.equal(h.diagnosticsState.lastRealtimeAt,'realtime-at');
+ assert.equal(h.diagnosticsState.lastRealtimeConversationId,'active-conversation');
+ assert.equal(h.diagnosticsState.lastRealtimeEvent,'INSERT');
+ assert.equal(h.state.diagnostics,h.diagnosticsState,'legacy alias remains identity-compatible');
+});
