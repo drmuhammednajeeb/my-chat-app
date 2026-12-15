@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
+const plain = value => JSON.parse(JSON.stringify(value));
 const html = read("../index.html");
 const worker = read("../service-worker.js");
 const source = read("../modules/list-pane-state-controller.js");
