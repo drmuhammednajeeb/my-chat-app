@@ -1686,6 +1686,7 @@ async function sendMessage(){
    assertCurrentMessageSend(sendContext);
    if(error){
     const {data:verified,error:verifyError}=await supabaseClient.from('chat_messages').select('*').eq('id',pendingSend.id).eq('conversation_id',conversationId).eq('sender_id',userId).maybeSingle();
+    assertCurrentMessageSend(sendContext);
     if(verifyError||!isPendingMessageSendRowEquivalent(verified,pendingSend,attachment))throw error;
     savedMessage=verified;
    }else savedMessage=data;
