@@ -8,14 +8,17 @@ import RealtimeService from '../services/realtime-service.js';
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const templateSource = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
 const messageVisibilityMigration = await readFile(new URL('../supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
 vm.runInNewContext(repositorySource, olderLoaderContext);
+vm.runInNewContext(timelineStoreSource, olderLoaderContext);
 vm.runInNewContext(olderLoaderSource, olderLoaderContext);
 const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
+function createTimelineStore(state) { return olderLoaderContext.window.BizmindMessageTimelineStore.create({ state, compare: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at) }); }
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const loaderSource = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
@@ -206,9 +209,10 @@ test('hard-delete realtime handler removes the row and all local message indexes
     conversations: []
   };
   const messageReactions = { removeMessage() {} };
+  const messageTimelineStore = createTimelineStore(state);
   const document = { querySelectorAll: selector => selector === '.message' ? [row] : [] };
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageDeleteRealtime') + ')', {
-    state, document, messageReactions: { removeMessage() {} }, $: () => area, reconcileMessageTimeline: () => {}
+    state, messageTimelineStore, document, messageReactions: { removeMessage() {} }, $: () => area, reconcileMessageTimeline: () => {}
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
   assert.deepEqual(state.messages.map(message => message.id), ['m2']);
@@ -238,8 +242,9 @@ test('hard-deleting the final message restores the empty-conversation state', ()
     replyMessages: new Map(), conversations: []
   };
   const area = { innerHTML: '' };
+  const messageTimelineStore = createTimelineStore(state);
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageDeleteRealtime') + ')', {
-    state, document: { querySelectorAll: () => [] }, messageReactions: { removeMessage() {} }, $: () => area,
+    state, messageTimelineStore, document: { querySelectorAll: () => [] }, messageReactions: { removeMessage() {} }, $: () => area,
     reconcileMessageTimeline() {}
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
@@ -458,9 +463,10 @@ test('in-flight older history is protected from reconciliation and safely remove
     }),
     createDocumentFragment: () => ({ children: [], childNodes: [], append(node) { this.children.push(node); this.childNodes.push(node); } })
   };
+  const timelineStore = createTimelineStore(state);
   const loadOlder = () => olderLoaderApi.loadOlderMessages({
-    state, document, supabaseClient, $: () => area, console,
-    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')'),
+    state, timelineStore, document, supabaseClient, $: () => area, console,
+    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')', { messageTimelineStore: timelineStore }),
     compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
     loadMessagePins: async () => true, loadPrivateReplyContexts: async () => true,
     messageReactions: { load: async () => true }, reconcileMessageTimeline() {}, toast() {},
@@ -615,9 +621,10 @@ test('failed older-history batch restores the original transcript and pagination
   };
   const toastMessages = [];
   let renderCount = 0;
+  const timelineStore = createTimelineStore(state);
   const loadOlder = () => olderLoaderApi.loadOlderMessages({
-    state, document, supabaseClient, $: () => area, console,
-    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')'),
+    state, timelineStore, document, supabaseClient, $: () => area, console,
+    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')', { messageTimelineStore: timelineStore }),
     compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
     loadMessagePins: async () => true, loadPrivateReplyContexts: async () => true,
     messageReactions: { load: async () => true },
@@ -1213,7 +1220,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
   assert.match(worker, /CACHE_VERSION = "v103"/);
-  assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
+  assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
 
