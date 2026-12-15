@@ -1956,7 +1956,7 @@ function renderTeamGroups(){
  filtered.forEach(g=>{const button=document.createElement('button');button.type='button';button.className='team-group-item'+(teamStateController.getSelectedGroupId()===g.id?' selected':'');const line=document.createElement('div');line.className='team-group-line';const title=document.createElement('strong');title.textContent=g.title||'مجموعة بدون اسم';const count=document.createElement('small');count.textContent=Number(g.member_count||0)+' / 200 عضو';line.append(title,count);const progress=document.createElement('div');progress.className='team-progress';const fill=document.createElement('span');fill.style.width=Math.min(100,Number(g.member_count||0)/200*100)+'%';progress.append(fill);const foot=document.createElement('div');foot.className='team-group-foot';const created=document.createElement('span');created.textContent='تأسست '+teamDate(g.created_at);const last=document.createElement('span');last.textContent=g.last_message_at?'آخر تفاعل '+teamDate(g.last_message_at):'لا توجد رسائل';foot.append(created,last);button.append(line,progress,foot);button.onclick=()=>{teamStateController.selectGroup(g.id);renderTeamGroups();renderTeamGroupOptions();loadTeamMembers()};list.append(button)});
 }
 function renderTeamGroupOptions(){
- const select=$('teamGroupSelect'),old=teamStateController.getSelectedGroupId();select.replaceChildren(new Option('اختر مجموعة',''));
+ const select=$('teamGroupSelect');select.replaceChildren(new Option('اختر مجموعة',''));
  (state.teamData?.groups||[]).forEach(g=>select.append(new Option((g.title||'مجموعة')+' ('+Number(g.member_count||0)+'/200)',g.id)));
  teamStateController.reconcileGroups(state.teamData?.groups||[]);select.value=teamStateController.getSelectedGroupId();
 }
