@@ -152,7 +152,8 @@
       area.replaceChildren(...(sameConversationTimeline ? originalNodes : [
         makeStatus(documentRef, 'تعذر عرض الرسائل', 'اضغط تحديث لإعادة المحاولة.', false)
       ]));
-      replaceMessages(originalMessages);
+      if (typeof timelineStore.restore === 'function') timelineStore.restore(originalMessages);
+      else replaceMessages(originalMessages);
       state.messageIds.clear();
       originalIds.forEach(id => state.messageIds.add(id));
       state.replyMessages = originalReplyMessages;

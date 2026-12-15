@@ -40,9 +40,10 @@
       const next=current.filter(row=>row?.id!==messageId||(conversationId&&row.conversation_id!==conversationId));
       if(next.length===current.length)return false;replace(next,{conversationId});return true;
     }
+    function restore(snapshot){state.messages=Array.isArray(snapshot)?snapshot:[];return state.messages;}
     function clear(){state.messages=[];return state.messages;}
     function find(messageId){return (state.messages||[]).find(row=>row?.id===messageId)||null;}
-    return Object.freeze({replace,merge,upsert,remove,clear,find});
+    return Object.freeze({replace,merge,upsert,remove,restore,clear,find});
   }
   root.BizmindMessageTimelineStore=Object.freeze({create});
 })(typeof window!=='undefined'?window:globalThis);

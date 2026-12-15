@@ -4,9 +4,9 @@
  async function loadOlderMessages(deps){
  const {state,$,repository:injectedRepository,timelineStore,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
  const conversationId=state.active?.id,area=$('messages');
+ if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
  if(!timelineStore||typeof timelineStore.replace!=='function')throw new TypeError('OlderMessageLoader requires timelineStore');
  const replaceMessages=rows=>timelineStore.replace(rows,{conversationId});
- if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
  const repository=injectedRepository||root.BizmindChatMessageRepository?.create({supabaseClient:deps.supabaseClient});
  if(!repository)throw new TypeError('OlderMessageLoader requires a chat message repository');
  const oldest=state.messages[0];if(!oldest?.created_at||!oldest?.id)return false;
