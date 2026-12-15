@@ -688,7 +688,72 @@ test('send attempts reuse a stable message ID and uploaded attachment on retry',
   assert.match(send, /eq\('id',pendingSend\.id\)/);
   assert.match(send, /pendingSend\?\.attachmentPath/);
   assert.match(send, /Number\(verified\.edit_revision\|\|0\)<=expectedRevision/);
-  assert.match(send, /finally\{state\.uploading=false;resizeComposer\(\)\}/);
+  assert.match(send, /finally\{releaseMessageSendOwnership\(sendContext\)\}/);
+  assert.match(send, /assertCurrentMessageSend\(sendContext\)/);
+  assert.match(send, /cleanupUncommittedAttachment\(attachment,userId\)/);
+});
+
+test('message-send ownership invalidates stale upload completions and cannot release a newer account send', () => {
+  const state = {
+    user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 4,
+    messageSendGeneration: 0, uploading: false, uploadingSendGeneration: 0
+  };
+  let resizeCalls = 0;
+  const context = { state, authLifecycleVersion: 8, resizeComposer() { resizeCalls += 1; } };
+  const capture = vm.runInNewContext('(' + extractFunction('captureMessageSendContext') + ')', context);
+  const isCurrent = vm.runInNewContext('(' + extractFunction('isMessageSendContextCurrent') + ')', context);
+  const release = vm.runInNewContext('(' + extractFunction('releaseMessageSendOwnership') + ')', context);
+
+  const oldSend = capture('c1', 'u1');
+  state.uploading = true;
+  state.uploadingSendGeneration = oldSend.generation;
+  assert.equal(isCurrent(oldSend), true);
+
+  // Simulate sign-out/account replacement while Storage upload is pending.
+  state.messageSendGeneration += 1;
+  state.uploading = false;
+  state.uploadingSendGeneration = 0;
+  context.authLifecycleVersion += 1;
+  state.user = { id: 'u2' };
+  state.active = { id: 'c2' };
+
+  const newSend = capture('c2', 'u2');
+  state.uploading = true;
+  state.uploadingSendGeneration = newSend.generation;
+  assert.equal(isCurrent(oldSend), false);
+  assert.equal(release(oldSend), false);
+  assert.equal(state.uploading, true, 'old completion must not unlock the new account composer');
+  assert.equal(isCurrent(newSend), true);
+  assert.equal(release(newSend), true);
+  assert.equal(state.uploading, false);
+  assert.equal(resizeCalls, 1);
+});
+
+test('orphaned upload cleanup only removes the exact object while the initiating account is still authenticated', async () => {
+  const removed = [];
+  let currentUserId = 'u1';
+  const cleanup = vm.runInNewContext('(' + extractFunction('cleanupUncommittedAttachment') + ')', {
+    authService: { getSession: async () => ({ data: { session: { user: { id: currentUserId } } }, error: null }) },
+    supabaseClient: { storage: { from(bucket) {
+      assert.equal(bucket, 'chat-media');
+      return { remove: async paths => { removed.push([...paths]); return { error: null }; } };
+    } } },
+    console
+  });
+  assert.equal(await cleanup({ path: 'c1/u1/unique-file.pdf' }, 'u1'), true);
+  assert.deepEqual(removed, [['c1/u1/unique-file.pdf']]);
+  currentUserId = 'u2';
+  assert.equal(await cleanup({ path: 'c1/u1/another-file.pdf' }, 'u1'), false);
+  assert.equal(removed.length, 1, 'a different account must never attempt cleanup of the old user object');
+});
+
+test('send lifecycle fences post-render completions and auth account replacement in both HTML entry points', () => {
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!restored\)/);
+    assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!rendered\)/);
+    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{state\.messageSendGeneration=/);
+    assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\.clear\(\)/);
+  }
 });
 
 test('group-only-admin restrictions survive composer, polling and voice entry points', () => {
