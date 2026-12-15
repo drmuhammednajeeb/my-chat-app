@@ -32,7 +32,7 @@ function dashboardHarness(rpc) {
 }
 
 function membersHarness(requests) {
-  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "",  };
+  const state = { user: { id: "account-A" }, teamMembersRequestId: 0, teamMutationRequestId: 0, teamMembersLoading: false, teamMembers: [], teamMembersLoadedFor: "" };
   const elements = { teamMembersList: { innerHTML: "" } };
   let requestIndex = 0;
   const supabaseClient = { from() { return { select() { return { eq() { return { order() { return requests[requestIndex++].promise; } }; } }; } }; } };
