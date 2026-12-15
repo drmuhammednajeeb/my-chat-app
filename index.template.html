@@ -197,6 +197,7 @@
 <script src="./modules/composer-attachment-state.js"></script>
 <script src="./modules/session-identity-controller.js"></script>
 <script src="./modules/team-state-controller.js"></script>
+<script src="./modules/group-membership-history-controller.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -286,6 +287,7 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
 const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMutationRequestId:0,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,teamSearch:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
 const teamStateController=window.BizmindTeamStateController.create();
+const membershipHistoryController=window.BizmindGroupMembershipHistoryController.create();
 const attachmentDraft=window.BizmindComposerAttachmentState.create({state});
 const diagnosticsState=state.diagnostics;
 let navigationHistoryController=null;
@@ -2135,7 +2137,7 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController});
 function handleAuthStateChange(event,session){
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
   authLifecycleVersion++;
@@ -2264,7 +2266,7 @@ $('profileSaveBtn').onclick=async()=>{
 Object.assign(state,{
  customLists:[],chatListItems:new Map(),activeListId:null,groupSettings:null,
  userConversationSettings:new Map(),starredMessageIds:new Set(),
- selectionMode:false,selectedMessageIds:new Set(),membershipEvents:[],personalChannel:null
+ selectionMode:false,selectedMessageIds:new Set(),personalChannel:null
 });
 function groupRole(conversation=state.active){return (conversation?.members||[]).find(m=>m.user_id===state.user?.id)?.role||'member'}
 function isGroupAdmin(conversation=state.active){return ['owner','admin'].includes(groupRole(conversation))||!!teamStateController.isAdmin()}
@@ -2383,17 +2385,19 @@ async function openGroupManagement(){
  const c=state.active,openToken=state.conversationOpenVersion,userId=state.user?.id;
  const isCurrent=()=>!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&state.active?.id===c?.id;
  if(c?.type!=='group'||!isCurrent())return;
+ const historyToken=membershipHistoryController.beginLoad(userId,c.id,openToken);
+ const isCurrentHistory=()=>isCurrent()&&membershipHistoryController.isCurrentLoad(historyToken,state.user?.id,state.active?.id,state.conversationOpenVersion);
  ensureGroupModal();await loadGroupSettings(c.id,openToken,userId);
- if(!isCurrent())return;
+ if(!isCurrentHistory())return;
  const [members,events]=await Promise.all([
   supabaseClient.from('conversation_members').select('conversation_id,user_id,role,joined_at,profiles(id,username,display_name,avatar_url)').eq('conversation_id',c.id).order('joined_at'),
   supabaseClient.from('conversation_member_events').select('id,actor_id,target_user_id,event_type,details,created_at').eq('conversation_id',c.id).order('created_at',{ascending:false}).limit(50)
  ]);
- if(!isCurrent())return;
+ if(!isCurrentHistory())return;
  if(members.error){toast('تعذر تحميل أعضاء المجموعة');return}
  if(events.error)console.warn('Membership history unavailable:',events.error);
- state.membershipEvents=events.data||[];
- const eventUserIds=[...new Set((events.data||[]).flatMap(e=>[e.actor_id,e.target_user_id]).filter(Boolean))];let eventNames=new Map();if(eventUserIds.length){const {data:eventProfiles}=await supabaseClient.from('profiles').select('id,display_name,username').in('id',eventUserIds);if(!isCurrent())return;eventNames=new Map((eventProfiles||[]).map(p=>[p.id,p.display_name||p.username||'عضو']))}
+ if(!membershipHistoryController.setEvents(historyToken,state.user?.id,state.active?.id,state.conversationOpenVersion,events.data||[]))return;
+ const eventUserIds=[...new Set(membershipHistoryController.getEvents().flatMap(e=>[e.actor_id,e.target_user_id]).filter(Boolean))];let eventNames=new Map();if(eventUserIds.length){const {data:eventProfiles}=await supabaseClient.from('profiles').select('id,display_name,username').in('id',eventUserIds);if(!isCurrentHistory())return;eventNames=new Map((eventProfiles||[]).map(p=>[p.id,p.display_name||p.username||'عضو']))}
  const rows=members.data||[],admin=isGroupAdmin(),settings=state.groupSettings||{};
  const body=$('groupManagementBody');body.replaceChildren();
  const section=(title)=>{const el=document.createElement('section');el.className='group-management-section';const h=document.createElement('h3');h.textContent=title;el.append(h);body.append(el);return el};
@@ -2417,10 +2421,10 @@ async function openGroupManagement(){
  const themeLabel=document.createElement('p');themeLabel.textContent='سمة الدردشة';controls.append(themeLabel);
  const colors=document.createElement('div');colors.className='group-color-options';[['default','#7b8794'],['emerald','#0b9b78'],['blue','#3688d8'],['violet','#9166d8'],['amber','#c58a25'],['rose','#d65e80']].forEach(([value,color])=>{const b=document.createElement('button');b.type='button';b.style.background=color;b.disabled=!admin;b.setAttribute('aria-label',value);b.setAttribute('aria-pressed',String((settings.theme_color||'default')===value));b.onclick=async()=>{if(await saveGroupSettings({theme_color:value}))openGroupManagement()};colors.append(b)});controls.append(colors);
  const expiry=document.createElement('label');expiry.className='group-management-muted';expiry.textContent='مدة اختفاء الرسائل الجديدة';const select=document.createElement('select');select.className='group-management-field';select.disabled=!admin;[[0,'إيقاف'],[86400,'بعد 24 ساعة'],[604800,'بعد 7 أيام'],[2592000,'بعد 30 يوماً']].forEach(([v,label])=>{const option=document.createElement('option');option.value=v;option.textContent=label;select.append(option)});select.value=String(settings.disappearing_seconds||0);select.onchange=()=>saveGroupSettings({disappearing_seconds:Number(select.value)});controls.append(expiry,select);
- const history=section('سجل تغييرات الأعضاء');if(!state.membershipEvents.length){const p=document.createElement('p');p.className='group-management-muted';p.textContent='لا توجد تغييرات مسجلة بعد.';history.append(p)}else state.membershipEvents.forEach(event=>{const line=document.createElement('div');line.className='group-event-row';const who=eventNames.get(event.target_user_id)||'عضو';const actor=event.actor_id===state.user.id?'أنت':(eventNames.get(event.actor_id)||'مشرف سابق');const label={joined:'انضم إلى المجموعة',left:'غادر المجموعة',removed:'تمت إزالته',promoted:'تمت ترقيته',demoted:'أزيلت عنه صلاحية الإشراف'}[event.event_type]||event.event_type;line.textContent=actor+' · '+who+' · '+label+' · '+new Date(event.created_at).toLocaleString('ar-SA');history.append(line)});
+ const membershipEvents=membershipHistoryController.getEvents();const history=section('سجل تغييرات الأعضاء');if(!membershipEvents.length){const p=document.createElement('p');p.className='group-management-muted';p.textContent='لا توجد تغييرات مسجلة بعد.';history.append(p)}else membershipEvents.forEach(event=>{const line=document.createElement('div');line.className='group-event-row';const who=eventNames.get(event.target_user_id)||'عضو';const actor=event.actor_id===state.user.id?'أنت':(eventNames.get(event.actor_id)||'مشرف سابق');const label={joined:'انضم إلى المجموعة',left:'غادر المجموعة',removed:'تمت إزالته',promoted:'تمت ترقيته',demoted:'أزيلت عنه صلاحية الإشراف'}[event.event_type]||event.event_type;line.textContent=actor+' · '+who+' · '+label+' · '+new Date(event.created_at).toLocaleString('ar-SA');history.append(line)});
  $('groupManagementTitle').textContent=c.title||'معلومات المجموعة';$('groupManagementSubtitle').textContent='تاريخ الإنشاء · '+new Date(c.created_at).toLocaleDateString('ar-SA');$('groupManagementModal').classList.add('open');$('groupManagementModal').setAttribute('aria-hidden','false');
 }
-function closeGroupManagement(){$('groupManagementModal')?.classList.remove('open');$('groupManagementModal')?.setAttribute('aria-hidden','true')}
+function closeGroupManagement(){membershipHistoryController.clear();$('groupManagementModal')?.classList.remove('open');$('groupManagementModal')?.setAttribute('aria-hidden','true')}
 async function openStarredMessages(){
  ensureGroupModal();const body=$('starredBody');body.replaceChildren();
  const {data,error}=await supabaseClient.from('user_message_stars').select('message_id,conversation_id,created_at,chat_messages(id,content,created_at,sender_id,deleted_at)').eq('user_id',state.user.id).eq('conversation_id',state.active.id).order('created_at',{ascending:false}).limit(100);
