@@ -106,3 +106,18 @@ test("diagnostics domain state is created by its owning controller and injected 
  assert.match(html,/diagnostics:window\.BizmindDiagnosticsController\.createState\(\)/);
  assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary\}\)/);
 });
+
+test("active message collection mutations are owned by the timeline store", () => {
+  const template = read("index.template.html");
+  const loader = read("modules/message-loader.js");
+  const olderLoader = read("modules/older-message-loader.js");
+  for (const [label, source] of [["index.html", html], ["index.template.html", template], ["message-loader", loader], ["older-message-loader", olderLoader]]) {
+    assert.doesNotMatch(source, /state\\.messages\\s*(?:=|\\.push\\s*\\(|\\.splice\\s*\\()|state\\.messages\\[[^\\]]+\\]\\s*=/,
+      label + " must not mutate the message collection outside MessageTimelineStore");
+  }
+  assert.match(html, /BizmindMessageTimelineStore\\.create/);
+  assert.match(html, /timelineStore:messageTimelineStore/);
+  assert.match(template, /BizmindMessageTimelineStore\\.create/);
+  assert.match(loader, /timelineStore\\.replace/);
+  assert.match(olderLoader, /timelineStore\\.replace/);
+});

@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const sandbox = { console, Date, Set, Map, Array, Number, String, Promise, Object, setTimeout, clearTimeout };
 sandbox.window = sandbox;
 vm.runInNewContext(repositorySource, sandbox, { filename: 'chat-message-repository.js' });
+vm.runInNewContext(timelineStoreSource, sandbox, { filename: 'message-timeline-store.js' });
 vm.runInNewContext(source, sandbox, { filename: 'message-loader.js' });
 const { loadMessages } = sandbox.BizmindMessageLoader;
 
@@ -56,6 +58,8 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
   const oldNode = new Element('article'); oldNode.className = 'message'; oldNode.dataset.messageId = 'old';
   area.append(oldNode);
   const calls = { render: [], receipt: 0, toast: [], logs: [] };
+  const compareMessagesChronologically = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  const timelineStore = sandbox.BizmindMessageTimelineStore.create({ state, compare: compareMessagesChronologically });
   const supabaseClient = {
     rpc() { return Promise.resolve({ data: null, error: null }); },
     from(table) {
@@ -67,12 +71,12 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
   };
   const repository = sandbox.window.BizmindChatMessageRepository.create({ supabaseClient });
   const deps = {
-    state, $: () => area, supabaseClient, repository,
+    state, $: () => area, supabaseClient, repository, timelineStore,
     document: { visibilityState: 'visible', createElement: tag => new Element(tag) },
     updateNewMessagesIndicator() {},
     diagLog: (...args) => calls.logs.push(args),
     recordPerf() {},
-    compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id)),
+    compareMessagesChronologically,
     loadMessagePins: async () => metadata.pins ?? true,
     loadPrivateReplyContexts: async () => metadata.privateReplies ?? true,
     renderMessage: async message => {
