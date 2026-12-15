@@ -1285,3 +1285,50 @@ test('sign-out resets message reaction and composer interaction state in both HT
   assert.match(source, reset);
   assert.match(templateSource, reset);
 });
+
+
+test('message send context rejects stale account, authentication lifecycle, and conversation completions', () => {
+  const helperSource = ['captureMessageSendContext', 'isMessageSendContextCurrent', 'releaseMessageSendOwnership']
+    .map(name => extractFunction(name, source)).join('\\n');
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 4, messageSendGeneration: 0, uploading: false, uploadingSendGeneration: 0 };
+  const context = vm.createContext({ state, authLifecycleVersion: 7, resizeComposer() {} });
+  vm.runInContext(helperSource, context);
+  const first = context.captureMessageSendContext('c1', 'u1');
+  assert.equal(context.isMessageSendContextCurrent(first), true);
+  state.user = { id: 'u2' };
+  assert.equal(context.isMessageSendContextCurrent(first), false);
+  state.user = { id: 'u1' };
+  const second = context.captureMessageSendContext('c1', 'u1');
+  context.authLifecycleVersion++;
+  assert.equal(context.isMessageSendContextCurrent(second), false);
+  context.authLifecycleVersion--;
+  const third = context.captureMessageSendContext('c1', 'u1');
+  state.conversationOpenVersion++;
+  assert.equal(context.isMessageSendContextCurrent(third), false);
+});
+
+test('an obsolete send cannot release the uploading lock owned by a newer send', () => {
+  const helperSource = ['captureMessageSendContext', 'isMessageSendContextCurrent', 'releaseMessageSendOwnership']
+    .map(name => extractFunction(name, source)).join('\\n');
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 1, messageSendGeneration: 0, uploading: true, uploadingSendGeneration: 0 };
+  const context = vm.createContext({ state, authLifecycleVersion: 1, resizeComposer() {} });
+  vm.runInContext(helperSource, context);
+  const oldSend = context.captureMessageSendContext('c1', 'u1');
+  state.uploadingSendGeneration = oldSend.generation;
+  const newSend = context.captureMessageSendContext('c1', 'u1');
+  state.uploadingSendGeneration = newSend.generation;
+  assert.equal(context.releaseMessageSendOwnership(oldSend), false);
+  assert.equal(state.uploading, true);
+  assert.equal(state.uploadingSendGeneration, newSend.generation);
+  assert.equal(context.releaseMessageSendOwnership(newSend), true);
+  assert.equal(state.uploading, false);
+  assert.equal(state.uploadingSendGeneration, 0);
+});
+
+test('both HTML entry points fence upload completion and invalidate pending sends on sign-out', () => {
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /attachment=await uploadAttachment\\(file,conversationId,userId\\);pendingSend\\.attachmentPath=attachment\\.path;pendingSend\\.attachmentType=attachment\\.type;assertCurrentMessageSend\\(sendContext\\)/);
+    assert.match(entry, /p_expected_revision:expectedRevision\\}\\);\\s*assertCurrentMessageSend\\(sendContext\\)/);
+    assert.match(entry, /state\\.messageSendGeneration=\\(Number\\(state\\.messageSendGeneration\\)\\|\\|0\\)\\+1;state\\.uploading=false;state\\.uploadingSendGeneration=0;state\\.pendingMessageSends\\.clear\\(\\)/);
+  }
+});
