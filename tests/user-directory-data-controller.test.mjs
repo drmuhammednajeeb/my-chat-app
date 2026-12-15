@@ -99,7 +99,7 @@ test("directory profile merges are owned by the directory data controller", () =
 
 test("Core profile realtime handlers do not write directory rows directly", () => {
   for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
-    assert.doesNotMatch(html, /state\\.directoryUsers\\s*=/, name + " must not write directory rows directly");
-    assert.match(html, /BizmindUserDirectoryDataController\\?\\.mergeProfile\\(updated\\)/, name + " must use the directory owner");
+    assert.doesNotMatch(html, /state[.]directoryUsers[ ]*=/, name + " must not write directory rows directly");
+    assert.match(html, /BizmindUserDirectoryDataController[?][.]mergeProfile[(]updated[)]/, name + " must use the directory owner");
   }
 });
