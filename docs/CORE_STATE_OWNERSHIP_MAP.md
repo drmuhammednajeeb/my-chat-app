@@ -344,3 +344,8 @@ The message-send path now carries a monotonically increasing send generation tog
 - Deferred-promise tests cover account replacement while upload is pending, ownership release by an old operation after a new account starts sending, same-account cleanup of the exact uploaded object, and refusal to attempt cleanup under another account. Both authoritative HTML entry points are checked for matching lifecycle fences.
 
 This is a client-side lifecycle fence, not a substitute for Storage RLS or message-table authorization. It does not cancel an already-issued network upload; when the account has changed before upload completion, safe client-side deletion may no longer be authorized, so the object is intentionally left for the established orphan cleanup process. No schema, RLS, Storage policy, production data, or production deployment was changed.
+
+
+## Session reset extraction follow-up (2026-12-15)
+
+The session reset path is implemented by the injected `modules/session-identity-controller.js` boundary. Core retains only the compatibility facade `resetSessionIdentityState()` and invokes the controller before assigning the next user and revealing the application shell. The controller invalidates account-scoped request generations, clears conversation/message/team/directory/notification/workspace state, resets dependent controllers, releases the previous user's Realtime handles, and clears sensitive conversation DOM. Acceptance remains conditional on exact-head CI and regression results.
