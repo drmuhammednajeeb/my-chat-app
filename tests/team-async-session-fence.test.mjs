@@ -35,9 +35,11 @@ function membersHarness(requests) {
   const elements = { teamMembersList: { innerHTML: "" } };
   let requestIndex = 0;
   const supabaseClient = { from() { return { select() { return { eq() { return { order() { return requests[requestIndex++].promise; } }; } }; } }; } };
-  const sandbox = { state, supabaseClient, $: id => elements[id], showListSkeleton() {}, renderTeamMembers() {}, console, Map };
+  let selectedGroupId = "group-A";
+  const teamStateController = { getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
+  const sandbox = { state, teamStateController, supabaseClient, $: id => elements[id], showListSkeleton() {}, renderTeamMembers() {}, console, Map };
   vm.runInNewContext(extract("async function loadTeamMembers", "function renderTeamMembers"), sandbox);
-  return { state, load: sandbox.loadTeamMembers, get requestCount() { return requestIndex; } };
+  return { state, teamStateController, load: sandbox.loadTeamMembers, get requestCount() { return requestIndex; } };
 }
 
 test("late team dashboard response cannot overwrite a newer account session", async () => {
@@ -58,7 +60,7 @@ test("late group-A members cannot overwrite group-B members", async () => {
   const a = deferred(), b = deferred();
   const { state, load } = membersHarness([a, b]);
   const requestA = load();
-  state.teamSelectedGroupId = "group-B";
+  teamStateController.selectGroup("group-B");
   const requestB = load();
 
   a.resolve({ data: [{ user_id: "from-A" }], error: null });
@@ -102,7 +104,7 @@ test("latest team-member request clears loading after selection changes without 
   const pending = deferred();
   const { state, load } = membersHarness([pending]);
   const request = load();
-  state.teamSelectedGroupId = "group-B";
+  teamStateController.selectGroup("group-B");
   pending.resolve({ data: [{ user_id: "from-group-A" }], error: null });
   await request;
   assert.equal(state.teamMembersLoading, false);
@@ -172,7 +174,7 @@ test("member addition does not re-enable controls or refresh after account switc
 test("same-user group switch allows completed mutation toast but refreshes current context only", async () => {
   const pending = deferred(), h = mutationHarness("changeTeamMemberRole", pending);
   const request = h.run(member, "admin");
-  h.state.teamSelectedGroupId = "group-B";
+  h.teamStateController.selectGroup("group-B");
   pending.resolve({ error: null });
   assert.equal(await request, true);
   assert.equal(h.calls.toasts.length, 1);
