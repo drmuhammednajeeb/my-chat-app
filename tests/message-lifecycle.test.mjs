@@ -19,7 +19,8 @@ const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const loaderSource = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
-const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');\nconst composerAttachmentSource = await readFile(new URL('../modules/composer-attachment-state.js', import.meta.url), 'utf8');
+const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');
+const composerAttachmentSource = await readFile(new URL('../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
