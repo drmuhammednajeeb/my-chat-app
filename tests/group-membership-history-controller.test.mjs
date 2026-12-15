@@ -50,14 +50,14 @@ test('Core owns membership history through its controller in both HTML sources',
     readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8')
   ]);
   for (const html of [template, assembled]) {
-    assert.doesNotMatch(html, /state\\.membershipEvents/);
-    assert.match(html, /membershipHistoryController\\.beginLoad\\(/);
-    assert.match(html, /membershipHistoryController\\.setEvents\\(/);
-    assert.match(html, /membershipHistoryController\\.getEvents\\(\\)/);
-    assert.match(html, /membershipHistoryController\\.clear\\(\\)/);
-    assert.match(html, /BizmindGroupMembershipHistoryController\\.create\\(/);
-    assert.match(html, /getGroupMembershipHistoryController:\\(\\)=>membershipHistoryController/);
-    assert.match(html, /group-membership-history-controller\\.js/);
+    assert.doesNotMatch(html, /state\.membershipEvents/);
+    assert.match(html, /membershipHistoryController\.beginLoad\(/);
+    assert.match(html, /membershipHistoryController\.setEvents\(/);
+    assert.match(html, /membershipHistoryController\.getEvents\(\)/);
+    assert.match(html, /membershipHistoryController\.clear\(\)/);
+    assert.match(html, /BizmindGroupMembershipHistoryController\.create\(/);
+    assert.match(html, /getGroupMembershipHistoryController:\(\)=>membershipHistoryController/);
+    assert.match(html, /group-membership-history-controller\.js/);
   }
-  assert.match(session, /deps\\.getGroupMembershipHistoryController\\?\\.\\(\\)\\?\\.reset\\?\\.\\(\\)/);
+  assert.match(session, /deps\.getGroupMembershipHistoryController\?\.\(\)\?\.reset\?\.\(\)/);
 });
