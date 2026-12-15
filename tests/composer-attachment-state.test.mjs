@@ -22,6 +22,8 @@ test("composer attachment owner is loaded, precached, and registered in architec
     assert.match(source,/<script src="\.\/modules\/composer-attachment-state\.js"><\/script>/);
     assert.match(source,/BizmindComposerAttachmentState\.create\(\{state\}\)/);
     assert.match(source,/composerAttachmentState\.getFile\(\)/);
+    assert.doesNotMatch(source,/state\.(?:attachment|voiceDuration)\s*=/);
+    assert.doesNotMatch(source,/state\.(?:attachment|voiceDuration)(?![\w])/);
   }
   assert.match(worker,/new URL\("\.\/modules\/composer-attachment-state\.js", base\)\.href/);
   assert.ok(contracts.modules.some(item=>item.path==="modules/composer-attachment-state.js"&&item.dependencyMode==="injected"));
