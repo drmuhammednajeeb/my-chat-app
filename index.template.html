@@ -289,6 +289,7 @@ let navigationHistoryController=null;
 function navigationSnapshot(overrides={}){
  return {
   view:overrides.view||state.sidebarView||'chats',
+  userId:state.user?.id||null,
   conversationId:overrides.conversationId===undefined?(state.active?.id||null):overrides.conversationId,
   sidebarOpen:overrides.sidebarOpen===undefined?!$('sidebar')?.classList.contains('closed'):!!overrides.sidebarOpen
  };
@@ -2129,7 +2130,7 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController});
 authService.onAuthStateChange((event,session)=>{
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){authLifecycleVersion++;attachmentDraft.clear();state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;state.uploading=false;state.uploadingSendGeneration=0;state.pendingMessageSends?.clear?.()}
  if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}

@@ -556,7 +556,10 @@
         "deps.getNotificationsController",
         "deps.getStatusWorkspace",
         "deps.stopPresence",
-        "deps.renderNotificationBadge"
+        "deps.renderNotificationBadge",
+        "deps.getNavigationHistoryController",
+        "deps.getConversationNavigationController",
+        "deps.getListPaneStateController"
       ],
       "dependencyMode": "injected"
     }

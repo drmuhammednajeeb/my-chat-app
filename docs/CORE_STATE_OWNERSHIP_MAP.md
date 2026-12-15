@@ -349,3 +349,8 @@ This is a client-side lifecycle fence, not a substitute for Storage RLS or messa
 ## Session reset extraction follow-up (2026-12-15)
 
 The session reset path is implemented by the injected `modules/session-identity-controller.js` boundary. Core retains only the compatibility facade `resetSessionIdentityState()` and invokes the controller before assigning the next user and revealing the application shell. The controller invalidates account-scoped request generations, clears conversation/message/team/directory/notification/workspace state, resets dependent controllers, releases the previous user's Realtime handles, and clears sensitive conversation DOM. Acceptance remains conditional on exact-head CI and regression results.
+
+
+## Implementation follow-up — account-scoped navigation and List Pane reset (2026-12-15)
+
+The session reset boundary now also destroys the active browser-history listener/restore queue, consumes the private sidebar return-view state, and resets the List Pane controller's section snapshots, debounce timer, search strings, and filters. Browser-history snapshots now carry the authenticated `userId`; a popstate destination created under a different user is rejected and the current user's snapshot is restored instead. This closes the remaining navigation-history and section-snapshot retention paths identified during the session ownership trace.

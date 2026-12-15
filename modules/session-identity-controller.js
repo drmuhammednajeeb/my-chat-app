@@ -14,7 +14,8 @@
     const requiredFunctions = [
       'getVoiceRecorder', 'getMessageReactions', 'getConversationDraftController',
       'stopMessagePolling', 'getUserDirectoryDataController', 'getCustomListsController',
-      'getNotificationsController', 'getStatusWorkspace', 'stopPresence', 'renderNotificationBadge'
+      'getNotificationsController', 'getStatusWorkspace', 'stopPresence', 'renderNotificationBadge',
+      'getNavigationHistoryController', 'getConversationNavigationController', 'getListPaneStateController'
     ];
     if (!state || typeof $ !== 'function' || !attachmentDraft?.clear
       || !userSettingsThemeController?.resetUserSettings || !voiceMessagePlayer?.stopAll
@@ -39,6 +40,9 @@
       deps.getCustomListsController()?.reset?.();
       deps.getNotificationsController()?.reset?.();
       deps.getStatusWorkspace()?.reset?.();
+      deps.getNavigationHistoryController()?.destroy?.();
+      deps.getConversationNavigationController()?.consumeSidebarReturnView?.();
+      deps.getListPaneStateController()?.reset?.();
       state.sidebarView = 'chats';
       deps.stopPresence();
       if (previousUserId) {

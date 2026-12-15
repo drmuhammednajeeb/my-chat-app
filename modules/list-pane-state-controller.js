@@ -175,12 +175,35 @@
       return true;
     }
 
+    function reset() {
+      if (state.directorySearchTimer) cancel(state.directorySearchTimer);
+      state.directorySearchTimer = null;
+      state.sidebarView = 'chats';
+      state.directorySearch = '';
+      state.directoryFilter = 'all';
+      state.teamSearch = '';
+      state.conversationFilter = 'all';
+      state.activeListId = null;
+      state.workspaceCategory = 'all';
+      state.workspaceActiveLabelId = null;
+      const search = $('search');
+      if (search) search.value = '';
+      const teamSearch = $('teamGroupSearch');
+      if (teamSearch) teamSearch.value = '';
+      setPressed('.chat-filter', 'filter', 'all');
+      setPressed('.directory-filter', 'directoryFilter', 'all');
+      setPressed('[data-workspace-category]', 'workspaceCategory', 'all');
+      snapshots.clear();
+      for (const section of SECTIONS) snapshots.set(section, initialSnapshot(section));
+      return true;
+    }
+
     function snapshot(section) {
       const value = snapshots.get(normalizeSection(section));
       return value ? Object.freeze({ ...value }) : null;
     }
 
-    return Object.freeze({ activate, setFilter, handleSearchInput, handleSearchKeydown, snapshot });
+    return Object.freeze({ activate, setFilter, handleSearchInput, handleSearchKeydown, snapshot, reset });
   }
 
   root.BizmindListPaneState = Object.freeze({ create, sections: SECTIONS });
