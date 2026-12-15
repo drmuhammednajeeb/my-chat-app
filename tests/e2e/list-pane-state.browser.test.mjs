@@ -28,12 +28,13 @@ async function newPage() {
       workspaceCategory: 'work', workspaceActiveLabelId: 'label-1',
       directorySearch: '', directoryFilter: 'all', teamSearch: '', directorySearchTimer: null
     };
-    window.__calls = { directory: 0, team: 0, channels: 0, conversations: 0 };
+    window.__calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
     window.__controller = window.BizmindListPaneState.create({
       state, document, $: id => document.getElementById(id),
       normalizeDirectorySearch: value => String(value).trim().toLocaleLowerCase('ar'),
       loadDirectory: () => { window.__calls.directory += 1; },
       renderTeamDashboard: () => { window.__calls.team += 1; },
+      renderTeamGroups: () => { window.__calls.teamGroups += 1; },
       renderMyChannels: () => { window.__calls.channels += 1; },
       renderConversations: () => { window.__calls.conversations += 1; }
     });
@@ -116,11 +117,11 @@ test('browser: team search preserves the exact visible query while filtering wit
       const state = window.__state, input = document.getElementById('teamGroupSearch');
       window.__switchPane('team');
       input.value = 'Regional Sales';
-      state.teamSearch = input.value.trim().toLocaleLowerCase('ar');
+      window.__controller.handleTeamSearchInput();
       window.__switchPane('status');
       window.__switchPane('team');
-      return { visible: input.value, normalized: state.teamSearch };
+      return { visible: input.value, normalized: state.teamSearch, renders: window.__calls.teamGroups };
     });
-    assert.deepEqual(result, { visible: 'Regional Sales', normalized: 'regional sales' });
+    assert.deepEqual(result, { visible: 'Regional Sales', normalized: 'regional sales', renders: 1 });
   } finally { await page.close(); }
 });
