@@ -24,7 +24,6 @@
     }
     function isCurrentMembersLoad(token, userId, groupId) {
       return !!token && token.requestId === membersRequestId
-        && token.userId === userId && token.groupId === groupId
         && token.userId === userId && token.groupId === groupId;
     }
     function setMembers(token, userId, groupId, rows) {
@@ -53,8 +52,16 @@
       return true;
     }
     function getSelectedGroupId() { return selectedGroupId; }
-    function selectGroup(groupId) { selectedGroupId = typeof groupId === 'string' ? groupId : ''; return selectedGroupId; }
-    function clearSelection() { selectedGroupId = ''; return selectedGroupId; }
+    function selectGroup(groupId) {
+      const nextGroupId = typeof groupId === 'string' ? groupId : '';
+      if (nextGroupId !== selectedGroupId) { selectedGroupId = nextGroupId; clearMembers(); }
+      return selectedGroupId;
+    }
+    function clearSelection() {
+      if (selectedGroupId) clearMembers();
+      selectedGroupId = '';
+      return selectedGroupId;
+    }
     function reconcileGroups(groups) {
       if (!Array.isArray(groups) || !groups.some(group => group?.id === selectedGroupId)) clearSelection();
       return selectedGroupId;
