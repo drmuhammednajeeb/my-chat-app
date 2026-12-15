@@ -107,7 +107,7 @@ test("composer view factory rejects incomplete dependency injection", () => {
 });
 
 test("composer state transitions own reply, edit and clear mutations", () => {
-  const state = { replyTarget: null, editTarget: null, privateReplyPending: { sourceMessageId: "s1" } };
+  const state = { replyTarget: null, editTarget: null, privateReplyPending: { sourceMessageId: "s1", quotedContent: "رسالة مقتبسة من المجموعة" } };
   const { view, elements } = harness(state);
   const reply = { id: "reply-2", content: "رد" };
   assert.equal(view.setReply(reply), true);
