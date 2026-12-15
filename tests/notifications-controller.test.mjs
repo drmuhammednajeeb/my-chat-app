@@ -49,7 +49,14 @@ function harness() {
       return query;
     }
   };
-  const realtimeService = RealtimeService.create({ supabaseClient: client });
+  const realtimeServiceBase = RealtimeService.create({ supabaseClient: client });
+  const realtimeService = {
+    subscribe: (...args) => realtimeServiceBase.subscribe(...args),
+    release: (...args) => realtimeServiceBase.release(...args),
+    releaseUser: (...args) => realtimeServiceBase.releaseUser(...args),
+    releaseAll: (...args) => realtimeServiceBase.releaseAll(...args),
+    getActiveSubscriptions: (...args) => realtimeServiceBase.getActiveSubscriptions(...args)
+  };
   const state = { user: { id: 'user-1' }, notifications: [], notificationUnread: 0,
     notificationFilter: 'unread', notificationLoading: false, userConversationSettings: new Map() };
   const sandbox = { window: {}, document, console, Date, Set, Map, Array, Number, String, Object, JSON, Math, Promise };
