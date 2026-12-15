@@ -91,11 +91,11 @@ test('sign-out invalidates open sessions and removes the profile realtime subscr
 test('conversation INSERT realtime upsert uses the captured conversation identity in both HTML sources', () => {
   for (const html of [source, templateSource]) {
     const start = html.indexOf('async function subscribeConversation(openToken=');
-    const end = html.indexOf('\\nasync function editMessage', start);
+    const end = html.indexOf('\nasync function editMessage', start);
     assert.ok(start >= 0 && end > start, 'conversation subscription function must be present');
     const body = html.slice(start, end);
     assert.ok(body.includes('messageTimelineStore.upsert(incoming,{conversationId:id})'));
-    assert.doesNotMatch(body, /messageTimelineStore\\.upsert\\(incoming,\\{conversationId\\}\\)/,
+    assert.equal(body.includes('messageTimelineStore.upsert(incoming,{conversationId});'), false,
       'Realtime callback must not reference an undeclared conversationId');
   }
 });
