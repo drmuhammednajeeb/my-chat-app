@@ -481,10 +481,37 @@ let authLifecycleVersion=0,appEntryPromise=null,appEntryUserId=null;
 function resetSessionIdentityState(){
  attachmentDraft.clear();
  state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;state.uploading=false;state.uploadingSendGeneration=0;state.pendingMessageSends?.clear?.();
+ state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;
+ state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;
+ state.messageLoadVersion=(Number(state.messageLoadVersion)||0)+1;
+ state.hiddenMessageRequestId=(Number(state.hiddenMessageRequestId)||0)+1;
+ state.directoryRequestId=(Number(state.directoryRequestId)||0)+1;
+ state.teamDashboardRequestId=(Number(state.teamDashboardRequestId)||0)+1;
+ state.teamMembersRequestId=(Number(state.teamMembersRequestId)||0)+1;
  state.teamMutationRequestId=(Number(state.teamMutationRequestId)||0)+1;
- state.profile=null;
- userSettingsThemeController.resetUserSettings();
- state.user=null;
+ state.chatSearchRequest=(Number(state.chatSearchRequest)||0)+1;
+ for(const key of ['chatSearchTimer','directorySearchTimer','typingTimer']){if(state[key])clearTimeout(state[key]);state[key]=null}
+ stopMessagePolling();
+ state.conversations=[];state.conversationsLoading=false;state.memberReads={};state.chatPrefs?.clear?.();state.pinnedConversationIds?.clear?.();state.activeChatPreference=null;state.active=null;
+ state.messages=[];state.messageIds?.clear?.();state.renderingMessageIds?.clear?.();state.reactions?.clear?.();state.pinnedMessages?.clear?.();state.replyMessages?.clear?.();state.hiddenMessageIds?.clear?.();state.hiddenMessageIdsReady=false;state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;state.replyTarget=null;state.editTarget=null;state.newMessageCount=0;
+ state.customLists=[];state.chatListItems?.clear?.();state.userConversationSettings?.clear?.();state.starredMessageIds?.clear?.();state.activeListId=null;state.selectedMessageIds?.clear?.();state.selectionMode=false;state.groupSettings=null;
+ state.teamLoading=false;state.teamData=null;state.isTeamAdmin=false;state.teamSelectedGroupId='';state.teamMembers=[];state.teamMembersLoading=false;state.teamMembersLoadedFor='';
+ state.notifications=[];state.notificationUnread=0;state.notificationLoading=false;state.onlineUsers?.clear?.();state.directoryUsers=[];state.directoryLoading=false;state.directoryOffset=0;state.directoryHasMore=false;
+ state.workspaceClassifications?.clear?.();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems?.clear?.();state.workspaceRules=[];state.privateReplyContexts?.clear?.();state.privateReplyPending=null;
+ state.channel=null;state.typingChannel=null;state.personalChannel=null;state.profileChannel=null;state.notificationChannel=null;state.presenceChannel=null;state.sidebarView='chats';state.sidebarReturnView=null;
+ state.profile=null;userSettingsThemeController.resetUserSettings();state.user=null;
+ const clearNode=id=>$(id)?.replaceChildren?.();
+ ['conversationList','directoryList','messages','teamMembersList'].forEach(clearNode);
+ const input=$('messageInput');if(input){input.value='';input.disabled=true}
+ const send=$('sendBtn');if(send)send.disabled=true;
+ const title=$('chatTitle');if(title)title.textContent='اختر محادثة';
+ const subtitle=$('chatSub');if(subtitle)subtitle.textContent='اختر محادثة من القائمة لبدء التواصل';
+ const avatar=$('chatAvatar');if(avatar){avatar.replaceChildren();avatar.className='avatar'}
+ const name=$('myName');if(name)name.textContent='';
+ const handle=$('myHandle');if(handle)handle.textContent='';
+ $('myAvatar')?.replaceChildren?.();
+ $('notificationsPanel')?.classList.add('hidden');
+ $('notificationBell')?.setAttribute('aria-expanded','false');
 }
 async function enterApp(user){
  if(!user?.id)return false;
