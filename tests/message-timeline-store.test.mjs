@@ -14,3 +14,12 @@ test('upsert inserts, accepts newer revisions, and rejects stale revisions',()=>
 test('upsert and merge reject rows from another active conversation',()=>{const h=fixture();assert.equal(h.store.upsert({...row('x','2026-01-01'),conversation_id:'c2'}),false);assert.deepEqual(Array.from(h.store.merge([row('ok','2026-01-01'),{...row('bad','2026-01-02'),conversation_id:'c2'}]),x=>x.id),['ok']);});
 test('merge preserves newer realtime revisions over stale fetch results',()=>{const h=fixture([row('m1','2026-01-01',{content:'realtime',updated_at:'2026-01-01T00:10:00Z'})]);const rows=h.store.merge([row('m1','2026-01-01',{content:'stale'}),row('m2','2026-01-02')]);assert.equal(rows.find(x=>x.id==='m1').content,'realtime');assert.deepEqual(Array.from(rows,x=>x.id),['m1','m2']);});
 test('remove and clear are idempotent',()=>{const h=fixture([row('m1','2026-01-01')]);assert.equal(h.store.remove('m1'),true);assert.equal(h.store.remove('m1'),false);h.store.clear();assert.deepEqual(Array.from(h.state.messages),[]);});
+test('restore reinstates the exact pre-commit snapshot after a failed render',()=>{
+ const h=fixture([row('before','2026-01-01')]);
+ const snapshot=h.state.messages;
+ h.store.replace([row('after','2026-01-02')]);
+ assert.notEqual(h.state.messages,snapshot);
+ assert.equal(h.store.restore(snapshot),snapshot);
+ assert.equal(h.state.messages,snapshot);
+ assert.deepEqual(Array.from(h.state.messages,x=>x.id),['before']);
+});

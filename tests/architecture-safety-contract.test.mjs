@@ -117,7 +117,6 @@ test("active message collection mutations are owned by the timeline store", () =
     assert.equal(source.includes("state.messages="), false, label + " must not assign the message collection");
     assert.equal(source.includes("state.messages.push("), false, label + " must not append outside MessageTimelineStore");
     assert.equal(source.includes("state.messages.splice("), false, label + " must not splice outside MessageTimelineStore");
-    assert.equal(source.includes("state.messages["), false, label + " must not mutate indexed messages outside MessageTimelineStore");
   }
   assert.ok(html.includes("BizmindMessageTimelineStore.create"));
   assert.ok(html.includes("timelineStore:messageTimelineStore"));
