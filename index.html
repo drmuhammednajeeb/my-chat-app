@@ -340,7 +340,7 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
 }
 const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMembersRequestId:0,teamMutationRequestId:0,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,isTeamAdmin:false,teamData:null,teamSelectedGroupId:'',teamSearch:'',teamMembers:[],teamMembersLoading:false,teamMembersLoadedFor:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
-const composerAttachmentState=window.BizmindComposerAttachmentState.create({state});
+const attachmentDraft=window.BizmindComposerAttachmentState.create({state});
 const diagnosticsState=state.diagnostics;
 let navigationHistoryController=null;
 function navigationSnapshot(overrides={}){
@@ -537,7 +537,7 @@ window.__BIZMIND_CONVERSATION_WORKSPACE_STATE__=false;
 const __conversationWorkspaceReady=new Promise(resolve=>{__resolveConversationWorkspaceReady=resolve;window.__BIZMIND_CONVERSATION_WORKSPACE_READY__=resolve});
 let authLifecycleVersion=0,appEntryPromise=null,appEntryUserId=null;
 function resetSessionIdentityState(){
- composerAttachmentState.clear();
+ attachmentDraft.clear();
  state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;state.uploading=false;state.uploadingSendGeneration=0;state.pendingMessageSends?.clear?.();
  state.teamMutationRequestId=(Number(state.teamMutationRequestId)||0)+1;
  state.profile=null;
@@ -601,8 +601,8 @@ async function enterAppInternal(user,lifecycleVersion){
   (async()=>{try{await subscribeNotifications()}catch(error){console.warn('Notification realtime subscription failed:',error?.message||error)}await loadNotifications()})(),
   loadTeamDashboard(true)
  ]);
- // Startup must always settle on Home. Loading the conversation list is data hydration only;
- // it must never select or open a conversation on behalf of the user.
+ // Startup settles on Home; conversation-list hydration never opens a chat.
+ // never auto-select or open a conversation for the user.
  stopMessagePolling();
  getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  void releaseConversationRealtimeChannels();if(window.BizmindConversationLifecycleController?.resetActiveConversation)window.BizmindConversationLifecycleController.resetActiveConversation();else{state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;state.messageLoadVersion++;state.active=null;state.activeChatPreference=null;}
@@ -882,7 +882,7 @@ async function performOpenConversation(c,lifecycle){
  voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
  const conversationOpenStarted=performance.now();
  if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
- if(state.editTarget){$('messageInput').value='';composerAttachmentState.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
+ if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
  activateConversationDraft(c.id,userId);
  state.active=c;$('messageInput').disabled=true;$('messageInput').placeholder='جارٍ تحميل المحادثة…';renderConversationStatus('جارٍ تحميل المحادثة','يرجى الانتظار حتى تكتمل تهيئة المحادثة.',true);state.hiddenMessageIds=new Set();state.hiddenMessageIdsReady=false;state.loadedHistoryIds=new Set();messageReactions.reset();state.activeChatPreference=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
  applyDirectChatTheme();state.messages=[];state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;$('messages').style.overflowAnchor='';
@@ -994,7 +994,7 @@ function canEditMessage(message){return messageLifecycle.canEdit(message)}
 function beginEditMessage(m){
  if(!m||m.sender_id!==state.user?.id||m.deleted_at){toast('يمكنك تعديل رسائلك أنت فقط');return}
  if(!canEditMessage(m)){toast('انتهت مهلة تعديل الرسالة أو أن نوعها غير قابل للتعديل');return}
- state.editTarget=m;state.replyTarget=null;$('attachBtn').disabled=true;$('messageInput').value=m.content||'';composerAttachmentState.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden');renderComposerContext();resizeComposer();$('messageInput').focus();$('messageInput').setSelectionRange($('messageInput').value.length,$('messageInput').value.length)
+ state.editTarget=m;state.replyTarget=null;$('attachBtn').disabled=true;$('messageInput').value=m.content||'';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden');renderComposerContext();resizeComposer();$('messageInput').focus();$('messageInput').setSelectionRange($('messageInput').value.length,$('messageInput').value.length)
 }
 function cancelComposerContext(){state.replyTarget=null;state.editTarget=null;state.privateReplyPending=null;renderComposerContext()}
 function renderPinnedBanner(){return getMessagePinPresentation().renderBanner()}
@@ -1640,7 +1640,7 @@ function showAttachmentPreview(file,label){
  preview.append(text);
  const clear=document.createElement('button');clear.type='button';clear.textContent='إزالة';
  clear.style.cssText='margin-inline-start:12px;border:0;background:transparent;color:#dc5555;cursor:pointer;font:inherit';
- clear.onclick=()=>{if(!composerAttachmentState.clear(file))return;$('fileInput').value='';preview.classList.add('hidden');preview.replaceChildren();resizeComposer()};
+ clear.onclick=()=>{if(!attachmentDraft.clear(file))return;$('fileInput').value='';preview.classList.add('hidden');preview.replaceChildren();resizeComposer()};
  preview.append(clear);preview.classList.remove('hidden');
 }
 const CHAT_ATTACHMENT_MIME_BY_EXTENSION={
@@ -1682,7 +1682,7 @@ function isPendingMessageSendRowEquivalent(row,pendingSend,attachment){
  return row.id===pendingSend.id&&row.conversation_id===pendingSend.conversationId&&row.sender_id===pendingSend.userId&&row.content===pendingSend.content&&(row.reply_to||null)===(pendingSend.replyTo||null)&&(row.attachment_path||null)===(attachment?.path||null)&&(row.attachment_type||null)===(attachment?.type||null);
 }
 function isMessageComposerSnapshotCurrent(snapshot){
- const input=$('messageInput');if(!input||state.active?.id!==snapshot.conversationId||input.value!==snapshot.draftValue||!composerAttachmentState.isCurrent(snapshot.attachmentState)||(state.replyTarget?.id||null)!==snapshot.replyTo)return false;
+ const input=$('messageInput');if(!input||state.active?.id!==snapshot.conversationId||input.value!==snapshot.draftValue||!attachmentDraft.isCurrent(snapshot.attachmentState)||(state.replyTarget?.id||null)!==snapshot.replyTo)return false;
  const currentEditId=state.editTarget?.id||null;if(currentEditId!==snapshot.editTargetId)return false;
  const currentPrivateSource=state.privateReplyPending?.sourceMessageId||null;if(currentPrivateSource&&currentPrivateSource!==snapshot.privateReplySourceMessageId)return false;
  return true;
@@ -1706,11 +1706,11 @@ function releaseMessageSendOwnership(context){
 }
 async function sendMessage(){
  if(voiceRecorder.isActive()){toast('أرسل التسجيل أو ألغِه أولاً قبل إرسال رسالة أخرى');return}
- const activeConversation=state.active,draftValue=$('messageInput').value,content=draftValue.trim(),file=composerAttachmentState.getFile(),conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
+ const activeConversation=state.active,draftValue=$('messageInput').value,content=draftValue.trim(),file=attachmentDraft.getFile(),conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
  const activeRole=(activeConversation?.members||[]).find(m=>m.user_id===userId)?.role;if(activeConversation?.type==='channel'&&!['owner','admin'].includes(activeRole)){toast('النشر في هذه القناة مخصص للمشرفين');return}if(activeConversation?.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(activeRole)){toast('الإرسال متاح لمشرفي المجموعة فقط');return}
  if(!conversationId||!userId||(!content&&!file)||state.uploading)return;
  const sendContext=captureMessageSendContext(conversationId,userId);
- const composerSnapshot={conversationId,draftValue,file,attachmentState:composerAttachmentState.snapshot(),replyTo,editTargetId:editTarget?.id||null,privateReplySourceMessageId:privateContext?.sourceMessageId||null};
+ const composerSnapshot={conversationId,draftValue,file,attachmentState:attachmentDraft.snapshot(),replyTo,editTargetId:editTarget?.id||null,privateReplySourceMessageId:privateContext?.sourceMessageId||null};
  const pendingKey=conversationId+':'+userId;
  let pendingSend=null;
  if(!editing){
@@ -1762,9 +1762,9 @@ async function sendMessage(){
   releaseMessageSendOwnership(sendContext);return;
  }
  try{
-  // Clear only the exact draft that was sent, and only while its conversation remains active.
+  // Clear the submitted draft only while its snapshot is current.
   if(isMessageComposerSnapshotCurrent(composerSnapshot)){
-   $('messageInput').value='';composerAttachmentState.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');state.replyTarget=null;state.editTarget=null;state.privateReplyPending=null;renderComposerContext();resizeComposer();publishTyping(false);
+   $('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');state.replyTarget=null;state.editTarget=null;state.privateReplyPending=null;renderComposerContext();resizeComposer();publishTyping(false);
   }
   if(state.active?.id===conversationId){
    const existing=state.messages.findIndex(m=>m.id===savedMessage.id);
@@ -1784,11 +1784,11 @@ async function sendMessage(){
   }
  }finally{releaseMessageSendOwnership(sendContext)}
 }
-function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!composerAttachmentState.getFile());updateDiagnostics()}
+function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!attachmentDraft.getFile());updateDiagnostics()}
 $('messageInput').addEventListener('input',()=>{resizeComposer();getConversationDraftController()?.saveCurrent($('messageInput').value,{userId:state.user?.id,conversationId:state.active?.id,enabled:!state.editTarget});if($('messageInput').value.trim())publishTyping(true);else publishTyping(false)});
 $('messageInput').addEventListener('blur',()=>{publishTyping(false);getConversationDraftController()?.flush({currentValue:$('messageInput').value,shouldCapture:()=>!state.editTarget})});
 $('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.stopPropagation();requestAnimationFrame(resizeComposer)}});
-$('composerContextCancel').onclick=()=>{if(state.editTarget){$('messageInput').value='';composerAttachmentState.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}cancelComposerContext();resizeComposer()};
+$('composerContextCancel').onclick=()=>{if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}cancelComposerContext();resizeComposer()};
 $('newMessagesJump').onclick=jumpToLatestMessages;
 $('chatSearchBtn').onclick=()=>{closeChatHeaderMenu();$('chatSearchPanel').classList.toggle('hidden');if(!$('chatSearchPanel').classList.contains('hidden'))$('chatSearchInput').focus()};
 function closeChatHeaderMenu(){const menu=$('chatHeaderMenu'),button=$('chatHeaderMenuBtn');menu?.classList.add('hidden');button?.setAttribute('aria-expanded','false')}
@@ -1813,7 +1813,7 @@ $('refreshBtn').onclick=async()=>{
  try{
   const ok=await loadConversations();
   if(!ok)return;
-  // Refreshing the list is data hydration only; never select the first or previous chat.
+  // Refresh list data only; never auto-select or open a chat.
   const activeId=state.active?.id;
   if(activeId&&!state.conversations.some(conversation=>conversation.id===activeId)){
    closeActiveConversation();
@@ -2170,13 +2170,13 @@ $('createGroupBtn').onclick=async()=>{
 })();
 
 const voiceRecorder=window.BizmindVoiceRecorder.create({
- getContext:()=>({active:state.active,user:state.user,groupSettings:state.groupSettings,uploading:state.uploading,attachment:composerAttachmentState.getFile(),conversationOpenVersion:state.conversationOpenVersion,authLifecycleVersion}),
+ getContext:()=>({active:state.active,user:state.user,groupSettings:state.groupSettings,uploading:state.uploading,attachment:attachmentDraft.getFile(),conversationOpenVersion:state.conversationOpenVersion,authLifecycleVersion}),
  elements:{composer:$('voiceRecordBtn').closest('.composer'),recordButton:$('voiceRecordBtn'),controls:$('voiceRecordingControls'),pauseButton:$('voicePauseBtn'),trashButton:$('voiceTrashBtn'),time:$('voiceRecordingTime'),status:$('voiceRecordingStatus'),sendButton:$('sendBtn')},
  toast,
  isSecureContext:()=>window.isSecureContext,
  onStateChange:phase=>{if(phase==='idle')resizeComposer()},
  onRecordingReady:({file,duration})=>{
-  composerAttachmentState.set(file,duration);
+  attachmentDraft.set(file,duration);
   showAttachmentPreview(file,'رسالة صوتية · '+window.BizmindVoiceRecorder.formatDuration(duration)+' · '+Math.ceil(file.size/1024)+' كيلوبايت');
   resizeComposer();
  },
@@ -2188,12 +2188,12 @@ $('stickerBtn').onclick=openChatStickerPicker;
 $('voiceRecordBtn').onclick=()=>voiceRecorder.start();
 
 $('attachBtn').onclick=()=>$('fileInput').click();
-$('fileInput').onchange=e=>{const f=e.target.files[0];if(!f)return;if(voiceRecorder.isActive())voiceRecorder.cancel();composerAttachmentState.set(f,0);showAttachmentPreview(f);resizeComposer()};
+$('fileInput').onchange=e=>{const f=e.target.files[0];if(!f)return;if(voiceRecorder.isActive())voiceRecorder.cancel();attachmentDraft.set(f,0);showAttachmentPreview(f);resizeComposer()};
 $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox').onclick=e=>{if(e.target===$('lightbox'))$('lightbox').classList.add('hidden')};
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-authService.onAuthStateChange((event,session)=>{if(session?.user&&state.user?.id&&state.user.id!==session.user.id){composerAttachmentState.clear();state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;state.uploading=false;state.uploadingSendGeneration=0;state.pendingMessageSends?.clear?.()}if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){const signedOutUserId=state.user?.id;getConversationDraftController()?.resetUser({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();messageReactions.reset();state.replyTarget=null;state.editTarget=null;stopMessagePolling();window.BizmindUserDirectoryDataController?.reset?.();customListsController?.reset?.();state.teamDashboardRequestId++;state.teamMembersRequestId++;state.teamMutationRequestId=(Number(state.teamMutationRequestId)||0)+1;state.teamLoading=false;state.teamMembersLoading=false;state.teamData=null;state.isTeamAdmin=false;state.teamSelectedGroupId='';state.teamMembers=[];state.teamMembersLoadedFor='';stopPresence();void realtimeService.releaseUser(signedOutUserId);state.channel=null;state.profileChannel=null;state.typingChannel=null;state.personalChannel=null;state.notificationChannel=null;notificationsController.reset();state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;resetSessionIdentityState();state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
+authService.onAuthStateChange((event,session)=>{if(session?.user&&state.user?.id&&state.user.id!==session.user.id){attachmentDraft.clear();state.messageSendGeneration=(Number(state.messageSendGeneration)||0)+1;state.uploading=false;state.uploadingSendGeneration=0;state.pendingMessageSends?.clear?.()}if(event==='TOKEN_REFRESHED'&&session?.user){state.user=session.user;$('connectionState').textContent='متصل'}if(event==='SIGNED_OUT'){const signedOutUserId=state.user?.id;getConversationDraftController()?.resetUser({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});state.conversationOpenVersion=(state.conversationOpenVersion||0)+1;state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1;state.messageLoadVersion++;state.hiddenMessageRequestId++;state.workspaceClassifications.clear();state.workspaceActiveLabelId=null;state.workspaceEditingNoteId=null;state.workspaceLabels=[];state.workspaceLabelItems.clear();state.workspaceRules=[];state.privateReplyContexts.clear();state.privateReplyPending=null;authLifecycleVersion++;voiceMessagePlayer.stopAll();diagLog('auth-signed-out');if(voiceRecorder.isActive())voiceRecorder.cancel();messageReactions.reset();state.replyTarget=null;state.editTarget=null;stopMessagePolling();window.BizmindUserDirectoryDataController?.reset?.();customListsController?.reset?.();state.teamDashboardRequestId++;state.teamMembersRequestId++;state.teamMutationRequestId=(Number(state.teamMutationRequestId)||0)+1;state.teamLoading=false;state.teamMembersLoading=false;state.teamData=null;state.isTeamAdmin=false;state.teamSelectedGroupId='';state.teamMembers=[];state.teamMembersLoadedFor='';stopPresence();void realtimeService.releaseUser(signedOutUserId);state.channel=null;state.profileChannel=null;state.typingChannel=null;state.personalChannel=null;state.notificationChannel=null;notificationsController.reset();state.notifications=[];state.notificationUnread=0;$('notificationsPanel').classList.add('hidden');$('notificationBell').setAttribute('aria-expanded','false');renderNotificationBadge();state.onlineUsers.clear();state.customLists=[];state.chatListItems.clear();state.userConversationSettings.clear();state.starredMessageIds.clear();state.activeListId=null;state.selectedMessageIds.clear();state.selectionMode=false;state.groupSettings=null;resetSessionIdentityState();state.active=null;$('messageInput').disabled=true;$('sendBtn').disabled=true;$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}});
 (async()=>{
  const bootStatus=document.getElementById('bootStatus');
  const bootSupabaseMs=window.__BIZMIND_BOOT_TIMINGS__?.supabaseScriptMs;
@@ -2305,7 +2305,7 @@ $('profileSaveBtn').onclick=async()=>{
 };
 });
 
-// Group management, disappearing messages, personal stars, notifications and custom chat lists.
+// Group tools, disappearing messages, stars, notifications and custom lists.
 Object.assign(state,{
  customLists:[],chatListItems:new Map(),activeListId:null,groupSettings:null,
  userConversationSettings:new Map(),starredMessageIds:new Set(),
@@ -2596,10 +2596,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  renderMessage=async function(m,...args){const result=await originalRenderMessageFn(m,...args);if(result&&state.selectionMode){const row=document.querySelector('.message[data-message-id="'+m.id+'"]');decorateMessageSelection(row,m)}return result};
  const oldUpdateConversationMenu=updateConversationMenu;
  updateConversationMenu=function(){oldUpdateConversationMenu();if(state.active){const setting=state.userConversationSettings.get(state.active.id)||{};$('muteNotificationsBtn').innerHTML=setting.is_muted?'<i class="ph ph-bell"></i><span>إلغاء كتم الإشعارات</span>':'<i class="ph ph-bell-slash"></i><span>كتم الإشعارات</span>'}};
- // Add star actions to message context menus without changing existing reply/edit/delete controls.
+ // Add star actions without changing existing reply/edit/delete controls.
  const messageArea=$('messages');
  messageArea.addEventListener('contextmenu',event=>{if(!state.selectionMode)return;const row=event.target.closest('.message');if(!row)return;event.preventDefault();const check=row.querySelector('.message-select-check');if(check){check.checked=!check.checked;check.dispatchEvent(new Event('change'))}});
- // Existing group/direct menu items are made available only after a conversation is active.
+ // Show group/direct menu items only for an active conversation.
  updateConversationMenu();
 });
 
