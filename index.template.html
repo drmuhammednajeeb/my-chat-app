@@ -2384,10 +2384,10 @@ async function openGroupManagement(){
  const c=state.active,openToken=state.conversationOpenVersion,userId=state.user?.id;
  const isCurrent=()=>!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&state.active?.id===c?.id;
  if(c?.type!=='group'||!isCurrent())return;
- const historyToken=membershipHistoryController.beginLoad(userId,c.id,openToken);
- const isCurrentHistory=()=>isCurrent()&&membershipHistoryController.isCurrentLoad(historyToken,state.user?.id,state.active?.id,state.conversationOpenVersion);
+const historyToken=membershipHistoryController.beginLoad(userId,c.id,openToken);
+const isCurrentHistory=()=>isCurrent()&&membershipHistoryController.isCurrentLoad(historyToken,state.user?.id,state.active?.id,state.conversationOpenVersion);
  ensureGroupModal();await loadGroupSettings(c.id,openToken,userId);
- if(!isCurrentHistory())return;
+if(!isCurrentHistory())return;
  const [members,events]=await Promise.all([
   supabaseClient.from('conversation_members').select('conversation_id,user_id,role,joined_at,profiles(id,username,display_name,avatar_url)').eq('conversation_id',c.id).order('joined_at'),
   supabaseClient.from('conversation_member_events').select('id,actor_id,target_user_id,event_type,details,created_at').eq('conversation_id',c.id).order('created_at',{ascending:false}).limit(50)
@@ -2395,8 +2395,8 @@ async function openGroupManagement(){
  if(!isCurrentHistory())return;
  if(members.error){toast('تعذر تحميل أعضاء المجموعة');return}
  if(events.error)console.warn('Membership history unavailable:',events.error);
- if(!membershipHistoryController.setEvents(historyToken,state.user?.id,state.active?.id,state.conversationOpenVersion,events.data||[]))return;
- const eventUserIds=[...new Set(membershipHistoryController.getEvents().flatMap(e=>[e.actor_id,e.target_user_id]).filter(Boolean))];let eventNames=new Map();if(eventUserIds.length){const {data:eventProfiles}=await supabaseClient.from('profiles').select('id,display_name,username').in('id',eventUserIds);if(!isCurrentHistory())return;eventNames=new Map((eventProfiles||[]).map(p=>[p.id,p.display_name||p.username||'عضو']))}
+if(!membershipHistoryController.setEvents(historyToken,state.user?.id,state.active?.id,state.conversationOpenVersion,events.data||[]))return;
+const eventUserIds=[...new Set(membershipHistoryController.getEvents().flatMap(e=>[e.actor_id,e.target_user_id]).filter(Boolean))];let eventNames=new Map();if(eventUserIds.length){const {data:eventProfiles}=await supabaseClient.from('profiles').select('id,display_name,username').in('id',eventUserIds);if(!isCurrentHistory())return;eventNames=new Map((eventProfiles||[]).map(p=>[p.id,p.display_name||p.username||'عضو']))}
  const rows=members.data||[],admin=isGroupAdmin(),settings=state.groupSettings||{};
  const body=$('groupManagementBody');body.replaceChildren();
  const section=(title)=>{const el=document.createElement('section');el.className='group-management-section';const h=document.createElement('h3');h.textContent=title;el.append(h);body.append(el);return el};
