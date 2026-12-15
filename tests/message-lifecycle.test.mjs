@@ -752,7 +752,7 @@ test('send lifecycle fences post-render completions and auth account replacement
   for (const entry of [source, templateSource]) {
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!restored\)/);
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!rendered\)/);
-    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{state\.messageSendGeneration=/);
+    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{composerAttachmentState\.clear\(\);state\.messageSendGeneration=/);
     assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?resetSessionIdentityState\(\)/);
   }
 });
@@ -1204,7 +1204,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
   assert.match(worker, /CACHE_VERSION = "v101"/);
-  assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
+  assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
 
