@@ -227,6 +227,9 @@ test("shared identity reset clears account data and sensitive UI before the next
     reactions: new Map([["private-message-A", []]]), pinnedMessages: new Map([["private-message-A", {}]]),
     replyMessages: new Map([["private-message-A", {}]]), hiddenMessageIds: new Set(["private-message-A"]),
     hiddenMessageIdsReady: true, hasMoreMessages: true, loadingOlderMessages: true,
+    messagePollCursor: { conversationId: "private-conversation-A", id: "private-message-A" },
+    messagePollLastCheckedAt: "2026-12-14T12:00:00.000Z", messagePollOffset: 200,
+    messagePollOffsetConversationId: "private-conversation-A",
     loadingOlderRequestId: "old-request", batchRenderingMessages: true,
     batchRenderingConversationId: "private-conversation-A", replyTarget: { id: "private-message-A" },
     editTarget: { id: "private-message-A" }, newMessageCount: 3,
@@ -308,6 +311,10 @@ test("shared identity reset clears account data and sensitive UI before the next
   assert.equal(state.pinnedConversationIds.size, 0);
   assert.equal(state.chatPrefs.size, 0);
   assert.equal(state.hiddenMessageIdsReady, false);
+  assert.equal(state.messagePollCursor, null);
+  assert.equal(state.messagePollLastCheckedAt, null);
+  assert.equal(state.messagePollOffset, 0);
+  assert.equal(state.messagePollOffsetConversationId, null);
   assert.equal(state.notifications.length, 0);
   assert.equal(state.teamMembers.length, 0);
   assert.equal(state.directoryUsers.length, 0);
