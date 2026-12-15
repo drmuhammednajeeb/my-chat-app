@@ -25,7 +25,7 @@ function element() {
 }
 
 function harness() {
-  const search = element(), teamSearch = element();
+  const search = element(); let teamSearch = element();
   const buttons = [];
   for (const [key, value] of [["filter","all"],["filter","unread"],["directoryFilter","all"],["directoryFilter","online"],["workspaceCategory","all"],["workspaceCategory","work"]]) {
     const button = element(); button.dataset[key] = value; if (key === "filter") button.selector = ".chat-filter";
@@ -58,7 +58,7 @@ function harness() {
     clearTimeout(id) { timers.delete(id); }
   });
   const go = view => { controller.activate(view); state.sidebarView = view; };
-  return { state, search, teamSearch, controller, calls, buttons, timers, go };
+  return { state, search, teamSearch, setTeamSearch: value => { teamSearch = value; }, controller, calls, buttons, timers, go };
 }
 
 test("List Pane state controller is injected and registered as an eager, offline-safe module", () => {
@@ -213,10 +213,7 @@ test("team group search updates team-owned state through the controller and rend
 
 test("team group search safely ignores a missing input element", () => {
   const h = harness();
-  const original = h.teamSearch;
-  h.teamSearch = null;
-  const lookup = h.controller;
-  assert.equal(lookup.handleTeamSearchInput(), false);
+  h.setTeamSearch(null);
+  assert.equal(h.controller.handleTeamSearchInput(), false);
   assert.equal(h.state.teamSearch, "");
-  h.teamSearch = original;
 });
