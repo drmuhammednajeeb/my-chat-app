@@ -139,6 +139,10 @@
       state.sidebarReturnView = null;
       state.typingSent = 0;
       state.messagePollBusy = false;
+      state.messagePollCursor = null;
+      state.messagePollLastCheckedAt = null;
+      state.messagePollOffset = 0;
+      state.messagePollOffsetConversationId = null;
       state.profile = null;
       userSettingsThemeController.resetUserSettings();
       state.user = null;
