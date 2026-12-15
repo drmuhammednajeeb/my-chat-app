@@ -105,7 +105,7 @@ test('Core diagnostics mutations are exposed through the diagnostics owner API',
 });
 
 test('Core routes diagnostics domain mutations through its owner in template and assembled HTML',()=>{
- const directWrite=/state\\.diagnostics\\.(?:lastRenderAt|lastRenderError|lastPollAt|lastRealtimeReceivedConversationId|lastRealtimeAt|lastRealtimeEvent|lastRealtimeConversationId)\\s*=/;
+ const directWrite=/state\.diagnostics\.(?:lastRenderAt|lastRenderError|lastPollAt|lastRealtimeReceivedConversationId|lastRealtimeAt|lastRealtimeEvent|lastRealtimeConversationId)\s*=/;
  for(const [name,html] of [['template',templateSource],['assembled',assembledSource]]){
   assert.doesNotMatch(html,directWrite, name+' must not mutate diagnostics-owned fields directly');
   for(const method of ['recordRenderSuccess','recordRenderFailure','recordPoll','recordRealtimeReceived','recordRealtimeApplied']){
