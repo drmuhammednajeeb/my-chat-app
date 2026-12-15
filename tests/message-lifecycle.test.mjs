@@ -686,6 +686,7 @@ test('send attempts reuse a stable message ID and uploaded attachment on retry',
   assert.match(send, /id:crypto\.randomUUID\(\)/);
   assert.match(send, /insert\(\{id:pendingSend\.id/);
   assert.match(send, /eq\('id',pendingSend\.id\)/);
+  assert.match(send, /eq\('id',pendingSend\.id\)[\s\S]*?maybeSingle\(\);\s*assertCurrentMessageSend\(sendContext\)/);
   assert.match(send, /pendingSend\?\.attachmentPath/);
   assert.match(send, /Number\(verified\.edit_revision\|\|0\)<=expectedRevision/);
   assert.match(send, /finally\{releaseMessageSendOwnership\(sendContext\)\}/);
