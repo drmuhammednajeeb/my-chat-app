@@ -32,6 +32,16 @@ test("team state owner selects, reads, clears and reconciles group identity", ()
   owner.clearDashboard();
   assert.equal(owner.getDashboard(), null);
   assert.equal(owner.isAdmin(), false);
+  const token = owner.beginMembersLoad("account-A", "group-A");
+  assert.equal(owner.isMembersLoading(), true);
+  assert.equal(owner.setMembers(token, "account-A", "group-A", [{ user_id: "member-A" }]), true);
+  assert.equal(owner.getMembersLoadedFor(), "group-A");
+  assert.equal(owner.getMembers()[0].user_id, "member-A");
+  assert.equal(owner.isMembersLoading(), false);
+  const stale = owner.beginMembersLoad("account-A", "group-A");
+  owner.clearMembers();
+  assert.equal(owner.setMembers(stale, "account-A", "group-A", [{ user_id: "stale" }]), false);
+  assert.equal(owner.getMembers().length, 0);
 });
 
 test("session reset clears the team selection owner", () => {
@@ -47,6 +57,7 @@ test("session reset clears the team selection owner", () => {
 test("Core entry files use the team selection owner without legacy state writes", () => {
   for (const html of [template, assembled]) {
     assert.doesNotMatch(html, /state[.]teamSelectedGroupId/);
+    assert.doesNotMatch(html, /state[.]teamMembers(?:RequestId|Loading|LoadedFor)?/);
     assert.doesNotMatch(html, /state[.](?:teamData|isTeamAdmin)/);
     assert.match(html, /teamStateController[.]setDashboard\(/);
     assert.match(html, /teamStateController[.]clearDashboard\(/);
@@ -56,6 +67,9 @@ test("Core entry files use the team selection owner without legacy state writes"
     assert.match(html, /teamStateController[.]getSelectedGroupId\(\)/);
     assert.match(html, /teamStateController[.]selectGroup\(/);
     assert.match(html, /teamStateController[.]reconcileGroups\(/);
+    assert.match(html, /teamStateController[.]beginMembersLoad\(/);
+    assert.match(html, /teamStateController[.]setMembers\(/);
+    assert.match(html, /teamStateController[.]clearMembers\(/);
     assert.ok(html.includes("getTeamStateController:()=>teamStateController"));
   }
 });
