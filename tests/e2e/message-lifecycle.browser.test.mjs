@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
 const voiceModuleSource = await readFile(new URL('../../modules/voice-recorder.js', import.meta.url), 'utf8');
+const attachmentStateSource = await readFile(new URL('../../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 
 function extractFunction(name) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -53,7 +54,7 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
+  await page.evaluate(({ source, text, attachment, attachmentStateSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
@@ -63,6 +64,8 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       uploading: false, pendingMessageSends: new Map(), conversationOpenVersion: 1, messageSendGeneration: 0, uploadingSendGeneration: 0,
       messageIds: new Set(), messages: [], conversations: [{ id: 'conversation-1' }]
     };
+    new Function(attachmentStateSource)();
+    const attachmentDraft = window.BizmindComposerAttachmentState.create({ state });
     const backend = window.__backend = {
       insertCalls: [], insertMode: 'success', verifyCommitted: false,
       delayInsert: false, releaseInsert: null, uploadCalls: 0, notices: [], sessionUserId: 'user-1', delayUpload: false, releaseUpload: null, removed: []
@@ -106,7 +109,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     window.__runSend = new Function(
       'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
-      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'composerSnapshotSource', 'authLifecycleVersion',
+      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'attachmentDraft', 'composerSnapshotSource', 'authLifecycleVersion',
       rowEquivalentSource + ';' + composerSnapshotSource + ';' + sendLifecycleSources.join(';') + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
@@ -115,9 +118,9 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       async file => { backend.uploadCalls += 1; if (backend.delayUpload) await new Promise(resolve => { backend.releaseUpload = resolve; }); return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
       async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
-      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), composerSnapshotSource, 1
+      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), attachmentDraft, composerSnapshotSource, 1
     );
-  }, { source: sendSource, text, attachment, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
+  }, { source: sendSource, text, attachment, attachmentStateSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
   return page;
 }
 
