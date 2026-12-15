@@ -2025,7 +2025,7 @@ async function addTeamMember(){
  toast('تمت إضافة العضو إلى المجموعة');
  await refreshTeamDashboard();return true;
 }
-$('teamRefreshBtn').onclick=refreshTeamDashboard;$('teamGroupSearch').oninput=()=>{state.teamSearch=$('teamGroupSearch').value.trim().toLocaleLowerCase('ar');renderTeamGroups()};$('teamBackBtn').onclick=()=>{setSidebarView('chats');$('sidebar').classList.remove('closed')};$('teamGroupSelect').onchange=()=>{state.teamSelectedGroupId=$('teamGroupSelect').value;state.teamMembers=[];state.teamMembersLoadedFor='';renderTeamGroups();loadTeamMembers()};$('teamMemberSearch').oninput=renderTeamMembers;$('teamActivityFilter').onchange=renderTeamMembers;$('teamAddMemberSelect').onchange=()=>{const g=(state.teamData?.groups||[]).find(x=>x.id===state.teamSelectedGroupId);$('teamAddMemberBtn').disabled=!$('teamAddMemberSelect').value||Number(g?.member_count||0)>=200};$('teamAddMemberBtn').onclick=addTeamMember;
+$('teamRefreshBtn').onclick=refreshTeamDashboard;$('teamGroupSearch').oninput=()=>window.BizmindListPaneStateController?.handleTeamSearchInput();$('teamBackBtn').onclick=()=>{setSidebarView('chats');$('sidebar').classList.remove('closed')};$('teamGroupSelect').onchange=()=>{state.teamSelectedGroupId=$('teamGroupSelect').value;state.teamMembers=[];state.teamMembersLoadedFor='';renderTeamGroups();loadTeamMembers()};$('teamMemberSearch').oninput=renderTeamMembers;$('teamActivityFilter').onchange=renderTeamMembers;$('teamAddMemberSelect').onchange=()=>{const g=(state.teamData?.groups||[]).find(x=>x.id===state.teamSelectedGroupId);$('teamAddMemberBtn').disabled=!$('teamAddMemberSelect').value||Number(g?.member_count||0)>=200};$('teamAddMemberBtn').onclick=addTeamMember;
 function renderMyChannels(){
  const list=$('directoryList');if(!list||state.sidebarView!=='channels')return;
  if(state.conversationsLoading&&!state.conversations.length){showListSkeleton(list,4);return}
@@ -2673,7 +2673,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script>
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
  state, document, $, normalizeDirectorySearch, loadDirectory,
- renderTeamDashboard, renderMyChannels, renderConversations
+ renderTeamDashboard, renderTeamGroups, renderMyChannels, renderConversations
 });
 window.BizmindWorkspaceHostController = window.BizmindWorkspaceHost.create({
   document,

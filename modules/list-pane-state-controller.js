@@ -10,7 +10,7 @@
 
   function create(deps) {
     const required = ['state', 'document', '$', 'normalizeDirectorySearch', 'loadDirectory',
-      'renderTeamDashboard', 'renderMyChannels', 'renderConversations'];
+      'renderTeamDashboard', 'renderTeamGroups', 'renderMyChannels', 'renderConversations'];
     for (const key of required) {
       if (!deps || deps[key] === undefined || deps[key] === null) {
         throw new TypeError('ListPaneStateController requires ' + key);
@@ -18,7 +18,7 @@
     }
 
     const { state, document, $, normalizeDirectorySearch, loadDirectory,
-      renderTeamDashboard, renderMyChannels, renderConversations } = deps;
+      renderTeamDashboard, renderTeamGroups, renderMyChannels, renderConversations } = deps;
     const schedule = deps.setTimeout || setTimeout;
     const cancel = deps.clearTimeout || clearTimeout;
     const snapshots = new Map();
@@ -157,6 +157,15 @@
       }
     }
 
+    function handleTeamSearchInput() {
+      const teamSearch = $('teamGroupSearch');
+      if (!teamSearch) return false;
+      state.teamSearch = String(teamSearch.value || '').trim().toLocaleLowerCase('ar');
+      updateSnapshot('team');
+      renderTeamGroups();
+      return true;
+    }
+
     function handleSearchKeydown(event) {
       if (event?.key !== 'Escape') return false;
       const search = $('search');
@@ -203,7 +212,7 @@
       return value ? Object.freeze({ ...value }) : null;
     }
 
-    return Object.freeze({ activate, setFilter, handleSearchInput, handleSearchKeydown, snapshot, reset });
+    return Object.freeze({ activate, setFilter, handleSearchInput, handleTeamSearchInput, handleSearchKeydown, snapshot, reset });
   }
 
   root.BizmindListPaneState = Object.freeze({ create, sections: SECTIONS });

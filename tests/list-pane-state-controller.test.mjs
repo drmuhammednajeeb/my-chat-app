@@ -39,7 +39,7 @@ function harness() {
     workspaceCategory: "work", workspaceActiveLabelId: "label-a",
     directorySearch: "", directoryFilter: "all", teamSearch: "", directorySearchTimer: null
   };
-  const calls = { directory: 0, team: 0, channels: 0, conversations: 0 };
+  const calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
   const document = {
     querySelectorAll(selector) { return buttons.filter(button => button.selector === selector); }
   };
@@ -51,6 +51,7 @@ function harness() {
     normalizeDirectorySearch: value => String(value).trim().toLowerCase(),
     loadDirectory: () => { calls.directory++; },
     renderTeamDashboard: () => { calls.team++; },
+    renderTeamGroups: () => { calls.teamGroups++; },
     renderMyChannels: () => { calls.channels++; },
     renderConversations: () => { calls.conversations++; },
     setTimeout(callback) { const id = ++timerId; timers.set(id, callback); return id; },
@@ -195,4 +196,27 @@ test("session reset clears every section snapshot, search value, filter and pend
     query: "", conversationFilter: "all", activeListId: null,
     workspaceCategory: "all", workspaceActiveLabelId: null
   });
+});
+
+
+test("team group search updates team-owned state through the controller and renders only team groups", () => {
+  const h = harness();
+  h.go("team");
+  h.teamSearch.value = "  Regional Sales  ";
+  assert.equal(h.controller.handleTeamSearchInput(), true);
+  assert.equal(h.state.teamSearch, "regional sales");
+  assert.equal(h.controller.snapshot("team").teamSearch, "regional sales");
+  assert.equal(h.calls.teamGroups, 1);
+  assert.equal(h.calls.team, 0);
+  assert.equal(h.calls.conversations, 0);
+});
+
+test("team group search safely ignores a missing input element", () => {
+  const h = harness();
+  const original = h.teamSearch;
+  h.teamSearch = null;
+  const lookup = h.controller;
+  assert.equal(lookup.handleTeamSearchInput(), false);
+  assert.equal(h.state.teamSearch, "");
+  h.teamSearch = original;
 });
