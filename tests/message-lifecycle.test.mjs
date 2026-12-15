@@ -21,6 +21,7 @@ const loaderSource = await readFile(new URL('../modules/message-loader.js', impo
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
 const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');
 const composerAttachmentSource = await readFile(new URL('../modules/composer-attachment-state.js', import.meta.url), 'utf8');
+const sessionIdentitySource = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -757,7 +758,7 @@ test('send lifecycle fences post-render completions and auth account replacement
   for (const entry of [source, templateSource]) {
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!restored\)/);
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!rendered\)/);
-    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{attachmentDraft\.clear\(\);state\.messageSendGeneration=/);
+    assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{authLifecycleVersion\+\+;attachmentDraft\.clear\(\);state\.messageSendGeneration=/);
     assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?resetSessionIdentityState\(\)/);
   }
 });
@@ -1210,7 +1211,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v101"/);
+  assert.match(worker, /CACHE_VERSION = "v102"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
@@ -1396,9 +1397,12 @@ test('hide facade does not mutate the timeline when lifecycle rejects a stale co
 
 
 test('sign-out resets message reaction and composer interaction state in both HTML entry points', () => {
-  const reset = /if\(event==='SIGNED_OUT'\)\{[\s\S]*?messageReactions\.reset\(\);state\.replyTarget=null;state\.editTarget=null;/;
+  const reset = /if\(event==='SIGNED_OUT'\)\{[\s\S]*?resetSessionIdentityState\(\)/;
   assert.match(source, reset);
   assert.match(templateSource, reset);
+  assert.ok(sessionIdentitySource.includes("deps.getMessageReactions()?.reset?.()"));
+  assert.ok(sessionIdentitySource.includes("state.replyTarget = null;"));
+  assert.ok(sessionIdentitySource.includes("state.editTarget = null;"));
 });
 
 
@@ -1452,6 +1456,8 @@ test('both HTML entry points fence upload completion and invalidate pending send
     assert.match(entry, /assertCurrentMessageSend\(sendContext\)/);
     assert.match(entry, /cleanupUncommittedAttachment\(attachment,userId\)/);
     assert.match(entry, /p_expected_revision:expectedRevision\}\);\s*assertCurrentMessageSend\(sendContext\)/);
-    assert.match(entry, /function resetSessionIdentityState\(\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\?\.clear\?\.\(\)/);
+    assert.match(entry, /function resetSessionIdentityState\(\)\{return sessionIdentityController\.reset\(\)\}/);
   }
+  assert.ok(sessionIdentitySource.includes("state.messageSendGeneration = (Number(state.messageSendGeneration) || 0) + 1"));
+  assert.ok(sessionIdentitySource.includes("state.pendingMessageSends?.clear?.()"));
 });
