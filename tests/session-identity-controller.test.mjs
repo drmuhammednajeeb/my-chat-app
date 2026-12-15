@@ -29,7 +29,7 @@ function harness() {
     user: { id: 'account-A' }, profile: { id: 'profile-A' },
     conversations: [{ id: 'conversation-A' }], active: { id: 'conversation-A' },
     notifications: [{ id: 'notification-A' }], notificationUnread: 1,
-    directoryUsers: [{ id: 'directory-A' }], teamMembers: [{ id: 'member-A' }],
+    directoryUsers: [{ id: 'directory-A' }],
     messageSendGeneration: 2, conversationOpenVersion: 3, messageLoadVersion: 4,
     pendingMessageSends: new Map([['send-A', true]]),
     messageIds: new Set(['message-A']), hiddenMessageIds: new Set(['hidden-A']),
@@ -37,10 +37,9 @@ function harness() {
     userConversationSettings: new Map([['conversation-A', {}]]),
     receiptQueues: new Map([['message-A', []]]),
     messagePollCursor: 'cursor-A', sidebarReturnView: 'team',
-    teamMembersLoading: true,
     notificationLoading: true, directoryLoading: true
   };
-  const teamStateController = { dashboard: { groups: [] }, admin: true, reset() { this.dashboard = null; this.admin = false; calls.push(['team.reset']); } };
+  const teamStateController = { dashboard: { groups: [] }, admin: true, members: [{ user_id: 'member-A' }], loading: true, loadedFor: 'group-A', requestId: 3, reset() { this.dashboard = null; this.admin = false; this.members = []; this.loading = false; this.loadedFor = ''; this.requestId++; calls.push(['team.reset']); } };
   const timelineStore = { clear() { calls.push(['timeline.clear']); } };
   const attachmentDraft = { clear() { calls.push(['attachment.clear']); } };
   const userSettingsThemeController = { resetUserSettings() { calls.push(['settings.reset']); } };
@@ -81,13 +80,14 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.state.notifications.length, 0);
   assert.equal(h.state.notificationUnread, 0);
   assert.equal(h.state.directoryUsers.length, 0);
-  assert.equal(h.state.teamMembers.length, 0);
+  assert.equal(h.teamStateController.members.length, 0);
+  assert.equal(h.teamStateController.loading, false);
+  assert.equal(h.teamStateController.loadedFor, '');
   assert.equal(h.teamStateController.dashboard, null);
   assert.equal(h.teamStateController.admin, false);
   assert.ok(h.calls.some(call => call[0] === 'team.reset'));
   assert.equal(h.state.notificationLoading, false);
   assert.equal(h.state.directoryLoading, false);
-  assert.equal(h.state.teamMembersLoading, false);
   assert.equal(h.state.messagePollCursor, null);
   assert.equal(h.state.sidebarReturnView, null);
   assert.equal(h.state.messageSendGeneration, 3);
