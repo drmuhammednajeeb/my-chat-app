@@ -753,7 +753,7 @@ test('send lifecycle fences post-render completions and auth account replacement
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!restored\)/);
     assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!rendered\)/);
     assert.match(entry, /if\(session\?\.user&&state\.user\?\.id&&state\.user\.id!==session\.user\.id\)\{state\.messageSendGeneration=/);
-    assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\.clear\(\)/);
+    assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\?\.clear\?\.\(\)/);
   }
 });
 
@@ -1403,6 +1403,6 @@ test('both HTML entry points fence upload completion and invalidate pending send
     assert.match(entry, /assertCurrentMessageSend\(sendContext\)/);
     assert.match(entry, /cleanupUncommittedAttachment\(attachment,userId\)/);
     assert.match(entry, /p_expected_revision:expectedRevision\}\);\s*assertCurrentMessageSend\(sendContext\)/);
-    assert.match(entry, /function resetSessionIdentityState\(\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\.clear\(\)/);
+    assert.match(entry, /function resetSessionIdentityState\(\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\?\.clear\?\.\(\)/);
   }
 });
