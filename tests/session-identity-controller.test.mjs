@@ -48,6 +48,7 @@ function harness() {
   const controllerDeps = {
     state, timelineStore, $, attachmentDraft, userSettingsThemeController, voiceMessagePlayer,
     getTeamStateController: () => teamStateController,
+    getGroupMembershipHistoryController: () => ({ reset() { calls.push(['membershipHistory.reset']); } }),
     realtimeService, clearTimeout() {},
     getVoiceRecorder: () => ({ isActive: () => false, cancel() { calls.push(['recorder.cancel']); } }),
     getMessageReactions: () => ({ reset() { calls.push(['reactions.reset']); } }),
@@ -86,6 +87,7 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.teamStateController.dashboard, null);
   assert.equal(h.teamStateController.admin, false);
   assert.ok(h.calls.some(call => call[0] === 'team.reset'));
+  assert.ok(h.calls.some(call => call[0] === 'membershipHistory.reset'));
   assert.equal(h.state.notificationLoading, false);
   assert.equal(h.state.directoryLoading, false);
   assert.equal(h.state.messagePollCursor, null);
