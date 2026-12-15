@@ -7,6 +7,7 @@ const source = await readFile(new URL('../index.html', import.meta.url), 'utf8')
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/conversation-lifecycle-controller.js', import.meta.url), 'utf8');
+const sessionIdentitySource = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const marker = 'function ' + name + '(';
@@ -78,10 +79,11 @@ test('per-conversation auxiliary hydration cannot commit after a newer open or u
 
 test('sign-out invalidates open sessions and removes the profile realtime subscription', () => {
   const signedOut = source.slice(source.indexOf("if(event==='SIGNED_OUT'){"), source.indexOf('\n(async()=>{'));
-  assert.ok(signedOut.includes('state.conversationOpenVersion=(state.conversationOpenVersion||0)+1'));
-  assert.ok(signedOut.includes('state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1'));
-  assert.ok(signedOut.includes('state.messageLoadVersion++'));
-  assert.ok(signedOut.includes('state.profileChannel'));
+  assert.ok(signedOut.includes('resetSessionIdentityState()'));
+  assert.ok(sessionIdentitySource.includes('state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1'));
+  assert.ok(sessionIdentitySource.includes('state.conversationsLoadVersion = (Number(state.conversationsLoadVersion) || 0) + 1'));
+  assert.ok(sessionIdentitySource.includes('state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1'));
+  assert.ok(sessionIdentitySource.includes('state.profileChannel = null'));
 });
 
 test('all conversation postgres-change handlers are wrapped by the session guard', () => {
