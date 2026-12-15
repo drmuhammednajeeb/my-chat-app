@@ -30,6 +30,7 @@
     "message-status-presentation.js",
     "message-text-sticker-renderer.js",
     "message-timeline-renderer.js",
+    "message-timeline-store.js",
     "navigation-history-controller.js",
     "notifications-controller.js",
     "older-message-loader.js",
