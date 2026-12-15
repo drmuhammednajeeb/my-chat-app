@@ -171,9 +171,10 @@
     async function subscribe() {
       if (disposed || !state.user || !state.user.id) return false;
       const userId = state.user.id;
+      const requestGeneration = generation;
       if (channel && state.notificationChannel === channel && channelUserId === userId && channelKey) return true;
       await unsubscribe();
-      const requestGeneration = generation;
+      if (disposed || requestGeneration !== generation || state.user?.id !== userId) return false;
       const handle = await realtimeService.subscribe({
         key: 'notifications:' + userId,
         topic: 'user-notifications:' + userId,
