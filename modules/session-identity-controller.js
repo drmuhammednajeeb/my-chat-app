@@ -121,8 +121,6 @@
       state.selectionMode = false;
       state.groupSettings = null;
       state.teamLoading = false;
-      state.teamData = null;
-      state.isTeamAdmin = false;
       state.teamMembers = [];
       state.teamMembersLoading = false;
       state.teamMembersLoadedFor = '';
