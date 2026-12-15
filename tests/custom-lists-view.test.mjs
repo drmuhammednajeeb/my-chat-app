@@ -26,8 +26,8 @@ test('view and controller are wired, inventoried, contracted and precached',()=>
  assert.match(html,/getCustomListsController\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsController\(\)\.openPicker\(\)/);
  assert.match(html,/modules\/custom-lists-view\.js/);assert.match(html,/modules\/custom-lists-controller\.js/);
  assert.match(worker,/custom-lists-view\.js/);assert.match(worker,/custom-lists-controller\.js/);assert.match(worker,/CACHE_VERSION = "v104"/);
- assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===38&&x.dependencyMode==='injected'));
- assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-controller.js'&&x.loadOrder===37&&x.dependencyMode==='injected'));
+ assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-view.js'&&x.loadOrder===37&&x.dependencyMode==='injected'));
+ assert.ok(contracts.modules.some(x=>x.path==='modules/custom-lists-controller.js'&&x.loadOrder===38&&x.dependencyMode==='injected'));
  assert.ok(inventory.modules.includes('custom-lists-view.js'));assert.ok(inventory.modules.includes('custom-lists-controller.js'));
 });
 test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
