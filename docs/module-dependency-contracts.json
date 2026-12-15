@@ -32,7 +32,8 @@
         "deps.recordPerf",
         "deps.toast",
         "deps.repository",
-        "deps.supabaseClient"
+        "deps.supabaseClient",
+        "deps.timelineStore"
       ],
       "dependencyMode": "injected"
     },
@@ -448,7 +449,8 @@
         "deps.reconcileMessageTimeline",
         "deps.toast",
         "deps.repository",
-        "deps.supabaseClient"
+        "deps.supabaseClient",
+        "deps.timelineStore"
       ],
       "dependencyMode": "injected"
     },

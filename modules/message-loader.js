@@ -125,7 +125,8 @@
     if (!repository) throw new TypeError("MessageLoader requires a chat message repository");
 
     const conversationId = requestedConversationId;
-    const replaceMessages = rows => timelineStore?.replace ? timelineStore.replace(rows, { conversationId }) : (state.messages = rows);
+    if (!timelineStore || typeof timelineStore.replace !== 'function') throw new TypeError('MessageLoader requires timelineStore');
+    const replaceMessages = rows => timelineStore.replace(rows, { conversationId });
     if (!conversationId || typeof renderMessage !== 'function' || typeof compare !== 'function') return false;
 
     const startedAt = performanceRef.now();
