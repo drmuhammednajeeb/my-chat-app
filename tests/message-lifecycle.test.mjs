@@ -1400,7 +1400,8 @@ test('an obsolete send cannot release the uploading lock owned by a newer send',
 test('both HTML entry points fence upload completion and invalidate pending sends on sign-out', () => {
   for (const entry of [source, templateSource]) {
     assert.match(entry, /attachment=await uploadAttachment\(file,conversationId,userId\);pendingSend\.attachmentPath=attachment\.path;pendingSend\.attachmentType=attachment\.type;/);
-    assert.match(entry, /assertCurrentMessageSend\(sendContext\)/);\n    assert.match(entry, /cleanupUncommittedAttachment\(attachment,userId\)/);
+    assert.match(entry, /assertCurrentMessageSend\(sendContext\)/);
+    assert.match(entry, /cleanupUncommittedAttachment\(attachment,userId\)/);
     assert.match(entry, /p_expected_revision:expectedRevision\}\);\s*assertCurrentMessageSend\(sendContext\)/);
     assert.match(entry, /function resetSessionIdentityState\(\)\{[\s\S]*?state\.messageSendGeneration=\(Number\(state\.messageSendGeneration\)\|\|0\)\+1;state\.uploading=false;state\.uploadingSendGeneration=0;state\.pendingMessageSends\.clear\(\)/);
   }
