@@ -35,6 +35,10 @@ function extractFunction(name) {
 const rowEquivalentSource = extractFunction('isPendingMessageSendRowEquivalent');
 const composerSnapshotSource = extractFunction('isMessageComposerSnapshotCurrent');
 const sendSource = extractFunction('sendMessage');
+const sendLifecycleSources = [
+  'captureMessageSendContext', 'isMessageSendContextCurrent',
+  'assertCurrentMessageSend', 'releaseMessageSendOwnership', 'cleanupUncommittedAttachment'
+].map(extractFunction);
 const renderSource = extractFunction('renderMessage');
 const rollbackSource = extractFunction('rollbackCancelledOlderHistory');
 let browser;
@@ -56,12 +60,12 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       user: { id: 'user-1' },
       attachment: attachment ? new File(['fixture'], 'proof.pdf', { type: 'application/pdf' }) : null,
       replyTarget: null, editTarget: null, privateReplyPending: null,
-      uploading: false, pendingMessageSends: new Map(),
+      uploading: false, pendingMessageSends: new Map(), conversationOpenVersion: 1, messageSendGeneration: 0, uploadingSendGeneration: 0,
       messageIds: new Set(), messages: [], conversations: [{ id: 'conversation-1' }]
     };
     const backend = window.__backend = {
       insertCalls: [], insertMode: 'success', verifyCommitted: false,
-      delayInsert: false, releaseInsert: null, uploadCalls: 0, notices: []
+      delayInsert: false, releaseInsert: null, uploadCalls: 0, notices: [], sessionUserId: 'user-1', delayUpload: false, releaseUpload: null, removed: []
     };
     let uuidCounter = 0;
     const testCrypto = { randomUUID: () => '00000000-0000-4000-8000-' + String(++uuidCounter).padStart(12, '0') };
@@ -70,7 +74,8 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       edited_at: null, deleted_at: null, edit_revision: 0
     });
     const supabaseClient = {
-      auth: { getSession: async () => ({ data: { session: { user: { id: 'user-1' } } }, error: null }) },
+      auth: { getSession: async () => ({ data: { session: { user: { id: backend.sessionUserId } } }, error: null }) },
+      storage: { from() { return { remove: async paths => { backend.removed.push(...paths); return { error: null }; } }; } },
       from(table) {
         return {
           insert(payload) {
@@ -101,16 +106,16 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     window.__runSend = new Function(
       'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
-      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'composerSnapshotSource',
-      rowEquivalentSource + ';' + composerSnapshotSource + '; return (' + source + ');'
+      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'composerSnapshotSource', 'authLifecycleVersion',
+      rowEquivalentSource + ';' + composerSnapshotSource + ';' + sendLifecycleSources.join(';') + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
       { getSession: (...args) => supabaseClient.auth.getSession(...args) },
       promise => promise, () => true,
-      async file => { backend.uploadCalls += 1; return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
+      async file => { backend.uploadCalls += 1; if (backend.delayUpload) await new Promise(resolve => { backend.releaseUpload = resolve; }); return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
       async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
-      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), composerSnapshotSource
+      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), composerSnapshotSource, 1
     );
   }, { source: sendSource, text, attachment, composerSnapshotSource, rowEquivalentSource });
   return page;
@@ -224,6 +229,43 @@ test('browser: a draft typed while persistence is pending is not erased by the e
     assert.equal(result.draft, 'new draft while sending');
     assert.equal(result.uploading, false);
     assert.equal(result.rendered, 1);
+  } finally { await page.close(); }
+});
+
+test('browser: an account switch during attachment upload cannot persist or unlock the replacement account composer', async () => {
+  const page = await newPage();
+  try {
+    await installSendHarness(page, { text: 'private attachment', attachment: true });
+    await page.evaluate(() => {
+      window.__backend.delayUpload = true;
+      window.__sendPromise = window.__runSend();
+    });
+    await page.waitForFunction(() => typeof window.__backend.releaseUpload === 'function');
+    await page.evaluate(() => {
+      const state = window.__state;
+      state.messageSendGeneration += 1;
+      state.uploading = true;
+      state.uploadingSendGeneration = state.messageSendGeneration;
+      state.user = { id: 'user-2' };
+      state.active = { id: 'conversation-2', type: 'direct', members: [] };
+      state.conversationOpenVersion += 1;
+      window.__backend.sessionUserId = 'user-2';
+      window.__backend.releaseUpload();
+    });
+    await page.evaluate(() => window.__sendPromise);
+    const result = await page.evaluate(() => ({
+      inserts: window.__backend.insertCalls.length,
+      removed: window.__backend.removed,
+      userId: window.__state.user.id,
+      uploading: window.__state.uploading,
+      uploadingOwner: window.__state.uploadingSendGeneration,
+      generation: window.__state.messageSendGeneration
+    }));
+    assert.equal(result.inserts, 0, 'the old send must stop before inserting a message');
+    assert.deepEqual(result.removed, [], 'replacement credentials must not delete the prior account object');
+    assert.equal(result.userId, 'user-2');
+    assert.equal(result.uploading, true, 'the stale send must not release the new account upload lock');
+    assert.equal(result.uploadingOwner, result.generation);
   } finally { await page.close(); }
 });
 
