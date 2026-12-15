@@ -18,7 +18,7 @@ test('application test endpoint override is loopback-only and preserves producti
   assert.match(app, /__deploymentConfig=window\.BizmindRuntimeConfig\.resolve/);
   assert.match(app, /p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id/);
   assert.match(app, /diagnosticsController\.recordRealtimeReceived\(p\.new\?\.conversation_id\|\|null\)/);
-  assert.match(app, /state\.diagnostics\.lastRealtimeConversationId=id/);
+  assert.match(app, /diagnosticsController\.recordRealtimeApplied\([^;]*,id,'INSERT'\)/);
 });
 
 test('full browser E2E requires local-only endpoints and two synthetic authenticated users', async () => {
