@@ -1209,12 +1209,12 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
   const latestMessage=(state.messages||[]).find(item=>item.id===m.id);if(!latestMessage||latestMessage!==m)return false;
   const empty=area.querySelector('.welcome');if(empty)area.replaceChildren();
   const last=area.lastElementChild;if(!last||last.dataset.day!==day){const sep=document.createElement('div');sep.className='day-divider';sep.textContent=day;sep.dataset.day=day;area.append(sep)}
-  area.append(row);state.messageIds.add(m.id);if(!state.batchRenderingMessages||state.batchRenderingConversationId!==conversationId)reconcileMessageTimeline(area);state.diagnostics.lastRenderAt=new Date().toLocaleTimeString('en-GB');
+  area.append(row);state.messageIds.add(m.id);if(!state.batchRenderingMessages||state.batchRenderingConversationId!==conversationId)reconcileMessageTimeline(area);diagnosticsController.recordRenderSuccess(new Date().toLocaleTimeString('en-GB'));
   if(!state.isLoadingMessages){if(m.sender_id===state.user?.id){clearNewMessages(false);scheduleMessagesBottom(area,'auto')}else if(near){scheduleMessagesBottom(area,'auto')}else{state.newMessageCount=(state.newMessageCount||0)+1;updateNewMessagesIndicator()}}
   updateDiagnostics();
   return true;
  }catch(error){
-  state.messageIds.delete(m.id);state.diagnostics.lastRenderError=String(error?.message||error);console.error('Message rendering failed:',error);diagLog('render-error',{id:m.id,error:state.diagnostics.lastRenderError});
+  state.messageIds.delete(m.id);const renderError=diagnosticsController.recordRenderFailure(error);console.error('Message rendering failed:',error);diagLog('render-error',{id:m.id,error:renderError});
   if(isCurrent())toast('تعذر عرض أحد المرفقات، لكن يمكنك متابعة الكتابة والإرسال');
   return false;
  }finally{state.renderingMessageIds.delete(m.id);recordPerf('message_render_item',performance.now()-messageRenderStarted)}
@@ -1318,7 +1318,7 @@ async function pollMessagesFallback(conversationId,generation=state.messagePollG
  const messageRequestId=state.messageLoadVersion,pollStartedAt=state.messagePollLastCheckedAt||new Date(Date.now()-60000).toISOString(),pollCutoffAt=new Date().toISOString();
  const cursor=state.messagePollCursor?.conversationId===conversationId?state.messagePollCursor:null;
  const pollOffset=state.messagePollOffsetConversationId===conversationId?Math.max(0,Number(state.messagePollOffset)||0):0;
- state.messagePollBusy=true;state.diagnostics.lastPollAt=new Date().toLocaleTimeString('en-GB');
+ state.messagePollBusy=true;diagnosticsController.recordPoll(new Date().toLocaleTimeString('en-GB'));
  try{
   const overlapStartedAt=new Date(Date.parse(pollStartedAt)-5000).toISOString();
   const syncFilter=cursor
@@ -1513,7 +1513,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
    configure:nextChannel=>{
     channel=nextChannel;state.channel=channel;
     return channel
-  .on('postgres_changes', {event:'INSERT',schema:'public',table:'chat_messages'}, guardConversationRealtimeHandler(p=>{state.diagnostics.lastRealtimeReceivedConversationId=p.new?.conversation_id||null;if(p.new?.conversation_id!==id||state.active?.id!==id)return;state.diagnostics.lastRealtimeAt=new Date().toLocaleTimeString('en-GB');state.diagnostics.lastRealtimeEvent='INSERT';state.diagnostics.lastRealtimeConversationId=id;diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;messageTimelineStore.upsert(incoming,{conversationId:id});const alreadyRendered=state.messageIds.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)},isCurrent))
+  .on('postgres_changes', {event:'INSERT',schema:'public',table:'chat_messages'}, guardConversationRealtimeHandler(p=>{diagnosticsController.recordRealtimeReceived(p.new?.conversation_id||null);if(p.new?.conversation_id!==id||state.active?.id!==id)return;diagnosticsController.recordRealtimeApplied(new Date().toLocaleTimeString('en-GB'),id,'INSERT');diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;messageTimelineStore.upsert(incoming,{conversationId:id});const alreadyRendered=state.messageIds.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)},isCurrent))
   .on('postgres_changes', {event:'UPDATE',schema:'public',table:'chat_messages',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>handleMessageUpdateRealtime(p,id),isCurrent))
   .on('postgres_changes', {event:'DELETE',schema:'public',table:'chat_messages'}, guardConversationRealtimeHandler(p=>handleMessageDeleteRealtime(p,id),isCurrent))
   .on('postgres_changes', {event:'INSERT',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent))
