@@ -19,7 +19,7 @@ const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const loaderSource = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
-const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');
+const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');\nconst composerAttachmentSource = await readFile(new URL('../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -669,9 +669,13 @@ test('ambiguous message-send verification accepts only the exact persisted paylo
 test('message-send composer snapshot prevents clearing a newer draft or conversation', () => {
   const guard = extractFunction('isMessageComposerSnapshotCurrent');
   const input = { value: 'hello' }, file = null;
-  const state = { active: { id: 'c1' }, attachment: file, replyTarget: null, editTarget: null, privateReplyPending: null };
-  const check = vm.runInNewContext('(' + guard + ')', { state, $: id => id === 'messageInput' ? input : null });
-  const snapshot = { conversationId: 'c1', draftValue: 'hello', file, replyTo: null, editTargetId: null, privateReplySourceMessageId: null };
+  const state = { active: { id: 'c1' }, attachment: file, voiceDuration: 0, replyTarget: null, editTarget: null, privateReplyPending: null };
+  const ownerContext = vm.createContext({ state });
+  vm.runInContext(composerAttachmentSource, ownerContext);
+  const composerAttachmentState = ownerContext.BizmindComposerAttachmentState.create({ state });
+  const attachmentState = composerAttachmentState.snapshot();
+  const check = vm.runInNewContext('(' + guard + ')', { state, composerAttachmentState, $: id => id === 'messageInput' ? input : null });
+  const snapshot = { conversationId: 'c1', draftValue: 'hello', file, attachmentState, replyTo: null, editTargetId: null, privateReplySourceMessageId: null };
   assert.equal(check(snapshot), true);
   input.value = 'new draft'; assert.equal(check(snapshot), false); input.value = 'hello';
   state.active = { id: 'c2' }; assert.equal(check(snapshot), false); state.active = { id: 'c1' };
