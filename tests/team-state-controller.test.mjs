@@ -42,6 +42,6 @@ test("Core entry files use the team selection owner without legacy state writes"
     assert.match(html, /teamStateController[.]getSelectedGroupId\(\)/);
     assert.match(html, /teamStateController[.]selectGroup\(/);
     assert.match(html, /teamStateController[.]reconcileGroups\(/);
-    assert.match(html, /getTeamStateController:()=>teamStateController/);
+    assert.ok(html.includes("getTeamStateController:()=>teamStateController"));
   }
 });
