@@ -1,4 +1,4 @@
-/* Wave 13.4 — team selection state ownership. */
+/* Wave 13.4 — team selected-group identifier ownership. */
 (function (root) {
   'use strict';
   function create(options = {}) {
