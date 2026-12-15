@@ -48,9 +48,12 @@
 
   async function getConversationImageUrl(path) {
     if (!path) return null;
+    const userId = currentUserId(), generation = conversationImageGeneration;
+    if (!userId) return null;
     const cached = signedImageCache.get(path);
     if (cached && cached.expiresAt > Date.now()) return cached.url;
     const { data, error } = await supabaseClient.storage.from(CONVERSATION_BUCKET).createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
+    if (currentUserId() !== userId || conversationImageGeneration !== generation) return null;
     if (error || !data?.signedUrl) {
       signedImageCache.delete(path);
       return null;
@@ -131,7 +134,10 @@
           contentType: prepared.type, cacheControl: '3600', upsert: false
         });
         if (uploadError) throw uploadError;
-        if (!isCurrentEditor()) return;
+        if (!isCurrentEditor()) {
+          if (currentUserId() === editorUserId) await supabaseClient.storage.from(CONVERSATION_BUCKET).remove([newPath]);
+          return;
+        }
         const oldPath = conversation.image_path || null;
         const { error: updateError } = await supabaseClient.rpc('set_conversation_image', {
           p_conversation_id: conversationId, p_image_path: newPath
