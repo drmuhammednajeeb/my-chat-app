@@ -252,3 +252,10 @@ test('status deletion completion cannot mutate a replacement session', () => {
   assert.match(client, /if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return;if\(storage\.error\)/);
   assert.match(client, /await load\(\);if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return/);
 });
+
+
+test('status view recording is scoped to the viewer session and current viewer request', () => {
+  assert.match(client, /const viewerId=actor\(\),generation=sessionGeneration/);
+  assert.match(client, /seq!==viewerRequest\|\|!isCurrentSession\(viewerId,generation\)/);
+  assert.match(client, /if\(!isCurrentSession\(viewerId,generation\)\|\|seq!==viewerRequest\)return/);
+});
