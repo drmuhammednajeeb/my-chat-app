@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(here, "../modules/user-directory-data-controller.js"), "utf8");
+const templateSource = fs.readFileSync(path.join(here, "../index.template.html"), "utf8");
+const assembledSource = fs.readFileSync(path.join(here, "../index.html"), "utf8");
 
 function deferred() {
   let resolve;
@@ -77,4 +79,27 @@ test("directory response is discarded when the authenticated account changes", a
 
   assert.equal(state.directoryUsers.length, 0);
   assert.equal(state.directoryLoading, false);
+});
+
+test("directory profile merges are owned by the directory data controller", () => {
+  const { state, controller } = harness(async () => ({ data: [], error: null }));
+  state.directoryUsers = [
+    { id: "member-1", display_name: "Old name", username: "member" },
+    { id: "member-2", display_name: "Keep unchanged" }
+  ];
+
+  assert.equal(controller.mergeProfile({ id: "member-1", display_name: "Updated name" }), true);
+  assert.deepEqual(state.directoryUsers, [
+    { id: "member-1", display_name: "Updated name", username: "member" },
+    { id: "member-2", display_name: "Keep unchanged" }
+  ]);
+  assert.equal(controller.mergeProfile({ id: "unknown-member", display_name: "Ignored" }), false);
+  assert.equal(controller.mergeProfile(null), false);
+});
+
+test("Core profile realtime handlers do not write directory rows directly", () => {
+  for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
+    assert.doesNotMatch(html, /state\\.directoryUsers\\s*=/, name + " must not write directory rows directly");
+    assert.match(html, /BizmindUserDirectoryDataController\\?\\.mergeProfile\\(updated\\)/, name + " must use the directory owner");
+  }
 });
