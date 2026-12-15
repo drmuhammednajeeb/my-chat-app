@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 48 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 81 distinct names in `index.html`. The Core initializer declares 80 top-level fields; 23 of the 81 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 48 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 80 distinct names in `index.html`. The Core initializer declares 78 top-level fields; 24 of the 80 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership.
 
@@ -30,13 +30,13 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 80 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 81 distinct names: 58 overlap with initializer keys and 23 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares 78 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 80 distinct names: 56 overlap with initializer keys and 24 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
-### Core initializer keys (80)
+### Core initializer keys (78)
 
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
-- Team/membership: `teamLoading`, `teamDashboardRequestId`, `teamMembersRequestId`, `teamMutationRequestId`, `memberReads`, `isTeamAdmin`, `teamData`, `teamSearch`, `teamMembers`, `teamMembersLoading`, `teamMembersLoadedFor`.
+- Team/membership: `teamLoading`, `teamDashboardRequestId`, `teamMembersRequestId`, `teamMutationRequestId`, `memberReads`, `teamSearch`, `teamMembers`, `teamMembersLoading`, `teamMembersLoadedFor`.
 - Directory/presence: `directoryUsers`, `directoryLoading`, `directoryRequestId`, `directorySearch`, `directoryFilter`, `directorySearchTimer`, `directoryOffset`, `directoryHasMore`, `onlineUsers`, `presenceChannel`.
 - Notifications: `notifications`, `notificationUnread`, `notificationFilter`, `notificationChannel`, `notificationLoading`.
 - Message timeline/interactions: `messageIds`, `messages`, `reactions`, `hasMoreMessages`, `loadingOlderMessages`, `loadingOlderRequestId`, `batchRenderingMessages`, `batchRenderingConversationId`, `pinnedMessages`, `replyMessages`, `hiddenMessageIds`, `hiddenMessageIdsReady`, `hiddenMessageRequestId`, `replyTarget`, `editTarget`, `messageLoadVersion`, `renderingMessageIds`.
@@ -44,9 +44,9 @@ The top-level Core initializer declares 80 keys. A separate scan of direct `stat
 - Composer/media: `voiceDuration`, `attachment`, `uploading`, `newMessageCount`, `messageSendGeneration`, `uploadingSendGeneration`.
 - Search/diagnostics: `chatSearchTimer`, `chatSearchRequest`, `diagnostics`.
 
-### Dotted references absent from the Core initializer (23)
+### Dotted references absent from the Core initializer (24)
 
-`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`.
+`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`, `membershipEvents`.
 
 ### Initializer keys not seen in Core dotted references (22)
 
@@ -376,3 +376,6 @@ The session reset boundary now also destroys the active browser-history listener
 
 
 The team dashboard payload and its derived team-admin capability now belong to `BizmindTeamStateController`. Core reads the dashboard via `getDashboard()` and authorization via `isAdmin()`; successful dashboard loads call `setDashboard()`, denied/failed loads call `clearDashboard()`, and session reset clears both through the existing owner reset. This does not migrate member rows, membership event history, group settings, or dashboard/member request generations.
+
+
+The dashboard owner migration is a client-state boundary, not an authorization boundary. `isAdmin()` reflects successful dashboard RPC access for UI gating only; all privileged reads and mutations must continue to rely on Supabase RPC authorization and Row Level Security. No database policy or RPC was changed in this slice.
