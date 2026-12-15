@@ -256,6 +256,7 @@ test("shared identity reset clears account data and sensitive UI before the next
   const userSettingsThemeController = { resetUserSettings() { state.userSettings = {}; } };
   const attachmentDraft = { clear() { state.attachment = null; state.voiceDuration = 0; } };
   const clearedTimers = [];
+  const sessionBoundaryCalls = { history: 0, conversation: 0, listPane: 0 };
   let pollStops = 0;
   const context = vm.createContext({
     state, userSettingsThemeController, attachmentDraft,
@@ -288,13 +289,14 @@ test("shared identity reset clears account data and sensitive UI before the next
     getStatusWorkspace: () => context.window.BizmindStatusWorkspace,
     stopPresence: context.stopPresence,
     renderNotificationBadge: context.renderNotificationBadge,
-    getNavigationHistoryController: () => ({ destroy() {} }),
-    getConversationNavigationController: () => ({ consumeSidebarReturnView() {} }),
-    getListPaneStateController: () => ({ reset() {} })
+    getNavigationHistoryController: () => ({ destroy() { sessionBoundaryCalls.history++; } }),
+    getConversationNavigationController: () => ({ consumeSidebarReturnView() { sessionBoundaryCalls.conversation++; } }),
+    getListPaneStateController: () => ({ reset() { sessionBoundaryCalls.listPane++; } })
   });
   vm.runInContext(html.slice(start, end), context);
   context.resetSessionIdentityState();
 
+  assert.deepEqual(sessionBoundaryCalls, { history: 1, conversation: 1, listPane: 1 });
   assert.equal(state.user, null);
   assert.equal(state.profile, null);
   assert.deepEqual(JSON.parse(JSON.stringify(state.userSettings)), {});

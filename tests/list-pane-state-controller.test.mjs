@@ -161,3 +161,37 @@ test("Escape in the directory clears immediately and cancels the pending debounc
   assert.equal(h.timers.size, 0);
   assert.equal(h.calls.directory, 1);
 });
+
+
+test("session reset clears every section snapshot, search value, filter and pending debounce", () => {
+  const h = harness();
+  h.go("users");
+  h.search.value = "private member";
+  h.controller.handleSearchInput();
+  assert.equal(h.timers.size, 1);
+  h.state.directoryFilter = "online";
+  h.state.teamSearch = "private team";
+  h.state.conversationFilter = "unread";
+  h.state.activeListId = "private-list";
+  h.state.workspaceCategory = "work";
+  h.state.workspaceActiveLabelId = "private-label";
+  h.teamSearch.value = "private team";
+  assert.equal(h.controller.reset(), true);
+  assert.equal(h.timers.size, 0);
+  assert.equal(h.state.directorySearchTimer, null);
+  assert.equal(h.state.sidebarView, "chats");
+  assert.equal(h.search.value, "");
+  assert.equal(h.teamSearch.value, "");
+  assert.equal(h.state.directorySearch, "");
+  assert.equal(h.state.directoryFilter, "all");
+  assert.equal(h.state.teamSearch, "");
+  assert.equal(h.state.conversationFilter, "all");
+  assert.equal(h.state.activeListId, null);
+  assert.equal(h.state.workspaceCategory, "all");
+  assert.equal(h.state.workspaceActiveLabelId, null);
+  assert.deepEqual(plain(h.controller.snapshot("users")), { query: "", directorySearch: "", directoryFilter: "all" });
+  assert.deepEqual(plain(h.controller.snapshot("chats")), {
+    query: "", conversationFilter: "all", activeListId: null,
+    workspaceCategory: "all", workspaceActiveLabelId: null
+  });
+});

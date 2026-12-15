@@ -86,7 +86,7 @@
           const targetUserId = target.snapshot.userId || null;
           if (targetUserId !== currentUserId) {
             if (pendingPopState) continue;
-            write(previousSnapshot, true, previousIndex);
+            write(previousSnapshot, true, target.index);
             continue;
           }
           let restored = false;
