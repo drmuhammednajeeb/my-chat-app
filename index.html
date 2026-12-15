@@ -255,7 +255,6 @@
 <script src="./modules/composer-attachment-state.js"></script>
 <script src="./modules/session-identity-controller.js"></script>
 <script src="./modules/team-state-controller.js"></script>
-<script src="./modules/group-membership-history-controller.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -880,7 +879,7 @@ async function performOpenConversation(c,lifecycle){
  if(!c?.id||!state.user?.id)return;
  const userId=state.user.id;
  const {openToken,isCurrentOpen}=lifecycle;
- voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
+ membershipHistoryController.clear();voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
  const conversationOpenStarted=performance.now();
  if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
  if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
@@ -2541,6 +2540,7 @@ async function clearActiveConversation(){
  messageTimelineStore.clear();state.messageIds.clear();$('messages').innerHTML='<div class="welcome"><h2>تم مسح الدردشة من طرفك</h2><p>يمكنك متابعة المحادثة من هنا.</p></div>';renderPinnedBanner();toast('تم مسح الدردشة من طرفك فقط');
 }
 function performCloseActiveConversation(){
+ membershipHistoryController.clear();
  getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  closeChatHeaderMenu();stopMessagePolling();void releaseConversationRealtimeChannels();
  state.channel=null;state.typingChannel=null;state.active=null;messageTimelineStore.clear();state.messageIds.clear();
@@ -2679,6 +2679,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/workspace-host-controller.js"></script>
 <script src="./modules/conversation-drafts.js"></script>
 <script src="./modules/navigation-history-controller.js"></script>
+<script src="./modules/group-membership-history-controller.js"></script>
 <script>
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
  state, document, $, normalizeDirectorySearch, loadDirectory,
