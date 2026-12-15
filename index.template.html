@@ -2143,7 +2143,7 @@ function handleAuthStateChange(event,session){
  if(event==='TOKEN_REFRESHED'&&session?.user&&state.user?.id===session.user.id){state.user=session.user;$('connectionState').textContent='متصل'}
  if(event==='SIGNED_OUT'){authLifecycleVersion++;diagLog('auth-signed-out');resetSessionIdentityState();window.BizmindAuthLight?.setState('idle');$('app').classList.add('hidden');$('auth').classList.remove('hidden');authError('انتهت جلسة الدخول على هذا الجهاز. سجّل الدخول للمتابعة.')}
 }
-authService.onAuthStateChange(handleAuthStateChange);
+authService.onAuthStateChange((event,session)=>handleAuthStateChange(event,session));
 (async()=>{
  const bootStatus=document.getElementById('bootStatus');
  const bootSupabaseMs=window.__BIZMIND_BOOT_TIMINGS__?.supabaseScriptMs;
