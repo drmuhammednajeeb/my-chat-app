@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(new URL('../modules/group-settings-state.js', import.meta.url), 'utf8');
+function createOwner() {
+  const context = vm.createContext({});
+  context.window = context;
+  vm.runInContext(source, context);
+  return context.BizmindGroupSettingsState.create();
+}
+
+test('group settings are private to the owner and scoped reads reject another conversation', () => {
+  const owner = createOwner();
+  owner.set({ conversation_id: 'group-a', theme_color: 'blue' });
+  assert.equal(owner.get().theme_color, 'blue');
+  assert.equal(owner.get('group-a').theme_color, 'blue');
+  assert.equal(owner.get('group-b'), null);
+});
+
+test('newer reads and writes invalidate older load tokens', () => {
+  const owner = createOwner();
+  const first = owner.beginLoad();
+  assert.equal(owner.isCurrentLoad(first), true);
+  const second = owner.beginLoad();
+  assert.equal(owner.isCurrentLoad(first), false);
+  assert.equal(owner.isCurrentLoad(second), true);
+  const write = owner.beginWrite();
+  assert.equal(owner.isCurrentLoad(second), false);
+  assert.equal(owner.isCurrentWrite(write), true);
+  owner.invalidate();
+  assert.equal(owner.isCurrentWrite(write), false);
+});
+
+test('per-conversation saves are serialized without coupling separate groups', async () => {
+  const owner = createOwner();
+  const events = [];
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const first = owner.enqueueSave('group-a', async () => { events.push('a1:start'); await gate; events.push('a1:end'); });
+  const second = owner.enqueueSave('group-a', async () => { events.push('a2'); });
+  const other = owner.enqueueSave('group-b', async () => { events.push('b1'); });
+  await other;
+  await Promise.resolve();
+  assert.deepEqual(events, ['a1:start', 'b1']);
+  release();
+  await Promise.all([first, second]);
+  assert.deepEqual(events, ['a1:start', 'b1', 'a1:end', 'a2']);
+  assert.equal(owner.getPendingSaveCount(), 0);
+});
+
+test('session reset clears settings and invalidates pending lifecycle tokens', () => {
+  const owner = createOwner();
+  owner.set({ conversation_id: 'group-a', theme_color: 'rose' });
+  const load = owner.beginLoad();
+  const write = owner.beginWrite();
+  assert.equal(owner.reset(), true);
+  assert.equal(owner.get(), null);
+  assert.equal(owner.isCurrentLoad(load), false);
+  assert.equal(owner.isCurrentWrite(write), false);
+  assert.equal(owner.getLifecycleGeneration(), 1);
+});
