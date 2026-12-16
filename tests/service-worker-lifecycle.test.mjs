@@ -22,6 +22,7 @@ test("install precaches an explicit offline navigation document as well as the s
   assert.ok(worker.includes('new URL("./modules/team-state-controller.js", base)'));
   assert.ok(worker.includes('new URL("./modules/conversation-navigation-controller.js", base)'));
   assert.ok(worker.includes('new URL("./modules/navigation-history-controller.js", base)'));
+  assert.ok(worker.includes('new URL("./modules/conversation-actions-controller.js", base).href'));
   assert.ok(worker.includes('new URL("./modules/conversation-workspace.js", base)'));
   assert.ok(worker.includes('new URL("./services/chat-message-repository.js", base)'));
   assert.ok(worker.includes('new URL("./modules/message-timeline-renderer.js", base)'));
