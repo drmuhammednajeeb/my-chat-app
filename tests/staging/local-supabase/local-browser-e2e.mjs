@@ -324,9 +324,23 @@ async function openDirectChat(page, otherName) {
   }
 }
 
+async function openGroupChat(page, conversationId, title) {
+  const row = page.locator('#conversationList button.conversation.swipe-conversation')
+    .filter({ hasText: title }).first();
+  await row.waitFor({ state: 'visible', timeout: 30000 });
+  await row.click();
+  await page.waitForFunction(
+    expected => eval('state.active?.id') === expected,
+    conversationId,
+    { timeout: 30000 }
+  );
+  await page.locator('#messageInput').waitFor({ state: 'visible', timeout: 15000 });
+}
+
 try {
   console.log('BROWSER_E2E_STEP=prepare a direct conversation using the authenticated local RPC');
   const tokenA = await authenticate('direct-a@bizmindmakers.test');
+  const tokenB = await authenticate('direct-b@bizmindmakers.test');
   const conversation = await apiCall('/rest/v1/rpc/get_or_create_direct_conversation', {
     method: 'POST',
     token: tokenA,
@@ -351,6 +365,117 @@ try {
     try { await assertApplicationShellLayout(mobileAccountA.page, 'mobile'); }
     finally { await mobileAccountA.context.close(); }
     console.log('BROWSER_E2E_STEP=open the same private conversation in both browser sessions');
+    await Promise.all([
+      openDirectChat(accountA.page, 'Direct Test B'),
+      openDirectChat(accountB.page, 'Direct Test A')
+    ]);
+
+    console.log('BROWSER_E2E_STEP=provision a two-user group with an owner and ordinary member');
+    const groupSettingsConversation = randomUUID();
+    const groupSettingsTitle = 'Group Settings E2E ' + groupSettingsConversation.slice(0, 8);
+    const provisionGroupSettings = spawnSync('psql', [
+      '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1',
+      '--set=conversation_id=' + groupSettingsConversation,
+      '--set=owner_id=' + users.direct_a,
+      '--set=member_id=' + users.direct_b,
+      rawDb
+    ], {
+      encoding: 'utf8',
+      input: `
+        INSERT INTO public.conversations (id, type, title, created_by)
+        VALUES (:'conversation_id'::uuid, 'group', '${groupSettingsTitle}', :'owner_id'::uuid);
+        INSERT INTO public.conversation_members (conversation_id, user_id, role)
+        VALUES
+          (:'conversation_id'::uuid, :'owner_id'::uuid, 'owner'),
+          (:'conversation_id'::uuid, :'member_id'::uuid, 'member');
+        INSERT INTO public.conversation_group_settings
+          (conversation_id, only_admins_can_send, disappearing_seconds, theme_color, updated_by)
+        VALUES (:'conversation_id'::uuid, false, 0, 'default', :'owner_id'::uuid);
+      `,
+      env: { PATH: process.env.PATH || '', PGCONNECT_TIMEOUT: '5' }
+    });
+    if (provisionGroupSettings.error || provisionGroupSettings.status !== 0) {
+      throw new Error('Could not provision group settings acceptance fixture in disposable local Supabase: '
+        + (provisionGroupSettings.stderr || provisionGroupSettings.error?.message || 'unknown error'));
+    }
+    await Promise.all([
+      accountA.page.evaluate(async () => { await loadConversations(); }),
+      accountB.page.evaluate(async () => { await loadConversations(); })
+    ]);
+    await Promise.all([
+      openGroupChat(accountA.page, groupSettingsConversation, groupSettingsTitle),
+      openGroupChat(accountB.page, groupSettingsConversation, groupSettingsTitle)
+    ]);
+    assert.equal(await accountA.page.locator('#messageInput').isDisabled(), false,
+      'The owner must be able to send before enabling admin-only mode.');
+    assert.equal(await accountB.page.locator('#messageInput').isDisabled(), false,
+      'The ordinary member must be able to send before enabling admin-only mode.');
+
+    console.log('BROWSER_E2E_STEP=owner enables admin-only group messaging through the real UI');
+    await accountA.page.locator('#groupInfoBtn').click();
+    const ownerGroupToggle = accountA.page.locator('#groupManagementBody input[type="checkbox"]').first();
+    await ownerGroupToggle.waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await ownerGroupToggle.isDisabled(), false, 'The group owner must be allowed to edit group settings.');
+    await ownerGroupToggle.check();
+    await accountA.page.waitForFunction(
+      async id => {
+        const result = await eval('supabaseClient').from('conversation_group_settings')
+          .select('only_admins_can_send').eq('conversation_id', id).single();
+        return !result.error && result.data?.only_admins_can_send === true;
+      },
+      groupSettingsConversation,
+      { timeout: 20000 }
+    );
+
+    console.log('BROWSER_E2E_STEP=ordinary member receives group settings over authenticated Realtime');
+    await accountB.page.waitForFunction(
+      () => eval('state.groupSettings?.only_admins_can_send') === true
+        && document.getElementById('messageInput')?.disabled === true,
+      null,
+      { timeout: 30000 }
+    );
+    await accountB.page.locator('#groupInfoBtn').click();
+    const memberGroupToggle = accountB.page.locator('#groupManagementBody input[type="checkbox"]').first();
+    await memberGroupToggle.waitFor({ state: 'visible', timeout: 15000 });
+    assert.equal(await memberGroupToggle.isDisabled(), true,
+      'The ordinary member must not be offered an enabled group-settings control.');
+    console.log('BROWSER_E2E_GROUP_SETTINGS_REALTIME=PASSED');
+    console.log('BROWSER_E2E_GROUP_MEMBER_COMPOSER_LOCK=PASSED');
+
+    console.log('BROWSER_E2E_STEP=ordinary member attempts a direct unauthorized settings update');
+    const unauthorizedSettingsResponse = await fetch(
+      new URL('/rest/v1/conversation_group_settings?conversation_id=eq.' + groupSettingsConversation, api.origin),
+      {
+        method: 'PATCH',
+        headers: {
+          apikey: anonKey,
+          Authorization: 'Bearer ' + tokenB,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation'
+        },
+        body: JSON.stringify({ only_admins_can_send: false, updated_by: users.direct_b })
+      }
+    );
+    const unauthorizedSettingsText = await unauthorizedSettingsResponse.text();
+    let unauthorizedSettingsRows = [];
+    try { unauthorizedSettingsRows = unauthorizedSettingsText ? JSON.parse(unauthorizedSettingsText) : []; }
+    catch { throw new Error('Unauthorized group settings update returned an unreadable response.'); }
+    const rejectedByPolicy = [401, 403].includes(unauthorizedSettingsResponse.status)
+      || (unauthorizedSettingsResponse.ok && Array.isArray(unauthorizedSettingsRows) && unauthorizedSettingsRows.length === 0);
+    assert.equal(rejectedByPolicy, true,
+      'RLS must reject or affect zero rows for an ordinary member attempting to update group settings.');
+    const ownerVerifiedSettings = await apiCall(
+      '/rest/v1/conversation_group_settings?select=only_admins_can_send,updated_by&conversation_id=eq.' + groupSettingsConversation,
+      { token: tokenA }
+    );
+    assert.equal(ownerVerifiedSettings.length, 1);
+    assert.equal(ownerVerifiedSettings[0].only_admins_can_send, true,
+      'The unauthorized member request must not revert or alter the owner-saved setting.');
+    assert.equal(ownerVerifiedSettings[0].updated_by, users.direct_a,
+      'The unauthorized member request must not change the recorded settings actor.');
+    console.log('BROWSER_E2E_GROUP_SETTINGS_RLS_DENIAL=PASSED');
+
+    console.log('BROWSER_E2E_STEP=return both sessions to the original direct conversation');
     await Promise.all([
       openDirectChat(accountA.page, 'Direct Test B'),
       openDirectChat(accountB.page, 'Direct Test A')
@@ -456,7 +581,6 @@ try {
     console.log('BROWSER_E2E_LAZY_SEARCH_UI_RESULT=PASSED');
 
     console.log('BROWSER_E2E_STEP=prove cross-conversation event isolation for a user in two conversations');
-    const tokenB = await authenticate('direct-b@bizmindmakers.test');
     const secondConversation = randomUUID();
     const provisionSecondConversation = spawnSync('psql', [
       '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1',
