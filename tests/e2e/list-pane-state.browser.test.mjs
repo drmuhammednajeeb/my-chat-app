@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const moduleSource = await readFile(new URL('../../modules/list-pane-state-controller.js', import.meta.url), 'utf8');
+const teamSearchOwnerSource = await readFile(new URL('../../modules/team-search-state.js', import.meta.url), 'utf8');
 let browser;
 
 before(async () => { browser = await chromium.launch({ headless: true }); });
@@ -22,15 +23,17 @@ async function newPage() {
     <button data-workspace-category="work">Work</button>
   </body></html>`);
   await page.addScriptTag({ content: moduleSource });
+  await page.addScriptTag({ content: teamSearchOwnerSource });
   await page.evaluate(() => {
     const state = window.__state = {
       sidebarView: 'chats', conversationFilter: 'unread', activeListId: 'chat-list',
       workspaceCategory: 'work', workspaceActiveLabelId: 'label-1',
-      directorySearch: '', directoryFilter: 'all', teamSearch: '', directorySearchTimer: null
+      directorySearch: '', directoryFilter: 'all', directorySearchTimer: null
     };
     window.__calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
+    window.__teamSearchStateController = window.BizmindTeamSearchState.create();
     window.__controller = window.BizmindListPaneState.create({
-      state, document, $: id => document.getElementById(id),
+      state, teamSearchStateController: window.__teamSearchStateController, document, $: id => document.getElementById(id),
       normalizeDirectorySearch: value => String(value).trim().toLocaleLowerCase('ar'),
       loadDirectory: () => { window.__calls.directory += 1; },
       renderTeamDashboard: () => { window.__calls.team += 1; },
@@ -120,7 +123,7 @@ test('browser: team search preserves the exact visible query while filtering wit
       window.__controller.handleTeamSearchInput();
       window.__switchPane('status');
       window.__switchPane('team');
-      return { visible: input.value, normalized: state.teamSearch, renders: window.__calls.teamGroups };
+      return { visible: input.value, normalized: window.__teamSearchStateController.getQuery(), renders: window.__calls.teamGroups };
     });
     assert.deepEqual(result, { visible: 'Regional Sales', normalized: 'regional sales', renders: 1 });
   } finally { await page.close(); }
