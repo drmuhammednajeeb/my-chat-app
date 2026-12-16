@@ -84,4 +84,9 @@ test('both HTML sources use identical guarded group-settings functions and inval
  }
  assert.equal(extractFunction('saveGroupSettings',html),extractFunction('saveGroupSettings',template));
  assert.equal(extractFunction('loadGroupSettings',html),extractFunction('loadGroupSettings',template));
+ for(const source of [html,template]){
+  assert.ok(source.includes("check.onchange=async()=>{if(!await saveGroupSettings({only_admins_can_send:check.checked})&&isCurrentHistory())await openGroupManagement()}"));
+  assert.ok(source.includes("select.onchange=async()=>{if(!await saveGroupSettings({disappearing_seconds:Number(select.value)})&&isCurrentHistory())await openGroupManagement()}"));
+  assert.ok(source.includes("else if(isCurrentHistory())await openGroupManagement()"));
+ }
 });
