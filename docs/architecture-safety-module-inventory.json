@@ -20,6 +20,7 @@
     "custom-lists-view.js",
     "diagnostics-controller.js",
     "group-membership-history-controller.js",
+    "group-settings-state.js",
     "list-pane-state-controller.js",
     "message-bubble-structure.js",
     "message-gesture-presentation.js",
