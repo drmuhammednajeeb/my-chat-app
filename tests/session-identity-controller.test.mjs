@@ -39,6 +39,7 @@ function harness() {
     messagePollCursor: 'cursor-A', sidebarReturnView: 'team',
     notificationLoading: true, directoryLoading: true
   };
+  const conversationReadStateController = { clear() { calls.push(['conversationReadState.clear']); } };
   const teamStateController = { dashboard: { groups: [] }, admin: true, members: [{ user_id: 'member-A' }], loading: true, loadedFor: 'group-A', requestId: 3, reset() { this.dashboard = null; this.admin = false; this.members = []; this.loading = false; this.loadedFor = ''; this.requestId++; calls.push(['team.reset']); } };
   const timelineStore = { clear() { calls.push(['timeline.clear']); } };
   const attachmentDraft = { clear() { calls.push(['attachment.clear']); } };
@@ -48,6 +49,7 @@ function harness() {
   const controllerDeps = {
     state, timelineStore, $, attachmentDraft, userSettingsThemeController, voiceMessagePlayer,
     getTeamStateController: () => teamStateController,
+    getConversationReadStateController: () => conversationReadStateController,
     getGroupMembershipHistoryController: () => ({ reset() { calls.push(['membershipHistory.reset']); } }),
     realtimeService, clearTimeout() {},
     getVoiceRecorder: () => ({ isActive: () => false, cancel() { calls.push(['recorder.cancel']); } }),
@@ -67,7 +69,7 @@ function harness() {
   };
   const sandbox = { window: {}, console, Promise, Map, Set, Number, String, Object };
   vm.runInNewContext(source, sandbox);
-  return { controller: sandbox.window.BizmindSessionIdentityController.create(controllerDeps), state, calls, elements, teamStateController };
+  return { controller: sandbox.window.BizmindSessionIdentityController.create(controllerDeps), state, calls, elements, teamStateController, conversationReadStateController };
 }
 
 test('session reset invalidates and clears account-scoped state before returning', () => {
@@ -88,6 +90,7 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.teamStateController.admin, false);
   assert.ok(h.calls.some(call => call[0] === 'team.reset'));
   assert.ok(h.calls.some(call => call[0] === 'membershipHistory.reset'));
+  assert.ok(h.calls.some(call => call[0] === 'conversationReadState.clear'));
   assert.ok(h.calls.some(call => call[0] === 'classRemove' && call[1] === 'groupManagementModal' && call[2] === 'open'));
   assert.equal(h.elements.get('groupManagementModal').attributes['aria-hidden'], 'true');
   assert.deepEqual(h.elements.get('groupManagementBody').children, []);
