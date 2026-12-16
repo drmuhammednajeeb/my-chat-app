@@ -811,7 +811,7 @@ async function loadConversations(){
  if(!settingsResult.error){state.userConversationSettings ||= new Map();(settingsResult.data||[]).forEach(row=>state.userConversationSettings.set(row.conversation_id,row))}
  else console.warn('Conversation favorite settings unavailable:',settingsResult.error.message);
  if(le){state.conversationsLoading=false;recordConversationsLoad(false);toast('تعذر تحميل معاينة الرسائل');console.error(le);renderConversations();if(state.sidebarView==='channels')renderMyChannels();return false}
- state.memberReads=memberReads;
+ 
  state.conversations=(convs||[]).map(c=>({...c,last_read_at:conversationReadState.get(c.id),members:(allMembers||[]).filter(m=>m.conversation_id===c.id).map(m=>({...m,profile:m.profiles})),last_message:(latest||[]).find(m=>m.conversation_id===c.id)}));
  await loadDirectChatPreferences(requestId,userId);
  if(!isCurrent())return false;
