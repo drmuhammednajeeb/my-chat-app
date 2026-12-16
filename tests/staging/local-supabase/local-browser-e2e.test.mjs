@@ -109,6 +109,8 @@ test('two-user group settings acceptance covers owner UI, member Realtime and RL
     'The member must open the conversation actions menu before selecting group information.');
   assert.match(runner, /async function openDirectChat\(page, otherName\)\s*\{[\s\S]*?page\.locator\('#chatsTab'\)[\s\S]*?await chatsTab\.click\(\)/,
     'The group acceptance test must return to the Chats section before locating a direct conversation.');
+  assert.match(runner, /async function openDirectChat\(page, otherName\)\s*\{[\s\S]*?page\.locator\('#groupManagementModal\.open'\)[\s\S]*?page\.locator\('#groupManagementClose'\)\.click\(\)[\s\S]*?page\.locator\('#groupManagementModal'\)\.waitFor\(\{\s*state:\s*'hidden'/,
+    'The browser test must close and await the group-management dialog before navigating to Chats.');
   assert.doesNotMatch(runner, /INSERT INTO public\.conversation_group_settings/i,
     'The conversation creation trigger owns default group settings row creation.');
   assert.doesNotMatch(runner, /THEN 1 ELSE 1\/0 END/i,
