@@ -70,6 +70,12 @@ test('opening a conversation passes its immutable session identity into realtime
   assert.ok(open.includes('loadUserConversationSettings(c.id,openToken,userId)'));
 });
 
+test('opening a conversation clears the prior group settings before asynchronous hydration', () => {
+  const open = extractFunction('performOpenConversation');
+  assert.ok(open.includes('state.active=c;state.groupSettings=null;'));
+  assert.ok(open.indexOf('state.active=c;state.groupSettings=null;') < open.indexOf('loadGroupSettings(c.id,openToken,userId)'));
+});
+
 test('per-conversation auxiliary hydration cannot commit after a newer open or user switch', () => {
   for (const name of ['loadStarredMessageIds', 'loadGroupSettings', 'loadUserConversationSettings']) {
     const fn = extractFunction(name, name === 'loadUserConversationSettings' ? organizationSource : source);
