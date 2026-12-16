@@ -14,13 +14,15 @@
     const clearActiveConversation = deps.clearActiveConversation;
     const leaveActiveGroup = deps.leaveActiveGroup;
     const getNavigationHistoryController = deps.getNavigationHistoryController;
+    const groupRole = deps.groupRole;
 
     if (!state || typeof saveUserConversationSettings !== "function" || typeof toast !== "function"
       || typeof prompt !== "function" || !windowRef || typeof $ !== "function"
       || typeof openGroupManagement !== "function" || typeof setMessageSelectionMode !== "function"
       || typeof openStarredMessages !== "function" || typeof toggleFavoriteConversation !== "function"
       || typeof openCustomListPicker !== "function" || typeof clearActiveConversation !== "function"
-      || typeof leaveActiveGroup !== "function" || typeof getNavigationHistoryController !== "function") {
+      || typeof leaveActiveGroup !== "function" || typeof getNavigationHistoryController !== "function"
+      || typeof groupRole !== "function") {
       throw new Error("ConversationActions requires state, preference, browser and action dependencies");
     }
 
@@ -69,6 +71,19 @@
       } catch (_) {}
     }
 
+    function applyGroupComposerOnOpen() {
+      const role = groupRole();
+      const blocked = state.active?.type === "group" && state.groupSettings?.only_admins_can_send
+        && !["owner", "admin"].includes(role);
+      const channelBlocked = state.active?.type === "channel" && !["owner", "admin"].includes(role);
+      const input = $("messageInput");
+      const sendButton = $("sendBtn");
+      input.disabled = !!(blocked || channelBlocked);
+      sendButton.disabled = !!(blocked || channelBlocked);
+      input.placeholder = blocked ? "الإرسال متاح لمشرفي المجموعة فقط"
+        : channelBlocked ? "النشر متاح لمشرفي القناة فقط" : "اكتب رسالتك هنا…";
+    }
+
     function bindMenuActions() {
       $("groupInfoBtn").onclick = openGroupManagement;
       $("selectMessagesBtn").onclick = () => setMessageSelectionMode(!state.selectionMode);
@@ -87,7 +102,7 @@
       $("leaveGroupBtn").onclick = leaveActiveGroup;
     }
 
-    return Object.freeze({ bindMenuActions, toggleMuteConversation, setNotificationTone, playNotificationTone });
+    return Object.freeze({ bindMenuActions, toggleMuteConversation, setNotificationTone, playNotificationTone, applyGroupComposerOnOpen });
   }
 
   root.BizmindConversationActions = Object.freeze({ create });
