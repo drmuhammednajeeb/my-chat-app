@@ -200,6 +200,7 @@
 <script src="./modules/group-membership-history-controller.js"></script>
 <script src="./modules/conversation-read-state.js"></script>
 <script src="./modules/team-search-state.js"></script>
+<script src="./modules/group-settings-state.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -1475,7 +1476,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   .on('postgres_changes', {event:'UPDATE',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>handleMembershipRealtime(p,id),isCurrent))
   .on('postgres_changes', {event:'INSERT',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(async()=>{if(!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent))
   .on('postgres_changes', {event:'DELETE',schema:'public',table:'conversation_members'}, guardConversationRealtimeHandler(async p=>{if(p.old?.conversation_id!==id||!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent))
-  .on('postgres_changes', {event:'UPDATE',schema:'public',table:'conversation_group_settings',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;groupSettingsRevision++;groupSettingsLoadRequestId++;state.groupSettings=p.new;applyGroupTheme();updateGroupComposerPermission()},isCurrent))
+  .on('postgres_changes', {event:'UPDATE',schema:'public',table:'conversation_group_settings',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;groupSettingsState.set(p.new);applyGroupTheme();updateGroupComposerPermission()},isCurrent))
   .on('postgres_changes', {event:'UPDATE',schema:'public',table:'conversations',filter:'id=eq.'+id}, guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;Object.assign(state.active,p.new);$('chatTitle').textContent=convName(state.active);renderConversations()},isCurrent))
   .on('postgres_changes', {event:'*',schema:'public',table:'conversation_documents',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('conversationWorkspaceModal')?.classList.contains('open'))loadConversationDocuments(id)},isCurrent))
   .on('postgres_changes', {event:'INSERT',schema:'public',table:'private_reply_contexts',filter:'direct_conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;state.privateReplyContexts.set(p.new.direct_message_id,p.new);renderPrivateReplyQuote(p.new.direct_message_id,p.new)},isCurrent))
@@ -2142,7 +2143,9 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState});
+const groupSettingsState=window.BizmindGroupSettingsState.create();
+Object.defineProperty(state,"groupSettings",{configurable:true,enumerable:true,get:()=>groupSettingsState.get(),set:value=>{if(value==null)groupSettingsState.clear();else groupSettingsState.set(value)}});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState,getGroupSettingsStateController:()=>groupSettingsState});
 function handleAuthStateChange(event,session){
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
   authLifecycleVersion++;
@@ -2269,7 +2272,7 @@ $('profileSaveBtn').onclick=async()=>{
 
 // Group tools, disappearing messages, stars, notifications and custom lists.
 Object.assign(state,{
- customLists:[],chatListItems:new Map(),activeListId:null,groupSettings:null,
+ customLists:[],chatListItems:new Map(),activeListId:null,
  userConversationSettings:new Map(),starredMessageIds:new Set(),
  selectionMode:false,selectedMessageIds:new Set(),personalChannel:null
 });
@@ -2342,26 +2345,16 @@ async function loadStarredMessageIds(conversationId,openToken=state.conversation
   return false;
  }
 }
-let groupSettingsLoadRequestId=0;
-let groupSettingsRevision=0;
-const groupSettingsSaveQueues=new Map();
-
 async function loadGroupSettings(conversationId,openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
  const userId=expectedUserId,isCurrentContext=()=>!!userId&&state.conversationOpenVersion===openToken&&state.active?.id===conversationId&&state.user?.id===userId;
  if(!conversationId||!isCurrentContext())return;
- while(groupSettingsSaveQueues.has(conversationId)){
-  const pendingSave=groupSettingsSaveQueues.get(conversationId);
-  await pendingSave.catch(()=>false);
-  if(!isCurrentContext())return;
-  if(groupSettingsSaveQueues.get(conversationId)===pendingSave)break;
- }
- const requestId=++groupSettingsLoadRequestId,revision=groupSettingsRevision;
- const isCurrent=()=>isCurrentContext()&&requestId===groupSettingsLoadRequestId&&revision===groupSettingsRevision;
+ await groupSettingsState.waitForSave(conversationId);
+ if(!isCurrentContext())return;
+ const token=groupSettingsState.beginLoad();
  const {data,error}=await supabaseClient.from('conversation_group_settings').select('*').eq('conversation_id',conversationId).maybeSingle();
- if(!isCurrent())return;
+ if(!isCurrentContext()||!groupSettingsState.isCurrentLoad(token))return;
  if(error){console.warn('Group settings unavailable:',error.message);state.groupSettings=null;return}
  state.groupSettings=data||{conversation_id:conversationId,only_admins_can_send:false,disappearing_seconds:0,theme_color:'default'};
- groupSettingsRevision++;
  applyGroupTheme();
  updateGroupComposerPermission();
 }
@@ -2369,27 +2362,20 @@ async function saveGroupSettings(patch){
  const c=state.active,conversationId=c?.id,userId=state.user?.id,openToken=state.conversationOpenVersion;
  const isCurrent=()=>!!conversationId&&!!userId&&state.user?.id===userId&&state.conversationOpenVersion===openToken&&state.active?.id===conversationId&&state.active?.type==='group';
  if(!isCurrent()||!isGroupAdmin()){toast('هذا الإجراء متاح لمشرفي المجموعة فقط');return false}
- const previous=groupSettingsSaveQueues.get(conversationId)||Promise.resolve();
- let tracked;
- tracked=previous.catch(()=>false).then(async()=>{
+ return groupSettingsState.enqueueSave(conversationId,async()=>{
   if(!isCurrent()||!isGroupAdmin())return false;
-  const current=state.groupSettings?.conversation_id===conversationId?state.groupSettings:{conversation_id:conversationId,only_admins_can_send:false,disappearing_seconds:0,theme_color:'default'};
+  const current=groupSettingsState.get(conversationId)||{conversation_id:conversationId,only_admins_can_send:false,disappearing_seconds:0,theme_color:'default'};
   const next={...current,...patch,conversation_id:conversationId,updated_by:userId,updated_at:new Date().toISOString()};
-  const revision=++groupSettingsRevision;
-  groupSettingsLoadRequestId++;
+  const token=groupSettingsState.beginWrite();
   const {data,error}=await supabaseClient.from('conversation_group_settings').upsert(next,{onConflict:'conversation_id'}).select().single();
-  if(error){if(isCurrent()&&revision===groupSettingsRevision){console.error(error);toast('تعذر حفظ إعدادات المجموعة')}return false}
-  if(!isCurrent()||!isGroupAdmin()||revision!==groupSettingsRevision)return false;
+  if(error){if(isCurrent()&&isGroupAdmin()&&groupSettingsState.isCurrentWrite(token)){console.error(error);toast('تعذر حفظ إعدادات المجموعة')}return false}
+  if(!isCurrent()||!isGroupAdmin()||!groupSettingsState.isCurrentWrite(token))return false;
   state.groupSettings=data;
-  groupSettingsRevision++;
-  groupSettingsLoadRequestId++;
   applyGroupTheme();
   updateGroupComposerPermission();
   toast('تم حفظ إعدادات المجموعة');
   return true;
- }).finally(()=>{if(groupSettingsSaveQueues.get(conversationId)===tracked)groupSettingsSaveQueues.delete(conversationId)});
- groupSettingsSaveQueues.set(conversationId,tracked);
- return tracked;
+ });
 }
 function applyGroupTheme(){
  const chat=$('chat');const color=state.active?.type==='group'?state.groupSettings?.theme_color||'default':'default';
