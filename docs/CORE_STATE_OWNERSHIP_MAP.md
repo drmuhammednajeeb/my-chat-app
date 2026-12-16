@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 48 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 79 distinct names in `index.html`. The Core initializer declares 78 top-level fields; 23 of the 79 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 49 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 78 distinct names in `index.html`. The Core initializer declares 78 top-level fields; 23 of the 79 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership.
 
@@ -22,7 +22,7 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 | Realtime and delivery | `channel`, `typingChannel`, `typingTimer`, `typingSent`, `realtimeStatus`, `messagePollTimer`, `messagePollBusy`, `messagePollGeneration`, `messagePollCursor`, `messagePollLastCheckedAt`, `messagePollOffset`, `messagePollOffsetConversationId`, `pendingMessageSends`, `receiptQueues`, `personalChannel` | Realtime/session service and message delivery coordinator; explicit dispose/reset contract | Core; `message-loader.js`; `diagnostics-controller.js`; `profile-status-and-conversation-images.js`; `status-workspace.js` | Critical: subscription cleanup, account switching, duplicate delivery |
 | Notifications | `notifications`, `notificationUnread`, `notificationFilter`, `notificationChannel`, `notificationLoading` | Notifications controller and notification repository | `notifications-controller.js`, Core | High: user-scoped channel and stale notification results |
 | Directory and presence | `directoryUsers`, `directoryLoading`, `directoryRequestId`, `directorySearch`, `directoryFilter`, `directorySearchTimer`, `directoryOffset`, `directoryHasMore`, `onlineUsers`, `presenceChannel` | Directory query/data controller and presence service | `user-directory-data-controller.js`, `user-directory-view-controller.js`, `conversation-navigation-controller.js`, Core | High: user scope, request generations, subscription cleanup |
-| Team and membership | `teamLoading`, `teamDashboardRequestId`, `teamMutationRequestId`, `teamSearch`, `memberReads`, `groupSettings` | `BizmindTeamStateController` owns dashboard payload, admin capability, selected group identity, member rows, member-load generation and loading/loaded metadata | `conversation-navigation-controller.js`, `message-pin-presentation.js`, Core and membership integration | Critical: role/authorization and tenant isolation |
+| Team and membership | `teamLoading`, `teamDashboardRequestId`, `teamMutationRequestId`, `memberReads`, `groupSettings` | `BizmindTeamStateController` owns dashboard payload, admin capability, selected group identity, member rows, member-load generation and loading/loaded metadata; `BizmindTeamSearchState` privately owns the normalized team-group query | `conversation-navigation-controller.js`, `message-pin-presentation.js`, Core and membership integration | Critical: role/authorization and tenant isolation |
 | Composer and media | `attachment`, `uploading`, `voiceDuration`, `newMessageCount` | Composer/media controller, with upload cancellation and conversation identity | Core; `conversation-composer-view.js`; voice/media modules | High: upload completion after conversation/account change |
 | Workspace and organization | `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`, `workspaceEditingNoteId`, `workspaceLabelItems`, `workspaceLabels`, `workspaceRules` | Conversation workspace controller | `conversation-workspace.js`, `conversation-navigation-controller.js`, `list-pane-state-controller.js` | Medium-high: user/conversation scoped workspace state |
 | Search and diagnostics | `chatSearchTimer`, `chatSearchRequest`, `diagnostics` | Search controller; diagnostics controller owns diagnostics shape and API | Core; `diagnostics-controller.js`; search module | Medium; diagnostics state creation is already injected, Core compatibility writes remain |
@@ -30,13 +30,13 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 78 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 79 distinct names: 56 overlap with initializer keys and 23 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares 77 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 79 distinct names: 55 overlap with initializer keys and 23 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
 ### Core initializer keys (78)
 
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
-- Team/membership: `teamLoading`, `teamDashboardRequestId`, `teamMembersRequestId`, `teamMutationRequestId`, `memberReads`, `teamSearch`, `teamMembers`, `teamMembersLoading`, `teamMembersLoadedFor`.
+- Team/membership: `teamLoading`, `teamDashboardRequestId`, `teamMembersRequestId`, `teamMutationRequestId`, `memberReads`, `teamMembers`, `teamMembersLoading`, `teamMembersLoadedFor`.
 - Directory/presence: `directoryUsers`, `directoryLoading`, `directoryRequestId`, `directorySearch`, `directoryFilter`, `directorySearchTimer`, `directoryOffset`, `directoryHasMore`, `onlineUsers`, `presenceChannel`.
 - Notifications: `notifications`, `notificationUnread`, `notificationFilter`, `notificationChannel`, `notificationLoading`.
 - Message timeline/interactions: `messageIds`, `messages`, `reactions`, `hasMoreMessages`, `loadingOlderMessages`, `loadingOlderRequestId`, `batchRenderingMessages`, `batchRenderingConversationId`, `pinnedMessages`, `replyMessages`, `hiddenMessageIds`, `hiddenMessageIdsReady`, `hiddenMessageRequestId`, `replyTarget`, `editTarget`, `messageLoadVersion`, `renderingMessageIds`.
@@ -400,3 +400,10 @@ The dashboard owner migration is a client-state boundary, not an authorization b
 - Added focused owner, Core wiring, cache, and session-reset regression coverage. This is an in-memory ownership extraction only; the `conversation_members` schema, RLS, receipt update queries, and server authorization are unchanged.
 
 **Boundary note:** `memberReads` here is the current user's per-conversation read timestamp index. It is distinct from per-message delivery/read receipts stored on each active conversation member and from team member rows. Those remain in their existing owners pending separate lifecycle analysis.
+
+
+## Team group search ownership — 2026-12-16
+
+- `modules/team-search-state.js` owns the normalized Team group-search query. Its API is limited to `getQuery()`, `setQuery(value)`, and `reset()`; the query is private to the owner instance.
+- Core rendering reads the query through the owner. Both existing search inputs continue to use the List Pane controller, which delegates query updates, snapshots, restore and session reset to the owner.
+- `teamSearch` has been removed from the Core initializer and all direct `state.teamSearch` access paths. Search presentation and filtering behavior are unchanged.
