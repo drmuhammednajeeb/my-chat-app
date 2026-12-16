@@ -199,6 +199,7 @@
 <script src="./modules/team-state-controller.js"></script>
 <script src="./modules/group-membership-history-controller.js"></script>
 <script src="./modules/conversation-read-state.js"></script>
+<script src="./modules/team-search-state.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -285,11 +286,12 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
  if(messagesScrollFrame)cancelAnimationFrame(messagesScrollFrame);
  messagesScrollFrame=requestAnimationFrame(()=>{messagesScrollFrame=0;if(area.isConnected)area.scrollTo({top:area.scrollHeight,behavior})});
 }
-const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMutationRequestId:0,directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,teamSearch:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
+const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMutationRequestId:0,directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
 const teamStateController=window.BizmindTeamStateController.create();
 const membershipHistoryController=window.BizmindGroupMembershipHistoryController.create();
 const conversationReadState=window.BizmindConversationReadState.create();
+const teamSearchStateController=window.BizmindTeamSearchState.create();
 const attachmentDraft=window.BizmindComposerAttachmentState.create({state});
 const diagnosticsState=state.diagnostics;
 let navigationHistoryController=null;
@@ -1895,7 +1897,7 @@ function renderTeamDashboard(){
  renderTeamGroups();renderTeamGroupOptions();renderTeamMembers();
 }
 function renderTeamGroups(){
- const list=$('teamGroupsList');list.replaceChildren();const groups=teamStateController.getDashboard()?.groups||[],term=state.teamSearch;
+ const list=$('teamGroupsList');list.replaceChildren();const groups=teamStateController.getDashboard()?.groups||[],term=teamSearchStateController.getQuery();
  const filtered=groups.filter(g=>(g.title||'').toLocaleLowerCase('ar').includes(term));
  if(!filtered.length){const empty=document.createElement('div');empty.className='team-empty';empty.textContent=groups.length?'لا توجد مجموعات تطابق البحث.':'لا توجد مجموعات حتى الآن. أنشئ مجموعة من قسم المحادثات.';list.append(empty);return}
  filtered.forEach(g=>{const button=document.createElement('button');button.type='button';button.className='team-group-item'+(teamStateController.getSelectedGroupId()===g.id?' selected':'');const line=document.createElement('div');line.className='team-group-line';const title=document.createElement('strong');title.textContent=g.title||'مجموعة بدون اسم';const count=document.createElement('small');count.textContent=Number(g.member_count||0)+' / 200 عضو';line.append(title,count);const progress=document.createElement('div');progress.className='team-progress';const fill=document.createElement('span');fill.style.width=Math.min(100,Number(g.member_count||0)/200*100)+'%';progress.append(fill);const foot=document.createElement('div');foot.className='team-group-foot';const created=document.createElement('span');created.textContent='تأسست '+teamDate(g.created_at);const last=document.createElement('span');last.textContent=g.last_message_at?'آخر تفاعل '+teamDate(g.last_message_at):'لا توجد رسائل';foot.append(created,last);button.append(line,progress,foot);button.onclick=()=>{teamStateController.selectGroup(g.id);renderTeamGroups();renderTeamGroupOptions();loadTeamMembers()};list.append(button)});
@@ -2626,7 +2628,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 
 <script>
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
- state, document, $, normalizeDirectorySearch, loadDirectory,
+ state, document, $, normalizeDirectorySearch, loadDirectory, teamSearchStateController,
  renderTeamDashboard, renderTeamGroups, renderMyChannels, renderConversations
 });
 window.BizmindWorkspaceHostController = window.BizmindWorkspaceHost.create({
