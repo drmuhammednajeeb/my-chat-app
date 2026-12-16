@@ -47,6 +47,6 @@ test("Core and session reset use the read-state owner rather than shared memberR
   }
   assert.match(session, /getConversationReadStateController\?\.\(\)\?\.clear\?\.\(\)/);
   assert.equal(registry.modules.find(x => x.path === "modules/conversation-read-state.js")?.loadOrder, 26);
-  assert.match(worker, /CACHE_VERSION = "v108"/);
+  assert.match(worker, /CACHE_VERSION = "v109"/);
   assert.match(worker, /[.]\/modules\/conversation-read-state[.]js/);
 });
