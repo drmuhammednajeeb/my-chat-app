@@ -11,6 +11,7 @@ const presence = read("../modules/user-directory-view-controller.js");
 const conversationImages = read("../modules/profile-status-and-conversation-images.js");
 const statusWorkspace = read("../modules/status-workspace.js");
 const worker = read("../service-worker.js");
+const sessionIdentity = read("../modules/session-identity-controller.js");
 const chaos = read("./staging/local-supabase/realtime-network-partition-chaos-e2e.mjs");
 
 test("Realtime service loads before app composition and is created only after the Supabase client", () => {
@@ -70,12 +71,12 @@ test("every application Realtime domain uses a stable account-scoped service key
   assert.ok(presence.includes("key: 'presence:' + userId"));
   assert.ok(conversationImages.includes("key: 'conversation-images:' + userId"));
   assert.ok(statusWorkspace.includes("key:'status-workspace:'+uid"));
-  assert.match(template, /realtimeService\.releaseUser\(signedOutUserId\)/);
+  assert.match(sessionIdentity, /realtimeService\.releaseUser\(previousUserId\)/);
   assert.match(template, /releaseConversationRealtimeChannels\(/);
 });
 
 test("Realtime service is precached under a new shell cache revision", () => {
-  assert.match(worker, /CACHE_VERSION = "v101"/);
+  assert.match(worker, /CACHE_VERSION = "v109"/);
   assert.match(worker, /new URL\("\.\/services\/realtime-service\.js", base\)\.href/);
 });
 

@@ -71,3 +71,22 @@ test('conversation image changes are published and reconciled through Realtime',
   assert.match(client, /key: 'conversation-images:' \+ userId/);
   assert.doesNotMatch(client, /supabaseClient\.(?:channel|removeChannel)\s*\(/);
 });
+
+
+test('conversation image async work is fenced by the initiating account generation', () => {
+  assert.match(client, /const editorUserId = currentUserId\(\), editorGeneration = conversationImageGeneration/);
+  assert.match(client, /const isCurrentEditor = \(\) => currentUserId\(\) === editorUserId[\s\S]*?conversationImageGeneration === editorGeneration/);
+  assert.match(client, /await prepareAvatarImage\(file\);\s*if \(!isCurrentEditor\(\)\) return;/);
+  assert.match(client, /if \(!isCurrentEditor\(\)\) \{\s*if \(currentUserId\(\) === editorUserId\) await supabaseClient\.storage[\s\S]*?return;\s*\}\s*const oldPath = conversation\.image_path/);
+  assert.match(client, /if \(!isCurrentEditor\(\)\) return;\s*if \(error\)/);
+  assert.match(client, /currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation/);
+});
+
+
+test('signed conversation image URLs cannot repopulate the cache after an account transition', () => {
+  assert.match(client, /async function getConversationImageUrl\(path\)[\s\S]*?const userId = currentUserId\(\), generation = conversationImageGeneration/);
+  assert.match(client, /let signedImageCacheUserId = null/);
+  assert.match(client, /if \(signedImageCacheUserId !== userId\) \{\s*signedImageCache\.clear\(\);\s*signedImageCacheUserId = userId;/);
+  assert.match(client, /createSignedUrl\(path, SIGNED_URL_TTL_SECONDS\);\s*if \(currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation\) return null;/);
+  assert.match(client, /if \(!url \|\| currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation/);
+});

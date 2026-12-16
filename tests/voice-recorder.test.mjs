@@ -58,7 +58,9 @@ function setup(overrides = {}) {
     user: { id: 'user-1' },
     groupSettings: null,
     uploading: false,
-    attachment: null
+    attachment: null,
+    conversationOpenVersion: 1,
+    authLifecycleVersion: 1
   };
   let clock = 1000;
   const controller = create({
@@ -141,6 +143,32 @@ test('a late microphone permission result cannot attach audio to a different con
   assert.equal(await pending, false);
   assert.equal(env.tracks[0].stopped, true);
   assert.equal(env.events.some(item => item[0] === 'ready'), false);
+});
+
+test('a recording is rejected when the same conversation is reopened under a new lifecycle generation', async () => {
+  const env = setup();
+  assert.equal(await env.controller.start(), true);
+  const pendingSend = env.controller.send();
+  env.context = {
+    ...env.context,
+    active: { ...env.context.active },
+    conversationOpenVersion: 2
+  };
+  assert.equal(await pendingSend, false);
+  assert.equal(env.events.some(item => item[0] === 'ready'), false);
+  assert.equal(env.events.some(item => item[0] === 'send'), false);
+  assert.equal(env.controller.isActive(), false);
+  assert.ok(env.events.some(item => item[0] === 'toast' && /تغيرت المحادثة/.test(item[1])));
+});
+
+test('a recording is rejected after the authentication lifecycle changes for the same user', async () => {
+  const env = setup();
+  assert.equal(await env.controller.start(), true);
+  const pendingSend = env.controller.send();
+  env.context = { ...env.context, authLifecycleVersion: 2 };
+  assert.equal(await pendingSend, false);
+  assert.equal(env.events.some(item => item[0] === 'ready'), false);
+  assert.equal(env.events.some(item => item[0] === 'send'), false);
 });
 
 test('recording is blocked for non-admins in admin-only groups and channels', async () => {

@@ -109,6 +109,7 @@ test("storage failures do not break in-memory draft editing",()=>{
 test("draft module is referenced by the application shell, dependency inventory and service worker",()=>{
   const html=readFileSync(new URL("../index.html",import.meta.url),"utf8");
   const template=readFileSync(new URL("../index.template.html",import.meta.url),"utf8");
+const sessionIdentity=readFileSync(new URL("../modules/session-identity-controller.js",import.meta.url),"utf8");
   const worker=readFileSync(new URL("../service-worker.js",import.meta.url),"utf8");
   const contracts=JSON.parse(readFileSync(new URL("../docs/module-dependency-contracts.json",import.meta.url),"utf8"));
   const inventory=JSON.parse(readFileSync(new URL("../docs/architecture-safety-module-inventory.json",import.meta.url),"utf8"));
@@ -117,7 +118,8 @@ test("draft module is referenced by the application shell, dependency inventory 
   assert.match(template,/activateConversationDraft\(c\.id,userId\)/);
   assert.match(template,/saveCurrent\(\$\('messageInput'\)\.value/);
   assert.match(template,/clearConversation\(\{userId,conversationId,expectedText:draftValue\}\)/);
-  assert.match(template,/resetUser\(\{currentValue:/);
+  assert.match(template,/resetSessionIdentityState\(\)\{return sessionIdentityController\.reset\(\)\}/);
+  assert.match(sessionIdentity,/getConversationDraftController\(\)\?\.resetUser\(\{/);
   assert.match(worker,/new URL\("\.\/modules\/conversation-drafts\.js", base\)\.href/);
   assert.ok(contracts.modules.some(item=>item.path==="modules/conversation-drafts.js"&&item.dependencyMode==="injected"));
   assert.ok(inventory.modules.includes("conversation-drafts.js"));

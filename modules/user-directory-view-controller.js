@@ -50,50 +50,86 @@
         row.append(avatar, copy, status, action); list.append(row);
       });
     }
-    let presenceUserId = null;
+    let presenceUserId = null, presenceStartUserId = null;
+    let presenceGeneration = 0, presenceStartPromise = null, presenceStartPromiseGeneration = 0;
+    function renderPresence() {
+      if (state.sidebarView !== 'users') return;
+      if (state.directoryFilter === 'online') deps?.loadDirectory?.(true);
+      else renderDirectory();
+    }
     async function startPresence() {
-      if (state.presenceChannel || !state.user) return false;
-      const userId = state.user.id;
-      let channel = null;
-      const isCurrent = () => state.presenceChannel === channel && state.user?.id === userId;
-      const renderPresence = () => { if (state.sidebarView !== 'users') return; if (state.directoryFilter === 'online') deps?.loadDirectory?.(true); else renderDirectory(); };
-      const handle = await realtimeService.subscribe({
-        key: 'presence:' + userId, topic: 'online-users', userId,
-        channelConfig: { config: { presence: { key: userId } } },
-        configure: nextChannel => {
-          channel = nextChannel; state.presenceChannel = channel;
-          channel.on('presence', { event: 'sync' }, () => {
-            if (!isCurrent()) return;
-            const presence = channel.presenceState(), ids = new Set();
-            Object.values(presence || {}).flat().forEach(item => { if (item?.user_id) ids.add(item.user_id); });
-            state.onlineUsers = ids; renderPresence();
-          });
-          return channel;
-        },
-        onStatus: async status => {
-          if (!isCurrent()) return;
-          if (status === 'SUBSCRIBED') {
-            try {
-              const { error } = await channel.track({ user_id: userId, online_at: new Date().toISOString() });
-              if (!isCurrent()) return;
-              if (error) consoleRef.warn('Presence tracking unavailable:', error);
-            } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
-          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            state.onlineUsers = new Set(); renderPresence();
-          }
-        }
-      });
-      if (!handle || !isCurrent()) {
-        if (handle) await realtimeService.release(handle);
-        if (state.presenceChannel === channel) state.presenceChannel = null;
-        return false;
+      const userId = state.user?.id;
+      if (!userId) return false;
+      if (presenceUserId === userId && state.presenceChannel) return false;
+      if (presenceStartPromise && presenceStartUserId === userId
+          && presenceStartPromiseGeneration === presenceGeneration) return presenceStartPromise;
+
+      if (presenceUserId || state.presenceChannel || (presenceStartUserId && presenceStartUserId !== userId)) {
+        await stopPresence();
+        if (state.user?.id !== userId) return false;
       }
-      presenceUserId = userId;
-      return true;
+
+      const generation = ++presenceGeneration;
+      presenceStartUserId = userId;
+      let channel = null;
+      const isCurrent = () => state.presenceChannel === channel && state.user?.id === userId
+        && generation === presenceGeneration && channel !== null;
+      const startPromise = (async () => {
+        const handle = await realtimeService.subscribe({
+          key: 'presence:' + userId, topic: 'online-users', userId,
+          channelConfig: { config: { presence: { key: userId } } },
+          configure: nextChannel => {
+            channel = nextChannel;
+            if (generation === presenceGeneration && state.user?.id === userId) state.presenceChannel = channel;
+            channel.on('presence', { event: 'sync' }, () => {
+              if (!isCurrent()) return;
+              const presence = channel.presenceState(), ids = new Set();
+              Object.values(presence || {}).flat().forEach(item => { if (item?.user_id) ids.add(item.user_id); });
+              state.onlineUsers = ids; renderPresence();
+            });
+            return channel;
+          },
+          onStatus: async status => {
+            if (!isCurrent()) return;
+            if (status === 'SUBSCRIBED') {
+              try {
+                const { error } = await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+                if (!isCurrent()) return;
+                if (error) consoleRef.warn('Presence tracking unavailable:', error);
+              } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+              if (!isCurrent()) return;
+              state.onlineUsers = new Set(); renderPresence();
+            }
+          }
+        });
+        if (!handle || !isCurrent()) {
+          if (handle) await realtimeService.release(handle);
+          if (generation === presenceGeneration && state.presenceChannel === channel) state.presenceChannel = null;
+          return false;
+        }
+        presenceUserId = userId;
+        return true;
+      })();
+      presenceStartPromise = startPromise;
+      presenceStartPromiseGeneration = generation;
+      try { return await startPromise; }
+      finally {
+        if (presenceStartPromise === startPromise) {
+          presenceStartPromise = null;
+          presenceStartPromiseGeneration = 0;
+          if (presenceStartUserId === userId) presenceStartUserId = null;
+        }
+      }
     }
     async function stopPresence() {
-      const userId = presenceUserId || state.user?.id;
-      presenceUserId = null; state.presenceChannel = null;
+      const userId = presenceUserId || presenceStartUserId || state.user?.id;
+      ++presenceGeneration;
+      presenceUserId = null;
+      presenceStartUserId = null;
+      state.presenceChannel = null;
+      state.onlineUsers = new Set();
+      renderPresence();
       if (!userId) return false;
       return realtimeService.release('presence:' + userId);
     }

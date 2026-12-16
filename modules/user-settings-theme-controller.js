@@ -53,6 +53,11 @@
       }
     }
 
+    function resetUserSettings() {
+      state.userSettings = {};
+      return true;
+    }
+
     async function loadUserSettings() {
       const userId = state.user?.id;
       if (!userId) return false;
@@ -158,6 +163,7 @@
       initialize,
       dispose,
       applyAppTheme,
+      resetUserSettings,
       loadUserSettings,
       saveUserSetting,
       toggleAppTheme

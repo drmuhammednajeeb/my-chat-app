@@ -32,9 +32,9 @@ test("view module is injected, ordered after data controller and registered in a
   assert.match(html,/function renderDirectory\(\)\{return window\.BizmindUserDirectoryViewController\?\.renderDirectory\(\)\}/);
   assert.match(html,/function startPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.startPresence\(\)\}/);
   assert.match(html,/function stopPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.stopPresence\(\)\}/);
-  assert.equal(contracts.modules.find(x=>x.path==="modules/user-directory-view-controller.js")?.loadOrder,38);
+  assert.equal(contracts.modules.find(x=>x.path==="modules/user-directory-view-controller.js")?.loadOrder,46);
   assert.match(worker,/new URL\("\.\/modules\/user-directory-view-controller\.js", base\)\.href/);
-  assert.match(worker,/CACHE_VERSION = "v101"/);
+  assert.match(worker,/CACHE_VERSION = "v109"/);
 });
 test("directory rendering preserves presence ordering and verified membership formatting",()=>{
   const h=harness();h.state.directoryUsers=[{id:"offline",username:"z-user",display_name:"زيد"},{id:"online",username:"a-user",display_name:"أحمد",membership_number:"971000000001",membership_number_verified:true}];h.state.onlineUsers=new Set(["online"]);h.controller.renderDirectory();
@@ -72,4 +72,65 @@ test("view module owns presentation and presence, not profile query or sign-out 
   assert.match(html,/stopPresence/);
   assert.match(html,/diagLog\('auth-signed-out'\)/);
   assert.doesNotMatch(html,/if\(state\.presenceChannel\)\{supabaseClient\.removeChannel/);
+});
+
+function deferred() { let resolve, reject; const promise = new Promise((a, b) => { resolve = a; reject = b; }); return { promise, resolve, reject }; }
+
+test("presence start coalesces concurrent requests for the same account",async()=>{
+  const h=harness(), pending=deferred();let subscriptions=0;
+  const channel=h.client.channel("online-users",{config:{presence:{key:"viewer-1"}}});
+  const service={subscribe(options){subscriptions++;options.configure(channel);return pending.promise},release:async()=>true};
+  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
+  const first=controller.startPresence(),second=controller.startPresence();
+  assert.equal(subscriptions,1);
+  pending.resolve({channel,release:async()=>true});
+  assert.equal(await first,true);assert.equal(await second,true);
+});
+
+test("stopping a pending presence subscription invalidates its late completion",async()=>{
+  const h=harness(), pending=deferred(), releases=[];
+  const service={subscribe(options){return pending.promise.then(handle=>{options.configure(handle.channel);return handle})},release:async key=>{releases.push(typeof key==="string"?key:key?.key);return true}};
+  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
+  const starting=controller.startPresence();
+  await controller.stopPresence();
+  const channel=h.client.channel("online-users",{config:{config:{presence:{key:"viewer-1"}}}});
+  pending.resolve({key:"presence:viewer-1",channel,release:async()=>true});
+  assert.equal(await starting,false);
+  assert.equal(h.state.presenceChannel,null);
+  assert.deepEqual(releases,["presence:viewer-1","presence:viewer-1"]);
+});
+
+test("presence subscription is replaced when the authenticated account changes",async()=>{
+  const h=harness();
+  await h.controller.startPresence();
+  const oldChannel=h.client.channels[0];
+  h.state.user={id:"viewer-2"};
+  assert.equal(await h.controller.startPresence(),true);
+  const newChannel=h.client.channels[1];
+  assert.equal(h.client.removed.includes(oldChannel),true);
+  oldChannel.presence={old:[{user_id:"stale-member"}]};
+  oldChannel.handlers["presence:sync"]();
+  assert.equal(h.state.onlineUsers.has("stale-member"),false);
+  await newChannel.statusHandler("SUBSCRIBED");
+  assert.equal(newChannel.tracked[0].user_id,"viewer-2");
+  assert.equal(h.state.presenceChannel,newChannel);
+});
+
+test("presence stop clears online users and stale track completion cannot warn or mutate",async()=>{
+  const h=harness(), track=deferred(), warnings=[];
+  const channel=h.client.channel("online-users",{config:{config:{presence:{key:"viewer-1"}}}});
+  channel.track=()=>track.promise;
+  const service={
+    async subscribe(options){options.configure(channel);const handle={key:options.key,channel};options.onStatus("SUBSCRIBED",handle);return handle},
+    async release(){return true}
+  };
+  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id],console:{warn:(...a)=>warnings.push(a)}});
+  await controller.startPresence();
+  h.state.onlineUsers=new Set(["member"]);
+  const stopped=controller.stopPresence();
+  track.resolve({error:new Error("late failure")});
+  await stopped;
+  await Promise.resolve();
+  assert.equal(h.state.onlineUsers.size,0);
+  assert.equal(warnings.length,0);
 });

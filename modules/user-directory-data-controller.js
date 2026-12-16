@@ -20,31 +20,51 @@
     const documentRef = deps?.document || root.document;
     const consoleRef = deps?.console || root.console;
     if (!state || !directoryService || typeof directoryService.searchDirectoryPage !== 'function' || typeof $ !== 'function') throw new TypeError('UserDirectoryDataController requires state, directoryService and $');
-    async function loadDirectory(reset = true) {
-      if (!state.user || (!reset && state.directoryLoading)) return;
-      if (reset) {
+    function reset() {
+      state.directoryRequestId = (Number(state.directoryRequestId) || 0) + 1;
+      state.directoryUsers = [];
+      state.directoryOffset = 0;
+      state.directoryHasMore = false;
+      state.directoryLoading = false;
+    }
+    function mergeProfile(profile) {
+      if (!profile || !profile.id) return false;
+      const current = Array.isArray(state.directoryUsers) ? state.directoryUsers : [];
+      let changed = false;
+      state.directoryUsers = current.map(item => {
+        if (item.id !== profile.id) return item;
+        changed = true;
+        return { ...item, ...profile };
+      });
+      return changed;
+    }
+    async function loadDirectory(resetPage = true) {
+      if (!state.user || (!resetPage && state.directoryLoading)) return;
+      const userId = state.user.id;
+      if (resetPage) {
         state.directoryOffset = 0; state.directoryUsers = []; state.directoryHasMore = false; state.directoryRequestId++;
       }
       const requestId = state.directoryRequestId;
       state.directoryLoading = true;
       $('loadMoreUsers').disabled = true;
       $('loadMoreUsers').textContent = 'جارٍ تحميل المستخدمين…';
-      if (reset) showListSkeleton($('directoryList'), 5);
+      if (resetPage) showListSkeleton($('directoryList'), 5);
       const from = state.directoryOffset, to = from + 49;
       const started = performanceRef.now();
       let data = null, error = null;
       try {
         ({ data, error } = await directoryService.searchDirectoryPage({
-          userId: state.user.id, search: state.directorySearch, filter: state.directoryFilter,
+          userId, search: state.directorySearch, filter: state.directoryFilter,
           onlineIds: state.onlineUsers, from, to
         }));
       } catch (caught) { error = caught; }
       recordPerf('directory_query', performanceRef.now() - started, { success: !error, rows: data?.length || 0 });
       if (requestId !== state.directoryRequestId) return;
+      if (state.user?.id !== userId) { state.directoryLoading = false; return; }
       state.directoryLoading = false;
       if (error) {
         consoleRef.error('Directory search failed:', error);
-        if (reset) $('directoryList').replaceChildren();
+        if (resetPage) $('directoryList').replaceChildren();
         const box = documentRef.createElement('div');
         box.className = 'directory-empty';
         box.textContent = 'تعذر تنفيذ البحث. تحقق من الاتصال والصلاحيات ثم حاول مجدداً.';
@@ -56,7 +76,7 @@
         return;
       }
       const page = data || [];
-      state.directoryUsers = reset ? page : state.directoryUsers.concat(page);
+      state.directoryUsers = resetPage ? page : state.directoryUsers.concat(page);
       state.directoryOffset += page.length;
       state.directoryHasMore = page.length === 50;
       renderDirectory();
@@ -64,7 +84,7 @@
       $('loadMoreUsers').disabled = false;
       $('loadMoreUsers').textContent = 'عرض المزيد من المستخدمين';
     }
-    return Object.freeze({ loadDirectory });
+    return Object.freeze({ loadDirectory, reset, mergeProfile });
   }
   const api = Object.freeze({ create, normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, formatDirectoryMembershipNumber, buildDirectoryQuery });
   root.BizmindUserDirectoryData = api;

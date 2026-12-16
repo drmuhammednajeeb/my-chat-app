@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const window = {};
 const context = { window, Set, Map, Array, Promise, Number, String, Object, console };
 vm.runInNewContext(repositorySource, context);
+vm.runInNewContext(timelineStoreSource, context);
 vm.runInNewContext(source, context);
 const api = window.BizmindOlderHistory;
 
@@ -35,6 +37,7 @@ test('older history request uses a stable cursor and commits only in the current
   const state = { active: { id: 'c' }, loadingOlderMessages: false, hasMoreMessages: true,
     messages: [original], messageIds: new Set(['m3']), messageLoadVersion: 4,
     loadedHistoryIds: new Set(), replyMessages: new Map() };
+  const timelineStore = window.BizmindMessageTimelineStore.create({ state, compare: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at) });
   const older = [{ id: 'm2', conversation_id: 'c', created_at: '2026-01-02T00:00:00Z' }, { id: 'm1', conversation_id: 'c', created_at: '2026-01-01T00:00:00Z' }];
   let cursor = '';
   const query = {
@@ -49,7 +52,7 @@ test('older history request uses a stable cursor and commits only in the current
     const node = { className: 'message', dataset: { messageId: message.id, createdAt: message.created_at }, getBoundingClientRect() { return { top: 100, bottom: 140 }; }, remove() {} };
     area.children.push(node); area.childNodes=area.children; state.messageIds.add(message.id); return true;
   };
-  const deps = { state, $: () => area, supabaseClient, document, loadMessagePins: async()=>true,
+  const deps = { state, $: () => area, supabaseClient, document, timelineStore, loadMessagePins: async()=>true,
     loadPrivateReplyContexts: async()=>true, messageReactions:{load:async()=>true}, renderMessage,
     compareMessagesChronologically:(a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at),
     rollbackCancelledOlderHistory:()=>true, reconcileMessageTimeline:()=>{}, toast:()=>{} };

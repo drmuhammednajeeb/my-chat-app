@@ -38,7 +38,29 @@
       }
     }
 
-    return Object.freeze({renderContext});
+
+    function setReply(message){
+      if(!message||message.deleted_at)return false;
+      state.editTarget=null;
+      state.replyTarget=message;
+      renderContext();
+      return true;
+    }
+    function setEdit(message){
+      if(!message)return false;
+      state.replyTarget=null;
+      state.editTarget=message;
+      renderContext();
+      return true;
+    }
+    function clear(){
+      state.replyTarget=null;
+      state.editTarget=null;
+      state.privateReplyPending=null;
+      renderContext();
+      return true;
+    }
+    return Object.freeze({renderContext,setReply,setEdit,clear});
   }
 
   root.BizmindConversationComposerView=Object.freeze({create});

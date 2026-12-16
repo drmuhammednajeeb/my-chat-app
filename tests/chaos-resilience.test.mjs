@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 
 class Element {
@@ -84,11 +85,15 @@ function makeHarness({ rows = [], fetchError = null, renderFailureAt = 0, metada
   };
   sandbox.window = sandbox;
   vm.runInNewContext(repositorySource, sandbox, { filename: 'chat-message-repository.js' });
+  vm.runInNewContext(timelineStoreSource, sandbox, { filename: 'message-timeline-store.js' });
   vm.runInNewContext(source, sandbox, { filename: 'message-loader.js' });
 
   let renderCount = 0;
+  const compareMessagesChronologically = (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at)||String(a.id).localeCompare(String(b.id));
+  const timelineStore = sandbox.BizmindMessageTimelineStore.create({ state, compare: compareMessagesChronologically });
   const deps = {
     state,
+    timelineStore,
     $: () => area,
     supabaseClient: client,
     repository: sandbox.BizmindChatMessageRepository.create({ supabaseClient: client }),
@@ -96,8 +101,7 @@ function makeHarness({ rows = [], fetchError = null, renderFailureAt = 0, metada
     updateNewMessagesIndicator() {},
     diagLog: (...args) => calls.logs.push(args),
     recordPerf() {},
-    compareMessagesChronologically: (a, b) =>
-      Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id)),
+    compareMessagesChronologically,
     loadMessageReactions: async () => metadata.reactions ?? true,
     loadMessagePins: async () => metadata.pins ?? true,
     loadPrivateReplyContexts: async () => metadata.privateReplies ?? true,

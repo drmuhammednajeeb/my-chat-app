@@ -113,7 +113,7 @@ test('status navigation closes the workspace outside the status tab and preserve
 
 test('successful account entry restores status navigation after an auth identity transition', () => {
   assert.match(client, /if\(result&&state\.sidebarView==='status'\)\{open\(\)\}/);
-  assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{closeWorkspace\(\);grouped=new Map\(\);return\}/);
+  assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{sessionGeneration\+\+;closeWorkspace\(\);grouped=new Map\(\);return\}/);
 });
 
 test('status views are recorded once per distinct viewer and disclosed only to the owner', () => {
@@ -224,4 +224,38 @@ test('status audience fixture covers selected recipient, excluded member, media,
   assert.match(fixture, /storage\.objects/);
   assert.match(fixture, /Direct status INSERT bypassed/);
   assert.match(fixture, /rollback/i);
+});
+
+
+test('status publication is fenced across sign-out and account replacement', () => {
+  assert.match(client, /sessionGeneration=0/);
+  assert.match(client, /isCurrentSession=\(uid,generation\)=>actor\(\)===uid&&sessionGeneration===generation/);
+  assert.match(client, /const id=crypto\.randomUUID\(\),generation=sessionGeneration/);
+  assert.match(client, /if\(!isCurrentSession\(uid,generation\)\)\{[\s\S]*?Stale status upload cleanup failed/);
+  assert.match(client, /persisted=true;\s*if\(!isCurrentSession\(uid,generation\)\)return/);
+  assert.match(client, /if\(path&&!persisted\)/);
+  assert.match(client, /function reset\(\)\{\s*sessionGeneration\+\+;closeWorkspace\(\)/);
+  assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{sessionGeneration\+\+;closeWorkspace\(\)/);
+});
+
+
+test('status audience candidate lookup cannot update a composer after session replacement', () => {
+  assert.match(client, /async function compose\(\)\{\s*const composerUid=actor\(\),composerGeneration=sessionGeneration/);
+  assert.match(client, /get_profile_status_audience_candidates'\);\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return/);
+  assert.match(client, /catch\(error\)\{\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return;\s*console\.warn\('Status audience candidates failed:'/);
+});
+
+
+test('status deletion completion cannot mutate a replacement session', () => {
+  assert.match(client, /const deleteUid=actor\(\),deleteGeneration=sessionGeneration;if\(deleteUid!==row\.user_id\)return/);
+  assert.match(client, /delete\(\)\.eq\('id',row\.id\)\.eq\('user_id',deleteUid\);if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return/);
+  assert.match(client, /if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return;if\(storage\.error\)/);
+  assert.match(client, /await load\(\);if\(!isCurrentSession\(deleteUid,deleteGeneration\)\)return/);
+});
+
+
+test('status view recording is scoped to the viewer session and current viewer request', () => {
+  assert.match(client, /const viewerId=actor\(\),generation=sessionGeneration/);
+  assert.match(client, /seq!==viewerRequest\|\|!isCurrentSession\(viewerId,generation\)/);
+  assert.match(client, /if\(!isCurrentSession\(viewerId,generation\)\|\|seq!==viewerRequest\)return/);
 });

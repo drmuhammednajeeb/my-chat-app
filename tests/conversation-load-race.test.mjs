@@ -81,6 +81,7 @@ function makeHarness() {
   };
   const sandbox = {
     state,
+    conversationReadState: { reads: new Map(), setAll(rows) { this.reads = new Map((rows || []).map(row => [row.conversation_id, row.last_read_at])); }, get(id) { return this.reads.get(id) || null; }, set(id, value) { this.reads.set(id, value); }, clear() { this.reads.clear(); } },
     performance: { now: () => 1 },
     recordPerf: (...args) => calls.perf.push(args),
     showListSkeleton() {},

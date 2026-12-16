@@ -50,7 +50,7 @@ function harness({ initialState = null, restore = async () => true, fallback = (
     },
     fallbackBack: fallback
   });
-  return { controller, window, entries, get index() { return index; }, get snapshot() { return snapshot; } };
+  return { controller, window, entries, get index() { return index; }, get snapshot() { return snapshot; }, setSnapshot(value) { snapshot = { ...value }; } };
 }
 
 test("navigation history seeds the current browser entry without discarding unrelated state", () => {
@@ -159,3 +159,22 @@ test("application shell wires the same history controller to browser, section an
   assert.match(worker, /navigation-history-controller\.js/);
 });
 
+
+
+test("browser back cannot restore a history entry owned by a previous account", async () => {
+  const restored = [];
+  const h = harness({ restore: async snapshot => { restored.push(snapshot); return true; } });
+  h.controller.start({ view: "chats", conversationId: null, userId: "user-a" });
+  h.controller.record({ view: "groups", conversationId: null, userId: "user-a" });
+  h.controller.destroy();
+  h.controller.start({ view: "chats", conversationId: null, userId: "user-b" });
+  h.setSnapshot({ view: "chats", conversationId: null, userId: "user-b" });
+  h.controller.back();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(restored, []);
+  assert.deepEqual(plain(h.window.history.state.__bizmindNavigation.snapshot), {
+    view: "chats", conversationId: null, userId: "user-b"
+  });
+  assert.equal(h.window.history.state.__bizmindNavigation.index, 0);
+  assert.equal(h.controller.isRestoring(), false);
+});

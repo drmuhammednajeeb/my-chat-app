@@ -4,9 +4,12 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const templateSource = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/conversation-lifecycle-controller.js', import.meta.url), 'utf8');
+const sessionIdentitySource = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
+const groupSettingsStateSource = await readFile(new URL('../modules/group-settings-state.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const marker = 'function ' + name + '(';
@@ -67,21 +70,41 @@ test('opening a conversation passes its immutable session identity into realtime
   assert.ok(open.includes('loadUserConversationSettings(c.id,openToken,userId)'));
 });
 
+test('opening a conversation clears the prior group settings before asynchronous hydration', () => {
+  const open = extractFunction('performOpenConversation');
+  assert.ok(open.includes('state.active=c;state.groupSettings=null;'));
+  assert.ok(open.indexOf('state.active=c;state.groupSettings=null;') < open.indexOf('loadGroupSettings(c.id,openToken,userId)'));
+});
+
 test('per-conversation auxiliary hydration cannot commit after a newer open or user switch', () => {
   for (const name of ['loadStarredMessageIds', 'loadGroupSettings', 'loadUserConversationSettings']) {
     const fn = extractFunction(name, name === 'loadUserConversationSettings' ? organizationSource : source);
     assert.ok(fn.includes('state.conversationOpenVersion===openToken'));
     assert.ok(fn.includes('state.user?.id===userId'));
-    assert.ok(fn.includes('if(!isCurrent())return'));
+    assert.ok(fn.includes(name === 'loadGroupSettings' ? 'groupSettingsState.isCurrentLoad(token)' : 'if(!isCurrent())return'));
   }
 });
 
 test('sign-out invalidates open sessions and removes the profile realtime subscription', () => {
   const signedOut = source.slice(source.indexOf("if(event==='SIGNED_OUT'){"), source.indexOf('\n(async()=>{'));
-  assert.ok(signedOut.includes('state.conversationOpenVersion=(state.conversationOpenVersion||0)+1'));
-  assert.ok(signedOut.includes('state.conversationsLoadVersion=(Number(state.conversationsLoadVersion)||0)+1'));
-  assert.ok(signedOut.includes('state.messageLoadVersion++'));
-  assert.ok(signedOut.includes('state.profileChannel'));
+  assert.ok(signedOut.includes('resetSessionIdentityState()'));
+  assert.ok(sessionIdentitySource.includes('state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1'));
+  assert.ok(sessionIdentitySource.includes('state.conversationsLoadVersion = (Number(state.conversationsLoadVersion) || 0) + 1'));
+  assert.ok(sessionIdentitySource.includes('state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1'));
+  assert.ok(sessionIdentitySource.includes('state.profileChannel = null'));
+});
+
+
+test('conversation INSERT realtime upsert uses the captured conversation identity in both HTML sources', () => {
+  for (const html of [source, templateSource]) {
+    const start = html.indexOf('async function subscribeConversation(openToken=');
+    const end = html.indexOf('\nasync function editMessage', start);
+    assert.ok(start >= 0 && end > start, 'conversation subscription function must be present');
+    const body = html.slice(start, end);
+    assert.ok(body.includes('messageTimelineStore.upsert(incoming,{conversationId:id})'));
+    assert.equal(body.includes('messageTimelineStore.upsert(incoming,{conversationId});'), false,
+      'Realtime callback must not reference an undeclared conversationId');
+  }
 });
 
 test('all conversation postgres-change handlers are wrapped by the session guard', () => {
@@ -123,7 +146,13 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
       then(resolve, reject) { return pending.promise.then(resolve, reject); }
     };
     const supabaseClient = { from(name) { assert.equal(name, table); return query; } };
-    const context = { state, supabaseClient, console, applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
+    const ownerContext = vm.createContext({}); ownerContext.window = ownerContext; vm.runInContext(groupSettingsStateSource, ownerContext);
+    const groupSettingsState = ownerContext.BizmindGroupSettingsState.create();
+    if (name === 'loadGroupSettings') {
+      groupSettingsState.set(state.groupSettings);
+      Object.defineProperty(state, 'groupSettings', { configurable:true, get:()=>groupSettingsState.get(), set:value=>{ if(value==null)groupSettingsState.clear(); else groupSettingsState.set(value); } });
+    }
+    const context = { state, supabaseClient, console, groupSettingsState, applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
     let load;
     if (name === 'loadUserConversationSettings') {
       const organizationContext = vm.createContext({ console });
@@ -161,9 +190,9 @@ test('workspace and group-management async hydration is fenced by conversation s
   assert.ok(groupStart >= 0);
   const group = source.slice(groupStart, groupStart + 12000);
   assert.ok(group.includes('const c=state.active,openToken=state.conversationOpenVersion,userId=state.user?.id'));
-  assert.match(group,/await loadGroupSettings\(c\.id,openToken,userId\);\s*if\(!isCurrent\(\)\)return;/);
-  assert.match(group,/\]\);\s*if\(!isCurrent\(\)\)return;/);
-  assert.ok(group.includes(".in('id',eventUserIds);if(!isCurrent())return;"));
+  assert.match(group,/await loadGroupSettings\(c\.id,openToken,userId\);\s*if\(!isCurrentHistory\(\)\)return;/);
+  assert.match(group,/\]\);\s*if\(!isCurrentHistory\(\)\)return;/);
+  assert.ok(group.includes(".in('id',eventUserIds);if(!isCurrentHistory())return;"));
 });
 
 test('early notification wiring retains a hoisted facade until the lifecycle controller is loaded', () => {
