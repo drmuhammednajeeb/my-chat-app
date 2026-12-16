@@ -616,7 +616,8 @@
         "deps.openCustomListPicker",
         "deps.clearActiveConversation",
         "deps.leaveActiveGroup",
-        "deps.getNavigationHistoryController"
+        "deps.getNavigationHistoryController",
+        "deps.groupRole"
       ],
       "dependencyMode": "injected"
     }
