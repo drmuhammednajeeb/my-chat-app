@@ -254,6 +254,32 @@
       "dependencyMode": "injected"
     },
     {
+      "path": "modules/team-state-controller.js",
+      "loadOrder": 24,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/group-membership-history-controller.js",
+      "loadOrder": 25,
+      "dependsOn": [],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-read-state.js",
+      "loadOrder": 26,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/team-search-state.js",
+      "loadOrder": 27,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/group-settings-state.js",
+      "loadOrder": 28,
+      "dependsOn": []
+    },
+    {
       "path": "modules/conversation-workspace.js",
       "loadOrder": 29,
       "dependsOn": [
@@ -579,27 +605,6 @@
       "dependencyMode": "injected"
     },
     {
-      "path": "modules/team-state-controller.js",
-      "loadOrder": 24,
-      "dependsOn": []
-    },
-    {
-      "path": "modules/group-membership-history-controller.js",
-      "loadOrder": 25,
-      "dependsOn": [],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/conversation-read-state.js",
-      "loadOrder": 26,
-      "dependsOn": []
-    },
-    {
-      "path": "modules/team-search-state.js",
-      "loadOrder": 27,
-      "dependsOn": []
-    },
-    {
       "path": "modules/conversation-actions-controller.js",
       "loadOrder": 53,
       "dependsOn": [
@@ -620,11 +625,6 @@
         "deps.groupRole"
       ],
       "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/group-settings-state.js",
-      "loadOrder": 28,
-      "dependsOn": []
     }
   ]
 }
