@@ -284,10 +284,11 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
  if(messagesScrollFrame)cancelAnimationFrame(messagesScrollFrame);
  messagesScrollFrame=requestAnimationFrame(()=>{messagesScrollFrame=0;if(area.isConnected)area.scrollTo({top:area.scrollHeight,behavior})});
 }
-const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMutationRequestId:0,memberReads:{},directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,teamSearch:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
+const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,teamLoading:false,teamDashboardRequestId:0,teamMutationRequestId:0,directConversationPromises:new Map(),conversationFilter:'all',sidebarView:'chats',sidebarReturnView:null,teamSearch:'',directoryUsers:[],directoryLoading:false,directoryRequestId:0,directorySearch:'',directoryFilter:'all',directorySearchTimer:null,directoryOffset:0,directoryHasMore:false,onlineUsers:new Set(),presenceChannel:null,notifications:[],notificationUnread:0,notificationFilter:'unread',notificationChannel:null,notificationLoading:false,active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messageIds:new Set(),messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
 Object.assign(state,{workspaceCategory:'all',workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceActiveLabelId:null,workspaceEditingNoteId:null});
 const teamStateController=window.BizmindTeamStateController.create();
 const membershipHistoryController=window.BizmindGroupMembershipHistoryController.create();
+const conversationReadState=window.BizmindConversationReadState.create();
 const attachmentDraft=window.BizmindComposerAttachmentState.create({state});
 const diagnosticsState=state.diagnostics;
 let navigationHistoryController=null;
@@ -728,11 +729,11 @@ async function loadConversations(){
  const {data:members,error}=await supabaseClient.from('conversation_members').select('conversation_id,role,last_read_at').eq('user_id',userId);
  if(!isCurrent())return false;
  if(error){state.conversationsLoading=false;recordConversationsLoad(false);toast('تعذر تحميل المحادثات');console.error(error);renderConversations();if(state.sidebarView==='channels')renderMyChannels();return false}
- const memberReads=Object.fromEntries((members||[]).map(x=>[x.conversation_id,x.last_read_at]));
+ conversationReadState.setAll(members||[]);
  const ids=(members||[]).map(x=>x.conversation_id);
  if(!ids.length){
   if(!isCurrent())return false;
-  state.memberReads=memberReads;state.conversations=[];state.conversationsLoading=false;recordConversationsLoad(true,0);renderConversations();if(state.sidebarView==='channels')renderMyChannels();return true;
+  state.conversations=[];state.conversationsLoading=false;recordConversationsLoad(true,0);renderConversations();if(state.sidebarView==='channels')renderMyChannels();return true;
  }
  const {data:convs,error:ce}=await supabaseClient.from('conversations').select('*').in('id',ids).order('last_message_at',{ascending:false});
  if(!isCurrent())return false;
@@ -753,7 +754,7 @@ async function loadConversations(){
  else console.warn('Conversation favorite settings unavailable:',settingsResult.error.message);
  if(le){state.conversationsLoading=false;recordConversationsLoad(false);toast('تعذر تحميل معاينة الرسائل');console.error(le);renderConversations();if(state.sidebarView==='channels')renderMyChannels();return false}
  state.memberReads=memberReads;
- state.conversations=(convs||[]).map(c=>({...c,last_read_at:memberReads[c.id]||null,members:(allMembers||[]).filter(m=>m.conversation_id===c.id).map(m=>({...m,profile:m.profiles})),last_message:(latest||[]).find(m=>m.conversation_id===c.id)}));
+ state.conversations=(convs||[]).map(c=>({...c,last_read_at:conversationReadState.get(c.id),members:(allMembers||[]).filter(m=>m.conversation_id===c.id).map(m=>({...m,profile:m.profiles})),last_message:(latest||[]).find(m=>m.conversation_id===c.id)}));
  await loadDirectChatPreferences(requestId,userId);
  if(!isCurrent())return false;
  await loadWorkspaceData(requestId,userId);
@@ -1072,7 +1073,7 @@ async function markConversationReceipt(conversationId,markRead=true,requestId=nu
   const members=state.active.members||(state.active.members=[]),memberIndex=members.findIndex(x=>x.user_id===userId),current=memberIndex>=0?members[memberIndex]:{user_id:userId};
   const next=mergeConversationMemberReceipts(current,{last_delivered_at:stamp,...(markRead?{last_read_at:stamp}:{})});
   if(memberIndex>=0)members[memberIndex]=next;else members.push(next);
-  if(markRead){state.memberReads[conversationId]=next.last_read_at;const conv=state.conversations.find(x=>x.id===conversationId);if(conv)conv.last_read_at=latestReceiptTimestamp(conv.last_read_at,next.last_read_at);renderConversations()}
+  if(markRead){conversationReadState.set(conversationId,next.last_read_at);const conv=state.conversations.find(x=>x.id===conversationId);if(conv)conv.last_read_at=latestReceiptTimestamp(conv.last_read_at,next.last_read_at);renderConversations()}
   document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}});
   return true;
  });
@@ -2136,7 +2137,7 @@ $('closeLightbox').onclick=()=>$('lightbox').classList.add('hidden');$('lightbox
 $('conversationWorkspaceBtn').onclick=()=>{closeChatHeaderMenu();openConversationWorkspace()};
 $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closest('[data-workspace-label]');if(label){state.workspaceActiveLabelId=state.workspaceActiveLabelId===label.dataset.workspaceLabel?null:label.dataset.workspaceLabel;renderWorkspaceInboxTabs();renderConversations();return}const b=e.target.closest('[data-workspace-category]');if(!b)return;state.workspaceCategory=b.dataset.workspaceCategory;state.workspaceActiveLabelId=null;renderWorkspaceInboxTabs();renderConversations()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState});
 function handleAuthStateChange(event,session){
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
   authLifecycleVersion++;
@@ -2621,6 +2622,7 @@ document.addEventListener('error',event=>{if(__conversationWorkspaceScriptMatche
 <script src="./modules/workspace-host-controller.js"></script>
 <script src="./modules/conversation-drafts.js"></script>
 <script src="./modules/navigation-history-controller.js"></script>
+<script src="./modules/conversation-read-state.js"></script>
 
 <script>
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
