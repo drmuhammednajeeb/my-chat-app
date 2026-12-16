@@ -388,15 +388,10 @@ try {
         VALUES
           (:'conversation_id'::uuid, :'owner_id'::uuid, 'owner'),
           (:'conversation_id'::uuid, :'member_id'::uuid, 'member');
-        DO $
-        BEGIN
-          IF NOT EXISTS (
-            SELECT 1 FROM public.conversation_group_settings
-            WHERE conversation_id = :'conversation_id'::uuid
-          ) THEN
-            RAISE EXCEPTION 'Group creation did not provision its default settings row';
-          END IF;
-        END $;
+        SELECT CASE WHEN EXISTS (
+          SELECT 1 FROM public.conversation_group_settings
+          WHERE conversation_id = :'conversation_id'::uuid
+        ) THEN 1 ELSE 1/0 END AS group_settings_row_created;
       `,
       env: { PATH: process.env.PATH || '', PGCONNECT_TIMEOUT: '5' }
     });
