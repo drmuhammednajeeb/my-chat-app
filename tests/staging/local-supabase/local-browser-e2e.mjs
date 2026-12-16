@@ -325,6 +325,10 @@ async function openDirectChat(page, otherName) {
 }
 
 async function openGroupChat(page, conversationId, title) {
+  // Groups are rendered in their own navigation section, not in the default Chats list.
+  const groupsTab = page.locator('#groupsTab');
+  await groupsTab.waitFor({ state: 'visible', timeout: 15000 });
+  await groupsTab.click();
   const row = page.locator('#conversationList button.conversation.swipe-conversation')
     .filter({ hasText: title }).first();
   await row.waitFor({ state: 'visible', timeout: 30000 });
