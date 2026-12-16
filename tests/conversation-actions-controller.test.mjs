@@ -14,7 +14,7 @@ function loadApi() {
   return window.BizmindConversationActions;
 }
 
-function harness({ answer = "3", saveResult = true, active = { id: "group-1" } } = {}) {
+function harness({ answer = "3", saveResult = true, active = { id: "group-1" }, role = "member" } = {}) {
   const calls = { saved: [], toasts: [], bindings: {}, played: [], closed: 0 };
   const state = { active, selectionMode: false, userConversationSettings: new Map() };
   const elements = Object.fromEntries([
@@ -48,7 +48,7 @@ function harness({ answer = "3", saveResult = true, active = { id: "group-1" } }
     $: id => elements[id],
     ...callbacks,
     getNavigationHistoryController: () => ({ back: () => false }),
-    groupRole: () => "member"
+    groupRole: () => role
   });
   return { api, state, elements, calls, window };
 }
