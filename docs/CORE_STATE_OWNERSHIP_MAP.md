@@ -396,7 +396,7 @@ The dashboard owner migration is a client-state boundary, not an authorization b
 - Conversation loading now replaces the owner's receipt map from the authenticated member rows; conversation list models read their timestamp through `get()`.
 - Successful read-receipt updates write through the owner API. Core no longer initializes, reads, or writes `state.memberReads`.
 - Session identity reset clears the owner through an optional injected getter, so account replacement and sign-out cannot retain the previous account's read-receipt map.
-- Registered the module at load order 50, added it to the architecture safety inventory and Service Worker shell precache, and advanced the cache version to `v106`.
+- Registered the module at load order 26 (before Core bootstrap), added it to the architecture safety inventory and Service Worker shell precache, and advanced the cache version to `v106`.
 - Added focused owner, Core wiring, cache, and session-reset regression coverage. This is an in-memory ownership extraction only; the `conversation_members` schema, RLS, receipt update queries, and server authorization are unchanged.
 
 **Boundary note:** `memberReads` here is the current user's per-conversation read timestamp index. It is distinct from per-message delivery/read receipts stored on each active conversation member and from team member rows. Those remain in their existing owners pending separate lifecycle analysis.
