@@ -8,6 +8,7 @@ const plain = value => JSON.parse(JSON.stringify(value));
 const html = read("../index.html");
 const worker = read("../service-worker.js");
 const source = read("../modules/list-pane-state-controller.js");
+const teamSearchOwnerSource = read("../modules/team-search-state.js");
 
 function element() {
   const classes = new Set();
@@ -37,7 +38,7 @@ function harness() {
   const state = {
     sidebarView: "chats", conversationFilter: "unread", activeListId: "list-a",
     workspaceCategory: "work", workspaceActiveLabelId: "label-a",
-    directorySearch: "", directoryFilter: "all", teamSearch: "", directorySearchTimer: null
+    directorySearch: "", directoryFilter: "all", directorySearchTimer: null
   };
   const calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
   const document = {
@@ -46,8 +47,11 @@ function harness() {
   const timers = new Map(); let timerId = 0;
   const apiContext = vm.createContext({});
   vm.runInContext(source, apiContext);
+  const ownerContext = vm.createContext({});
+  vm.runInContext(teamSearchOwnerSource, ownerContext);
+  const teamSearchStateController = ownerContext.BizmindTeamSearchState.create();
   const controller = apiContext.BizmindListPaneState.create({
-    state, document, $: id => id === "search" ? search : id === "teamGroupSearch" ? teamSearch : null,
+    state, teamSearchStateController, document, $: id => id === "search" ? search : id === "teamGroupSearch" ? teamSearch : null,
     normalizeDirectorySearch: value => String(value).trim().toLowerCase(),
     loadDirectory: () => { calls.directory++; },
     renderTeamDashboard: () => { calls.team++; },
@@ -58,7 +62,7 @@ function harness() {
     clearTimeout(id) { timers.delete(id); }
   });
   const go = view => { controller.activate(view); state.sidebarView = view; };
-  return { state, search, teamSearch, setTeamSearch: value => { teamSearch = value; }, controller, calls, buttons, timers, go };
+  return { state, search, teamSearch, teamSearchStateController, setTeamSearch: value => { teamSearch = value; }, controller, calls, buttons, timers, go };
 }
 
 test("List Pane state controller is injected and registered as an eager, offline-safe module", () => {
@@ -111,13 +115,13 @@ test("channels and team search state remain isolated from other sections", () =>
   h.search.value = "official";
   h.controller.handleSearchInput();
   h.go("team");
-  h.state.teamSearch = "regional sales";
+  h.teamSearchStateController.setQuery("regional sales");
   h.teamSearch.value = "Regional Sales";
   h.go("status");
   h.go("channels");
   assert.equal(h.search.value, "official");
   h.go("team");
-  assert.equal(h.state.teamSearch, "regional sales");
+  assert.equal(h.teamSearchStateController.getQuery(), "regional sales");
   assert.equal(h.teamSearch.value, "Regional Sales");
 });
 
@@ -172,7 +176,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   h.controller.handleSearchInput();
   assert.equal(h.timers.size, 1);
   h.state.directoryFilter = "online";
-  h.state.teamSearch = "private team";
+  h.teamSearchStateController.setQuery("private team");
   h.state.conversationFilter = "unread";
   h.state.activeListId = "private-list";
   h.state.workspaceCategory = "work";
@@ -186,7 +190,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   assert.equal(h.teamSearch.value, "");
   assert.equal(h.state.directorySearch, "");
   assert.equal(h.state.directoryFilter, "all");
-  assert.equal(h.state.teamSearch, "");
+  assert.equal(h.teamSearchStateController.getQuery(), "");
   assert.equal(h.state.conversationFilter, "all");
   assert.equal(h.state.activeListId, null);
   assert.equal(h.state.workspaceCategory, "all");
@@ -204,7 +208,7 @@ test("team group search updates team-owned state through the controller and rend
   h.go("team");
   h.teamSearch.value = "  Regional Sales  ";
   assert.equal(h.controller.handleTeamSearchInput(), true);
-  assert.equal(h.state.teamSearch, "regional sales");
+  assert.equal(h.teamSearchStateController.getQuery(), "regional sales");
   assert.equal(h.controller.snapshot("team").teamSearch, "regional sales");
   assert.equal(h.calls.teamGroups, 1);
   assert.equal(h.calls.team, 0);
@@ -215,5 +219,14 @@ test("team group search safely ignores a missing input element", () => {
   const h = harness();
   h.setTeamSearch(null);
   assert.equal(h.controller.handleTeamSearchInput(), false);
-  assert.equal(h.state.teamSearch, "");
+  assert.equal(h.teamSearchStateController.getQuery(), "");
+});
+
+
+test("List Pane no longer reads or writes teamSearch on shared Core state", () => {
+  assert.equal(source.includes("state.teamSearch"), false);
+  assert.equal(source.includes("teamSearchStateController.getQuery()"), true);
+  assert.equal(source.includes("teamSearchStateController.setQuery("), true);
+  const h = harness();
+  assert.equal(Object.hasOwn(h.state, "teamSearch"), false);
 });
