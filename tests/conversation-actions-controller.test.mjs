@@ -59,12 +59,12 @@ test("factory requires explicit state, browser, preference and action dependenci
 test("menu bindings preserve the existing action ownership and callback targets", () => {
   const h = harness();
   h.api.bindMenuActions();
-  assert.equal(h.elements.groupInfoBtn.onclick instanceof Function, true);
-  assert.equal(h.elements.muteNotificationsBtn.onclick instanceof Function, true);
-  assert.equal(h.elements.notificationSettingsBtn.onclick instanceof Function, true);
-  assert.equal(h.elements.closeConversationBtn.onclick instanceof Function, true);
-  assert.equal(h.elements.clearConversationBtn.onclick instanceof Function, true);
-  assert.equal(h.elements.leaveGroupBtn.onclick instanceof Function, true);
+  assert.equal(h.elements.groupInfoBtn.onclick typeof PLACEHOLDER === "function");
+  assert.equal(h.elements.muteNotificationsBtn.onclick typeof PLACEHOLDER === "function");
+  assert.equal(h.elements.notificationSettingsBtn.onclick typeof PLACEHOLDER === "function");
+  assert.equal(h.elements.closeConversationBtn.onclick typeof PLACEHOLDER === "function");
+  assert.equal(h.elements.clearConversationBtn.onclick typeof PLACEHOLDER === "function");
+  assert.equal(h.elements.leaveGroupBtn.onclick typeof PLACEHOLDER === "function");
   h.elements.selectMessagesBtn.onclick();
   assert.deepEqual(h.calls.bindings.setMessageSelectionMode, [true]);
   h.elements.groupInfoBtn.onclick();
@@ -76,18 +76,18 @@ test("menu bindings preserve the existing action ownership and callback targets"
 test("mute preference toggles the active conversation and reports only a successful save", async () => {
   const h = harness();
   await h.api.toggleMuteConversation();
-  assert.deepEqual(h.calls.saved, [{ is_muted: true }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls.saved)), [{ is_muted: true }]);
   assert.deepEqual(h.calls.toasts, ["تم كتم إشعارات هذه المحادثة"]);
   h.state.userConversationSettings.set("group-1", { is_muted: true });
   await h.api.toggleMuteConversation();
-  assert.deepEqual(h.calls.saved[1], { is_muted: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls.saved[1])), { is_muted: false });
   assert.equal(h.calls.toasts[1], "تم إلغاء كتم الإشعارات");
 });
 
 test("notification tone selection persists the selected tone and plays its sound", async () => {
   const h = harness();
   await h.api.setNotificationTone();
-  assert.deepEqual(h.calls.saved, [{ notification_tone: "bell" }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(h.calls.saved)), [{ notification_tone: "bell" }]);
   assert.deepEqual(h.calls.toasts, ["تم تحديث نغمة الإشعار"]);
   assert.equal(h.calls.played.includes("start"), true);
   assert.equal(h.calls.played.includes("stop"), true);
