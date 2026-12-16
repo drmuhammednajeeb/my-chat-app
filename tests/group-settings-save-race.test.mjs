@@ -79,7 +79,7 @@ test('a settings read cannot apply after the active conversation changes',async(
 });
 
 test('a realtime update invalidates a pending settings read before it can overwrite the newer value',async()=>{
- const pending=deferred(),h=harness({pendingRead:pending.promise});const operation=h.load('group-a',4,'user-a');await Promise.resolve();await Promise.resolve();assert.equal(h.calls.reads,1);
+ const pending=deferred(),h=harness({pendingRead:pending.promise});const operation=h.load('group-a',4,'user-a');await new Promise(resolve=>setTimeout(resolve,0));assert.equal(h.calls.reads,1);
  h.groupSettingsState.set({conversation_id:'group-a',theme_color:'emerald'});
  pending.resolve({data:{conversation_id:'group-a',theme_color:'blue'},error:null});await operation;
  assert.equal(h.state.groupSettings.theme_color,'emerald');assert.equal(h.calls.theme,0);
