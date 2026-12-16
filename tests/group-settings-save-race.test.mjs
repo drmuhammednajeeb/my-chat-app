@@ -17,15 +17,15 @@ function extractFunction(name, input = html) {
     if(ch==="'"||ch==='"'||ch==='`'){quote=ch;continue;}if(ch==='{')depth++;if(ch==='}'&&--depth===0)return input.slice(start,i+1);
   } throw new Error('unbalanced function: '+name);
 }
-function harness({pendingResponse}={}) {
+function harness({pendingResponse,pendingRead}={}) {
   const state={active:{id:'group-a',type:'group'},user:{id:'user-a'},conversationOpenVersion:4,groupSettings:{conversation_id:'group-a',only_admins_can_send:false,disappearing_seconds:0,theme_color:'default'}};
-  const payloads=[],calls={theme:0,permission:0,toast:[],errors:[],reads:0};
+  const payloads=[],calls={theme:0,permission:0,toast:[],errors:[],reads:0};\n  const permissions={admin:true};
   let resolveWrite;
-  const supabaseClient={from(table){assert.equal(table,'conversation_group_settings');return {upsert(row){payloads.push({...row});this.row=row;return this;},select(){return this;},eq(){return this;},single(){return pendingResponse||Promise.resolve({data:{...this.row},error:null});},maybeSingle(){calls.reads++;return Promise.resolve({data:{...state.groupSettings},error:null});}};}};
-  const context=vm.createContext({state,supabaseClient,isGroupAdmin:()=>true,applyGroupTheme(){calls.theme++;},updateGroupComposerPermission(){calls.permission++;},toast(message){calls.toast.push(message);},console:{error(error){calls.errors.push(error);},warn(){}},groupSettingsLoadRequestId:0,groupSettingsRevision:0,groupSettingsSaveQueues:new Map()});
+  const supabaseClient={from(table){assert.equal(table,'conversation_group_settings');return {upsert(row){payloads.push({...row});this.row=row;return this;},select(){return this;},eq(){return this;},single(){return pendingResponse||Promise.resolve({data:{...this.row},error:null});},maybeSingle(){calls.reads++;return pendingRead||Promise.resolve({data:{...state.groupSettings},error:null});}};}};
+  const context=vm.createContext({state,supabaseClient,isGroupAdmin:()=>permissions.admin,applyGroupTheme(){calls.theme++;},updateGroupComposerPermission(){calls.permission++;},toast(message){calls.toast.push(message);},console:{error(error){calls.errors.push(error);},warn(){}},groupSettingsLoadRequestId:0,groupSettingsRevision:0,groupSettingsSaveQueues:new Map()});
   const save=vm.runInContext('('+extractFunction('saveGroupSettings')+')',context);
   const load=vm.runInContext('('+extractFunction('loadGroupSettings')+')',context);
-  return {state,payloads,calls,context,save,load};
+  return {state,payloads,calls,context,permissions,save,load};
 }
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}
 
@@ -51,6 +51,27 @@ test('a realtime revision invalidates an older pending save response',async()=>{
 test('group settings load waits for a pending write and rejects invalidated reads',async()=>{
  const h=harness(),pending=deferred();h.context.groupSettingsSaveQueues.set('group-a',pending.promise);const operation=h.load('group-a',4,'user-a');await Promise.resolve();assert.equal(h.calls.reads,0);pending.resolve(true);assert.equal(await operation,undefined);assert.equal(h.calls.reads,1);assert.equal(h.state.groupSettings.conversation_id,'group-a');
  assert.ok(extractFunction('loadGroupSettings').includes('requestId===groupSettingsLoadRequestId&&revision===groupSettingsRevision'));
+});
+
+
+test('a save response is rejected if the actor loses admin permission while the request is pending',async()=>{
+ const pending=deferred(),h=harness({pendingResponse:pending.promise});const operation=h.save({only_admins_can_send:true});await Promise.resolve();await Promise.resolve();
+ h.permissions.admin=false;pending.resolve({data:{conversation_id:'group-a',only_admins_can_send:true},error:null});
+ assert.equal(await operation,false);assert.equal(h.state.groupSettings.only_admins_can_send,false);assert.equal(h.calls.permission,0);assert.equal(h.calls.toast.includes('تم حفظ إعدادات المجموعة'),false);
+});
+
+test('a save response is rejected after the authenticated user session changes',async()=>{
+ const pending=deferred(),h=harness({pendingResponse:pending.promise});const operation=h.save({theme_color:'blue'});await Promise.resolve();await Promise.resolve();
+ h.state.user={id:'user-b'};h.state.conversationOpenVersion++;
+ pending.resolve({data:{conversation_id:'group-a',theme_color:'blue'},error:null});
+ assert.equal(await operation,false);assert.equal(h.state.groupSettings.theme_color,'default');assert.equal(h.calls.theme,0);
+});
+
+test('a settings read cannot apply after the active conversation changes',async()=>{
+ const pending=deferred(),h=harness({pendingRead:pending.promise});const operation=h.load('group-a',4,'user-a');await Promise.resolve();
+ assert.equal(h.calls.reads,1);h.state.active={id:'group-b',type:'group'};h.state.conversationOpenVersion=5;
+ pending.resolve({data:{conversation_id:'group-a',theme_color:'blue'},error:null});await operation;
+ assert.equal(h.state.groupSettings.conversation_id,'group-a');assert.equal(h.state.groupSettings.theme_color,'default');assert.equal(h.calls.theme,0);
 });
 
 test('both HTML sources use identical guarded group-settings functions and invalidate stale reads on realtime updates',()=>{
