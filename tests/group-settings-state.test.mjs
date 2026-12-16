@@ -50,6 +50,23 @@ test('per-conversation saves are serialized without coupling separate groups', a
   assert.equal(owner.getPendingSaveCount(), 0);
 });
 
+test('session reset releases old save queues so a replacement session is not blocked', async () => {
+  const owner = createOwner();
+  let releaseOld;
+  const oldGate = new Promise(resolve => { releaseOld = resolve; });
+  const oldSave = owner.enqueueSave('group-a', () => oldGate);
+  assert.equal(owner.getPendingSaveCount(), 1);
+  owner.reset();
+  assert.equal(owner.getPendingSaveCount(), 0);
+  let replacementStarted = false;
+  const replacement = owner.enqueueSave('group-a', async () => { replacementStarted = true; return true; });
+  assert.equal(await replacement, true);
+  assert.equal(replacementStarted, true);
+  releaseOld(false);
+  await oldSave;
+  assert.equal(owner.getPendingSaveCount(), 0);
+});
+
 test('session reset clears settings and invalidates pending lifecycle tokens', () => {
   const owner = createOwner();
   owner.set({ conversation_id: 'group-a', theme_color: 'rose' });
