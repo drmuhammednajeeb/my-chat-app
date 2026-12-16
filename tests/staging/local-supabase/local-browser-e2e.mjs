@@ -291,6 +291,10 @@ async function assertApplicationShellLayout(page, mode) {
 }
 
 async function openDirectChat(page, otherName) {
+  // The group acceptance path leaves the sidebar on Groups; direct chats live in Chats.
+  const chatsTab = page.locator('#chatsTab');
+  await chatsTab.waitFor({ state: 'visible', timeout: 15000 });
+  await chatsTab.click();
   const row = page.locator('#conversationList button.conversation.swipe-conversation').filter({ hasText: otherName }).first();
   await row.waitFor({ state: 'visible', timeout: 30000 });
   await row.click();
