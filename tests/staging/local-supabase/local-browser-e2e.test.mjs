@@ -101,6 +101,8 @@ test('two-user group settings acceptance covers owner UI, member Realtime and RL
   ]) assert.ok(runner.includes(token), 'missing group settings acceptance assertion: ' + token);
   assert.match(runner, /async function openGroupChat\(page, conversationId, title\)\s*\{[\s\S]*?page\.locator\('#groupsTab'\)[\s\S]*?await groupsTab\.click\(\)/,
     'The group acceptance test must navigate to the dedicated Groups section before locating a group.');
+  assert.match(runner, /await page\.waitForFunction\([\s\S]*?eval\('state\.groupSettings'\) !== null[\s\S]*?!document\.querySelector\('#messageInput'\)\.disabled/,
+    'The group acceptance test must wait for persisted settings and composer readiness before asserting send permissions.');
   assert.doesNotMatch(runner, /INSERT INTO public\.conversation_group_settings/i,
     'The conversation creation trigger owns default group settings row creation.');
   assert.doesNotMatch(runner, /THEN 1 ELSE 1\/0 END/i,
