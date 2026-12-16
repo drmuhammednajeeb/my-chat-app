@@ -73,13 +73,13 @@ test('a save response is rejected after the authenticated user session changes',
 
 test('a settings read cannot apply after the active conversation changes',async()=>{
  const pending=deferred(),h=harness({pendingRead:pending.promise});const operation=h.load('group-a',4,'user-a');await Promise.resolve();
- assert.equal(h.calls.reads,1);h.state.active={id:'group-b',type:'group'};h.state.conversationOpenVersion=5;
+ await Promise.resolve();await Promise.resolve();assert.equal(h.calls.reads,1);h.state.active={id:'group-b',type:'group'};h.state.conversationOpenVersion=5;
  pending.resolve({data:{conversation_id:'group-a',theme_color:'blue'},error:null});await operation;
  assert.equal(h.state.groupSettings.conversation_id,'group-a');assert.equal(h.state.groupSettings.theme_color,'default');assert.equal(h.calls.theme,0);
 });
 
 test('a realtime update invalidates a pending settings read before it can overwrite the newer value',async()=>{
- const pending=deferred(),h=harness({pendingRead:pending.promise});const operation=h.load('group-a',4,'user-a');await Promise.resolve();
+ const pending=deferred(),h=harness({pendingRead:pending.promise});const operation=h.load('group-a',4,'user-a');await Promise.resolve();await Promise.resolve();assert.equal(h.calls.reads,1);
  h.groupSettingsState.set({conversation_id:'group-a',theme_color:'emerald'});
  pending.resolve({data:{conversation_id:'group-a',theme_color:'blue'},error:null});await operation;
  assert.equal(h.state.groupSettings.theme_color,'emerald');assert.equal(h.calls.theme,0);
@@ -101,6 +101,8 @@ test('both HTML sources use identical guarded group-settings functions and inval
  }
  assert.equal(extractFunction('saveGroupSettings',html),extractFunction('saveGroupSettings',template));
  assert.equal(extractFunction('loadGroupSettings',html),extractFunction('loadGroupSettings',template));
+ assert.equal((html.match(/groupSettingsRevision|groupSettingsLoadRequestId|groupSettingsSaveQueues/g)||[]).length,0);
+ assert.equal((template.match(/groupSettingsRevision|groupSettingsLoadRequestId|groupSettingsSaveQueues/g)||[]).length,0);
  assert.equal((html.match(/groupSettingsRevision|groupSettingsLoadRequestId|groupSettingsSaveQueues/g)||[]).length,0);
  assert.equal((template.match(/groupSettingsRevision|groupSettingsLoadRequestId|groupSettingsSaveQueues/g)||[]).length,0);
  for(const source of [html,template]){
