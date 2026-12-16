@@ -139,7 +139,7 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
       then(resolve, reject) { return pending.promise.then(resolve, reject); }
     };
     const supabaseClient = { from(name) { assert.equal(name, table); return query; } };
-    const context = { state, supabaseClient, console, applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
+    const context = { state, supabaseClient, console, groupSettingsLoadRequestId:0, groupSettingsRevision:0, groupSettingsSaveQueues:new Map(), applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
     let load;
     if (name === 'loadUserConversationSettings') {
       const organizationContext = vm.createContext({ console });
