@@ -19,7 +19,8 @@ function extractFunction(name, input = html) {
 }
 function harness({pendingResponse,pendingRead}={}) {
   const state={active:{id:'group-a',type:'group'},user:{id:'user-a'},conversationOpenVersion:4,groupSettings:{conversation_id:'group-a',only_admins_can_send:false,disappearing_seconds:0,theme_color:'default'}};
-  const payloads=[],calls={theme:0,permission:0,toast:[],errors:[],reads:0};\n  const permissions={admin:true};
+  const payloads=[],calls={theme:0,permission:0,toast:[],errors:[],reads:0};
+  const permissions={admin:true};
   let resolveWrite;
   const supabaseClient={from(table){assert.equal(table,'conversation_group_settings');return {upsert(row){payloads.push({...row});this.row=row;return this;},select(){return this;},eq(){return this;},single(){return pendingResponse||Promise.resolve({data:{...this.row},error:null});},maybeSingle(){calls.reads++;return pendingRead||Promise.resolve({data:{...state.groupSettings},error:null});}};}};
   const context=vm.createContext({state,supabaseClient,isGroupAdmin:()=>permissions.admin,applyGroupTheme(){calls.theme++;},updateGroupComposerPermission(){calls.permission++;},toast(message){calls.toast.push(message);},console:{error(error){calls.errors.push(error);},warn(){}},groupSettingsLoadRequestId:0,groupSettingsRevision:0,groupSettingsSaveQueues:new Map()});
