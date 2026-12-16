@@ -2695,8 +2695,9 @@ conversationActionsController = window.BizmindConversationActions.create({
  prompt: (message, defaultValue) => window.prompt(message, defaultValue),
  window, $, openGroupManagement, setMessageSelectionMode, openStarredMessages,
  toggleFavoriteConversation, openCustomListPicker, clearActiveConversation, leaveActiveGroup,
- getNavigationHistoryController
+ getNavigationHistoryController, groupRole
 });
+function applyGroupComposerOnOpen(){return conversationActionsController?.applyGroupComposerOnOpen()}
 window.BizmindListPaneStateController = window.BizmindListPaneState.create({
  state, document, $, normalizeDirectorySearch, loadDirectory, teamSearchStateController,
  renderTeamDashboard, renderTeamGroups, renderMyChannels, renderConversations
