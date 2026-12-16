@@ -9,6 +9,7 @@ const workspaceSource = await readFile(new URL('../modules/conversation-workspac
 const organizationSource = await readFile(new URL('../modules/conversation-organization-controller.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/conversation-lifecycle-controller.js', import.meta.url), 'utf8');
 const sessionIdentitySource = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
+const groupSettingsStateSource = await readFile(new URL('../modules/group-settings-state.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const marker = 'function ' + name + '(';
@@ -74,7 +75,7 @@ test('per-conversation auxiliary hydration cannot commit after a newer open or u
     const fn = extractFunction(name, name === 'loadUserConversationSettings' ? organizationSource : source);
     assert.ok(fn.includes('state.conversationOpenVersion===openToken'));
     assert.ok(fn.includes('state.user?.id===userId'));
-    assert.ok(fn.includes('if(!isCurrent())return'));
+    assert.ok(fn.includes(name === 'loadGroupSettings' ? 'groupSettingsState.isCurrentLoad(token)' : 'if(!isCurrent())return'));
   }
 });
 
@@ -139,7 +140,13 @@ test('late per-conversation hydration cannot overwrite a reopened conversation o
       then(resolve, reject) { return pending.promise.then(resolve, reject); }
     };
     const supabaseClient = { from(name) { assert.equal(name, table); return query; } };
-    const context = { state, supabaseClient, console, groupSettingsLoadRequestId:0, groupSettingsRevision:0, groupSettingsSaveQueues:new Map(), applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
+    const ownerContext = vm.createContext({}); ownerContext.window = ownerContext; vm.runInContext(groupSettingsStateSource, ownerContext);
+    const groupSettingsState = ownerContext.BizmindGroupSettingsState.create();
+    if (name === 'loadGroupSettings') {
+      groupSettingsState.set(state.groupSettings);
+      Object.defineProperty(state, 'groupSettings', { configurable:true, get:()=>groupSettingsState.get(), set:value=>{ if(value==null)groupSettingsState.clear(); else groupSettingsState.set(value); } });
+    }
+    const context = { state, supabaseClient, console, groupSettingsState, applyGroupTheme() {}, updateGroupComposerPermission() {}, updateConversationMenu() {} };
     let load;
     if (name === 'loadUserConversationSettings') {
       const organizationContext = vm.createContext({ console });
