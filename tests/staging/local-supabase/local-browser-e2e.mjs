@@ -291,6 +291,12 @@ async function assertApplicationShellLayout(page, mode) {
 }
 
 async function openDirectChat(page, otherName) {
+  // Close the real group-management dialog before interacting with the sidebar.
+  const groupManagementModal = page.locator('#groupManagementModal.open');
+  if (await groupManagementModal.count()) {
+    await page.locator('#groupManagementClose').click();
+    await page.locator('#groupManagementModal').waitFor({ state: 'hidden', timeout: 10000 });
+  }
   // The group acceptance path leaves the sidebar on Groups; direct chats live in Chats.
   const chatsTab = page.locator('#chatsTab');
   await chatsTab.waitFor({ state: 'visible', timeout: 15000 });
