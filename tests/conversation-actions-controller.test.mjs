@@ -59,12 +59,12 @@ test("factory requires explicit state, browser, preference and action dependenci
 test("menu bindings preserve the existing action ownership and callback targets", () => {
   const h = harness();
   h.api.bindMenuActions();
-  assert.equal(h.elements.groupInfoBtn.onclick typeof PLACEHOLDER === "function");
-  assert.equal(h.elements.muteNotificationsBtn.onclick typeof PLACEHOLDER === "function");
-  assert.equal(h.elements.notificationSettingsBtn.onclick typeof PLACEHOLDER === "function");
-  assert.equal(h.elements.closeConversationBtn.onclick typeof PLACEHOLDER === "function");
-  assert.equal(h.elements.clearConversationBtn.onclick typeof PLACEHOLDER === "function");
-  assert.equal(h.elements.leaveGroupBtn.onclick typeof PLACEHOLDER === "function");
+  assert.equal(typeof h.elements.groupInfoBtn.onclick, "function");
+  assert.equal(typeof h.elements.muteNotificationsBtn.onclick, "function");
+  assert.equal(typeof h.elements.notificationSettingsBtn.onclick, "function");
+  assert.equal(typeof h.elements.closeConversationBtn.onclick, "function");
+  assert.equal(typeof h.elements.clearConversationBtn.onclick, "function");
+  assert.equal(typeof h.elements.leaveGroupBtn.onclick, "function");
   h.elements.selectMessagesBtn.onclick();
   assert.deepEqual(h.calls.bindings.setMessageSelectionMode, [true]);
   h.elements.groupInfoBtn.onclick();
