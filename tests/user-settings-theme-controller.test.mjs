@@ -8,6 +8,7 @@ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const templateHtml = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
 const sessionIdentitySource = await readFile(new URL("../modules/session-identity-controller.js", import.meta.url), "utf8");
 const timelineStoreSource = await readFile(new URL("../modules/message-timeline-store.js", import.meta.url), "utf8");
+const conversationReadStateSource = await readFile(new URL("../modules/conversation-read-state.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 const inventory = JSON.parse(await readFile(new URL("../docs/architecture-safety-module-inventory.json", import.meta.url), "utf8"));
@@ -282,7 +283,6 @@ test("shared identity reset clears account data and sensitive UI before the next
   });
   vm.runInContext(sessionIdentitySource, context);
   vm.runInContext(timelineStoreSource, context);
-  const conversationReadStateSource = await readFile(new URL('../modules/conversation-read-state.js', import.meta.url), 'utf8');
   vm.runInContext(conversationReadStateSource, context);
   const conversationReadState = context.window.BizmindConversationReadState.create();
   conversationReadState.set('private-conversation-A', 'read');
