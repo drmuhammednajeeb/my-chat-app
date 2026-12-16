@@ -86,6 +86,8 @@ test('two-user group settings acceptance covers owner UI, member Realtime and RL
     ":'owner_id'::uuid, 'owner'",
     ":'member_id'::uuid, 'member'",
     'public.conversation_group_settings',
+    'SELECT count(*) FROM public.conversation_group_settings',
+    "provisionGroupSettings.stdout.trim(), '1'",
     'owner enables admin-only group messaging through the real UI',
     'ordinary member receives group settings over authenticated Realtime',
     'BROWSER_E2E_GROUP_SETTINGS_REALTIME=PASSED',
@@ -99,6 +101,8 @@ test('two-user group settings acceptance covers owner UI, member Realtime and RL
   ]) assert.ok(runner.includes(token), 'missing group settings acceptance assertion: ' + token);
   assert.doesNotMatch(runner, /INSERT INTO public\.conversation_group_settings/i,
     'The conversation creation trigger owns default group settings row creation.');
+  assert.doesNotMatch(runner, /THEN 1 ELSE 1\/0 END/i,
+    'Avoid planner-foldable division-by-zero expressions in fixture assertions.');
   assert.match(runner, /openGroupChat\(accountA\.page, groupSettingsConversation, groupSettingsTitle\)/);
   assert.match(runner, /openGroupChat\(accountB\.page, groupSettingsConversation, groupSettingsTitle\)/);
 });
