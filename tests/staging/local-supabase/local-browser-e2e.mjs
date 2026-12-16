@@ -339,6 +339,12 @@ async function openGroupChat(page, conversationId, title) {
     { timeout: 30000 }
   );
   await page.locator('#messageInput').waitFor({ state: 'visible', timeout: 15000 });
+  await page.waitForFunction(
+    () => eval('state.groupSettings') !== null
+      && eval('state.active?.type') === 'group'
+      && !document.querySelector('#messageInput').disabled,
+    { timeout: 30000 }
+  );
 }
 
 try {
