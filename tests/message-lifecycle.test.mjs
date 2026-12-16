@@ -538,7 +538,8 @@ test('receipt writes are serialized per conversation and delivery/read cursors a
   };
   const state = { user: { id: 'u1' }, active: { id: 'c1', members: [] }, messageLoadVersion: 3, memberReads: {}, conversations: [], messages: [] };
   const document = { querySelectorAll: () => [] };
-  const receiptContext = vm.createContext({ state, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
+  const conversationReadState = { set() {}, get() { return null; }, clear() {} };
+  const receiptContext = vm.createContext({ state, conversationReadState, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
   receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', receiptContext);
   receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', receiptContext);
   const receipt = vm.runInContext('(' + extractFunction('markConversationReceipt') + ')', receiptContext);
