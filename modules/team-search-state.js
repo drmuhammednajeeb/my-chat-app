@@ -1,4 +1,4 @@
-/* Private normalized query state for Team group search. */
+/* Private normalized Team group query. */
 (function (root) {
   'use strict';
   function create() {
