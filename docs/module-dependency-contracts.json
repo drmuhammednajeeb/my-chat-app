@@ -598,6 +598,27 @@
       "path": "modules/team-search-state.js",
       "loadOrder": 27,
       "dependsOn": []
+    },
+    {
+      "path": "modules/conversation-actions-controller.js",
+      "loadOrder": 52,
+      "dependsOn": [
+        "deps.state",
+        "deps.saveUserConversationSettings",
+        "deps.toast",
+        "deps.prompt",
+        "deps.window",
+        "deps.$",
+        "deps.openGroupManagement",
+        "deps.setMessageSelectionMode",
+        "deps.openStarredMessages",
+        "deps.toggleFavoriteConversation",
+        "deps.openCustomListPicker",
+        "deps.clearActiveConversation",
+        "deps.leaveActiveGroup",
+        "deps.getNavigationHistoryController"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
