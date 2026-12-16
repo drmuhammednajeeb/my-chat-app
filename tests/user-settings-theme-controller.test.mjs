@@ -196,7 +196,7 @@ test("index, dependency registry, inventory and service-worker cache include Wav
     assert.ok(item.dependsOn.includes(dependency), "missing declared dependency " + dependency);
   }
   assert.ok(inventory.modules.includes("user-settings-theme-controller.js"));
-  assert.match(worker, /CACHE_VERSION = "v105"/);
+  assert.match(worker, /CACHE_VERSION = "v106"/);
   assert.match(worker, /\.\/modules\/user-settings-theme-controller\.js/);
   assert.match(worker, /\.\/modules\/session-identity-controller\.js/);
 });
@@ -221,7 +221,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     hiddenMessageRequestId: 0, directoryRequestId: 0, teamDashboardRequestId: 0,
     teamMutationRequestId: 0, chatSearchRequest: 0,
     conversations: [{ id: "private-conversation-A" }], conversationsLoading: true,
-    memberReads: { "private-conversation-A": "read" }, chatPrefs: new Map([["private-conversation-A", {}]]),
+    chatPrefs: new Map([["private-conversation-A", {}]]),
     pinnedConversationIds: new Set(["private-conversation-A"]), activeChatPreference: { cleared_before: "private" },
     active: { id: "private-conversation-A" }, messages: [{ id: "private-message-A" }],
     messageIds: new Set(["private-message-A"]), renderingMessageIds: new Set(["private-message-A"]),
@@ -282,6 +282,10 @@ test("shared identity reset clears account data and sensitive UI before the next
   });
   vm.runInContext(sessionIdentitySource, context);
   vm.runInContext(timelineStoreSource, context);
+  const conversationReadStateSource = await readFile(new URL('../modules/conversation-read-state.js', import.meta.url), 'utf8');
+  vm.runInContext(conversationReadStateSource, context);
+  const conversationReadState = context.window.BizmindConversationReadState.create();
+  conversationReadState.set('private-conversation-A', 'read');
   const timelineStore = context.window.BizmindMessageTimelineStore.create({ state });
   context.sessionIdentityController = context.window.BizmindSessionIdentityController.create({
     state, timelineStore, $: context.$, clearTimeout: context.clearTimeout, attachmentDraft,
@@ -300,7 +304,8 @@ test("shared identity reset clears account data and sensitive UI before the next
     getNavigationHistoryController: () => ({ destroy() { sessionBoundaryCalls.history++; } }),
     getConversationNavigationController: () => ({ consumeSidebarReturnView() { sessionBoundaryCalls.conversation++; } }),
     getListPaneStateController: () => ({ reset() { sessionBoundaryCalls.listPane++; } }),
-    getTeamStateController: () => teamStateController
+    getTeamStateController: () => teamStateController,
+    getConversationReadStateController: () => conversationReadState
   });
   vm.runInContext(html.slice(start, end), context);
   context.resetSessionIdentityState();
@@ -313,7 +318,7 @@ test("shared identity reset clears account data and sensitive UI before the next
   assert.equal(state.messages.length, 0);
   assert.equal(state.messageIds.size, 0);
   assert.equal(state.active, null);
-  assert.deepEqual(JSON.parse(JSON.stringify(state.memberReads)), {});
+  assert.equal(conversationReadState.snapshot().size, 0);
   assert.equal(state.pinnedConversationIds.size, 0);
   assert.equal(state.chatPrefs.size, 0);
   assert.equal(state.hiddenMessageIdsReady, false);
