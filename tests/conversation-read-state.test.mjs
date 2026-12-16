@@ -43,7 +43,7 @@ test("Core and session reset use the read-state owner rather than shared memberR
     assert.match(html, /conversationReadState[.]get\(c[.]id\)/);
     assert.match(html, /conversationReadState[.]set\(conversationId,next[.]last_read_at\)/);
     assert.match(html, /getConversationReadStateController:\(\)=>conversationReadState/);
-    assert.ok(html.indexOf("./modules/conversation-read-state.js") < html.indexOf("<script>\\n'use strict';"));
+    assert.ok(html.indexOf("./modules/conversation-read-state.js") < html.indexOf("<script>\n'use strict';"));
   }
   assert.match(session, /getConversationReadStateController\?\.\(\)\?\.clear\?\.\(\)/);
   assert.equal(registry.modules.find(x => x.path === "modules/conversation-read-state.js")?.loadOrder, 50);
