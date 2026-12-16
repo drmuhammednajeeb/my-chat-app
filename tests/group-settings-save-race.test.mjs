@@ -19,9 +19,9 @@ function extractFunction(name, input = html) {
 }
 function harness({pendingResponse}={}) {
   const state={active:{id:'group-a',type:'group'},user:{id:'user-a'},conversationOpenVersion:4,groupSettings:{conversation_id:'group-a',only_admins_can_send:false,disappearing_seconds:0,theme_color:'default'}};
-  const payloads=[],calls={theme:0,permission:0,toast:[],errors:[]};
+  const payloads=[],calls={theme:0,permission:0,toast:[],errors:[],reads:0};
   let resolveWrite;
-  const supabaseClient={from(table){assert.equal(table,'conversation_group_settings');return {upsert(row){payloads.push({...row});this.row=row;return this;},select(){return this;},single(){return pendingResponse||Promise.resolve({data:{...this.row},error:null});},maybeSingle(){return Promise.resolve({data:{...state.groupSettings},error:null});}};}};
+  const supabaseClient={from(table){assert.equal(table,'conversation_group_settings');return {upsert(row){payloads.push({...row});this.row=row;return this;},select(){return this;},eq(){return this;},single(){return pendingResponse||Promise.resolve({data:{...this.row},error:null});},maybeSingle(){calls.reads++;return Promise.resolve({data:{...state.groupSettings},error:null});}};}};
   const context=vm.createContext({state,supabaseClient,isGroupAdmin:()=>true,applyGroupTheme(){calls.theme++;},updateGroupComposerPermission(){calls.permission++;},toast(message){calls.toast.push(message);},console:{error(error){calls.errors.push(error);},warn(){}},groupSettingsLoadRequestId:0,groupSettingsRevision:0,groupSettingsSaveQueues:new Map()});
   const save=vm.runInContext('('+extractFunction('saveGroupSettings')+')',context);
   const load=vm.runInContext('('+extractFunction('loadGroupSettings')+')',context);
@@ -49,7 +49,7 @@ test('a realtime revision invalidates an older pending save response',async()=>{
 });
 
 test('group settings load waits for a pending write and rejects invalidated reads',async()=>{
- const h=harness();assert.equal(await h.load('group-a',4,'user-a'),undefined);assert.equal(h.state.groupSettings.conversation_id,'group-a');
+ const h=harness(),pending=deferred();h.context.groupSettingsSaveQueues.set('group-a',pending.promise);const operation=h.load('group-a',4,'user-a');await Promise.resolve();assert.equal(h.calls.reads,0);pending.resolve(true);assert.equal(await operation,undefined);assert.equal(h.calls.reads,1);assert.equal(h.state.groupSettings.conversation_id,'group-a');
  assert.ok(extractFunction('loadGroupSettings').includes('requestId===groupSettingsLoadRequestId&&revision===groupSettingsRevision'));
 });
 
