@@ -115,7 +115,7 @@ test("both HTML sources load and initialize the extracted controller before DOMC
     assert.match(sourceHtml, /<script src="\.\/modules\/conversation-actions-controller\.js"><\/script>/);
     assert.match(sourceHtml, /conversationActionsController = window\.BizmindConversationActions\.create\(/);
     assert.match(sourceHtml, /conversationActionsController\.bindMenuActions\(\)/);
-    assert.match(sourceHtml, /function playNotificationTone\\(tone\\)\\{return conversationActionsController\\?\\.playNotificationTone\\(tone\\)\\}/);
+    assert.match(sourceHtml, /function playNotificationTone\(tone\)\{return conversationActionsController\?\.playNotificationTone\(tone\)\}/);
     assert.doesNotMatch(sourceHtml, /function (?:toggleMuteConversation|setNotificationTone|applyGroupComposerOnOpen|groupMenuActions)\(/);
     assert.equal((sourceHtml.match(/function playNotificationTone\(tone\)/g) || []).length, 1);
   }
