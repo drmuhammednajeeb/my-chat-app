@@ -51,6 +51,7 @@ function harness() {
     getTeamStateController: () => teamStateController,
     getConversationReadStateController: () => conversationReadStateController,
     getGroupMembershipHistoryController: () => ({ reset() { calls.push(['membershipHistory.reset']); } }),
+    getGroupSettingsStateController: () => ({ reset() { calls.push(['groupSettings.reset']); } }),
     realtimeService, clearTimeout() {},
     getVoiceRecorder: () => ({ isActive: () => false, cancel() { calls.push(['recorder.cancel']); } }),
     getMessageReactions: () => ({ reset() { calls.push(['reactions.reset']); } }),
@@ -90,6 +91,7 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.teamStateController.admin, false);
   assert.ok(h.calls.some(call => call[0] === 'team.reset'));
   assert.ok(h.calls.some(call => call[0] === 'membershipHistory.reset'));
+  assert.ok(h.calls.some(call => call[0] === 'groupSettings.reset'));
   assert.ok(h.calls.some(call => call[0] === 'conversationReadState.clear'));
   assert.ok(h.calls.some(call => call[0] === 'classRemove' && call[1] === 'groupManagementModal' && call[2] === 'open'));
   assert.equal(h.elements.get('groupManagementModal').attributes['aria-hidden'], 'true');
