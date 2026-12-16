@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 49 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 78 distinct names in `index.html`. The Core initializer declares 78 top-level fields; 23 of the 79 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 51 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 78 distinct names in `index.html`. The Core initializer declares 77 top-level fields; 23 of the 78 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership.
 
@@ -30,9 +30,9 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 77 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 79 distinct names: 55 overlap with initializer keys and 23 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares 77 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 78 distinct names: 55 overlap with initializer keys and 23 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
-### Core initializer keys (78)
+### Core initializer keys (77)
 
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
@@ -147,7 +147,7 @@ This pass inspected the complete current source of `custom-lists-controller.js`,
 | Private `snapshots` Map | Created inside `BizmindListPaneState.create()`; stores one snapshot for each of six sidebar sections. `activate()` captures the previous section then restores the next; `snapshot()` returns a frozen shallow copy. | The Map is closure-private and has no public dispose/reset method. It is scoped to the controller instance; no persistence is involved. | Encapsulated, but lifetime is controller lifetime. |
 | `directorySearchTimer` | Debounced search schedules a 250 ms callback; subsequent input cancels the prior timer. | Leaving Users cancels it; Escape cancels it and clears the field. | Partial; timer cancellation paths are explicit. |
 | `directorySearch`, `directoryFilter` | List Pane writes these on restore, search input, Escape, and `setFilter()`; Directory Data Controller reads them for query construction. | Search timer is canceled on relevant section/filter changes; directory result request invalidation is owned by Directory Data Controller. | Partial; cross-controller contract |
-| `teamSearch` | List Pane writes on restore/search and triggers team dashboard rendering. | Snapshot restore preserves section-local query; no async cleanup is owned here. | Partial |
+| `teamSearch` | `BizmindTeamSearchState` owns the normalized query; List Pane delegates input, snapshot, restore and reset operations. | Both search inputs preserve their existing presentation and route writes through the List Pane facade. | Migrated |
 | `conversationFilter`, `activeListId`, `workspaceCategory`, `workspaceActiveLabelId` | Captured/restored by List Pane; `setFilter()` writes only an allow-listed key for the active section. | Non-Chats sections reset workspace category/label; Chats and Groups restore their own snapshots. | Partial; overlaps Core and feature writers |
 
 The List Pane module already encapsulates its snapshots Map, but it does not own the underlying filter fields; those remain shared on `state`. It is therefore not yet a candidate for declaring the whole filter domain migrated.
