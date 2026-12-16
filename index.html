@@ -452,7 +452,7 @@ function getCustomListsController(){if(!customListsController)customListsControl
 
 
 let conversationActionsController = null;
-function playNotificationTone(tone){return conversationActionsController.playNotificationTone(tone)}
+function playNotificationTone(tone){return conversationActionsController?.playNotificationTone(tone)}
 const notificationsController=window.BizmindNotificationsController.create({
  state,supabaseClient,realtimeService,document,$,toast,openConversation,loadConversations,jumpToMessage,
  isMessagesNearBottom,playNotificationTone
