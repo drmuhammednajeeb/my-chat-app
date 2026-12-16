@@ -586,6 +586,12 @@
       "loadOrder": 25,
       "dependsOn": [],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-read-state.js",
+      "loadOrder": 50,
+      "dependsOn": [],
+      "dependencyMode": "injected"
     }
   ]
 }
