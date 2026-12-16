@@ -50,7 +50,7 @@ test('module is wired, contracted, inventoried and precached',()=>{
   assert.match(html,/getMessagePinPresentation\(\)\.renderBanner\(\)/);
   assert.match(html,/getMessagePinPresentation\(\)\.renderMessageMark\(row,m\)/);
   assert.match(html,/message-pin-presentation\.js/);
-  assert.ok(contracts.modules.some(item=>item.path==='modules/message-pin-presentation.js'&&item.loadOrder===39&&item.dependencyMode==='injected'));
+  assert.ok(contracts.modules.some(item=>item.path==='modules/message-pin-presentation.js'&&item.loadOrder===38&&item.dependencyMode==='injected'));
   assert.ok(inventory.modules.includes('message-pin-presentation.js'));
   assert.match(worker,/message-pin-presentation\.js/);
   assert.ok(html.includes(partial));
