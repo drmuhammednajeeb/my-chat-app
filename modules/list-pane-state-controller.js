@@ -10,7 +10,7 @@
 
   function create(deps) {
     const required = ['state', 'document', '$', 'normalizeDirectorySearch', 'loadDirectory',
-      'renderTeamDashboard', 'renderTeamGroups', 'renderMyChannels', 'renderConversations'];
+      'renderTeamDashboard', 'renderTeamGroups', 'renderMyChannels', 'renderConversations', 'teamSearchStateController'];
     for (const key of required) {
       if (!deps || deps[key] === undefined || deps[key] === null) {
         throw new TypeError('ListPaneStateController requires ' + key);
@@ -18,7 +18,7 @@
     }
 
     const { state, document, $, normalizeDirectorySearch, loadDirectory,
-      renderTeamDashboard, renderTeamGroups, renderMyChannels, renderConversations } = deps;
+      renderTeamDashboard, renderTeamGroups, renderMyChannels, renderConversations, teamSearchStateController } = deps;
     const schedule = deps.setTimeout || setTimeout;
     const cancel = deps.clearTimeout || clearTimeout;
     const snapshots = new Map();
@@ -29,7 +29,7 @@
           directoryFilter: state.directoryFilter || 'all' };
       }
       if (section === 'team') {
-        return { query: '', teamSearch: state.teamSearch || '', teamQuery: $('teamGroupSearch')?.value || state.teamSearch || '' };
+        return { query: '', teamSearch: teamSearchStateController.getQuery(), teamQuery: $('teamGroupSearch')?.value || teamSearchStateController.getQuery() };
       }
       if (section === 'chats') {
         return { query: '', conversationFilter: state.conversationFilter || 'all',
@@ -49,7 +49,7 @@
         return { query, directorySearch: state.directorySearch || normalizeDirectorySearch(query),
           directoryFilter: state.directoryFilter || 'all' };
       }
-      if (section === 'team') return { query: '', teamSearch: state.teamSearch || '', teamQuery: $('teamGroupSearch')?.value || state.teamSearch || '' };
+      if (section === 'team') return { query: '', teamSearch: teamSearchStateController.getQuery(), teamQuery: $('teamGroupSearch')?.value || teamSearchStateController.getQuery() };
       if (section === 'chats') {
         return { query, conversationFilter: state.conversationFilter || 'all',
           activeListId: state.activeListId || null, workspaceCategory: state.workspaceCategory || 'all',
@@ -82,9 +82,9 @@
         state.directoryFilter = snapshot.directoryFilter || 'all';
         setPressed('.directory-filter', 'directoryFilter', state.directoryFilter);
       } else if (section === 'team') {
-        state.teamSearch = snapshot.teamSearch || '';
+        teamSearchStateController.setQuery(snapshot.teamSearch || '');
         const teamSearch = $('teamGroupSearch');
-        if (teamSearch) teamSearch.value = snapshot.teamQuery ?? state.teamSearch;
+        if (teamSearch) teamSearch.value = snapshot.teamQuery ?? teamSearchStateController.getQuery();
       } else if (section === 'chats') {
         state.conversationFilter = snapshot.conversationFilter || 'all';
         state.activeListId = snapshot.activeListId || null;
@@ -143,7 +143,7 @@
           if (state.sidebarView === 'users') loadDirectory(true);
         }, 250);
       } else if (section === 'team') {
-        state.teamSearch = raw.trim().toLocaleLowerCase('ar');
+        teamSearchStateController.setQuery(raw);
         updateSnapshot(section);
         renderTeamDashboard();
       } else if (section === 'channels') {
@@ -160,7 +160,7 @@
     function handleTeamSearchInput() {
       const teamSearch = $('teamGroupSearch');
       if (!teamSearch) return false;
-      state.teamSearch = String(teamSearch.value || '').trim().toLocaleLowerCase('ar');
+      teamSearchStateController.setQuery(teamSearch.value);
       updateSnapshot('team');
       renderTeamGroups();
       return true;
@@ -190,7 +190,7 @@
       state.sidebarView = 'chats';
       state.directorySearch = '';
       state.directoryFilter = 'all';
-      state.teamSearch = '';
+      teamSearchStateController.reset();
       state.conversationFilter = 'all';
       state.activeListId = null;
       state.workspaceCategory = 'all';
