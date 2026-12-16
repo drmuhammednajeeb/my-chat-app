@@ -423,6 +423,7 @@ try {
       'The ordinary member must be able to send before enabling admin-only mode.');
 
     console.log('BROWSER_E2E_STEP=owner enables admin-only group messaging through the real UI');
+    await accountA.page.locator('#chatHeaderMenuBtn').click();
     await accountA.page.locator('#groupInfoBtn').click();
     const ownerGroupToggle = accountA.page.locator('#groupManagementBody input[type="checkbox"]').first();
     await ownerGroupToggle.waitFor({ state: 'visible', timeout: 15000 });
@@ -445,6 +446,7 @@ try {
       null,
       { timeout: 30000 }
     );
+    await accountB.page.locator('#chatHeaderMenuBtn').click();
     await accountB.page.locator('#groupInfoBtn').click();
     const memberGroupToggle = accountB.page.locator('#groupManagementBody input[type="checkbox"]').first();
     await memberGroupToggle.waitFor({ state: 'visible', timeout: 15000 });
