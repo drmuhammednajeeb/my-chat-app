@@ -20,7 +20,7 @@ function harness({ answer = "3", saveResult = true, active = { id: "group-1" } }
   const elements = Object.fromEntries([
     "groupInfoBtn", "selectMessagesBtn", "muteNotificationsBtn", "notificationSettingsBtn",
     "disappearingBtn", "starredMessagesBtn", "groupThemeBtn", "favoriteConversationBtn",
-    "addToCustomListBtn", "closeConversationBtn", "clearConversationBtn", "leaveGroupBtn"
+    "addToCustomListBtn", "closeConversationBtn", "clearConversationBtn", "leaveGroupBtn", "messageInput", "sendBtn"
   ].map(id => [id, {}]));
   class AudioContextMock {
     constructor() {
@@ -47,7 +47,8 @@ function harness({ answer = "3", saveResult = true, active = { id: "group-1" } }
     window,
     $: id => elements[id],
     ...callbacks,
-    getNavigationHistoryController: () => ({ back: () => false })
+    getNavigationHistoryController: () => ({ back: () => false }),
+    groupRole: () => "member"
   });
   return { api, state, elements, calls, window };
 }
@@ -101,6 +102,32 @@ test("cancelled or invalid tone selection does not write a preference", async ()
   await invalid.api.setNotificationTone();
   assert.deepEqual(invalid.calls.saved, []);
   assert.deepEqual(invalid.calls.toasts, ["اختيار غير صالح"]);
+});
+
+test("group composer lifecycle enforces admin-only send settings and restores normal input", () => {
+  const h = harness();
+  h.state.active = { id: "group-1", type: "group" };
+  h.state.groupSettings = { only_admins_can_send: true };
+  h.api.applyGroupComposerOnOpen();
+  assert.equal(h.elements.messageInput.disabled, true);
+  assert.equal(h.elements.sendBtn.disabled, true);
+  assert.equal(h.elements.messageInput.placeholder, "الإرسال متاح لمشرفي المجموعة فقط");
+  h.state.active = { id: "group-1", type: "group" };
+  h.state.groupSettings = { only_admins_can_send: true };
+  // The role resolver is supplied at construction; a separate owner instance verifies the allow path.
+  const owner = loadApi().create({
+    state: h.state, saveUserConversationSettings: async () => true, toast() {}, prompt() {}, window: h.window,
+    $: id => h.elements[id], openGroupManagement() {}, setMessageSelectionMode() {}, openStarredMessages() {},
+    toggleFavoriteConversation() {}, openCustomListPicker() {}, clearActiveConversation() {}, leaveActiveGroup() {},
+    getNavigationHistoryController: () => ({ back: () => false }), groupRole: () => "owner"
+  });
+  owner.applyGroupComposerOnOpen();
+  assert.equal(h.elements.messageInput.disabled, false);
+  assert.equal(h.elements.sendBtn.disabled, false);
+  assert.equal(h.elements.messageInput.placeholder, "اكتب رسالتك هنا…");
+  h.state.active = { id: "channel-1", type: "channel" };
+  owner.applyGroupComposerOnOpen();
+  assert.equal(h.elements.messageInput.disabled, false);
 });
 
 test("audio playback is skipped for silent and default tones", () => {
