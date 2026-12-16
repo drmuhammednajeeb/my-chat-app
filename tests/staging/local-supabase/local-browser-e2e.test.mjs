@@ -97,6 +97,8 @@ test('two-user group settings acceptance covers owner UI, member Realtime and RL
     'BROWSER_E2E_GROUP_SETTINGS_RLS_DENIAL=PASSED',
     'ownerVerifiedSettings[0].updated_by, users.direct_a'
   ]) assert.ok(runner.includes(token), 'missing group settings acceptance assertion: ' + token);
+  assert.doesNotMatch(runner, /INSERT INTO public\.conversation_group_settings/i,
+    'The conversation creation trigger owns default group settings row creation.');
   assert.match(runner, /openGroupChat\(accountA\.page, groupSettingsConversation, groupSettingsTitle\)/);
   assert.match(runner, /openGroupChat\(accountB\.page, groupSettingsConversation, groupSettingsTitle\)/);
 });
