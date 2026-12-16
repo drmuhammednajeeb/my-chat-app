@@ -12,6 +12,7 @@
     "conversation-lifecycle-controller.js",
     "conversation-navigation-controller.js",
     "conversation-organization-controller.js",
+    "conversation-read-state.js",
     "conversation-search.js",
     "conversation-workspace.js",
     "custom-lists-controller.js",
