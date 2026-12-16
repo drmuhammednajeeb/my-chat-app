@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 52 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 78 distinct names in `index.html`. The Core initializer declares 77 top-level fields; 23 of the 78 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 53 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 78 distinct names in `index.html`. The Core initializer declares 77 top-level fields; 23 of the 78 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership. `groupSettings` is a deliberate exception to the initializer count: Core exposes it through an `Object.defineProperty` compatibility accessor backed by `BizmindGroupSettingsState`.
 
