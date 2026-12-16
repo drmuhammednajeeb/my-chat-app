@@ -388,3 +388,15 @@ The dashboard owner migration is a client-state boundary, not an authorization b
 - Selecting a different group or reconciling away from the current group invalidates pending member loads and clears the previous group's rows. Session identity reset already invokes the owner reset.
 - Both `index.template.html` and assembled `index.html` now read and mutate member rows only through the owner API. The Core initializer no longer declares member-row or member-load fields.
 - This migration does not move `memberReads`, `membershipEvents`, `groupSettings`, or `teamSearch`; these have separate conversation, management-history, settings, and List Pane lifecycles.
+
+
+## Implementation follow-up — Conversation read-state ownership (2026-12-16)
+
+- Added `BizmindConversationReadState` as the owner of per-conversation `last_read_at` timestamps.
+- Conversation loading now replaces the owner's receipt map from the authenticated member rows; conversation list models read their timestamp through `get()`.
+- Successful read-receipt updates write through the owner API. Core no longer initializes, reads, or writes `state.memberReads`.
+- Session identity reset clears the owner through an optional injected getter, so account replacement and sign-out cannot retain the previous account's read-receipt map.
+- Registered the module at load order 50, added it to the architecture safety inventory and Service Worker shell precache, and advanced the cache version to `v106`.
+- Added focused owner, Core wiring, cache, and session-reset regression coverage. This is an in-memory ownership extraction only; the `conversation_members` schema, RLS, receipt update queries, and server authorization are unchanged.
+
+**Boundary note:** `memberReads` here is the current user's per-conversation read timestamp index. It is distinct from per-message delivery/read receipts stored on each active conversation member and from team member rows. Those remain in their existing owners pending separate lifecycle analysis.
