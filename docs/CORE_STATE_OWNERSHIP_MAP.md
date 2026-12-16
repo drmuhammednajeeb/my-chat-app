@@ -2,14 +2,14 @@
 
 - Repository: `drmuhammednajeeb/my-chat-app`
 - Branch: `engineering/step1-architecture-hardening-20261214`
-- Baseline head audited: `051fc07abb392687456fff01c8d5f52b6d02a0b9`
-- Status: inventory baseline; ownership migration not yet complete.
+- Baseline source head audited: `85a5b9540d8d84cafe16b583858eb86719ad5a28`
+- Status: partial ownership migration; group-settings state owner extracted; remaining Core ownership work is not complete.
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 51 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 78 distinct names in `index.html`. The Core initializer declares 77 top-level fields; 23 of the 78 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 52 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 78 distinct names in `index.html`. The Core initializer declares 77 top-level fields; 23 of the 78 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
-This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership.
+This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership. `groupSettings` is a deliberate exception to the initializer count: Core exposes it through an `Object.defineProperty` compatibility accessor backed by `BizmindGroupSettingsState`.
 
 ## Domain ownership candidates
 
