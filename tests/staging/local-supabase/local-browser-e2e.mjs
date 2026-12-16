@@ -374,7 +374,7 @@ try {
     const groupSettingsConversation = randomUUID();
     const groupSettingsTitle = 'Group Settings E2E ' + groupSettingsConversation.slice(0, 8);
     const provisionGroupSettings = spawnSync('psql', [
-      '--no-psqlrc', '--quiet', '--set=ON_ERROR_STOP=1',
+      '--no-psqlrc', '--quiet', '--tuples-only', '--no-align', '--set=ON_ERROR_STOP=1',
       '--set=conversation_id=' + groupSettingsConversation,
       '--set=owner_id=' + users.direct_a,
       '--set=member_id=' + users.direct_b,
@@ -388,10 +388,8 @@ try {
         VALUES
           (:'conversation_id'::uuid, :'owner_id'::uuid, 'owner'),
           (:'conversation_id'::uuid, :'member_id'::uuid, 'member');
-        SELECT CASE WHEN EXISTS (
-          SELECT 1 FROM public.conversation_group_settings
-          WHERE conversation_id = :'conversation_id'::uuid
-        ) THEN 1 ELSE 1/0 END AS group_settings_row_created;
+        SELECT count(*) FROM public.conversation_group_settings
+        WHERE conversation_id = :'conversation_id'::uuid;
       `,
       env: { PATH: process.env.PATH || '', PGCONNECT_TIMEOUT: '5' }
     });
@@ -399,6 +397,8 @@ try {
       throw new Error('Could not provision group settings acceptance fixture in disposable local Supabase: '
         + (provisionGroupSettings.stderr || provisionGroupSettings.error?.message || 'unknown error'));
     }
+    assert.equal(provisionGroupSettings.stdout.trim(), '1',
+      'The conversation creation trigger must create exactly one default group settings row.');
     await Promise.all([
       accountA.page.evaluate(async () => { await loadConversations(); }),
       accountB.page.evaluate(async () => { await loadConversations(); })
