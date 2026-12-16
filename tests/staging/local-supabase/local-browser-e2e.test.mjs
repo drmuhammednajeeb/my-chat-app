@@ -103,6 +103,10 @@ test('two-user group settings acceptance covers owner UI, member Realtime and RL
     'The group acceptance test must navigate to the dedicated Groups section before locating a group.');
   assert.match(runner, /await page\.waitForFunction\([\s\S]*?eval\('state\.groupSettings'\) !== null[\s\S]*?!document\.querySelector\('#messageInput'\)\.disabled/,
     'The group acceptance test must wait for persisted settings and composer readiness before asserting send permissions.');
+  assert.match(runner, /accountA\.page\.locator\('#chatHeaderMenuBtn'\)\.click\(\);\s*await accountA\.page\.locator\('#groupInfoBtn'\)\.click\(\)/,
+    'The owner must open the conversation actions menu before selecting group information.');
+  assert.match(runner, /accountB\.page\.locator\('#chatHeaderMenuBtn'\)\.click\(\);\s*await accountB\.page\.locator\('#groupInfoBtn'\)\.click\(\)/,
+    'The member must open the conversation actions menu before selecting group information.');
   assert.doesNotMatch(runner, /INSERT INTO public\.conversation_group_settings/i,
     'The conversation creation trigger owns default group settings row creation.');
   assert.doesNotMatch(runner, /THEN 1 ELSE 1\/0 END/i,
