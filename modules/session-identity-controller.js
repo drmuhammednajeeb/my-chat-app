@@ -87,7 +87,7 @@
 
       state.conversations = [];
       state.conversationsLoading = false;
-      state.memberReads = {};
+      safely('conversation read state', () => deps.getConversationReadStateController?.()?.clear?.());
       state.directConversationPromises?.clear?.();
       state.chatPrefs?.clear?.();
       state.pinnedConversationIds?.clear?.();
