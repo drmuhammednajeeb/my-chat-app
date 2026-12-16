@@ -3,6 +3,7 @@
   function create() {
     let settings = null, revision = 0, loadRequestId = 0, lifecycleGeneration = 0;
     const saveQueues = new Map();
+    const queueKey = conversationId => lifecycleGeneration + ':' + conversationId;
     function get(conversationId) {
       if (conversationId && settings?.conversation_id !== conversationId) return null;
       return settings;
@@ -26,26 +27,28 @@
     }
     function invalidate() { revision += 1; loadRequestId += 1; return revision; }
     async function waitForSave(conversationId) {
-      while (saveQueues.has(conversationId)) {
-        const pending = saveQueues.get(conversationId);
+      const key = queueKey(conversationId);
+      while (saveQueues.has(key)) {
+        const pending = saveQueues.get(key);
         await pending.catch(() => false);
-        if (saveQueues.get(conversationId) === pending) break;
+        if (saveQueues.get(key) === pending) break;
       }
     }
     function enqueueSave(conversationId, operation) {
       if (!conversationId || typeof operation !== 'function') {
         return Promise.reject(new TypeError('GroupSettingsState.enqueueSave requires a conversation and operation'));
       }
-      const previous = saveQueues.get(conversationId) || Promise.resolve();
+      const key = queueKey(conversationId);
+      const previous = saveQueues.get(key) || Promise.resolve();
       let tracked;
       tracked = previous.catch(() => false).then(operation).finally(() => {
-        if (saveQueues.get(conversationId) === tracked) saveQueues.delete(conversationId);
+        if (saveQueues.get(key) === tracked) saveQueues.delete(key);
       });
-      saveQueues.set(conversationId, tracked);
+      saveQueues.set(key, tracked);
       return tracked;
     }
     function reset() {
-      settings = null; revision += 1; loadRequestId += 1; lifecycleGeneration += 1; return true;
+      settings = null; revision += 1; loadRequestId += 1; lifecycleGeneration += 1; saveQueues.clear(); return true;
     }
     return Object.freeze({
       get, set, clear, beginLoad, isCurrentLoad, beginWrite, isCurrentWrite,
