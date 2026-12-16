@@ -53,6 +53,7 @@
       safely('list pane', () => deps.getListPaneStateController()?.reset?.());
       safely('team state', () => deps.getTeamStateController?.()?.reset?.());
       safely('group membership history', () => deps.getGroupMembershipHistoryController?.()?.reset?.());
+      safely('group settings state', () => deps.getGroupSettingsStateController?.()?.reset?.());
       safely('group management modal', () => { $('groupManagementModal')?.classList.remove('open'); $('groupManagementModal')?.setAttribute('aria-hidden', 'true'); $('groupManagementBody')?.replaceChildren(); });
       state.sidebarView = 'chats';
       safely('presence', () => deps.stopPresence());
@@ -120,7 +121,6 @@
       state.activeListId = null;
       state.selectedMessageIds?.clear?.();
       state.selectionMode = false;
-      state.groupSettings = null;
       state.teamLoading = false;
 
       state.notifications = [];
