@@ -78,6 +78,29 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
   assert.doesNotMatch(runner, /SUPABASE_SERVICE_ROLE_KEY/);
 });
 
+test('two-user group settings acceptance covers owner UI, member Realtime and RLS denial', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  for (const token of [
+    'provision a two-user group with an owner and ordinary member',
+    "VALUES (:'conversation_id'::uuid, 'group',",
+    ":'owner_id'::uuid, 'owner'",
+    ":'member_id'::uuid, 'member'",
+    'public.conversation_group_settings',
+    'owner enables admin-only group messaging through the real UI',
+    'ordinary member receives group settings over authenticated Realtime',
+    'BROWSER_E2E_GROUP_SETTINGS_REALTIME=PASSED',
+    'BROWSER_E2E_GROUP_MEMBER_COMPOSER_LOCK=PASSED',
+    'ordinary member attempts a direct unauthorized settings update',
+    "method: 'PATCH'",
+    "Authorization: 'Bearer ' + tokenB",
+    'RLS must reject or affect zero rows',
+    'BROWSER_E2E_GROUP_SETTINGS_RLS_DENIAL=PASSED',
+    'ownerVerifiedSettings[0].updated_by, users.direct_a'
+  ]) assert.ok(runner.includes(token), 'missing group settings acceptance assertion: ' + token);
+  assert.match(runner, /openGroupChat\(accountA\.page, groupSettingsConversation, groupSettingsTitle\)/);
+  assert.match(runner, /openGroupChat\(accountB\.page, groupSettingsConversation, groupSettingsTitle\)/);
+});
+
 test('real browser E2E validates the desktop three-pane shell and mobile bottom navigation', async () => {
   const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
   for (const token of [
