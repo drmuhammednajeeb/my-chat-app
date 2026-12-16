@@ -107,6 +107,8 @@ test('two-user group settings acceptance covers owner UI, member Realtime and RL
     'The owner must open the conversation actions menu before selecting group information.');
   assert.match(runner, /accountB\.page\.locator\('#chatHeaderMenuBtn'\)\.click\(\);\s*await accountB\.page\.locator\('#groupInfoBtn'\)\.click\(\)/,
     'The member must open the conversation actions menu before selecting group information.');
+  assert.match(runner, /async function openDirectChat\(page, otherName\)\s*\{[\s\S]*?page\.locator\('#chatsTab'\)[\s\S]*?await chatsTab\.click\(\)/,
+    'The group acceptance test must return to the Chats section before locating a direct conversation.');
   assert.doesNotMatch(runner, /INSERT INTO public\.conversation_group_settings/i,
     'The conversation creation trigger owns default group settings row creation.');
   assert.doesNotMatch(runner, /THEN 1 ELSE 1\/0 END/i,
