@@ -43,6 +43,7 @@
     "session-identity-controller.js",
     "signup-name-validation.js",
     "status-workspace.js",
+    "team-search-state.js",
     "team-state-controller.js",
     "user-directory-data-controller.js",
     "user-directory-query-policy.js",
