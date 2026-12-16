@@ -106,7 +106,7 @@ The source audit and regression guard are the first accepted slice, not the end 
 
 **Source inventory and first guardrail slice: completed.**  
 **Runtime decomposition and state-ownership reduction: still in progress.**  
-**CI acceptance for this branch: pending.**
+**CI acceptance for the previously verified branch head: passed (14/14).** A subsequent isolated conversation read-state ownership slice is now under validation; the Step 1 source-audit/guardrail scope remains distinct from completion of full runtime decomposition.
 
 No score increase should be attributed to an unexecuted test suite or to file-count changes alone. The architecture score should rise materially only after the core's coupling is reduced and the new boundaries pass regression and lifecycle tests.
 
