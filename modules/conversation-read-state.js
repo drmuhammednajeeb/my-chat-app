@@ -11,13 +11,13 @@
         for (const [conversationId, timestamp] of rows) {
           if (conversationId) next.set(conversationId, timestamp || null);
         }
-      } else if (rows && typeof rows === 'object') {
-        for (const [conversationId, timestamp] of Object.entries(rows)) {
-          if (conversationId) next.set(conversationId, timestamp || null);
-        }
       } else if (Array.isArray(rows)) {
         for (const row of rows) {
           if (row?.conversation_id) next.set(row.conversation_id, row.last_read_at || null);
+        }
+      } else if (rows && typeof rows === 'object') {
+        for (const [conversationId, timestamp] of Object.entries(rows)) {
+          if (conversationId) next.set(conversationId, timestamp || null);
         }
       }
       reads = next;
