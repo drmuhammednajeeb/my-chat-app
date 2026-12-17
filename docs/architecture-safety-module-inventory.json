@@ -15,6 +15,7 @@
     "conversation-organization-controller.js",
     "conversation-read-state.js",
     "conversation-realtime-controller.js",
+    "conversation-realtime-events.js",
     "conversation-search.js",
     "conversation-workspace.js",
     "custom-lists-controller.js",

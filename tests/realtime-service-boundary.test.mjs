@@ -7,6 +7,7 @@ const html = read("../index.html");
 const template = read("../index.template.html");
 const service = read("../services/realtime-service.js");
 const conversationRealtime = read("../modules/conversation-realtime-controller.js");
+const conversationRealtimeEvents = read("../modules/conversation-realtime-events.js");
 const notifications = read("../modules/notifications-controller.js");
 const presence = read("../modules/user-directory-view-controller.js");
 const conversationImages = read("../modules/profile-status-and-conversation-images.js");
@@ -86,8 +87,14 @@ test("every application Realtime domain uses a stable account-scoped service key
 });
 
 test("Realtime service is precached under a new shell cache revision", () => {
-  assert.match(worker, /CACHE_VERSION = "v110"/);
+  assert.match(worker, /CACHE_VERSION = "v111"/);
   assert.ok(worker.includes("./modules/conversation-realtime-controller.js"));
+  assert.ok(worker.includes("./modules/conversation-realtime-events.js"));
+  for (const entry of [html, template]) {
+    assert.ok(entry.includes("conversationRealtimeEvents.registerPostgresChanges(channel,"));
+    assert.ok(entry.includes("conversationRealtimeEvents.registerBroadcast(typingChannel,"));
+  }
+  assert.match(conversationRealtimeEvents, /registerPostgresChanges/);
   assert.match(worker, /new URL\("\.\/services\/realtime-service\.js", base\)\.href/);
 });
 

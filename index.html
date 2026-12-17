@@ -260,6 +260,7 @@
 <script src="./modules/team-search-state.js"></script>
 <script src="./modules/group-settings-state.js"></script>
 <script src="./modules/conversation-realtime-controller.js"></script>
+ <script src="./modules/conversation-realtime-events.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -287,6 +288,7 @@ const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
 const realtimeService=window.BizmindRealtimeService.create({supabaseClient});
 const conversationRealtimeController=window.BizmindConversationRealtimeController.create({realtimeService});
+const conversationRealtimeEvents=window.BizmindConversationRealtimeEvents.create();
 const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});
 const authService=window.BizmindAuthService.create({supabaseClient});
 // Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
@@ -1523,23 +1525,24 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
    userId,conversationId:id,generation:openToken,
    configure:nextChannel=>{
     channel=nextChannel;state.channel=channel;
-    return channel
-  .on('postgres_changes', {event:'INSERT',schema:'public',table:'chat_messages'}, guardConversationRealtimeHandler(p=>{diagnosticsController.recordRealtimeReceived(p.new?.conversation_id||null);if(p.new?.conversation_id!==id||state.active?.id!==id)return;diagnosticsController.recordRealtimeApplied(new Date().toLocaleTimeString('en-GB'),id,'INSERT');diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;messageTimelineStore.upsert(incoming,{conversationId:id});const alreadyRendered=state.messageIds.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)},isCurrent))
-  .on('postgres_changes', {event:'UPDATE',schema:'public',table:'chat_messages',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>handleMessageUpdateRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'DELETE',schema:'public',table:'chat_messages'}, guardConversationRealtimeHandler(p=>handleMessageDeleteRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'INSERT',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'UPDATE',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'DELETE',schema:'public',table:'message_reactions'}, guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'INSERT',schema:'public',table:'message_pins',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>handlePinRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'DELETE',schema:'public',table:'message_pins'}, guardConversationRealtimeHandler(p=>handlePinRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'UPDATE',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>handleMembershipRealtime(p,id),isCurrent))
-  .on('postgres_changes', {event:'INSERT',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(async()=>{if(!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent))
-  .on('postgres_changes', {event:'DELETE',schema:'public',table:'conversation_members'}, guardConversationRealtimeHandler(async p=>{if(p.old?.conversation_id!==id||!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent))
-  .on('postgres_changes', {event:'UPDATE',schema:'public',table:'conversation_group_settings',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;groupSettingsState.set(p.new);applyGroupTheme();updateGroupComposerPermission()},isCurrent))
-  .on('postgres_changes', {event:'UPDATE',schema:'public',table:'conversations',filter:'id=eq.'+id}, guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;Object.assign(state.active,p.new);$('chatTitle').textContent=convName(state.active);renderConversations()},isCurrent))
-  .on('postgres_changes', {event:'*',schema:'public',table:'conversation_documents',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('conversationWorkspaceModal')?.classList.contains('open'))loadConversationDocuments(id)},isCurrent))
-  .on('postgres_changes', {event:'INSERT',schema:'public',table:'private_reply_contexts',filter:'direct_conversation_id=eq.'+id}, guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;state.privateReplyContexts.set(p.new.direct_message_id,p.new);renderPrivateReplyQuote(p.new.direct_message_id,p.new)},isCurrent))
-  .on('postgres_changes', {event:'INSERT',schema:'public',table:'conversation_member_events',filter:'conversation_id=eq.'+id}, guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('groupManagementModal')?.classList.contains('open'))openGroupManagement()},isCurrent))
+     return conversationRealtimeEvents.registerPostgresChanges(channel,[
+       {filter:{event:'INSERT',schema:'public',table:'chat_messages'},handler:guardConversationRealtimeHandler(p=>{diagnosticsController.recordRealtimeReceived(p.new?.conversation_id||null);if(p.new?.conversation_id!==id||state.active?.id!==id)return;diagnosticsController.recordRealtimeApplied(new Date().toLocaleTimeString('en-GB'),id,'INSERT');diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;messageTimelineStore.upsert(incoming,{conversationId:id});const alreadyRendered=state.messageIds.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)},isCurrent)},
+       {filter:{event:'UPDATE',schema:'public',table:'chat_messages',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>handleMessageUpdateRealtime(p,id),isCurrent)},
+       {filter:{event:'DELETE',schema:'public',table:'chat_messages'},handler:guardConversationRealtimeHandler(p=>handleMessageDeleteRealtime(p,id),isCurrent)},
+       {filter:{event:'INSERT',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent)},
+       {filter:{event:'UPDATE',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent)},
+       {filter:{event:'DELETE',schema:'public',table:'message_reactions'},handler:guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent)},
+       {filter:{event:'INSERT',schema:'public',table:'message_pins',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>handlePinRealtime(p,id),isCurrent)},
+       {filter:{event:'DELETE',schema:'public',table:'message_pins'},handler:guardConversationRealtimeHandler(p=>handlePinRealtime(p,id),isCurrent)},
+       {filter:{event:'UPDATE',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>handleMembershipRealtime(p,id),isCurrent)},
+       {filter:{event:'INSERT',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(async()=>{if(!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent)},
+       {filter:{event:'DELETE',schema:'public',table:'conversation_members'},handler:guardConversationRealtimeHandler(async p=>{if(p.old?.conversation_id!==id||!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent)},
+       {filter:{event:'UPDATE',schema:'public',table:'conversation_group_settings',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;groupSettingsState.set(p.new);applyGroupTheme();updateGroupComposerPermission()},isCurrent)},
+       {filter:{event:'UPDATE',schema:'public',table:'conversations',filter:'id=eq.'+id},handler:guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;Object.assign(state.active,p.new);$('chatTitle').textContent=convName(state.active);renderConversations()},isCurrent)},
+       {filter:{event:'*',schema:'public',table:'conversation_documents',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('conversationWorkspaceModal')?.classList.contains('open'))loadConversationDocuments(id)},isCurrent)},
+       {filter:{event:'INSERT',schema:'public',table:'private_reply_contexts',filter:'direct_conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;state.privateReplyContexts.set(p.new.direct_message_id,p.new);renderPrivateReplyQuote(p.new.direct_message_id,p.new)},isCurrent)},
+       {filter:{event:'INSERT',schema:'public',table:'conversation_member_events',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('groupManagementModal')?.classList.contains('open'))openGroupManagement()},isCurrent)}
+     ]);
    },
    onStatus:s=>{
    // Removed subscriptions may still emit a final status.
@@ -1578,14 +1581,14 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
    userId,conversationId:id,generation:openToken,
    configure:nextChannel=>{
     typingChannel=nextChannel;state.typingChannel=typingChannel;
-    return typingChannel.on('broadcast',{event:'typing'},guardConversationRealtimeHandler(({payload})=>{
+    return conversationRealtimeEvents.registerBroadcast(typingChannel,[{filter:{event:'typing'},handler:guardConversationRealtimeHandler(({payload})=>{
      if(state.typingChannel!==typingChannel||state.active?.id!==id||payload?.user_id===state.user?.id)return;
      $('typing').textContent=payload?.is_typing?(payload?.name||'عضو')+' يكتب الآن…':'';
      clearTimeout(state.typingTimer);state.typingTimer=null;
      if(payload?.is_typing)state.typingTimer=setTimeout(()=>{
       if(state.typingChannel===typingChannel&&state.active?.id===id)$('typing').textContent='';
      },2200);
-    },isCurrent));
+    },isCurrent)}]);
    },
    onStatus:status=>{
     if(state.typingChannel!==typingChannel||state.active?.id!==id||state.user?.id!==userId)return;
