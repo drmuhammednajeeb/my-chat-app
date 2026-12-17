@@ -261,6 +261,7 @@
 <script src="./modules/group-settings-state.js"></script>
 <script src="./modules/conversation-realtime-controller.js"></script>
 <script src="./modules/conversation-realtime-events.js"></script>
+<script src="./modules/personal-chat-realtime-events.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -289,6 +290,7 @@ const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY
 const realtimeService=window.BizmindRealtimeService.create({supabaseClient});
 const conversationRealtimeController=window.BizmindConversationRealtimeController.create({realtimeService});
 const conversationRealtimeEvents=window.BizmindConversationRealtimeEvents.create();
+const personalChatRealtimeEvents=window.BizmindPersonalChatRealtimeEvents.create();
 const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});
 const authService=window.BizmindAuthService.create({supabaseClient});
 // Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
@@ -2362,17 +2364,18 @@ async function subscribePersonalChatData(){
   userId:uid,generation,
   configure:channel=>{
    state.personalChannel=channel;
-   return channel
-    .on('postgres_changes',{event:'*',schema:'public',table:'chat_lists',filter:'user_id=eq.'+uid},()=>loadCustomLists().then(renderConversations))
-    .on('postgres_changes',{event:'*',schema:'public',table:'chat_list_items',filter:'user_id=eq.'+uid},()=>loadCustomLists().then(renderConversations))
-    .on('postgres_changes',{event:'*',schema:'public',table:'user_chat_preferences',filter:'user_id=eq.'+uid},async()=>{await loadDirectChatPreferences();renderConversations();updateConversationMenu()})
-    .on('postgres_changes',{event:'*',schema:'public',table:'user_conversation_settings',filter:'user_id=eq.'+uid},p=>{const row=p.eventType==='DELETE'?p.old:p.new;if(row?.conversation_id){if(p.eventType==='DELETE')state.userConversationSettings.delete(row.conversation_id);else state.userConversationSettings.set(row.conversation_id,row);updateConversationMenu();renderConversations()}})
-    .on('postgres_changes',{event:'*',schema:'public',table:'user_message_stars',filter:'user_id=eq.'+uid},()=>{if(state.active?.id)loadStarredMessageIds(state.active.id)})
-    .on('postgres_changes',{event:'*',schema:'public',table:'user_conversation_classifications',filter:'user_id=eq.'+uid},async()=>{await loadWorkspaceData();renderConversations()})
-    .on('postgres_changes',{event:'*',schema:'public',table:'user_conversation_labels',filter:'user_id=eq.'+uid},async()=>{await loadWorkspaceData();renderWorkspaceInboxTabs();renderWorkspaceLabels();renderConversations()})
-    .on('postgres_changes',{event:'*',schema:'public',table:'user_conversation_label_items',filter:'user_id=eq.'+uid},async()=>{await loadWorkspaceData();renderWorkspaceLabels();renderConversations()})
-    .on('postgres_changes',{event:'*',schema:'public',table:'user_classification_rules',filter:'user_id=eq.'+uid},async()=>{await loadWorkspaceData();renderConversations()})
-    .on('postgres_changes',{event:'*',schema:'public',table:'private_conversation_notes',filter:'user_id=eq.'+uid},p=>{const row=p.eventType==='DELETE'?p.old:p.new;if($('conversationWorkspaceModal')?.classList.contains('open')&&state.active?.id===row?.conversation_id)loadPrivateConversationNotes(state.active.id)});
+    return personalChatRealtimeEvents.registerPostgresChanges(channel,[
+       {filter:{event:'*',schema:'public',table:'chat_lists',filter:'user_id=eq.'+uid},handler:()=>loadCustomLists().then(renderConversations)},
+       {filter:{event:'*',schema:'public',table:'chat_list_items',filter:'user_id=eq.'+uid},handler:()=>loadCustomLists().then(renderConversations)},
+       {filter:{event:'*',schema:'public',table:'user_chat_preferences',filter:'user_id=eq.'+uid},handler:async()=>{await loadDirectChatPreferences();renderConversations();updateConversationMenu()}},
+       {filter:{event:'*',schema:'public',table:'user_conversation_settings',filter:'user_id=eq.'+uid},handler:p=>{const row=p.eventType==='DELETE'?p.old:p.new;if(row?.conversation_id){if(p.eventType==='DELETE')state.userConversationSettings.delete(row.conversation_id);else state.userConversationSettings.set(row.conversation_id,row);updateConversationMenu();renderConversations()}}},
+       {filter:{event:'*',schema:'public',table:'user_message_stars',filter:'user_id=eq.'+uid},handler:()=>{if(state.active?.id)loadStarredMessageIds(state.active.id)}},
+       {filter:{event:'*',schema:'public',table:'user_conversation_classifications',filter:'user_id=eq.'+uid},handler:async()=>{await loadWorkspaceData();renderConversations()}},
+       {filter:{event:'*',schema:'public',table:'user_conversation_labels',filter:'user_id=eq.'+uid},handler:async()=>{await loadWorkspaceData();renderWorkspaceInboxTabs();renderWorkspaceLabels();renderConversations()}},
+       {filter:{event:'*',schema:'public',table:'user_conversation_label_items',filter:'user_id=eq.'+uid},handler:async()=>{await loadWorkspaceData();renderWorkspaceLabels();renderConversations()}},
+       {filter:{event:'*',schema:'public',table:'user_classification_rules',filter:'user_id=eq.'+uid},handler:async()=>{await loadWorkspaceData();renderConversations()}},
+       {filter:{event:'*',schema:'public',table:'private_conversation_notes',filter:'user_id=eq.'+uid},handler:p=>{const row=p.eventType==='DELETE'?p.old:p.new;if($('conversationWorkspaceModal')?.classList.contains('open')&&state.active?.id===row?.conversation_id)loadPrivateConversationNotes(state.active.id)}}
+     ]);
   },
   onStatus:status=>{if(state.user?.id!==uid||generation!==authLifecycleVersion)return;if(status==='CHANNEL_ERROR'||status==='TIMED_OUT')console.warn('Personal chat preferences realtime:',status)}
  });

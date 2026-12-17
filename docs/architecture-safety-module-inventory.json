@@ -54,7 +54,8 @@
     "voice-recorder.js",
     "workspace-host-controller.js",
     "conversation-realtime-controller.js",
-    "conversation-realtime-events.js"
+    "conversation-realtime-events.js",
+    "personal-chat-realtime-events.js"
   ],
   "implicitGlobals": [
     {
