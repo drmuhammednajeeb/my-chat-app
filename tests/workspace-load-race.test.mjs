@@ -39,7 +39,8 @@ test('opening and closing the workspace invalidates older requests', () => {
   assert.ok(open.includes('workspaceLoadVersion=(state.workspaceLoadVersion||0)+1'));
   assert.ok(open.includes('loadPrivateConversationNotes(c.id,requestId)'));
   assert.ok(open.includes('loadConversationDocuments(c.id,requestId)'));
-  assert.ok(open.includes('if(!isCurrentWorkspaceLoad(c.id,requestId))return'));
+  assert.ok(open.includes('context=captureWorkspaceContext(c.id)'));
+  assert.ok(open.includes('if(!isCurrentWorkspaceContext(context))return'));
   assert.ok(close.includes('workspaceLoadVersion=(state.workspaceLoadVersion||0)+1'));
 });
 
