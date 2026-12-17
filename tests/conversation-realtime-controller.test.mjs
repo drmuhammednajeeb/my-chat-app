@@ -74,7 +74,8 @@ test("release invalidates pending subscription completion and releases the scope
   assert.equal(await controller.releaseConversation("user-1"), 2);
   pending.resolve(handle());
   assert.equal(await subscribing, null);
-  assert.deepEqual(released, ["conversation:user-1", "typing:user-1", await Promise.resolve(released[2])].slice(0, 2));
+  assert.deepEqual(released.slice(0, 2), ["conversation:user-1", "typing:user-1"]);
+  assert.equal(released.length, 3, "the late handle must also be retired");
   assert.equal(controller.getActiveSubscriptions().length, 0);
 });
 
