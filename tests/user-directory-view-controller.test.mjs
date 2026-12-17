@@ -24,7 +24,7 @@ function harness() {
   const client={channels:[],removed:[],channel(name,config){const ch={name,config,handlers:{},tracked:[],on(type,filter,fn){this.handlers[type+":"+filter.event]=fn;return this},subscribe(fn){this.statusHandler=fn;return this},presenceState(){return this.presence||{}},async track(value){this.tracked.push(value);return{error:null}}};this.channels.push(ch);return ch},removeChannel(ch){this.removed.push(ch);return Promise.resolve("ok")}};
   const realtimeService=RealtimeService.create({supabaseClient:client});
   const controller=loadApi().create({state,document,supabaseClient:client,realtimeService,$:id=>elements[id],getDirectorySnapshot:()=>({users:state.directoryUsers,loading:state.directoryLoading,hasMore:state.directoryHasMore}),getDirectoryCriteria:()=>criteria,renderAvatar:(target,p)=>{target.profileId=p.id},formatDirectoryMembershipNumber:v=>"FORMATTED-"+v,directoryMembershipDigits:v=>/^\d+$/.test(v)?v:"",openDirectConversation:(p,b)=>opened.push([p,b]),console:{warn:(...a)=>warnings.push(a)}});
-  return {controller,state,document,elements,client,realtimeService,opened,warnings,setCriteria:value=>{criteria=value}};
+  return {controller,state,document,elements,client,realtimeService,opened,warnings,setCriteria:value=>{criteria=value},getDirectoryCriteria:()=>criteria};
 }
 test("view module is injected, ordered after data controller and registered in architecture contracts",()=>{
   assert.equal(typeof loadApi().create,"function");
@@ -73,7 +73,7 @@ test("presence snapshots are defensive and cannot mutate the owner's private Set
 
 test("presence errors clear online state and refresh online-only view",async()=>{
   const h=harness();h.setCriteria({search:"",filter:"online"});let loads=0;
-  const controller=loadApi().create({state:h.state,getDirectorySnapshot:()=>({users:[],loading:false,hasMore:false}),document:h.document,supabaseClient:h.client,realtimeService:h.realtimeService,$:id=>h.elements[id],loadDirectory:()=>loads++});
+  const controller=loadApi().create({state:h.state,getDirectorySnapshot:()=>({users:[],loading:false,hasMore:false}),getDirectoryCriteria:h.getDirectoryCriteria,document:h.document,supabaseClient:h.client,realtimeService:h.realtimeService,$:id=>h.elements[id],loadDirectory:()=>loads++});
   await controller.startPresence();const channel=h.client.channels[0];channel.presence={member:[{user_id:"member-1"}]};channel.handlers["presence:sync"]();channel.statusHandler("CHANNEL_ERROR");assert.equal(controller.getOnlineUserIds().size,0);assert.equal(loads,2);
 });
 test("presence cleanup detaches channel and stale callbacks cannot mutate state",async()=>{
