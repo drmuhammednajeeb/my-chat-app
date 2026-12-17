@@ -16,7 +16,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-function harness(searchDirectoryPage) {
+function harness(searchDirectoryPage, getOnlineUserIds = () => new Set(["online-member"])) {
   const elements = {
     loadMoreUsers: {
       disabled: false, textContent: "",
@@ -28,7 +28,7 @@ function harness(searchDirectoryPage) {
   const state = {
     user: { id: "account-A" }, directoryRequestId: 0, directoryUsers: [],
     directoryOffset: 0, directoryHasMore: false, directoryLoading: false,
-    directorySearch: "", directoryFilter: "all", onlineUsers: new Set(),
+    directorySearch: "", directoryFilter: "all",
     sidebarView: "users"
   };
   const window = {};
@@ -36,6 +36,7 @@ function harness(searchDirectoryPage) {
   vm.runInNewContext(source, sandbox, { filename: "user-directory-data-controller.js" });
   const controller = window.BizmindUserDirectoryData.create({
     state,
+    getOnlineUserIds,
     directoryService: { searchDirectoryPage },
     $: id => elements[id],
     showListSkeleton() {},
@@ -104,4 +105,15 @@ test("Core profile realtime handlers do not write directory rows directly", () =
     assert.doesNotMatch(html, /state[.]directoryUsers[ ]*=/, name + " must not write directory rows directly");
     assert.match(html, /BizmindUserDirectoryDataController[?][.]mergeProfile[(]updated[)]/, name + " must use the directory owner");
   }
+});
+
+test("directory queries use the injected defensive presence snapshot provider", async () => {
+  let received = null;
+  const source = new Set(["online-member"]);
+  const { controller } = harness(async args => { received = args.onlineIds; return { data: [], error: null }; }, () => new Set(source));
+  await controller.loadDirectory(true);
+  assert.ok(received instanceof Set);
+  assert.deepEqual([...received], ["online-member"]);
+  received.add("forged-member");
+  assert.deepEqual([...source], ["online-member"]);
 });
