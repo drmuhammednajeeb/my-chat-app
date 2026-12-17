@@ -288,15 +288,15 @@ test('render rollback cannot restore a hard-deleted row from its pre-render snap
   h.state.messageHardDeletedIds = new Map([['conversation-1', new Set()]]);
   h.state.replyMessages.set('old', { id: 'old', conversation_id: 'conversation-1', content: 'cached parent' });
   let count = 0;
-  h.deps.renderMessage = async (message, area, state) => {
+  h.deps.renderMessage = async message => {
     count += 1;
     if (count === 1) {
-      state.messageHardDeletedIds.get('conversation-1').add('old');
+      h.state.messageHardDeletedIds.get('conversation-1').add('old');
       h.deps.timelineStore.remove('old', { conversationId: 'conversation-1' });
-      state.messageIds.delete('old');
-      area.children = area.children.filter(node => node.dataset?.messageId !== 'old');
+      h.state.messageIds.delete('old');
+      h.area.children = h.area.children.filter(node => node.dataset?.messageId !== 'old');
       const node = new Element('article'); node.className = 'message'; node.dataset.messageId = message.id;
-      area.append(node); state.messageIds.add(message.id); return true;
+      h.area.append(node); h.state.messageIds.add(message.id); return true;
     }
     return false;
   };
