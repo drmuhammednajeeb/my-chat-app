@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import RealtimeService from "../services/realtime-service.js";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
-const html = read("../index.html"), source = read("../modules/user-directory-view-controller.js");
+const html = read("../index.html"), templateHtml = read("../index.template.html"), source = read("../modules/user-directory-view-controller.js");
 const worker = read("../service-worker.js"), contracts = JSON.parse(read("../docs/module-dependency-contracts.json"));
 function loadApi() { const context = vm.createContext({ console }); vm.runInContext(source, context); return context.BizmindUserDirectoryView; }
 function element(tag = "div") {
@@ -27,6 +27,9 @@ function harness() {
 }
 test("view module is injected, ordered after data controller and registered in architecture contracts",()=>{
   assert.equal(typeof loadApi().create,"function");
+  assert.doesNotMatch(source,/state\\.(?:onlineUsers|presenceChannel)/);
+  assert.doesNotMatch(html,/state\\.(?:onlineUsers|presenceChannel)/);
+  assert.doesNotMatch(templateHtml,/state\\.(?:onlineUsers|presenceChannel)/);
   assert.match(source,/UserDirectoryViewController requires state, supabaseClient, realtimeService, document and \$/);
   assert.ok(html.indexOf("./modules/user-directory-view-controller.js")>html.indexOf("./modules/user-directory-data-controller.js"));
   assert.match(html,/function renderDirectory\(\)\{return window\.BizmindUserDirectoryViewController\?\.renderDirectory\(\)\}/);
