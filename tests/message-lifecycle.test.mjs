@@ -1757,6 +1757,6 @@ test('hide-for-me removes the message from active timeline indexes without erasi
   assert.match(hide, /state\.replyMessages\?\.delete\(message\.id\)/);
   assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
   assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
-  assert.match(hide, /state\.hiddenMessageIds\.has\(message\.id\)/);
+  assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
   assert.match(source, /hiddenMessageIds:state\.hiddenMessageIds/);
 });
