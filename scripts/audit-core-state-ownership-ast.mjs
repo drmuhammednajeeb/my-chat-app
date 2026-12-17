@@ -9,6 +9,7 @@ const htmlFiles = ["index.html", "index.template.html"];
 const mutationMethods = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "copyWithin", "fill", "set", "add", "delete", "clear"]);
 const findings = [];
 const parseErrors = [];
+let analyzedInlineScriptCount = 0;
 
 function staticProperty(node) {
   if (!node || node.type !== "MemberExpression") return null;
@@ -19,6 +20,16 @@ function staticProperty(node) {
 
 function stateRoot(node, aliases) {
   return node?.type === "Identifier" && (node.name === "state" || aliases.has(node.name));
+}
+
+function stateProperty(node, aliases) {
+  let current = node;
+  let property = null;
+  while (current?.type === "MemberExpression") {
+    property = staticProperty(current);
+    current = current.object;
+  }
+  return stateRoot(current, aliases) ? property : null;
 }
 
 function parseSource(source, filename, offset = 0) {
@@ -81,6 +92,11 @@ function parseSource(source, filename, offset = 0) {
       record(property, kind, node, detail);
     }
 
+    if (node.type === "CallExpression" && node.callee?.type === "MemberExpression" && mutationMethods.has(staticProperty(node.callee))) {
+      const property = stateProperty(node.callee.object, aliases);
+      if (property !== null) record(property, "mutation", node, "collection-method:" + staticProperty(node.callee));
+    }
+
     if (node.type === "Identifier" && propertyAliases.has(node.name)) {
       const isWrite = (parent?.type === "AssignmentExpression" && key === "left") || (parent?.type === "UpdateExpression" && key === "argument");
       if (parent?.type !== "VariableDeclarator" && parent?.type !== "Property" && parent?.type !== "ObjectPattern") {
@@ -91,8 +107,11 @@ function parseSource(source, filename, offset = 0) {
     for (const childKey of Object.keys(node)) {
       if (childKey === "loc" || childKey === "start" || childKey === "end") continue;
       const value = node[childKey];
-      if (Array.isArray(value)) for (const child of value) if (child && typeof child.type === "string") visit(child, node, childKey);
-      else if (value && typeof value.type === "string") visit(value, node, childKey);
+      if (Array.isArray(value)) {
+        for (const child of value) if (child && typeof child.type === "string") visit(child, node, childKey);
+      } else if (value && typeof value.type === "string") {
+        visit(value, node, childKey);
+      }
     }
   }
 
@@ -112,6 +131,7 @@ for (const file of htmlFiles) {
     const type = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
     if (type && !["text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript", "module"].includes(type)) continue;
     inlineIndex++;
+    analyzedInlineScriptCount++;
     const before = html.slice(0, match.index);
     const lineOffset = (before.match(/\n/g) ?? []).length;
     parseSource(match[2], file + "#inline-script-" + inlineIndex, lineOffset);
@@ -123,7 +143,7 @@ const summary = {
   parserVersion: "8.15.0",
   analyzedModuleCount: moduleFiles.length,
   analyzedHtmlCount: htmlFiles.length,
-  analyzedInlineScriptCount: findings.reduce((sum, row) => sum + (row.file.includes("#inline-script-") ? 0 : 0), 0),
+  analyzedInlineScriptCount,
   propertyCount: findings.length,
   parseErrorCount: parseErrors.length,
   findings,
