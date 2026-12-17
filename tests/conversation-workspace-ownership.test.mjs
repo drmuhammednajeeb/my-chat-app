@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const source = fs.readFileSync(path.join(root, "../modules/conversation-workspace.js"), "utf8");
+const sessionSource = fs.readFileSync(path.join(root, "../modules/session-identity-controller.js"), "utf8");
 
 function deferred() {
   let resolve;
@@ -103,4 +104,11 @@ test("late private-note saves do not clear or report success in a replacement se
   assert.equal(h.elements.get("workspaceNoteInput").value, "private note");
   assert.equal(h.state.workspaceEditingNoteId, null);
   assert.equal(h.calls.some(([kind]) => kind === "toast"), false);
+});
+
+test("overlapping Realtime workspace loads use a monotonic owner generation", () => {
+  assert.match(source, /workspaceDataGeneration=\(Number\(state[.]workspaceDataGeneration\)\|\|0\)\+1/);
+  assert.match(source, /state[.]workspaceDataGeneration===loadGeneration/);
+  assert.match(source, /runWorkspaceClassificationRules\(requestId,userId,loadGeneration\)/);
+  assert.match(sessionSource, /state[.]workspaceDataGeneration = \(Number\(state[.]workspaceDataGeneration\) \|\| 0\) \+ 1/);
 });
