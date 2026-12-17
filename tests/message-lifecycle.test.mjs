@@ -1575,7 +1575,7 @@ test('jump-to-message window reconciliation preserves newer realtime edits and i
   assert.equal(rows.find(message => message.id === 'edited').content, 'realtime body');
   assert.ok(rows.some(message => message.id === 'late-insert'));
   assert.ok(!rows.some(message => message.id === 'outside-window'), 'existing rows outside the requested window stay excluded');
-  assert.deepEqual(rows.map(message => message.id), ['edited', 'target', 'late-insert']);
+  assert.deepEqual(Array.from(rows, message => message.id), ['edited', 'target', 'late-insert']);
   for (const entry of [source, templateSource]) {
     assert.match(entry, /reconcileJumpToMessageWindow\\(/);
     assert.match(entry, /isMessageRevisionNewer\\(message,existing\\)/);
