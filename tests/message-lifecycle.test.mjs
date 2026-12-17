@@ -213,9 +213,10 @@ test('hard-delete realtime handler removes the row and all local message indexes
   const state = {
     active: { id: 'c1' },
     messages: [{ id: 'm1', conversation_id: 'c1' }, { id: 'm2', conversation_id: 'c1' }],
-    messageIds: new Set(['m1', 'm2']),
+    messageIds: new Set(['m1', 'm2']), renderingMessageIds: new Set(['m1']), loadedHistoryIds: new Set(['m1']),
     pinnedMessages: new Map([['m1', {}]]),
-    replyMessages: new Map([['m1', {}]]),
+    replyMessages: new Map([['m1', {}]]), privateReplyContexts: new Map([['m1', {}]]),
+    hiddenMessageIds: new Set(['m1']), selectedMessageIds: new Set(['m1']), starredMessageIds: new Set(['m1']),
     editTarget: { id: 'm1' }, replyTarget: { id: 'm1' }, privateReplyPending: { sourceMessageId: 'm1' },
     conversations: []
   };
@@ -234,6 +235,12 @@ test('hard-delete realtime handler removes the row and all local message indexes
   assert.equal(state.messageIds.has('m1'), false);
   assert.equal(state.pinnedMessages.has('m1'), false);
   assert.equal(state.replyMessages.has('m1'), false);
+  assert.equal(state.privateReplyContexts.has('m1'), false);
+  assert.equal(state.hiddenMessageIds.has('m1'), false);
+  assert.equal(state.selectedMessageIds.has('m1'), false);
+  assert.equal(state.starredMessageIds.has('m1'), false);
+  assert.equal(state.renderingMessageIds.has('m1'), false);
+  assert.equal(state.loadedHistoryIds.has('m1'), false);
   assert.equal(state.editTarget, null);
   assert.equal(state.replyTarget, null);
   assert.equal(state.privateReplyPending, null);

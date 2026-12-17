@@ -1479,6 +1479,12 @@ function handleMessageDeleteRealtime(payload,conversationId){
   messageReactions.removeMessage(deletedId);
   state.pinnedMessages?.delete(deletedId);
  state.replyMessages?.delete(deletedId);
+ state.privateReplyContexts?.delete(deletedId);
+ state.hiddenMessageIds?.delete(deletedId);
+ state.selectedMessageIds?.delete(deletedId);
+ state.starredMessageIds?.delete(deletedId);
+ state.renderingMessageIds?.delete(deletedId);
+ state.loadedHistoryIds?.delete(deletedId);
  let composerContextChanged=false;
  if(state.editTarget?.id===deletedId){state.editTarget=null;composerContextChanged=true}
  if(state.replyTarget?.id===deletedId){state.replyTarget=null;composerContextChanged=true}
