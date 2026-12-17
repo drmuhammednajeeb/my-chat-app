@@ -50,7 +50,7 @@ The top-level Core initializer declares 57 keys. A separate scan of direct `stat
 
 `activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`.
 
-### Initializer keys not seen in Core dotted references (20)
+### Initializer keys not seen in Core dotted references (10)
 
 `attachment`, `conversationFilter`, `directConversationPromises`, `directoryFilter`, `directorySearch`, `directorySearchTimer`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`.
 
