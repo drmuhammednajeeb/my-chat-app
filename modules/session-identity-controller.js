@@ -101,6 +101,7 @@
       state.reactions?.clear?.();
       state.pinnedMessages?.clear?.();
       state.replyMessages?.clear?.();
+      state.messageHardDeletedIds?.clear?.();
       state.hiddenMessageIds?.clear?.();
       state.hiddenMessageIdsReady = false;
       state.hasMoreMessages = false;

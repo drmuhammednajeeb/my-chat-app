@@ -1589,7 +1589,7 @@ test('hard-delete tombstones prevent stale poll snapshots from resurrecting mess
     extractFunction('rememberHardDeletedMessage'),
     extractFunction('isHardDeletedMessage'),
     extractFunction('pruneHardDeletedPollRows')
-  ].join('\\n'), sandbox);
+  ].join('\n'), sandbox);
   const fetchedBeforeDelete = [
     { id: 'deleted', conversation_id: 'c1', content: 'stale snapshot' },
     { id: 'live', conversation_id: 'c1', content: 'still present' },
