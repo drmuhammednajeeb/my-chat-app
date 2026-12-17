@@ -119,3 +119,45 @@ test("section transitions can close a conversation without inserting an intermed
   assert.equal(closeRecords, 0);
 });
 
+
+
+test('conversation navigation retains only the destination tombstones after invalidating the prior open generation', async () => {
+  const api = load();
+  const state = {
+    user: { id: 'u1' }, active: { id: 'a' }, conversationOpenVersion: 4, messageLoadVersion: 8,
+    messageHardDeletedIds: new Map([
+      ['a', new Set(['a-deleted-1', 'a-deleted-2'])],
+      ['b', new Set(['b-deleted'])],
+      ['c', new Set(['c-deleted'])]
+    ])
+  };
+  const controller = api.create({
+    state,
+    performOpenConversation: async () => true,
+    performCloseActiveConversation: () => true
+  });
+  assert.equal(await controller.openConversation({ id: 'b' }), true);
+  assert.equal(state.conversationOpenVersion, 5);
+  assert.equal(state.messageHardDeletedIds.size, 1);
+  assert.deepEqual([...state.messageHardDeletedIds.keys()], ['b']);
+  assert.deepEqual([...state.messageHardDeletedIds.get('b')], ['b-deleted']);
+  assert.equal(state.messageHardDeletedIds.has('a'), false);
+  assert.equal(state.messageHardDeletedIds.has('c'), false);
+});
+
+test('Home reset and successful close release all conversation tombstone sets', () => {
+  for (const action of ['reset', 'close']) {
+    const state = {
+      user: { id: 'u1' }, active: { id: 'a' }, conversationOpenVersion: 1, messageLoadVersion: 2,
+      messageHardDeletedIds: new Map([['a', new Set(['m1'])], ['b', new Set(['m2'])]])
+    };
+    const controller = load().create({
+      state,
+      performOpenConversation: async () => true,
+      performCloseActiveConversation: () => { state.active = null; return true; }
+    });
+    if (action === 'reset') controller.resetActiveConversation();
+    else controller.closeActiveConversation();
+    assert.equal(state.messageHardDeletedIds.size, 0, action + ' clears retained tombstones');
+  }
+});
