@@ -13,6 +13,10 @@ test("AST ownership audit parses every extracted module and both application HTM
   assert.ok(report.analyzedInlineScriptCount > 0);
   assert.equal(report.parseErrorCount, 0, JSON.stringify(report.parseErrors));
   assert.ok(report.findings.length > 0, "the AST audit must report state access sites");
+  assert.equal(report.findingCount, report.findings.length);
+  assert.equal(report.propertyCount, new Set(report.findings.map(row => row.property)).size);
+  assert.ok(report.aggregatedProperties.some(row => row.property === "messages" && row.writes >= 0));
+  assert.ok(report.aggregatedProperties.every(row => Array.isArray(row.moduleFiles) && Array.isArray(row.inlineHtmlFiles)));
   assert.ok(report.findings.every(row => row.file && row.property && Number.isInteger(row.reads) && Number.isInteger(row.writes)));
 });
 

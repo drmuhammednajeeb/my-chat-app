@@ -146,14 +146,46 @@ for (const file of htmlFiles) {
   }
 }
 
+const propertySummary = new Map();
+for (const finding of findings) {
+  const current = propertySummary.get(finding.property) || {
+    property: finding.property,
+    reads: 0,
+    writes: 0,
+    mutations: 0,
+    findingCount: 0,
+    sourceFiles: new Set(),
+    moduleFiles: new Set(),
+    inlineHtmlFiles: new Set()
+  };
+  current.reads += finding.reads;
+  current.writes += finding.writes;
+  current.mutations += finding.mutations;
+  current.findingCount++;
+  current.sourceFiles.add(finding.file);
+  if (finding.file.startsWith("modules/")) current.moduleFiles.add(finding.file);
+  else current.inlineHtmlFiles.add(finding.file.split("#")[0]);
+  propertySummary.set(finding.property, current);
+}
+const aggregatedProperties = Array.from(propertySummary.values())
+  .map(row => ({
+    ...row,
+    sourceFiles: Array.from(row.sourceFiles).sort(),
+    moduleFiles: Array.from(row.moduleFiles).sort(),
+    inlineHtmlFiles: Array.from(row.inlineHtmlFiles).sort()
+  }))
+  .sort((a, b) => b.writes - a.writes || b.mutations - a.mutations || b.reads - a.reads || a.property.localeCompare(b.property));
+
 const summary = {
   parser: "acorn",
   parserVersion: "8.15.0",
   analyzedModuleCount: moduleFiles.length,
   analyzedHtmlCount: htmlFiles.length,
   analyzedInlineScriptCount,
-  propertyCount: findings.length,
+  propertyCount: aggregatedProperties.length,
+  findingCount: findings.length,
   parseErrorCount: parseErrors.length,
+  aggregatedProperties,
   findings,
   parseErrors
 };
