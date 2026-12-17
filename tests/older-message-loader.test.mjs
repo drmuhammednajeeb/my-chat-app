@@ -63,3 +63,79 @@ test('older history request uses a stable cursor and commits only in the current
   assert.equal(state.loadingOlderMessages, false);
   assert.equal(state.hasMoreMessages, false);
 });
+
+
+test('stale older-page response cannot mutate the newly opened conversation after a session switch', async () => {
+  let resolvePage;
+  const pendingPage = new Promise(resolve => { resolvePage = resolve; });
+  const originalMessage = { id: 'current-m3', conversation_id: 'conversation-1', created_at: '2026-01-03T00:00:00Z' };
+  const state = {
+    active: { id: 'conversation-1' },
+    loadingOlderMessages: false,
+    hasMoreMessages: true,
+    messages: [originalMessage],
+    messageIds: new Set(['current-m3']),
+    messageLoadVersion: 7,
+    loadedHistoryIds: new Set(['current-m3']),
+    replyMessages: new Map([['parent-current', { id: 'parent-current' }]])
+  };
+  const originalMessages = state.messages;
+  const originalIds = [...state.messageIds];
+  const originalReplies = [...state.replyMessages];
+  const replacements = [];
+  const area = {
+    style: {}, scrollTop: 0, childNodes: [],
+    prepend(node) { this.childNodes.unshift(node); node.nextSibling = null; },
+    querySelectorAll() { return []; },
+    getBoundingClientRect() { return { top: 0, bottom: 400 }; }
+  };
+  const loader = { className: '', textContent: '', remove() { area.childNodes = area.childNodes.filter(node => node !== this); } };
+  const timelineStore = { replace(rows) { replacements.push(rows); state.messages = rows; return rows; } };
+  const repository = {
+    fetchOlderPage() { return pendingPage; },
+    fetchReplyParents: async () => ({ data: [], error: null })
+  };
+  const operation = api.loadOlderMessages({
+    state,
+    $: () => area,
+    repository,
+    timelineStore,
+    document: { createElement: () => loader, createDocumentFragment: () => ({ childNodes: [], append() {} }) },
+    loadMessagePins: async () => true,
+    loadPrivateReplyContexts: async () => true,
+    messageReactions: { load: async () => true },
+    renderMessage: async () => true,
+    compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
+    rollbackCancelledOlderHistory: () => { throw new Error('stale response must exit before rollback'); },
+    reconcileMessageTimeline: () => { throw new Error('stale response must not reconcile the new conversation'); },
+    toast: () => { throw new Error('stale response must not notify against the new conversation'); }
+  });
+
+  assert.equal(state.loadingOlderMessages, true);
+  assert.equal(state.loadingOlderRequestId, 7);
+  state.active = { id: 'conversation-2' };
+  state.messageLoadVersion = 8;
+  state.messages = [{ id: 'conversation-2-m1', conversation_id: 'conversation-2', created_at: '2026-01-04T00:00:00Z' }];
+  const newConversationMessages = state.messages;
+  state.messageIds = new Set(['conversation-2-m1']);
+  state.replyMessages = new Map([['parent-new', { id: 'parent-new' }]]);
+  const newConversationIds = [...state.messageIds];
+  const newConversationReplies = [...state.replyMessages];
+
+  resolvePage({
+    data: [{ id: 'late-old-m2', conversation_id: 'conversation-1', created_at: '2026-01-02T00:00:00Z' }],
+    error: null
+  });
+
+  assert.equal(await operation, false);
+  assert.deepEqual(replacements, [], 'stale page must not call the timeline mutation boundary');
+  assert.equal(state.messages, newConversationMessages);
+  assert.deepEqual([...state.messageIds], newConversationIds);
+  assert.deepEqual([...state.replyMessages], newConversationReplies);
+  assert.deepEqual([...state.loadedHistoryIds], ['current-m3']);
+  assert.equal(state.hasMoreMessages, true);
+  assert.equal(state.loadingOlderMessages, false);
+  assert.equal(state.loadingOlderRequestId, null);
+  assert.equal(state.messageLoadVersion, 8);
+  assert.equal(area.childNodes.length, 0, 'temporary loader must be removed');
+});
