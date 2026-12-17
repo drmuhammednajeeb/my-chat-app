@@ -1298,11 +1298,12 @@ async function pollMessagesFallback(conversationId,generation=state.messagePollG
   const {data,error}=await pollQuery.order('created_at',{ascending:true}).order('id',{ascending:true}).range(pollOffset,pollOffset+199);
   if(error)throw error;
   if(generation!==state.messagePollGeneration||state.active?.id!==conversationId||messageRequestId!==state.messageLoadVersion)return;
-  const current=new Map((state.messages||[]).filter(m=>m.conversation_id===conversationId).map(m=>[m.id,m]));
+  const current=new Map(pruneHardDeletedPollRows(state.messages||[],conversationId).filter(m=>m.conversation_id===conversationId).map(m=>[m.id,m]));
   let nextCursor=cursor?{...cursor}:null,added=0,needsRetry=false;
   const fetched=(data||[]).slice().sort((a,b)=>compareMessagesChronologically(a,b));
   for(const message of fetched){
    if(generation!==state.messagePollGeneration||state.active?.id!==conversationId||messageRequestId!==state.messageLoadVersion)return;
+   if(isHardDeletedMessage(conversationId,message.id))continue;
    const existing=current.get(message.id);
    if(existing){
     const changed=existing.content!==message.content||existing.edited_at!==message.edited_at||existing.deleted_at!==message.deleted_at||existing.attachment_path!==message.attachment_path||existing.attachment_type!==message.attachment_type;
@@ -1316,7 +1317,7 @@ async function pollMessagesFallback(conversationId,generation=state.messagePollG
     }
    }else{
     current.set(message.id,message);
-    messageTimelineStore.replace(Array.from(current.values()).sort((a,b)=>compareMessagesChronologically(a,b)),{conversationId});
+    messageTimelineStore.replace(pruneHardDeletedPollRows(Array.from(current.values()),conversationId).sort((a,b)=>compareMessagesChronologically(a,b)),{conversationId});
     const rendered=await renderMessage(message,conversationId,messageRequestId);
     if(generation!==state.messagePollGeneration||state.active?.id!==conversationId||messageRequestId!==state.messageLoadVersion)return;
     if(!rendered){needsRetry=true;break}
@@ -1325,7 +1326,7 @@ async function pollMessagesFallback(conversationId,generation=state.messagePollG
    if(!nextCursor||compareMessagesChronologically(message,nextCursor)>0)nextCursor={conversationId,created_at:message.created_at,id:message.id};
   }
   if(generation!==state.messagePollGeneration||state.active?.id!==conversationId||messageRequestId!==state.messageLoadVersion)return;
-  messageTimelineStore.replace(Array.from(current.values()).sort((a,b)=>compareMessagesChronologically(a,b)),{conversationId});
+  messageTimelineStore.replace(pruneHardDeletedPollRows(Array.from(current.values()),conversationId).sort((a,b)=>compareMessagesChronologically(a,b)),{conversationId});
   if(nextCursor)state.messagePollCursor=nextCursor;
   if(added)await markConversationReceipt(conversationId,document.visibilityState==='visible'&&isMessagesNearBottom(),messageRequestId);
   if(generation!==state.messagePollGeneration||state.active?.id!==conversationId||messageRequestId!==state.messageLoadVersion)return;
@@ -1379,6 +1380,20 @@ async function subscribeProfileUpdates(conversation){
  }
  return true;
 }
+function rememberHardDeletedMessage(conversationId,messageId){
+ if(!conversationId||!messageId)return false;
+ state.messageHardDeletedIds ||= new Map();
+ let deletedIds=state.messageHardDeletedIds.get(conversationId);
+ if(!deletedIds){deletedIds=new Set();state.messageHardDeletedIds.set(conversationId,deletedIds)}
+ deletedIds.add(messageId);return true;
+}
+function isHardDeletedMessage(conversationId,messageId){
+ return !!state.messageHardDeletedIds?.get(conversationId)?.has(messageId);
+}
+function pruneHardDeletedPollRows(rows,conversationId){
+ const deletedIds=state.messageHardDeletedIds?.get(conversationId);
+ return (rows||[]).filter(message=>message?.conversation_id!==conversationId||!deletedIds?.has(message.id));
+}
 function isMessageRevisionNewer(incoming,existing){
  if(!incoming?.id)return false;
  if(!existing)return true;
@@ -1431,6 +1446,7 @@ function handleMessageUpdateRealtime(payload,conversationId){
 function handleMessageDeleteRealtime(payload,conversationId){
  const deletedId=payload?.old?.id;
  if(!deletedId||state.active?.id!==conversationId)return false;
+ rememberHardDeletedMessage(conversationId,deletedId);
  const existing=(state.messages||[]).find(message=>message.id===deletedId);
  if(existing&&existing.conversation_id!==conversationId)return false;
  messageTimelineStore.remove(deletedId,{conversationId});

@@ -1559,7 +1559,7 @@ test('jump-to-message window reconciliation preserves newer realtime edits and i
     extractFunction('isMessageRevisionNewer'),
     extractFunction('compareMessagesChronologically'),
     extractFunction('reconcileJumpToMessageWindow')
-  ].join('\\n');
+  ].join('\n');
   const context = vm.createContext({});
   vm.runInContext(helperSource, context);
   const fetched = [
@@ -1579,5 +1579,41 @@ test('jump-to-message window reconciliation preserves newer realtime edits and i
   for (const entry of [source, templateSource]) {
     assert.match(entry, /reconcileJumpToMessageWindow\(/);
     assert.match(entry, /isMessageRevisionNewer\(message,existing\)/);
+  }
+});
+
+
+test('hard-delete tombstones prevent stale poll snapshots from resurrecting messages', () => {
+  const sandbox = { state: { messageHardDeletedIds: new Map() } };
+  vm.runInNewContext([
+    extractFunction('rememberHardDeletedMessage'),
+    extractFunction('isHardDeletedMessage'),
+    extractFunction('pruneHardDeletedPollRows')
+  ].join('\\n'), sandbox);
+  const fetchedBeforeDelete = [
+    { id: 'deleted', conversation_id: 'c1', content: 'stale snapshot' },
+    { id: 'live', conversation_id: 'c1', content: 'still present' },
+    { id: 'other-conversation', conversation_id: 'c2', content: 'unrelated' }
+  ];
+  // The DELETE event lands after the poll request starts but before its response is reconciled.
+  assert.equal(sandbox.rememberHardDeletedMessage('c1', 'deleted'), true);
+  assert.equal(sandbox.isHardDeletedMessage('c1', 'deleted'), true);
+  assert.deepEqual(
+    Array.from(sandbox.pruneHardDeletedPollRows(fetchedBeforeDelete, 'c1'), row => row.id),
+    ['live', 'other-conversation']
+  );
+  assert.deepEqual(
+    Array.from(sandbox.pruneHardDeletedPollRows([
+      ...fetchedBeforeDelete,
+      { id: 'deleted', conversation_id: 'c2', content: 'same ID, other conversation' }
+    ], 'c1'), row => row.id),
+    ['live', 'other-conversation', 'deleted']
+  );
+  const poll = extractFunction('pollMessagesFallback');
+  assert.match(poll, /isHardDeletedMessage\(conversationId,message\.id\)\)continue/);
+  assert.match(poll, /pruneHardDeletedPollRows\(Array\.from\(current\.values\(\)\),conversationId\)/);
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /rememberHardDeletedMessage\(conversationId,deletedId\)/);
+    assert.match(entry, /pruneHardDeletedPollRows\(Array\.from\(current\.values\(\)\),conversationId\)/);
   }
 });
