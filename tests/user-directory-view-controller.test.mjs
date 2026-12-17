@@ -31,7 +31,7 @@ test("view module is injected, ordered after data controller and registered in a
   assert.doesNotMatch(source,/state\.(?:directoryUsers|directoryLoading|directoryHasMore)/);
   assert.doesNotMatch(html,/state\.(?:onlineUsers|presenceChannel)/);
   assert.doesNotMatch(templateHtml,/state\.(?:onlineUsers|presenceChannel)/);
-  assert.match(source,/UserDirectoryViewController requires state, supabaseClient, realtimeService, document and \$/);
+  assert.match(source,/UserDirectoryViewController requires state, snapshot, Supabase, realtime, document and selector dependencies/);
   assert.ok(html.indexOf("./modules/user-directory-view-controller.js")>html.indexOf("./modules/user-directory-data-controller.js"));
   assert.match(html,/function renderDirectory\(\)\{return window\.BizmindUserDirectoryViewController\?\.renderDirectory\(\)\}/);
   assert.match(html,/function startPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.startPresence\(\)\}/);
@@ -72,7 +72,7 @@ test("presence snapshots are defensive and cannot mutate the owner's private Set
 
 test("presence errors clear online state and refresh online-only view",async()=>{
   const h=harness();h.state.directoryFilter="online";let loads=0;
-  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:h.realtimeService,$:id=>h.elements[id],loadDirectory:()=>loads++});
+  const controller=loadApi().create({state:h.state,getDirectorySnapshot:()=>({users:[],loading:false,hasMore:false}),document:h.document,supabaseClient:h.client,realtimeService:h.realtimeService,$:id=>h.elements[id],loadDirectory:()=>loads++});
   await controller.startPresence();const channel=h.client.channels[0];channel.presence={member:[{user_id:"member-1"}]};channel.handlers["presence:sync"]();channel.statusHandler("CHANNEL_ERROR");assert.equal(controller.getOnlineUserIds().size,0);assert.equal(loads,2);
 });
 test("presence cleanup detaches channel and stale callbacks cannot mutate state",async()=>{
@@ -94,7 +94,7 @@ test("presence start coalesces concurrent requests for the same account",async()
   const h=harness(), pending=deferred();let subscriptions=0;
   const channel=h.client.channel("online-users",{config:{presence:{key:"viewer-1"}}});
   const service={subscribe(options){subscriptions++;options.configure(channel);return pending.promise},release:async()=>true};
-  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
+  const controller=loadApi().create({state:h.state,getDirectorySnapshot:()=>({users:[],loading:false,hasMore:false}),document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
   const first=controller.startPresence(),second=controller.startPresence();
   assert.equal(subscriptions,1);
   pending.resolve({channel,release:async()=>true});
@@ -104,7 +104,7 @@ test("presence start coalesces concurrent requests for the same account",async()
 test("stopping a pending presence subscription invalidates its late completion",async()=>{
   const h=harness(), pending=deferred(), releases=[];
   const service={subscribe(options){return pending.promise.then(handle=>{options.configure(handle.channel);return handle})},release:async key=>{releases.push(typeof key==="string"?key:key?.key);return true}};
-  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
+  const controller=loadApi().create({state:h.state,getDirectorySnapshot:()=>({users:[],loading:false,hasMore:false}),document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id]});
   const starting=controller.startPresence();
   await controller.stopPresence();
   const channel=h.client.channel("online-users",{config:{config:{presence:{key:"viewer-1"}}}});
@@ -138,7 +138,7 @@ test("presence stop clears online users and stale track completion cannot warn o
     async subscribe(options){options.configure(channel);const handle={key:options.key,channel};options.onStatus("SUBSCRIBED",handle);return handle},
     async release(){return true}
   };
-  const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id],console:{warn:(...a)=>warnings.push(a)}});
+  const controller=loadApi().create({state:h.state,getDirectorySnapshot:()=>({users:[],loading:false,hasMore:false}),document:h.document,supabaseClient:h.client,realtimeService:service,$:id=>h.elements[id],console:{warn:(...a)=>warnings.push(a)}});
   await controller.startPresence();
   const stopped=controller.stopPresence();
   track.resolve({error:new Error("late failure")});

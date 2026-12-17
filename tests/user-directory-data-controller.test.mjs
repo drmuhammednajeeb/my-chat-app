@@ -20,14 +20,14 @@ function harness(searchDirectoryPage,getOnlineUserIds=()=>new Set(["online-membe
 test("sign-out reset invalidates an in-flight directory response and clears private rows",async()=>{
  const pending=deferred(),{controller}=harness(()=>pending.promise),loading=controller.loadDirectory(true);
  assert.equal(controller.getSnapshot().loading,true);controller.reset();
- assert.deepEqual(controller.getSnapshot().users,[]);assert.equal(controller.getSnapshot().loading,false);
+ assert.equal(controller.getSnapshot().users.length,0);assert.equal(controller.getSnapshot().loading,false);
  pending.resolve({data:[{id:"stale-account-A-row"}],error:null});await loading;
- assert.deepEqual(controller.getSnapshot().users,[]);assert.equal(controller.getSnapshot().loading,false);
+ assert.equal(controller.getSnapshot().users.length,0);assert.equal(controller.getSnapshot().loading,false);
 });
 test("directory response is discarded when authenticated account changes",async()=>{
  const pending=deferred(),{state,controller}=harness(()=>pending.promise),loading=controller.loadDirectory(true);
  state.user={id:"account-B"};pending.resolve({data:[{id:"account-A-private-row"}],error:null});await loading;
- assert.deepEqual(controller.getSnapshot().users,[]);assert.equal(controller.getSnapshot().loading,false);
+ assert.equal(controller.getSnapshot().users.length,0);assert.equal(controller.getSnapshot().loading,false);
 });
 test("profile merges update only matching rows inside the directory owner",async()=>{
  const {controller}=harness(async()=>({data:[{id:"member-1",display_name:"Old name",username:"member"},{id:"member-2",display_name:"Keep unchanged"}],error:null}));
@@ -38,7 +38,7 @@ test("profile merges update only matching rows inside the directory owner",async
 test("directory state is private and snapshots return defensive row copies",async()=>{
  const {state,controller}=harness(async()=>({data:[{id:"private"}],error:null}));await controller.loadDirectory(true);
  const snapshot=controller.getSnapshot();assert.equal(Object.hasOwn(state,"directoryUsers"),false);assert.equal(Object.hasOwn(state,"directoryLoading"),false);
- snapshot.users[0].id="tampered";snapshot.users.push({id:"injected"});
+ assert.throws(()=>{snapshot.users[0].id="tampered";},TypeError);snapshot.users.push({id:"injected"});
  assert.equal(controller.getSnapshot().users[0].id,"private");assert.equal(controller.getSnapshot().users.length,1);
 });
 test("Core profile realtime handlers do not write directory data directly",()=>{
