@@ -245,3 +245,27 @@ test('render preparation rejects a message whose own hard-delete tombstone is al
   const result = await api.prepare({ message: { id: 'deleted-message', created_at: '2026-12-02T10:00:00Z' }, conversation: { id: 'c1', members: [] }, isCurrent: current, isHardDeletedMessage: id => id === 'deleted-message' });
   assert.equal(result, null);
 });
+
+
+test("hidden reply parents are neither fetched nor exposed through a quote", async () => {
+  const api = setup();
+  const hiddenIds = new Set(["parent-hidden"]);
+  const cached = new Map([["parent-hidden", { id: "parent-hidden", content: "محتوى خاص" }]]);
+  const supabaseClient = client();
+  const result = await api.prepare({
+    message: { id: "reply-hidden-parent", reply_to: "parent-hidden", created_at: "2026-12-02T10:00:00Z" },
+    conversation: { id: "c1", members: [] },
+    messages: [{ id: "parent-hidden", content: "محتوى خاص" }],
+    replyMessages: cached,
+    hiddenMessageIds: hiddenIds,
+    supabaseClient,
+    messagePreview: preview,
+    isCurrent: current
+  });
+  assert.deepEqual(plain(result.reply), {
+    targetId: "parent-hidden",
+    senderLabel: "رد على رسالة",
+    preview: "رسالة مخفية لديك"
+  });
+  assert.deepEqual(supabaseClient.calls, [], "hidden parent must not trigger a refetch");
+});

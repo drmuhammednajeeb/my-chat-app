@@ -31,14 +31,16 @@
       }
 
       if (message.reply_to && !message.deleted_at) {
-        let parent = (Array.isArray(input.messages) ? input.messages.find(item => item && item.id === message.reply_to) : null)
-          || (input.replyMessages && typeof input.replyMessages.get === "function" ? input.replyMessages.get(message.reply_to) : null);
+        const hiddenParent = input.hiddenMessageIds && typeof input.hiddenMessageIds.has === "function"
+          && input.hiddenMessageIds.has(message.reply_to);
+        let parent = hiddenParent ? null : ((Array.isArray(input.messages) ? input.messages.find(item => item && item.id === message.reply_to) : null)
+          || (input.replyMessages && typeof input.replyMessages.get === "function" ? input.replyMessages.get(message.reply_to) : null));
         if (parent && isHardDeleted(parent.id)) {
           input.replyMessages?.delete?.(parent.id);
           parent = null;
         }
 
-        if (!parent) {
+        if (!parent && !hiddenParent) {
           try {
             const result = await input.supabaseClient
               .from("chat_messages")
@@ -68,9 +70,9 @@
         const senderLabel = parent && parent.sender_id === input.currentUserId
           ? "أنت"
           : parentMember && parentMember.profile && parentMember.profile.display_name || "رد على رسالة";
-        const preview = typeof input.messagePreview === "function"
+        const preview = hiddenParent ? "رسالة مخفية لديك" : (typeof input.messagePreview === "function"
           ? input.messagePreview(parent)
-          : "رسالة غير متاحة";
+          : "رسالة غير متاحة");
         prepared.reply = Object.freeze({
           targetId: message.reply_to,
           senderLabel,

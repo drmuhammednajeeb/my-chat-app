@@ -139,3 +139,15 @@ test('pin banner does not resolve a reply-parent cache entry fenced by a hard-de
   api.renderBanner();
   assert.equal(seen[0], null);
 });
+
+
+test("locally hidden messages are excluded from the pinned banner and pin marks",()=>{
+  const h=harness({hiddenMessageIds:new Set(["m-hidden"])});
+  h.state.messages=[{id:"m-hidden",created_at:"2026-11-30T10:00:00.000Z",content:"محتوى مخفي"}];
+  h.state.pinnedMessages.set("m-hidden",{message_id:"m-hidden",pinned_by:"me",pinned_at:"2026-11-30T10:01:00.000Z"});
+  h.view.renderBanner();
+  assert.ok(h.elements.pinnedBanner.classList.contains("hidden"));
+  const row=new FakeElement(),bubble=new FakeElement();bubble.className="bubble";row.append(bubble);
+  h.view.renderMessageMark(row,{id:"m-hidden"});
+  assert.equal(bubble.children.length,0);
+});

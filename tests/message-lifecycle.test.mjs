@@ -1747,3 +1747,16 @@ test('pin realtime and async pin mutations cannot restore hard-deleted message i
     assert.ok(loader.includes('state.conversationOpenVersion===openVersion'), 'pin hydration must remain bound to the captured conversation lifecycle');
   }
 });
+
+
+test('hide-for-me removes the message from active timeline indexes without erasing its hidden marker', () => {
+  const hideStart = source.indexOf('async function hideMessageForMe(message)');
+  const hideEnd = source.indexOf('async function deleteMessageForEveryone', hideStart);
+  const hide = source.slice(hideStart, hideEnd);
+  assert.match(hide, /messageTimelineStore\.remove\(message\.id/);
+  assert.match(hide, /state\.replyMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
+  assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /state\.hiddenMessageIds\.has\(message\.id\)/);
+  assert.match(source, /hiddenMessageIds:state\.hiddenMessageIds/);
+});
