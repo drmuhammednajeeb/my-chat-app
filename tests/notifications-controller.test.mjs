@@ -194,7 +194,7 @@ test('late markAllRead completion cannot update a replacement session or its con
   assert.deepEqual(h.toasts, []);
 });
 
-test('opening an old notification stops before changing the new session panel', async () => {
+test('opening an old notification cannot reopen the panel or navigate after session reset', async () => {
   const h = harness(), pending = deferredQuery();
   h.controller.init();
   await h.controller.subscribe();
@@ -206,7 +206,8 @@ test('opening an old notification stops before changing the new session panel', 
   h.state.user = { id: 'user-1' };
   pending.resolve({ error: null });
   await request;
-  assert.equal(h.elements.notificationsPanel.classList.contains('hidden'), false);
+  assert.equal(h.elements.notificationsPanel.classList.contains('hidden'), true);
+  assert.equal(h.elements.notificationBell.attributes['aria-expanded'], 'false');
   assert.deepEqual(h.opened, []);
   assert.deepEqual(h.jumped, []);
 });
