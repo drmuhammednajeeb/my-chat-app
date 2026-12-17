@@ -1464,7 +1464,8 @@ function handleMessageUpdateRealtime(payload,conversationId){
 }
 function handleMessageDeleteRealtime(payload,conversationId){
  const deletedId=payload?.old?.id;
- if(!deletedId||state.active?.id!==conversationId)return false;
+ const deletedConversationId=payload?.old?.conversation_id;
+ if(!deletedId||state.active?.id!==conversationId||(deletedConversationId&&deletedConversationId!==conversationId))return false;
  const existing=(state.messages||[]).find(message=>message.id===deletedId);
  if(existing&&existing.conversation_id!==conversationId)return false;
  rememberHardDeletedMessage(conversationId,deletedId);
