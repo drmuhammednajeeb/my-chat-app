@@ -106,7 +106,7 @@ test("stopping a pending presence subscription invalidates its late completion",
   const channel=h.client.channel("online-users",{config:{config:{presence:{key:"viewer-1"}}}});
   pending.resolve({key:"presence:viewer-1",channel,release:async()=>true});
   assert.equal(await starting,false);
-  assert.equal(h.controller.getOnlineUserIds().size,0);
+  assert.equal(controller.getOnlineUserIds().size,0);
   assert.deepEqual(releases,["presence:viewer-1","presence:viewer-1"]);
 });
 
@@ -123,7 +123,7 @@ test("presence subscription is replaced when the authenticated account changes",
   assert.equal(h.controller.getOnlineUserIds().has("stale-member"),false);
   await newChannel.statusHandler("SUBSCRIBED");
   assert.equal(newChannel.tracked[0].user_id,"viewer-2");
-  assert.equal(h.state.presenceChannel,newChannel);
+  assert.equal(Object.hasOwn(h.state,"presenceChannel"),false);
 });
 
 test("presence stop clears online users and stale track completion cannot warn or mutate",async()=>{
