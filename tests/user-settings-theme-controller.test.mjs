@@ -219,7 +219,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     messageSendGeneration: 0, uploading: true, uploadingSendGeneration: 1,
     pendingMessageSends: new Map([["pending", {}]]),
     conversationsLoadVersion: 0, conversationOpenVersion: 0, messageLoadVersion: 0,
-    hiddenMessageRequestId: 0, directoryRequestId: 0, teamDashboardRequestId: 0,
+    hiddenMessageRequestId: 0, teamDashboardRequestId: 0,
     teamMutationRequestId: 0, chatSearchRequest: 0,
     conversations: [{ id: "private-conversation-A" }], conversationsLoading: true,
     chatPrefs: new Map([["private-conversation-A", {}]]),
@@ -242,8 +242,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     userConversationSettings: new Map([["private-conversation-A", {}]]), starredMessageIds: new Set(["private-message-A"]),
     activeListId: "private-list-A", selectedMessageIds: new Set(["private-message-A"]), selectionMode: true,
     groupSettings: { private: true }, teamLoading: true,
-    onlineUsers: new Set(["account-A"]), directoryUsers: [{ id: "private-user-A" }],
-    directoryLoading: true, directoryOffset: 50, directoryHasMore: true,
+    onlineUsers: new Set(["account-A"]),
     workspaceClassifications: new Map([["private-conversation-A", "work"]]),
     workspaceActiveLabelId: "private-label-A", workspaceEditingNoteId: "private-note-A",
     workspaceLabels: [{ id: "private-label-A" }], workspaceLabelItems: new Map([["private-conversation-A", []]]),
@@ -251,7 +250,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     privateReplyPending: { messageId: "private-message-A" }, channel: {}, typingChannel: {},
     personalChannel: {}, profileChannel: {}, presenceChannel: {},
     sidebarView: "users", sidebarReturnView: "team",
-    chatSearchTimer: 1, directorySearchTimer: 2, typingTimer: 3
+    chatSearchTimer: 1, typingTimer: 3
   };
   const domIds = ["conversationList", "directoryList", "messages", "teamMembersList", "messageInput", "sendBtn", "chatTitle", "chatSub", "chatAvatar", "myName", "myHandle", "myAvatar", "notificationsPanel", "notificationBell"];
   const nodes = Object.fromEntries(domIds.map(id => [id, {
@@ -265,10 +264,11 @@ test("shared identity reset clears account data and sensitive UI before the next
   const sessionBoundaryCalls = { history: 0, conversation: 0, listPane: 0 };
   let pollStops = 0;
   let notificationResetCount = 0;
+  let directoryResetCount = 0;
   const context = vm.createContext({
     state, userSettingsThemeController, attachmentDraft,
     $: id => nodes[id] || null,
-    window: { BizmindUserDirectoryDataController: { reset() {} }, BizmindStatusWorkspace: { reset() {} } },
+    window: { BizmindUserDirectoryDataController: { reset() { directoryResetCount++; } }, BizmindStatusWorkspace: { reset() {} } },
     clearTimeout: id => clearedTimers.push(id),
     stopMessagePolling() { pollStops++; },
     voiceMessagePlayer: { stopAll() {} },
@@ -338,14 +338,15 @@ test("shared identity reset clears account data and sensitive UI before the next
   assert.equal(teamStateController.members.length, 0);
   assert.equal(teamStateController.loading, false);
   assert.equal(teamStateController.loadedFor, '');
-  assert.equal(state.directoryUsers.length, 0);
+  assert.equal(directoryResetCount, 1, "session reset must delegate directory cleanup to its owner");
+  for (const key of ["directoryUsers", "directoryLoading", "directoryRequestId", "directoryOffset", "directoryHasMore"]) assert.equal(Object.hasOwn(state, key), false);
   assert.equal(state.pendingMessageSends.size, 0);
   assert.equal(state.uploading, false);
   assert.equal(state.conversationsLoadVersion > 0, true);
   assert.equal(state.conversationOpenVersion > 0, true);
   assert.equal(state.messageLoadVersion > 0, true);
   assert.equal(pollStops, 1);
-  assert.deepEqual(clearedTimers, [1, 2, 3]);
+  assert.deepEqual(clearedTimers, [1, 3]);
   for (const id of ["conversationList", "directoryList", "messages", "teamMembersList"]) {
     assert.deepEqual(nodes[id].children, [], id + " must not retain previous-account content");
   }

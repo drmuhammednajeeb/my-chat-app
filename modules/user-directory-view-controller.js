@@ -9,7 +9,11 @@
     const openDirectConversation = deps?.openDirectConversation || (() => {});
     const consoleRef = deps?.console || root.console || { warn() {} };
     const getDirectorySnapshot = deps?.getDirectorySnapshot;
-    if (!state || !documentRef || !supabaseClient || !realtimeService || typeof $ !== 'function' || typeof getDirectorySnapshot !== 'function') throw new TypeError('UserDirectoryViewController requires state, directory snapshot provider, supabaseClient, realtimeService, document and 
+    if (!state || !documentRef || !supabaseClient || !realtimeService ||
+        typeof $ !== 'function' || typeof getDirectorySnapshot !== 'function') {
+      throw new TypeError('UserDirectoryViewController requires state, snapshot, Supabase, realtime, document and selector dependencies');
+    }
+
     function renderDirectory() {
       const list = $('directoryList'); if (!list) return;
       const directory = getDirectorySnapshot();
