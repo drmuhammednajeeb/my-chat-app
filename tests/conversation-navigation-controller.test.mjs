@@ -136,7 +136,7 @@ test("team navigation reads dashboard state from the team owner, not the removed
   controller.setSidebarView("team");
   assert.equal(calls.render, 1);
   assert.equal(calls.load, 1);
-  assert.match(templateHtml, /teamStateController:typeof teamStateController !== 'undefined' \? teamStateController : null/);
+  assert.equal(moduleSource.includes("teamStateController: typeof teamStateController !== 'undefined' ? teamStateController : null"), true);
 });
 
 test("service worker precaches the extracted navigation controller", () => {
