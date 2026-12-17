@@ -1688,3 +1688,24 @@ test('message loader and jump-to-message keep reply-parent cache tombstone-aware
     assert.ok(entry.includes('if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming)'));
   }
 });
+
+test('late pinned-message hydration cannot repopulate deleted pin or reply-parent indexes', async () => {
+  const state = { active: { id: 'c1' }, messageLoadVersion: 3, messages: [], replyMessages: new Map(), pinnedMessages: new Map(), messageHardDeletedIds: new Map([['c1', new Set()]]) };
+  let resolvePins, resolveParents;
+  const pinsResult = new Promise(resolve => { resolvePins = resolve; });
+  const parentsResult = new Promise(resolve => { resolveParents = resolve; });
+  const supabaseClient = { from(table) {
+    const query = { select() { return this; }, eq() { return this; },
+      order() { return pinsResult; }, in() { return parentsResult; } };
+    return query;
+  } };
+  const fn = vm.runInNewContext('(' + extractFunction('loadMessagePins') + ')', { state, supabaseClient, renderPinnedBanner() {}, console });
+  const pending = fn('c1', null);
+  resolvePins({ data: [{ id: 'pin-1', conversation_id: 'c1', message_id: 'm-deleted', pinned_by: 'u1' }], error: null });
+  await Promise.resolve(); await Promise.resolve();
+  state.messageHardDeletedIds.get('c1').add('m-deleted');
+  resolveParents({ data: [{ id: 'm-deleted', conversation_id: 'c1', content: 'stale parent' }], error: null });
+  assert.equal(await pending, true);
+  assert.equal(state.pinnedMessages.has('m-deleted'), false);
+  assert.equal(state.replyMessages.has('m-deleted'), false);
+});

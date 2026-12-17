@@ -1079,6 +1079,7 @@ async function jumpToMessage(id){
    if(!isCurrent())return;
    if(parentError)throw parentError;
    timelineRows=pruneHardDeletedPollRows(timelineRows,conversationId);
+   if(!timelineRows.some(message=>message.id===id)){state.isLoadingMessages=false;toast('تعذر العثور على الرسالة المطلوبة');return}
    messageTimelineStore.replace(timelineRows,{conversationId});
    (parents||[]).filter(m=>m.conversation_id===conversationId&&!isHardDeletedMessage(conversationId,m.id)).forEach(m=>state.replyMessages.set(m.id,m));
   }
@@ -1089,6 +1090,7 @@ async function jumpToMessage(id){
   ]);
   if(!isCurrent())return;
   timelineRows=pruneHardDeletedPollRows(timelineRows,conversationId);
+  if(!timelineRows.some(message=>message.id===id)){state.isLoadingMessages=false;toast('تعذر العثور على الرسالة المطلوبة');return}
   for(const deletedId of state.messageHardDeletedIds?.get(conversationId)||[])state.replyMessages.delete(deletedId);
   messageTimelineStore.replace(timelineRows,{conversationId});
   const area=$('messages');area.replaceChildren();state.messageIds.clear();state.renderingMessageIds.clear();
@@ -1117,19 +1119,21 @@ async function jumpToMessage(id){
 }
 async function loadMessagePins(id,requestId=null){
  const isCurrent=()=>requestId===null||(requestId===state.messageLoadVersion&&state.active?.id===id);
+ const hardDeletedIds=()=>state.messageHardDeletedIds?.get(id)||new Set();
  try{
   const {data,error}=await supabaseClient.from('message_pins').select('id,conversation_id,message_id,pinned_by,pinned_at').eq('conversation_id',id).order('pinned_at',{ascending:false});
   if(!isCurrent())return false;
   if(error)throw error;
-  const nextPins=new Map((data||[]).map(x=>[x.message_id,x]));
-  const missing=[...nextPins.keys()].filter(mid=>!state.messages.some(m=>m.id===mid)&&!state.replyMessages.has(mid));
+  const nextPins=new Map((data||[]).filter(pin=>!hardDeletedIds().has(pin.message_id)).map(x=>[x.message_id,x]));
+  const missing=[...nextPins.keys()].filter(mid=>!hardDeletedIds().has(mid)&&!state.messages.some(m=>m.id===mid)&&!state.replyMessages.has(mid));
   if(missing.length){
    const {data:rows,error:messageError}=await supabaseClient.from('chat_messages').select('id,conversation_id,sender_id,content,deleted_at,created_at,attachment_path').eq('conversation_id',id).in('id',missing);
    if(!isCurrent())return false;
    if(messageError)console.warn('Pinned message details could not be loaded:',messageError.message);
-   else (rows||[]).forEach(m=>state.replyMessages.set(m.id,m));
+   else (rows||[]).filter(m=>m.conversation_id===id&&!hardDeletedIds().has(m.id)).forEach(m=>state.replyMessages.set(m.id,m));
   }
   if(!isCurrent())return false;
+  for(const deletedId of hardDeletedIds()){nextPins.delete(deletedId);state.replyMessages.delete(deletedId)}
   state.pinnedMessages=nextPins;renderPinnedBanner();return true;
  }catch(error){
   if(!isCurrent())return false;

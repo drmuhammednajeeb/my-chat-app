@@ -70,3 +70,6 @@ Readers include message rendering/preparation and pin/reply-context enrichment. 
 - A complete AST-derived ownership matrix across all application entry points.
 
 This remains a targeted semantic audit and race-hardening change, not proof that timeline state is fully encapsulated or that all message races are closed.
+
+
+- Realtime edits refresh an existing cached parent; a hard delete invalidates its key. `loadMessagePins` is also a cache writer: it hydrates pinned-message parent rows and now filters tombstones both before and after its asynchronous lookup. This does not yet prove exclusive cache ownership: the full matrix must include `privateReplyContexts` and all DOM quote renderers.
