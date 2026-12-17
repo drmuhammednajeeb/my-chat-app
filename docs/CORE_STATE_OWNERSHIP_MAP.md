@@ -448,3 +448,15 @@ This is an in-memory client-state extraction only. No SQL, schema, RLS, RPC, Sto
 - This is client-side state/lifecycle protection only. Supabase RLS and Storage authorization remain authoritative. No SQL, schema, RLS, RPC, Storage policy, production data, or deployment behavior was changed.
 - Session identity reset now increments both workspace load generations, closes the workspace modal, clears private note/order fields and file inputs, and removes note/document/label rows from the DOM before another account is revealed. Opening a different conversation also clears the previous conversation's workspace details before hydration, preventing stale private content from remaining visible while new reads are pending.
 - Status composer audience-candidate reads and publication are fenced by a composer-open generation. Closing or reopening the composer invalidates pending work; a media upload that completes after close is compensated only while the initiating account is still active, and a stale audience response cannot overwrite a newly opened composer.
+
+
+## Implementation follow-up — Team dashboard navigation owner alignment
+
+A post-CI integration review found one remaining legacy read in `modules/conversation-navigation-controller.js`: entering the Team section tested `state.teamData`, even though dashboard data and the admin capability had already moved to `BizmindTeamStateController`. This could select the loading path despite a valid owner-held dashboard.
+
+- Navigation now receives the existing `teamStateController` instance and checks `getDashboard()` for both rendering and whether a refresh is needed.
+- The old `state.teamData` read is removed from the navigation controller.
+- Added a deterministic navigation regression that covers both an empty owner (skeleton + load) and an owner with a dashboard (render without redundant load).
+- This is a source integration correction; it does not change team authorization, RPC behavior, database state, or production configuration.
+
+Validation must be performed on the resulting commit before considering this follow-up closed.
