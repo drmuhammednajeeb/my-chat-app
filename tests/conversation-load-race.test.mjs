@@ -132,10 +132,12 @@ test('preference and workspace hydration reject stale conversation generations',
   const preferences = extractAsyncFunction('loadDirectChatPreferences', organizationSource);
   const workspace = extractAsyncFunction('loadWorkspaceData', workspaceSource);
   const rules = extractAsyncFunction('runWorkspaceClassificationRules', workspaceSource);
-  for (const source of [preferences, workspace, rules]) {
+  assert.ok(preferences.includes('state.conversationsLoadVersion===requestId'));
+  for (const source of [workspace, rules]) {
     assert.ok(source.includes('state.conversationsLoadVersion===conversationLoadVersion'));
     assert.ok(source.includes('state.user?.id===userId'));
   }
+  assert.ok(preferences.includes('state.user?.id===userId'));
 });
 
 
