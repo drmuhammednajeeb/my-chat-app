@@ -114,8 +114,8 @@ test("navigation and conversation-list implementations are no longer embedded in
 
 
 test("team navigation reads dashboard state from the team owner, not the removed Core alias", () => {
-  assert.doesNotMatch(moduleSource, /state\\.teamData/);
-  assert.match(moduleSource, /teamStateController\\?\\.getDashboard\\(\\)/);
+  assert.equal(moduleSource.includes("state.teamData"), false);
+  assert.equal(moduleSource.includes("teamStateController?.getDashboard()"), true);
   const calls = { render: 0, skeleton: 0, load: 0 };
   const owner = { getDashboard: () => null };
   const state = { isTeamAdmin: true, sidebarView: "chats", teamLoading: false, active: null };
