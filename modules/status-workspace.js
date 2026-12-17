@@ -108,8 +108,10 @@ async function publishStatus(text,input,button,msg,mode,audienceList){
    const upload=await supabaseClient.storage.from(BUCKET).upload(path,file,{contentType:file.type,cacheControl:'60',upsert:false});
    if(upload.error)throw upload.error;
    if(!isCurrentSession(uid,generation)){
-    const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);
-    if(cleanup.error)console.warn('Stale status upload cleanup failed:',cleanup.error);
+    if(actor()===uid){
+     const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);
+     if(cleanup.error)console.warn('Stale status upload cleanup failed:',cleanup.error);
+    }else console.warn('Stale status upload cleanup skipped after account change; orphan cleanup may reclaim the object.');
     return;
    }
   }
@@ -122,7 +124,7 @@ async function publishStatus(text,input,button,msg,mode,audienceList){
   if(!isCurrentSession(uid,generation))return;
   close($('statusComposer'));inform('تم نشر الحالة بنجاح');await load();
  }catch(e){
-  if(path&&!persisted){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}
+  if(path&&!persisted){if(actor()===uid){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}else console.warn('Status upload rollback cleanup skipped after account change; orphan cleanup may reclaim the object.')}
   if(!isCurrentSession(uid,generation))return;
   console.error('Status publish failed:',e);msg.textContent=e.message||'تعذر نشر الحالة';inform('تعذر نشر الحالة');button.disabled=false;
  }
