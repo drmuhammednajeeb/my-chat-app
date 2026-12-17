@@ -231,9 +231,9 @@ test('status publication is fenced across sign-out and account replacement', () 
   assert.match(client, /sessionGeneration=0/);
   assert.match(client, /isCurrentSession=\(uid,generation\)=>actor\(\)===uid&&sessionGeneration===generation/);
   assert.match(client, /const id=crypto\.randomUUID\(\),generation=sessionGeneration/);
-  assert.match(client, /if\(!isCurrentSession\(uid,generation\)\)\{[\s\S]*?if\(actor\(\)===uid\)[\s\S]*?Stale status upload cleanup failed/);
+  assert.match(client, /if\(!isCurrentSession\(uid,generation\)\|\|composerSeq!==composerRequest\|\|!\$\('statusComposer'\)[?]?[.]classList[.]contains\('open'\)\)\{[\s\S]*?if\(actor\(\)===uid\)[\s\S]*?Stale status upload cleanup failed/);
   assert.match(client, /if\(path&&!persisted\)\{if\(actor\(\)===uid\)/);
-  assert.match(client, /persisted=true;\s*if\(!isCurrentSession\(uid,generation\)\)return/);
+  assert.match(client, /persisted=true;\s*if\(!isCurrentSession\(uid,generation\)\|\|composerSeq!==composerRequest\)return/);
   assert.match(client, /if\(path&&!persisted\)/);
   assert.match(client, /function reset\(\)\{\s*sessionGeneration\+\+;closeWorkspace\(\)/);
   assert.match(client, /if\(actor\(\)!==session\.user\.id\)\{sessionGeneration\+\+;closeWorkspace\(\)/);
@@ -241,9 +241,9 @@ test('status publication is fenced across sign-out and account replacement', () 
 
 
 test('status audience candidate lookup cannot update a composer after session replacement', () => {
-  assert.match(client, /async function compose\(\)\{\s*const composerUid=actor\(\),composerGeneration=sessionGeneration/);
-  assert.match(client, /get_profile_status_audience_candidates'\);\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return/);
-  assert.match(client, /catch\(error\)\{\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\)return;\s*console\.warn\('Status audience candidates failed:'/);
+  assert.match(client, /async function compose\(\)\{\s*const composerUid=actor\(\),composerGeneration=sessionGeneration,composerSeq=\+\+composerRequest/);
+  assert.match(client, /get_profile_status_audience_candidates'\);\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\|\|composerSeq!==composerRequest\|\|!m[.]classList[.]contains\('open'\)\)return/);
+  assert.match(client, /catch\(error\)\{\s*if\(!isCurrentSession\(composerUid,composerGeneration\)\|\|composerSeq!==composerRequest\|\|!m[.]classList[.]contains\('open'\)\)return;\s*console\.warn\('Status audience candidates failed:'/);
 });
 
 
