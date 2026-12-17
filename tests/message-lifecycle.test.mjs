@@ -1577,11 +1577,12 @@ test('jump-to-message window reconciliation preserves newer realtime edits and i
     { id: 'late-insert', conversation_id: 'c1', content: 'arrived during fetch', created_at: '2026-01-01T12:00:00Z' },
     { id: 'outside-window', conversation_id: 'c1', created_at: '2025-12-31T10:00:00Z' }
   ];
-  const rows = context.reconcileJumpToMessageWindow(fetched, current, 'c1', new Set(['edited', 'outside-window']));
+  const rows = context.reconcileJumpToMessageWindow(fetched, current, 'c1', new Set(['edited', 'outside-window']), new Set(['target']));
   assert.equal(rows.find(message => message.id === 'edited').content, 'realtime body');
   assert.ok(rows.some(message => message.id === 'late-insert'));
   assert.ok(!rows.some(message => message.id === 'outside-window'), 'existing rows outside the requested window stay excluded');
-  assert.deepEqual(Array.from(rows, message => message.id), ['edited', 'target', 'late-insert']);
+  assert.ok(!rows.some(message => message.id === 'target'), 'a hard-deleted target is excluded even if present in the fetched snapshot');
+  assert.deepEqual(Array.from(rows, message => message.id), ['edited', 'late-insert']);
   for (const entry of [source, templateSource]) {
     assert.match(entry, /reconcileJumpToMessageWindow\(/);
     assert.match(entry, /isMessageRevisionNewer\(message,existing\)/);
@@ -1621,5 +1622,69 @@ test('hard-delete tombstones prevent stale poll snapshots from resurrecting mess
   for (const entry of [source, templateSource]) {
     assert.match(entry, /rememberHardDeletedMessage\(conversationId,deletedId\)/);
     assert.match(entry, /pruneHardDeletedPollRows\(Array\.from\(current\.values\(\)\),conversationId\)/);
+  }
+});
+
+test('older-history page filters hard deletes arriving during asynchronous metadata and render work', async () => {
+  const existing = { className: 'message', dataset: { messageId: 'm3' }, getBoundingClientRect: () => ({ top: 10, bottom: 30 }) };
+  const area = {
+    children: [existing], scrollTop: 20, style: {},
+    get childNodes() { return this.children; },
+    getBoundingClientRect: () => ({ top: 0 }),
+    querySelectorAll(selector) { return selector === '.message' ? this.children.filter(node => node.className === 'message') : []; },
+    prepend(node) { this.children.unshift(node); node.parent = this; },
+    insertBefore(fragment, reference) { const index = this.children.indexOf(reference); this.children.splice(index < 0 ? this.children.length : index, 0, ...(fragment.children || [])); }
+  };
+  const state = {
+    active: { id: 'c1' }, messageLoadVersion: 9, loadingOlderMessages: false, hasMoreMessages: true,
+    messages: [{ id: 'm3', conversation_id: 'c1', created_at: '2026-01-03T00:00:00Z' }],
+    messageIds: new Set(['m3']), messageHardDeletedIds: new Map(), loadedHistoryIds: new Set(),
+    replyMessages: new Map(), pinnedMessages: new Map()
+  };
+  const rows = [
+    { id: 'deleted-during-metadata', conversation_id: 'c1', reply_to: 'deleted-parent', created_at: '2026-01-02T00:00:00Z' },
+    { id: 'deleted-during-render', conversation_id: 'c1', created_at: '2026-01-02T01:00:00Z' },
+    { id: 'live-older', conversation_id: 'c1', created_at: '2026-01-02T02:00:00Z' }
+  ];
+  const document = {
+    createElement: () => ({ className: '', textContent: '', parent: null,
+      get nextSibling() { const index = this.parent.children.indexOf(this); return this.parent.children[index + 1] || null; },
+      remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); } }),
+    createDocumentFragment: () => ({ children: [], childNodes: [], append(node) { this.children.push(node); this.childNodes.push(node); } })
+  };
+  const timelineStore = createTimelineStore(state);
+  const rendered = [];
+  const result = await olderLoaderApi.loadOlderMessages({
+    state, timelineStore, document, $: () => area, console,
+    repository: { fetchOlderPage: async () => ({ data: rows, error: null }), fetchReplyParents: async () => ({ data: [{ id: 'deleted-parent', conversation_id: 'c1' }], error: null }) },
+    rollbackCancelledOlderHistory: () => false,
+    compareMessagesChronologically: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at),
+    loadMessagePins: async () => true,
+    loadPrivateReplyContexts: async () => { state.messageHardDeletedIds.set('c1', new Set(['deleted-during-metadata'])); return true; },
+    messageReactions: { load: async () => true }, reconcileMessageTimeline() {}, toast() {},
+    renderMessage: async message => {
+      rendered.push(message.id); state.messageIds.add(message.id);
+      area.children.push({ className: 'message', dataset: { messageId: message.id }, parent: area, remove() { area.children = area.children.filter(node => node !== this); } });
+      if (message.id === 'deleted-during-render') { state.messageHardDeletedIds.get('c1').add(message.id); timelineStore.remove(message.id, { conversationId: 'c1' }); state.messageIds.delete(message.id); }
+      return true;
+    }
+  });
+  assert.equal(result, true);
+  assert.deepEqual(rendered, ['deleted-during-render', 'live-older']);
+  assert.deepEqual(Array.from(state.messages, message => message.id), ['m3', 'live-older']);
+  assert.deepEqual([...state.messageIds].sort(), ['live-older', 'm3']);
+  assert.equal(state.replyMessages.has('deleted-parent'), false);
+  assert.equal(state.loadedHistoryIds.has('deleted-during-metadata'), false);
+  assert.equal(state.loadedHistoryIds.has('deleted-during-render'), false);
+  assert.equal(area.querySelectorAll('.message').some(node => node.dataset.messageId === 'deleted-during-render'), false);
+  assert.equal(state.loadingOlderMessages, false);
+});
+
+test('message loader and jump-to-message keep reply-parent cache tombstone-aware', () => {
+  assert.ok(loaderSource.includes('filter(parent => parent.conversation_id === conversationId && !state.messageHardDeletedIds?.get(conversationId)?.has(parent.id))'));
+  assert.ok(loaderSource.includes('for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id)'));
+  for (const entry of [source, templateSource]) {
+    assert.ok(entry.includes('(parents||[]).filter(m=>m.conversation_id===conversationId&&!isHardDeletedMessage(conversationId,m.id))'));
+    assert.ok(entry.includes('if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming)'));
   }
 });

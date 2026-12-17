@@ -7,6 +7,14 @@
  if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
  if(!timelineStore||typeof timelineStore.replace!=='function')throw new TypeError('OlderMessageLoader requires timelineStore');
  const replaceMessages=rows=>timelineStore.replace(rows,{conversationId});
+ const hardDeletedIds=()=>state.messageHardDeletedIds?.get(conversationId)||new Set();
+ const filterDeleted=rows=>(rows||[]).filter(message=>message?.conversation_id===conversationId&&!hardDeletedIds().has(message.id));
+ const reconcileHardDeletes=()=>{
+  for(const id of hardDeletedIds()){
+   timelineStore.remove(id,{conversationId});state.messageIds?.delete(id);state.loadedHistoryIds?.delete(id);state.replyMessages?.delete(id);
+   const node=Array.from(area.querySelectorAll('.message')).find(item=>item.dataset.messageId===id);if(node)node.remove();
+  }
+ };
  const repository=injectedRepository||root.BizmindChatMessageRepository?.create({supabaseClient:deps.supabaseClient});
  if(!repository)throw new TypeError('OlderMessageLoader requires a chat message repository');
  const oldest=state.messages[0];if(!oldest?.created_at||!oldest?.id)return false;
@@ -25,8 +33,8 @@
   const {data,error}=await repository.fetchOlderPage({conversationId,cursor:oldest,clearedBefore:state.activeChatPreference?.cleared_before||null,limit:50});
   if(error)throw error;
   if(requestId!==state.messageLoadVersion||state.active?.id!==conversationId)return false;
-  const older=(data||[]).slice().reverse();
-  if(!older.length){state.hasMoreMessages=false;return false}
+  let older=filterDeleted((data||[]).slice().reverse());
+  if(!older.length){if((data||[]).length<50)state.hasMoreMessages=false;return false}
   olderIds=new Set(older.map(message=>message.id));
   requestRowsById=new Map(older.map(message=>[message.id,message]));
   const replyIds=[...new Set(older.map(m=>m.reply_to).filter(id=>id&&!state.messages.some(x=>x.id===id)))];
@@ -38,24 +46,37 @@
    replyTask
   ]);
   if(requestId!==state.messageLoadVersion||state.active?.id!==conversationId){rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds);return false;}
+  reconcileHardDeletes();
+  older=filterDeleted(older);
+  olderIds=new Set(older.map(message=>message.id));
+  requestRowsById=new Map(older.map(message=>[message.id,message]));
+  if(!older.length)return false;
   if(replyResult?.error)console.warn('Older reply metadata unavailable:',replyResult.error.message);
-  else (replyResult?.data||[]).forEach(parent=>state.replyMessages.set(parent.id,parent));
+  else (replyResult?.data||[]).filter(parent=>parent.conversation_id===conversationId&&!hardDeletedIds().has(parent.id)).forEach(parent=>state.replyMessages.set(parent.id,parent));
   // Mark the page as retained before yielding to asynchronous rendering. A concurrent
   // reconciliation must treat these in-flight rows as loaded history.
   older.forEach(message=>state.loadedHistoryIds.add(message.id));
-  const merged=new Map([...older,...state.messages].map(message=>[message.id,message]));
+  reconcileHardDeletes();
+  older=filterDeleted(older);
+  const merged=new Map([...older,...filterDeleted(state.messages)].map(message=>[message.id,message]));
   replaceMessages(Array.from(merged.values()).sort((a,b)=>compareMessagesChronologically(a,b)));
   state.hasMoreMessages=older.length===50;
   state.isLoadingMessages=true;state.batchRenderingMessages=true;state.batchRenderingConversationId=conversationId;area.style.overflowAnchor='none';
   const beforeRenderNodes=new Set(Array.from(area.childNodes));
   for(const message of older){
    if(requestId!==state.messageLoadVersion||state.active?.id!==conversationId){rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds);return false;}
+   reconcileHardDeletes();
+   if(hardDeletedIds().has(message.id))continue;
    if(state.messageIds.has(message.id))continue;
    if(!originalMessageIdSet.has(message.id))renderedHistoryIds.add(message.id);
    const rendered=await renderMessage(message,conversationId,requestId);
+   if(hardDeletedIds().has(message.id)){reconcileHardDeletes();continue}
    if(!rendered&&!state.messageIds.has(message.id))throw new Error('Older message rendering did not complete');
   }
   if(requestId!==state.messageLoadVersion||state.active?.id!==conversationId){rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds);return false;}
+  reconcileHardDeletes();
+  replaceMessages(filterDeleted(state.messages).sort((a,b)=>compareMessagesChronologically(a,b)));
+  for(const id of hardDeletedIds())state.replyMessages?.delete(id);
   state.batchRenderingMessages=false;state.batchRenderingConversationId=null;reconcileMessageTimeline(area);
   const addedSet=new Set(Array.from(area.querySelectorAll('.message')).filter(node=>olderIds.has(node.dataset.messageId)&&!beforeRenderNodes.has(node)));
   addedSet.forEach(node=>{const previous=node.previousElementSibling;if(previous?.classList.contains('day-divider')&&!beforeRenderNodes.has(previous))addedSet.add(previous)});

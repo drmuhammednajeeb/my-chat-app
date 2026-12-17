@@ -41,11 +41,31 @@ Rows that were already loaded but lie outside the requested window are intention
 
 A second race closure records hard-delete IDs per conversation before local removal. A third closure makes older-history rollback filter its pre-request transcript against the same conversation's hard-delete tombstones before restoring it, preventing a failed render batch from reviving a row deleted while pagination was in flight. Poll reconciliation checks these tombstones before processing fetched rows and prunes the poll's local working set immediately before each timeline commit, so a DELETE event arriving during an in-flight fetch or render cannot be undone by that poll response. The tombstone map is cleared during session identity reset. The focused regression test covers stale snapshots, conversation scoping, and preservation of unrelated rows.
 
+## Reply-parent cache ownership and invalidation
+
+`state.replyMessages` is a conversation-scoped compatibility cache keyed by parent message ID; it is not an independent source of truth. Current writers:
+- `modules/message-loader.js`: replaces the cache from the active load's reply-parent query.
+- `modules/older-message-loader.js`: adds parent rows returned for an older page.
+- `index.html` / `index.template.html` — `jumpToMessage`: resets and repopulates the cache for a rebuilt window.
+- Realtime UPDATE refreshes an existing cached parent; hard DELETE removes its key.
+- Session identity reset clears the entire cache.
+
+Readers include message rendering/preparation and pin/reply-context enrichment. The cache must reject parents outside the captured conversation and IDs in that conversation's hard-delete tombstone set. An edit refreshes a cached parent only if already present; a hard delete invalidates its key. This is not yet proof of exclusive cache ownership: the full matrix must include `privateReplyContexts`, pin-derived missing-parent lookups, and all DOM quote renderers.
+
+## Additional race closures in this follow-up
+
+- Older-page responses are filtered against conversation-scoped hard-delete tombstones after the page fetch, after asynchronous metadata fetches, and after each asynchronous render. Tombstoned rows are removed from timeline, ID/history indexes, reply-parent cache, and DOM before page commit.
+- The initial message loader filters hard-deleted rows and reply parents before commit and rechecks tombstones after render awaits.
+- `jumpToMessage` rejects a deleted target, filters fetched/current rows against tombstones, and rechecks after reply-parent and metadata awaits and during rendering.
+- Realtime hard-delete records a tombstone only after confirming the row does not belong to another conversation.
+- Realtime edits refresh an existing reply-parent cache entry; hard deletes invalidate that cache entry.
+
 ## Remaining audit gaps — do not infer coverage
 
-- Hard-delete/edit/rollback ordering while an older-history render batch is in progress.
-- A full reader/writer inventory including aliases, destructuring, Map/Set mutations, and DOM side effects.
-- Reply-parent cache ownership and invalidation when a parent is edited, hidden, or hard-deleted.
+- A complete AST-derived reader/writer matrix across every application entry point, including aliases, destructuring, Map/Set mutations, and DOM side effects.
+- Full reply-parent cache invalidation semantics for hide-for-me, clear-before, and parent visibility changes.
+- Race tests for a hard delete interleaving with edit persistence/rollback and private reply-context hydration.
+- Lifecycle-based tombstone-map retention/eviction while a user remains signed in across many conversations.
 - A complete AST-derived ownership matrix across all application entry points.
 
-This is a bounded source audit and one targeted race fix, not a claim that timeline state is fully encapsulated or that all message races are closed.
+This remains a targeted semantic audit and race-hardening change, not proof that timeline state is fully encapsulated or that all message races are closed.

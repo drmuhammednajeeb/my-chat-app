@@ -186,8 +186,10 @@
       if (result?.error) throw result.error;
       if (!isCurrent()) return false;
 
-      fetchedRows = Array.isArray(result?.data) ? result.data : [];
-      let messages = mergeWindow(
+      fetchedRows = (Array.isArray(result?.data) ? result.data : [])
+        .filter(row => !state.messageHardDeletedIds?.get(conversationId)?.has(row.id));
+      const filterHardDeleted = rows => (rows || []).filter(row => !state.messageHardDeletedIds?.get(conversationId)?.has(row.id));
+      let messages = filterHardDeleted(mergeWindow(
         state.messages,
         fetchedRows,
         conversationId,
@@ -195,7 +197,7 @@
         clearedBefore,
         compare,
         state.loadedHistoryIds
-      );
+      ));
 
       // Reply parents and auxiliary metadata are enrichments, never prerequisites
       // for displaying the authoritative chat_messages rows.
@@ -212,7 +214,9 @@
             'Reply-parent lookup'
           );
           if (isCurrent() && !parentsResult?.error) {
-            (parentsResult?.data || []).forEach(parent => nextReplyMessages.set(parent.id, parent));
+            (parentsResult?.data || [])
+              .filter(parent => parent.conversation_id === conversationId && !state.messageHardDeletedIds?.get(conversationId)?.has(parent.id))
+              .forEach(parent => nextReplyMessages.set(parent.id, parent));
           }
         } catch (error) {
           logger.warn('Optional reply-parent lookup failed:', error?.message || error);
@@ -233,7 +237,7 @@
       if (!isCurrent()) return false;
 
       // Reconcile inserts received while the database and metadata requests were in flight.
-      messages = mergeWindow(
+      messages = filterHardDeleted(mergeWindow(
         messages.concat(state.messages || []),
         fetchedRows,
         conversationId,
@@ -241,7 +245,8 @@
         clearedBefore,
         compare,
         state.loadedHistoryIds
-      );
+      ));
+      for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id);
       if (!isCurrent()) return false;
 
       const wasNearBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 160;
@@ -268,10 +273,23 @@
         const renderStartedAt = performanceRef.now();
         for (const message of messages) {
           if (!isCurrent()) { rollbackOwnedRender(); return false; }
+          if (state.messageHardDeletedIds?.get(conversationId)?.has(message.id)) continue;
           const rendered = await renderMessage(message, conversationId, requestId);
+          if (state.messageHardDeletedIds?.get(conversationId)?.has(message.id)) {
+            timelineStore.remove(message.id, { conversationId });
+            state.messageIds.delete(message.id);
+            nextReplyMessages.delete(message.id);
+            const deletedNode = Array.from(area.querySelectorAll?.('.message') || []).find(node => node.dataset?.messageId === message.id);
+            if (deletedNode) deletedNode.remove();
+            continue;
+          }
           if (!rendered && !state.messageIds.has(message.id)) allMessagesRendered = false;
         }
         if (!isCurrent()) { rollbackOwnedRender(); return false; }
+        messages = filterHardDeleted(state.messages || messages);
+        replaceMessages(messages);
+        for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id);
+        state.replyMessages = nextReplyMessages;
 
         if (allMessagesRendered) {
           if (wasNearBottom || !sameConversationTimeline) {
