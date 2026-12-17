@@ -18,11 +18,9 @@
 
       const configure = options.configure;
       const onStatus = options.onStatus;
-      let channel = null;
       const wrapped = {
         ...options,
         configure(nextChannel) {
-          channel = nextChannel;
           return configure(nextChannel);
         },
         onStatus(status, ...args) {
