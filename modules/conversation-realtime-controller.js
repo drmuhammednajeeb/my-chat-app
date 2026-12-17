@@ -49,12 +49,9 @@
     async function releaseConversation(userId) {
       if (!userId) return 0;
       lifecycle += 1;
-      const keys = [];
+      const keys = ['conversation:' + userId, 'typing:' + userId];
       for (const [key, entry] of handles) {
-        if (entry.userId === userId && (entry.kind === 'conversation' || entry.kind === 'typing')) {
-          keys.push(key);
-          handles.delete(key);
-        }
+        if (entry.userId === userId && (entry.kind === 'conversation' || entry.kind === 'typing')) handles.delete(key);
       }
       const results = await Promise.all(keys.map(key => realtimeService.release(key)));
       return results.filter(Boolean).length;
