@@ -112,3 +112,8 @@ test("overlapping Realtime workspace loads use a monotonic owner generation", ()
   assert.match(source, /runWorkspaceClassificationRules\(requestId,userId,loadGeneration\)/);
   assert.match(sessionSource, /state[.]workspaceDataGeneration = \(Number\(state[.]workspaceDataGeneration\) \|\| 0\) \+ 1/);
 });
+
+test("workspace open completion is fenced by account and open-generation identity", () => {
+  assert.match(source, /const requestId=state[.]workspaceLoadVersion=.*context=captureWorkspaceContext\(c[.]id\)/);
+  assert.match(source, /if\(!isCurrentWorkspaceContext\(context\)\)return;renderWorkspaceLabels\(\)/);
+});
