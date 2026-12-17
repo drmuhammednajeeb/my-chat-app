@@ -1,0 +1,133 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { parse } from "acorn";
+
+const root = process.cwd();
+const moduleDir = join(root, "modules");
+const moduleFiles = readdirSync(moduleDir).filter(name => name.endsWith(".js")).sort().map(name => join("modules", name));
+const htmlFiles = ["index.html", "index.template.html"];
+const mutationMethods = new Set(["push", "pop", "shift", "unshift", "splice", "sort", "reverse", "copyWithin", "fill", "set", "add", "delete", "clear"]);
+const findings = [];
+const parseErrors = [];
+
+function staticProperty(node) {
+  if (!node || node.type !== "MemberExpression") return null;
+  if (!node.computed && node.property.type === "Identifier") return node.property.name;
+  if (node.computed && node.property.type === "Literal" && (typeof node.property.value === "string" || typeof node.property.value === "number")) return String(node.property.value);
+  return null;
+}
+
+function stateRoot(node, aliases) {
+  return node?.type === "Identifier" && (node.name === "state" || aliases.has(node.name));
+}
+
+function parseSource(source, filename, offset = 0) {
+  let ast;
+  try {
+    ast = parse(source, { ecmaVersion: "latest", sourceType: "script", allowReturnOutsideFunction: true, allowAwaitOutsideFunction: true, allowHashBang: true, locations: true });
+  } catch (error) {
+    parseErrors.push({ file: filename, line: error.loc?.line ?? null, message: error.message });
+    return;
+  }
+
+  const aliases = new Set();
+  const propertyAliases = new Map();
+  const rows = new Map();
+  const record = (property, kind, node, detail) => {
+    const key = property ?? "<dynamic>";
+    if (!rows.has(key)) rows.set(key, { property: key, reads: 0, writes: 0, mutations: 0, sites: [] });
+    const row = rows.get(key);
+    if (kind === "read") row.reads++;
+    if (kind === "write") row.writes++;
+    if (kind === "mutation") { row.reads++; row.writes++; row.mutations++; }
+    if (row.sites.length < 30) row.sites.push({ line: (node.loc?.start.line ?? 1) + offset, kind, detail });
+  };
+
+  function registerPattern(pattern, sourceNode) {
+    if (pattern?.type === "Identifier" && sourceNode?.type === "Identifier" && (sourceNode.name === "state" || aliases.has(sourceNode.name))) {
+      aliases.add(pattern.name);
+      return;
+    }
+    if (pattern?.type === "ObjectPattern" && sourceNode?.type === "Identifier" && (sourceNode.name === "state" || aliases.has(sourceNode.name))) {
+      for (const property of pattern.properties) {
+        if (property.type !== "Property") continue;
+        const name = property.computed ? (property.key.type === "Literal" ? String(property.key.value) : null) : (property.key.name ?? property.key.value);
+        const target = property.value.type === "AssignmentPattern" ? property.value.left : property.value;
+        if (target.type === "Identifier" && name != null) propertyAliases.set(target.name, name);
+      }
+    }
+  }
+
+  function visit(node, parent = null, key = null) {
+    if (!node || typeof node !== "object") return;
+    if (node.type === "VariableDeclarator") registerPattern(node.id, node.init);
+    if (node.type === "AssignmentExpression" && node.operator === "=" && node.left.type === "Identifier") registerPattern(node.left, node.right);
+
+    if (node.type === "MemberExpression" && stateRoot(node.object, aliases)) {
+      const property = staticProperty(node);
+      let kind = "read";
+      let detail = "member-access";
+      if (parent?.type === "AssignmentExpression" && key === "left") {
+        kind = parent.operator === "=" ? "write" : "mutation";
+        detail = "assignment:" + parent.operator;
+      } else if (parent?.type === "UpdateExpression" && key === "argument") {
+        kind = "mutation"; detail = "update:" + parent.operator;
+      } else if (parent?.type === "UnaryExpression" && parent.operator === "delete") {
+        kind = "write"; detail = "delete";
+      } else if (parent?.type === "CallExpression" && key === "callee") {
+        const method = staticProperty(node);
+        if (mutationMethods.has(method)) { kind = "mutation"; detail = "method:" + method; }
+      }
+      record(property, kind, node, detail);
+    }
+
+    if (node.type === "Identifier" && propertyAliases.has(node.name)) {
+      const isWrite = (parent?.type === "AssignmentExpression" && key === "left") || (parent?.type === "UpdateExpression" && key === "argument");
+      if (parent?.type !== "VariableDeclarator" && parent?.type !== "Property" && parent?.type !== "ObjectPattern") {
+        record(propertyAliases.get(node.name), isWrite ? "write" : "read", node, "destructured-alias:" + node.name);
+      }
+    }
+
+    for (const childKey of Object.keys(node)) {
+      if (childKey === "loc" || childKey === "start" || childKey === "end") continue;
+      const value = node[childKey];
+      if (Array.isArray(value)) for (const child of value) if (child && typeof child.type === "string") visit(child, node, childKey);
+      else if (value && typeof value.type === "string") visit(value, node, childKey);
+    }
+  }
+
+  visit(ast);
+  for (const row of rows.values()) findings.push({ file: filename, ...row });
+}
+
+for (const file of moduleFiles) parseSource(readFileSync(join(root, file), "utf8"), file);
+for (const file of htmlFiles) {
+  const html = readFileSync(join(root, file), "utf8");
+  const scriptPattern = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+  let match;
+  let inlineIndex = 0;
+  while ((match = scriptPattern.exec(html))) {
+    const attrs = match[1];
+    if (/\bsrc\s*=/.test(attrs)) continue;
+    const type = attrs.match(/\btype\s*=\s*["']([^"']+)["']/i)?.[1]?.toLowerCase();
+    if (type && !["text/javascript", "application/javascript", "text/ecmascript", "application/ecmascript", "module"].includes(type)) continue;
+    inlineIndex++;
+    const before = html.slice(0, match.index);
+    const lineOffset = (before.match(/\n/g) ?? []).length;
+    parseSource(match[2], file + "#inline-script-" + inlineIndex, lineOffset);
+  }
+}
+
+const summary = {
+  parser: "acorn",
+  parserVersion: "8.15.0",
+  analyzedModuleCount: moduleFiles.length,
+  analyzedHtmlCount: htmlFiles.length,
+  analyzedInlineScriptCount: findings.reduce((sum, row) => sum + (row.file.includes("#inline-script-") ? 0 : 0), 0),
+  propertyCount: findings.length,
+  parseErrorCount: parseErrors.length,
+  findings,
+  parseErrors
+};
+process.stdout.write(JSON.stringify(summary, null, 2) + "\n");
+if (parseErrors.length) process.exitCode = 1;
