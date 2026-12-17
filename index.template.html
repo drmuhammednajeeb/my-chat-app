@@ -201,6 +201,7 @@
 <script src="./modules/conversation-read-state.js"></script>
 <script src="./modules/team-search-state.js"></script>
 <script src="./modules/group-settings-state.js"></script>
+<script src="./modules/conversation-realtime-controller.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -227,6 +228,7 @@ const SUPABASE_URL=__deploymentConfig.supabaseUrl;
 const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
 const realtimeService=window.BizmindRealtimeService.create({supabaseClient});
+const conversationRealtimeController=window.BizmindConversationRealtimeController.create({realtimeService});
 const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});
 const authService=window.BizmindAuthService.create({supabaseClient});
 // Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
@@ -1440,8 +1442,7 @@ function releaseConversationRealtimeChannels(userId=state.user?.id){
  if(state.typingTimer){clearTimeout(state.typingTimer);state.typingTimer=null}
  if(!userId)return Promise.resolve([]);
  return Promise.all([
-  realtimeService.release('conversation:'+userId),
-  realtimeService.release('typing:'+userId),
+  conversationRealtimeController.releaseConversation(userId),
   realtimeService.release('profile:'+userId)
  ]);
 }
@@ -1458,7 +1459,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  let channelHasSubscribed=false;
  let conversationHandle=null;
  try{
-  conversationHandle=await realtimeService.subscribe({
+  conversationHandle=await conversationRealtimeController.subscribe('conversation',{
    key:'conversation:'+userId,
    topic:'chat:'+id,
    userId,conversationId:id,generation:openToken,
@@ -1513,7 +1514,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  }
  let typingChannel=null;
  try{
-  const typingHandle=await realtimeService.subscribe({
+  const typingHandle=await conversationRealtimeController.subscribe('typing',{
    key:'typing:'+userId,
    topic:'typing:'+id,
    userId,conversationId:id,generation:openToken,
@@ -2145,7 +2146,7 @@ $('workspaceInboxTabs').addEventListener('click',e=>{const label=e.target.closes
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
 const groupSettingsState=window.BizmindGroupSettingsState.create();
 Object.defineProperty(state,"groupSettings",{configurable:true,enumerable:true,get:()=>groupSettingsState.get(),set:value=>{if(value==null)groupSettingsState.clear();else groupSettingsState.set(value)}});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState,getGroupSettingsStateController:()=>groupSettingsState});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState,getGroupSettingsStateController:()=>groupSettingsState,getConversationRealtimeController:()=>conversationRealtimeController});
 function handleAuthStateChange(event,session){
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
   authLifecycleVersion++;
