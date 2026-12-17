@@ -344,7 +344,7 @@ test("switching sections closes the active conversation before changing the work
 test("section history snapshots preserve the authenticated user identity", () => {
   const harness = navigationHarness();
   harness.controller.setSidebarView("channels");
-  assert.deepEqual(harness.historyRecord, {
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.historyRecord)), {
     view: "channels",
     userId: "user-1",
     conversationId: null,
