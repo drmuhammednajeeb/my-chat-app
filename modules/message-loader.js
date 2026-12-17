@@ -149,14 +149,18 @@
 
     const rollbackOwnedRender = () => {
       if (state.active?.id !== conversationId || state.messageTimelineRenderOwner !== requestId) return false;
-      area.replaceChildren(...(sameConversationTimeline ? originalNodes : [
-        makeStatus(documentRef, 'تعذر عرض الرسائل', 'اضغط تحديث لإعادة المحاولة.', false)
-      ]));
-      if (typeof timelineStore.restore === 'function') timelineStore.restore(originalMessages);
-      else replaceMessages(originalMessages);
+      const hardDeletedIds = state.messageHardDeletedIds?.get(conversationId) || new Set();
+      const restoredNodes = sameConversationTimeline
+        ? originalNodes.filter(node => !hardDeletedIds.has(node?.dataset?.messageId))
+        : [makeStatus(documentRef, 'تعذر عرض الرسائل', 'اضغط تحديث لإعادة المحاولة.', false)];
+      area.replaceChildren(...restoredNodes);
+      const restoredMessages = originalMessages.filter(message => !hardDeletedIds.has(message.id));
+      if (typeof timelineStore.restore === 'function') timelineStore.restore(restoredMessages);
+      else replaceMessages(restoredMessages);
       state.messageIds.clear();
-      originalIds.forEach(id => state.messageIds.add(id));
+      originalIds.forEach(id => { if (!hardDeletedIds.has(id)) state.messageIds.add(id); });
       state.replyMessages = originalReplyMessages;
+      for (const id of hardDeletedIds) state.replyMessages.delete(id);
       state.messageTimelineConversationId = originalTimelineId;
       state.messageTimelineRenderOwner = null;
       state.isLoadingMessages = false;

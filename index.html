@@ -1481,7 +1481,7 @@ function isMessageRevisionNewer(incoming,existing){
  return revisionTime(incoming)>=revisionTime(existing);
 }
 function handleMessageUpdateRealtime(payload,conversationId){
- const incoming=payload?.new;if(!incoming?.id||incoming.conversation_id!==conversationId||state.active?.id!==conversationId)return;
+ const incoming=payload?.new;if(!incoming?.id||incoming.conversation_id!==conversationId||state.active?.id!==conversationId||isHardDeletedMessage(conversationId,incoming.id))return;
  const index=state.messages.findIndex(message=>message.id===incoming.id);
  if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;
  if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming);
@@ -1826,6 +1826,10 @@ async function sendMessage(){
   releaseMessageSendOwnership(sendContext);return;
  }
  try{
+  if(isHardDeletedMessage(conversationId,savedMessage.id)){
+   toast('حُذفت الرسالة أثناء الحفظ؛ لم نُعد إدراجها في المحادثة.');
+   return;
+  }
   // Clear the submitted draft only while its snapshot is current.
   if(isMessageComposerSnapshotCurrent(composerSnapshot)){
    $('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');conversationComposerView.clear();resizeComposer();publishTyping(false);

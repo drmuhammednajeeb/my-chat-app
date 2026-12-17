@@ -1709,3 +1709,13 @@ test('late pinned-message hydration cannot repopulate deleted pin or reply-paren
   assert.equal(state.pinnedMessages.has('m-deleted'), false);
   assert.equal(state.replyMessages.has('m-deleted'), false);
 });
+
+test('hard-delete tombstones fence late Realtime updates and edit/send persistence completions', () => {
+  for (const entry of [source, templateSource]) {
+    const update = extractFunction('handleMessageUpdateRealtime', entry);
+    const send = extractFunction('sendMessage', entry);
+    assert.ok(update.includes('isHardDeletedMessage(conversationId,incoming.id)'), 'Realtime UPDATE must not revive a hard-deleted row');
+    assert.ok(send.includes('if(isHardDeletedMessage(conversationId,savedMessage.id))'), 'a late save completion must not upsert a deleted message');
+    assert.ok(send.indexOf('if(isHardDeletedMessage(conversationId,savedMessage.id))') < send.indexOf('messageTimelineStore.upsert(savedMessage'), 'the tombstone fence must precede the timeline mutation');
+  }
+});

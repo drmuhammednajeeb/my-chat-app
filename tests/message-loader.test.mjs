@@ -278,3 +278,32 @@ test('cleared-before boundary is strict and filters messages at or before the cu
   );
   assert.deepEqual(merged.map(message => message.id), ['after']);
 });
+
+test('render rollback cannot restore a hard-deleted row from its pre-render snapshot', async () => {
+  const rows = [
+    { id: 'new-1', conversation_id: 'conversation-1', created_at: '2026-01-01T00:00:00Z' },
+    { id: 'new-2', conversation_id: 'conversation-1', created_at: '2026-01-02T00:00:00Z' }
+  ];
+  const h = harness({ rows });
+  h.state.messageHardDeletedIds = new Map([['conversation-1', new Set()]]);
+  h.state.replyMessages.set('old', { id: 'old', conversation_id: 'conversation-1', content: 'cached parent' });
+  let count = 0;
+  h.deps.renderMessage = async (message, area, state) => {
+    count += 1;
+    if (count === 1) {
+      state.messageHardDeletedIds.get('conversation-1').add('old');
+      h.deps.timelineStore.remove('old', { conversationId: 'conversation-1' });
+      state.messageIds.delete('old');
+      area.children = area.children.filter(node => node.dataset?.messageId !== 'old');
+      const node = new Element('article'); node.className = 'message'; node.dataset.messageId = message.id;
+      area.append(node); state.messageIds.add(message.id); return true;
+    }
+    return false;
+  };
+  assert.equal(await loadMessages(h.deps), false);
+  assert.deepEqual(Array.from(h.state.messages, message => message.id), []);
+  assert.equal(h.state.messageIds.has('old'), false);
+  assert.equal(h.state.replyMessages.has('old'), false);
+  assert.equal(h.area.querySelectorAll('.message').some(node => node.dataset.messageId === 'old'), false);
+  assert.equal(h.area.querySelectorAll('.message').length, 0);
+});

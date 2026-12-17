@@ -61,6 +61,21 @@ Readers include message rendering/preparation and pin/reply-context enrichment. 
 - Realtime edits refresh an existing reply-parent cache entry; hard deletes invalidate that cache entry.
 - `modules/message-render-preparation.js` now rejects tombstoned parents from memory and after asynchronous lookup, and evicts a stale cached parent; `modules/message-pin-presentation.js` refuses to resolve tombstoned cache entries.
 
+## Timeline reader/writer matrix — targeted source inventory
+
+| State / index | Writers and mutation paths | Readers / consumers | Current protection and remaining caveat |
+|---|---|---|---|
+| `state.messages` | `MessageTimelineStore`; `message-loader`; `older-message-loader`; Realtime UPDATE/DELETE; fallback polling; `jumpToMessage`; `sendMessage` post-persistence reconciliation. | render preparation, message status refresh, pin lookup, reply actions, selection/bulk actions, delete/edit actions, search/jump and conversation previews. | Most collection writes pass through the store; it remains a facade over shared Core state. Every asynchronous caller must apply conversation/generation/tombstone fences. |
+| `state.messageIds` / `renderingMessageIds` | render success/failure; initial/older load; jump rebuild; polling; Realtime update/delete; rollback; session reset. | render de-duplication, pagination, send completion, DOM selection and receipt paths. | Must remain synchronized with actual DOM rows; render rollback now filters hard-deleted IDs from its snapshot. |
+| `state.replyMessages` | initial loader; older-page reply-parent fetch; `jumpToMessage`; pinned-message detail hydration; `message-render-preparation`; Realtime UPDATE; hard DELETE; session reset. | message render preparation and pinned-banner lookup. | Cache is parent-ID keyed and non-authoritative; async hydration rejects tombstones, hard-delete invalidates keys, edit refreshes existing entries. |
+| `state.loadedHistoryIds` | older-page load and `rollbackCancelledOlderHistory`; conversation-open reset. | initial loader reconciliation, older-page deduplication and paging. | Tombstoned rows are removed during older-page reconciliation; cancellation/rollback ownership remains generation-scoped. |
+| `state.messageHardDeletedIds` | Realtime hard-delete handler. | poll reconciliation, initial loader, older-page loader, jump rebuild, render preparation, pin hydration, send/edit completion and Realtime UPDATE. | Conversation-scoped session-local tombstone fence; current retention is cleared on identity reset. Per-conversation eviction/retention is still an open item. |
+| `state.hasMoreMessages` / older-loading flags | initial loader, older-page loader, conversation open/clear, session reset. | scroll/pagination trigger and loading UI. | Owned by the current older-page request; rollback restores original pagination state only while its request owns the render. |
+
+## Edit/delete rollback boundary
+
+Message editing is persisted through `edit_message_secure` and is not optimistically written into the timeline. The returned row is reconciled only after the request/session fence. A hard-delete tombstone now blocks both a late Realtime UPDATE and a late persistence completion from re-inserting the row. Initial-load render rollback also filters its model snapshot, DOM snapshot, ID set, and reply-parent cache against tombstones before restoration.
+
 ## Remaining audit gaps — do not infer coverage
 
 - A complete AST-derived reader/writer matrix across every application entry point, including aliases, destructuring, Map/Set mutations, and DOM side effects.
