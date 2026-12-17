@@ -39,7 +39,7 @@ Before this change, `jumpToMessage` retained Realtime inserts absent from the in
 
 Rows that were already loaded but lie outside the requested window are intentionally not carried into the rebuilt window.
 
-A second race closure records hard-delete IDs per conversation before local removal. Poll reconciliation checks these tombstones before processing fetched rows and prunes the poll's local working set immediately before each timeline commit, so a DELETE event arriving during an in-flight fetch or render cannot be undone by that poll response. The tombstone map is cleared during session identity reset. The focused regression test covers stale snapshots, conversation scoping, and preservation of unrelated rows.
+A second race closure records hard-delete IDs per conversation before local removal. A third closure makes older-history rollback filter its pre-request transcript against the same conversation's hard-delete tombstones before restoring it, preventing a failed render batch from reviving a row deleted while pagination was in flight. Poll reconciliation checks these tombstones before processing fetched rows and prunes the poll's local working set immediately before each timeline commit, so a DELETE event arriving during an in-flight fetch or render cannot be undone by that poll response. The tombstone map is cleared during session identity reset. The focused regression test covers stale snapshots, conversation scoping, and preservation of unrelated rows.
 
 ## Remaining audit gaps — do not infer coverage
 
