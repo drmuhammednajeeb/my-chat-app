@@ -48,7 +48,7 @@ function harness() {
     notificationLoading: true, directoryLoading: true
   };
   const conversationReadStateController = { clear() { calls.push(['conversationReadState.clear']); } };
-  const teamStateController = { dashboard: { groups: [] }, admin: true, members: [{ user_id: 'member-A' }], loading: true, loadedFor: 'group-A', requestId: 3, reset() { this.dashboard = null; this.admin = false; this.members = []; this.loading = false; this.loadedFor = ''; this.requestId++; calls.push(['team.reset']); } };
+  const teamStateController = { dashboard: { groups: [] }, admin: true, members: [{ user_id: 'member-A' }], dashboardLoading: true, dashboardGeneration: 3, mutationGeneration: 5, loadedFor: 'group-A', requestId: 3, reset() { this.dashboard = null; this.admin = false; this.members = []; this.dashboardLoading = false; this.dashboardGeneration++; this.mutationGeneration++; this.loadedFor = ''; this.requestId++; calls.push(['team.reset']); } };
   const timelineStore = { clear() { calls.push(['timeline.clear']); } };
   const attachmentDraft = { clear() { calls.push(['attachment.clear']); } };
   const userSettingsThemeController = { resetUserSettings() { calls.push(['settings.reset']); } };
@@ -95,7 +95,9 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(Object.hasOwn(h.state, 'onlineUsers'), false);
   assert.equal(Object.hasOwn(h.state, 'presenceChannel'), false);
   assert.equal(h.teamStateController.members.length, 0);
-  assert.equal(h.teamStateController.loading, false);
+  assert.equal(h.teamStateController.dashboardLoading, false);
+  assert.equal(h.teamStateController.dashboardGeneration, 4);
+  assert.equal(h.teamStateController.mutationGeneration, 6);
   assert.equal(h.teamStateController.loadedFor, '');
   assert.equal(h.teamStateController.dashboard, null);
   assert.equal(h.teamStateController.admin, false);
@@ -171,4 +173,10 @@ test('session reset closes and clears private conversation workspace UI', () => 
   assert.deepEqual(h.elements.get('workspaceLabels').children, []);
   assert.equal(h.elements.get('workspaceSaveNote').textContent, 'حفظ الملاحظة');
   assert.equal(h.elements.get('workspaceTitle').textContent, 'مساحة المحادثة');
+});
+
+
+test('session identity reset no longer mutates Team lifecycle compatibility fields in Core state', () => {
+  assert.doesNotMatch(source, /state[.]team(?:Loading|DashboardRequestId|MutationRequestId)/);
+  assert.match(source, /getTeamStateController\?\.\(\)\?\.reset\?\.\(\)/);
 });

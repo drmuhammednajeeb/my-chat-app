@@ -9,6 +9,30 @@
     let membersLoading = false;
     let membersLoadedFor = '';
     let membersRequestId = 0;
+    let dashboardRequestGeneration = 0;
+    let dashboardLoading = false;
+    let mutationGeneration = 0;
+    function beginDashboardLoad(userId) {
+      const token = Object.freeze({ generation: ++dashboardRequestGeneration, userId });
+      dashboardLoading = true;
+      return token;
+    }
+    function isCurrentDashboardLoad(token, userId) {
+      return !!token && token.generation === dashboardRequestGeneration && token.userId === userId;
+    }
+    function finishDashboardLoad(token) {
+      if (!token || token.generation !== dashboardRequestGeneration) return false;
+      dashboardLoading = false;
+      return true;
+    }
+    function isDashboardLoading() { return dashboardLoading; }
+    function captureMutationContext(userId, groupId) {
+      if (!userId || !groupId || selectedGroupId !== groupId) return null;
+      return Object.freeze({ userId, groupId, generation: mutationGeneration });
+    }
+    function isCurrentMutation(context, userId) {
+      return !!context && context.userId === userId && context.generation === mutationGeneration;
+    }
     function getDashboard() { return dashboardData; }
     function setDashboard(data) { dashboardData = data && typeof data === 'object' ? data : {}; admin = true; return dashboardData; }
     function clearDashboard() { dashboardData = null; admin = false; return true; }
@@ -66,8 +90,16 @@
       if (!Array.isArray(groups) || !groups.some(group => group?.id === selectedGroupId)) clearSelection();
       return selectedGroupId;
     }
-    function reset() { clearSelection(); clearDashboard(); clearMembers(); return true; }
-    return Object.freeze({ getSelectedGroupId, selectGroup, clearSelection, reconcileGroups, getDashboard, setDashboard, clearDashboard, isAdmin, getMembers, isMembersLoading, getMembersLoadedFor, beginMembersLoad, isCurrentMembersLoad, setMembers, markMembersLoadFailed, finishMembersLoad, clearMembers, reset });
+    function reset() {
+      dashboardRequestGeneration += 1;
+      dashboardLoading = false;
+      mutationGeneration += 1;
+      clearSelection();
+      clearDashboard();
+      clearMembers();
+      return true;
+    }
+    return Object.freeze({ getSelectedGroupId, selectGroup, clearSelection, reconcileGroups, getDashboard, setDashboard, clearDashboard, isAdmin, beginDashboardLoad, isCurrentDashboardLoad, finishDashboardLoad, isDashboardLoading, captureMutationContext, isCurrentMutation, getMembers, isMembersLoading, getMembersLoadedFor, beginMembersLoad, isCurrentMembersLoad, setMembers, markMembersLoadFailed, finishMembersLoad, clearMembers, reset });
   }
   root.BizmindTeamStateController = Object.freeze({ create });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -116,9 +116,11 @@ test("navigation and conversation-list implementations are no longer embedded in
 test("team navigation reads dashboard state from the team owner, not the removed Core alias", () => {
   assert.equal(moduleSource.includes("state.teamData"), false);
   assert.equal(moduleSource.includes("teamStateController?.getDashboard()"), true);
+  assert.equal(moduleSource.includes("teamStateController?.isDashboardLoading?.()"), true);
+  assert.equal(moduleSource.includes("state.teamLoading"), false);
   const calls = { render: 0, skeleton: 0, load: 0 };
-  const owner = { getDashboard: () => null };
-  const state = { isTeamAdmin: true, sidebarView: "chats", teamLoading: false, active: null };
+  const owner = { getDashboard: () => null, isDashboardLoading: () => false };
+  const state = { isTeamAdmin: true, sidebarView: "chats", active: null };
   const elements = new Map();
   const controller = loadApi().create({
     state, teamStateController: owner,
@@ -341,4 +343,21 @@ test("sidebar return-view state is created independently and consumed by its nav
   assert.equal(harness.controller.consumeSidebarReturnView(), "channels");
   assert.equal(harness.state.sidebarReturnView, null);
   assert.equal(harness.controller.consumeSidebarReturnView(), null);
+});
+
+
+test("team navigation does not start a duplicate dashboard request while the owner is loading", () => {
+  const calls = { render: 0, skeleton: 0, load: 0 };
+  const owner = { getDashboard: () => null, isDashboardLoading: () => true };
+  const state = { isTeamAdmin: true, sidebarView: "chats", active: null };
+  const controller = loadApi().create({
+    state, teamStateController: owner,
+    document: { createElement: () => element(), querySelector: () => element() },
+    window: { innerWidth: 1024 }, $: () => element(),
+    showTeamDashboardSkeleton: () => calls.skeleton++,
+    renderTeamDashboard: () => calls.render++,
+    loadTeamDashboard: () => calls.load++
+  });
+  controller.setSidebarView("team");
+  assert.deepEqual(calls, { render: 0, skeleton: 1, load: 0 });
 });

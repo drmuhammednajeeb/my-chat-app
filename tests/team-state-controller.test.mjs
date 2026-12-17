@@ -10,6 +10,7 @@ const source = fs.readFileSync(path.join(root, "../modules/team-state-controller
 const template = fs.readFileSync(path.join(root, "../index.template.html"), "utf8");
 const assembled = fs.readFileSync(path.join(root, "../index.html"), "utf8");
 const session = fs.readFileSync(path.join(root, "../modules/session-identity-controller.js"), "utf8");
+const navigation = fs.readFileSync(path.join(root, "../modules/conversation-navigation-controller.js"), "utf8");
 
 function create(initialSelectedGroupId = "") {
   const sandbox = { window: {} };
@@ -95,4 +96,52 @@ test("changing or reconciling the selected group invalidates member rows and req
   assert.equal(owner.getSelectedGroupId(), "");
   assert.equal(owner.getMembers().length, 0);
   assert.equal(owner.setMembers(groupB, "account-A", "group-B", [{ user_id: "late-B" }]), false);
+});
+
+
+test("dashboard request ownership serializes loading and rejects stale completions", () => {
+  const owner = create("group-A");
+  const first = owner.beginDashboardLoad("account-A");
+  const second = owner.beginDashboardLoad("account-A");
+  assert.equal(owner.isDashboardLoading(), true);
+  assert.equal(owner.isCurrentDashboardLoad(first, "account-A"), false);
+  assert.equal(owner.isCurrentDashboardLoad(second, "account-A"), true);
+  assert.equal(owner.finishDashboardLoad(first), false);
+  assert.equal(owner.isDashboardLoading(), true);
+  assert.equal(owner.finishDashboardLoad(second), true);
+  assert.equal(owner.isDashboardLoading(), false);
+});
+
+test("session reset invalidates dashboard and membership mutation generations", () => {
+  const owner = create("group-A");
+  const dashboard = owner.beginDashboardLoad("account-A");
+  const mutation = owner.captureMutationContext("account-A", "group-A");
+  assert.equal(owner.isCurrentMutation(mutation, "account-A"), true);
+  owner.reset();
+  assert.equal(owner.isCurrentDashboardLoad(dashboard, "account-A"), false);
+  assert.equal(owner.finishDashboardLoad(dashboard), false);
+  assert.equal(owner.isDashboardLoading(), false);
+  assert.equal(owner.isCurrentMutation(mutation, "account-A"), false);
+});
+
+test("membership mutation remains session-valid across a same-user group switch", () => {
+  const owner = create("group-A");
+  const context = owner.captureMutationContext("account-A", "group-A");
+  owner.selectGroup("group-B");
+  assert.equal(owner.isCurrentMutation(context, "account-A"), true);
+  owner.reset();
+  assert.equal(owner.isCurrentMutation(context, "account-A"), false);
+});
+
+test("Core entry files no longer own team dashboard loading or mutation generations", () => {
+  for (const html of [template, assembled]) {
+    assert.doesNotMatch(html, /state[.]team(?:Loading|DashboardRequestId|MutationRequestId)/);
+    assert.match(html, /teamStateController[.]beginDashboardLoad\(/);
+    assert.match(html, /teamStateController[.]isCurrentDashboardLoad\(/);
+    assert.match(html, /teamStateController[.]finishDashboardLoad\(/);
+    assert.match(html, /teamStateController[.]captureMutationContext\(/);
+    assert.match(html, /teamStateController[.]isCurrentMutation\(/);
+  }
+  assert.match(navigation, /teamStateController\?\.isDashboardLoading\?\.\(\)/);
+  assert.doesNotMatch(navigation, /state[.]teamLoading/);
 });

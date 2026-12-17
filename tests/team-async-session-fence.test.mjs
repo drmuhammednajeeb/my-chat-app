@@ -7,6 +7,13 @@ import { fileURLToPath } from "node:url";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const html = fs.readFileSync(path.join(root, "../index.html"), "utf8");
+const teamStateSource = fs.readFileSync(path.join(root, "../modules/team-state-controller.js"), "utf8");
+
+function createTeamStateController(initialSelectedGroupId = "") {
+  const sandbox = { window: {} };
+  vm.runInNewContext(teamStateSource, sandbox);
+  return sandbox.window.BizmindTeamStateController.create({ initialSelectedGroupId });
+}
 
 function extract(start, end) {
   const from = html.indexOf(start);
@@ -23,8 +30,8 @@ function deferred() {
 }
 
 function dashboardHarness(rpc) {
-  const state = { user: { id: "account-A" }, teamDashboardRequestId: 0, teamLoading: false, sidebarView: "team" };
-  const teamStateController = { dashboard: null, admin: false, getDashboard() { return this.dashboard; }, setDashboard(data) { this.dashboard = data; this.admin = true; return data; }, clearDashboard() { this.dashboard = null; this.admin = false; }, isAdmin() { return this.admin; } };
+  const state = { user: { id: "account-A" }, sidebarView: "team" };
+  const teamStateController = createTeamStateController();
   const elements = { teamTab: { classList: { add() {}, remove() {} } }, teamKpis: { innerHTML: "" }, teamDashboard: { setAttribute() {} } };
   const sandbox = { state, teamStateController, supabaseClient: { rpc }, $: id => elements[id], showTeamDashboardSkeleton() {}, renderTeamDashboard() {}, toast() {}, console };
   vm.runInNewContext(extract("async function loadTeamDashboard", "function teamDate"), sandbox);
@@ -32,22 +39,12 @@ function dashboardHarness(rpc) {
 }
 
 function membersHarness(requests) {
-  const state = { user: { id: "account-A" }, teamMutationRequestId: 0 };
-  const owner = {
-    members: [], loading: false, loadedFor: "", requestId: 0,
-    getMembers() { return this.members; }, isMembersLoading() { return this.loading; }, getMembersLoadedFor() { return this.loadedFor; },
-    beginMembersLoad(userId, groupId) { this.loading = true; if (this.loadedFor !== groupId) { this.members = []; this.loadedFor = ""; } return { requestId: ++this.requestId, userId, groupId }; },
-    isCurrentMembersLoad(token, userId, groupId) { return !!token && token.requestId === this.requestId && token.userId === userId && token.groupId === groupId; },
-    setMembers(token, userId, groupId, rows) { if (!this.isCurrentMembersLoad(token, userId, groupId)) return false; this.members = rows; this.loadedFor = groupId; this.loading = false; return true; },
-    markMembersLoadFailed(token, userId, groupId) { if (!this.isCurrentMembersLoad(token, userId, groupId)) return false; this.loadedFor = groupId; this.loading = false; return true; },
-    finishMembersLoad(token) { if (!token || token.requestId !== this.requestId) return false; this.loading = false; return true; },
-    clearMembers() { this.requestId++; this.members = []; this.loadedFor = ""; this.loading = false; }
-  };
+  const state = { user: { id: "account-A" } };
   const elements = { teamMembersList: { innerHTML: "" } };
   let requestIndex = 0;
   const supabaseClient = { from() { return { select() { return { eq() { return { order() { return requests[requestIndex++].promise; } }; } }; } }; } };
-  let selectedGroupId = "group-A";
-  const teamStateController = { ...owner, dashboard: { users: [] }, getDashboard() { return this.dashboard; }, isAdmin() { return true; }, getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
+  const teamStateController = createTeamStateController("group-A");
+  teamStateController.setDashboard({ users: [] });
   const sandbox = { state, teamStateController, supabaseClient, $: id => elements[id], showListSkeleton() {}, renderTeamMembers() {}, console, Map };
   vm.runInNewContext(extract("async function loadTeamMembers", "function renderTeamMembers"), sandbox);
   return { state, teamStateController, load: sandbox.loadTeamMembers, get requestCount() { return requestIndex; } };
@@ -58,13 +55,12 @@ test("late team dashboard response cannot overwrite a newer account session", as
   const { state, teamStateController, load } = dashboardHarness(() => pending.promise);
   const request = load();
   state.user = { id: "account-B" };
-  state.teamDashboardRequestId++;
-  state.teamLoading = false;
+  teamStateController.reset();
   pending.resolve({ data: { marker: "private-account-A" }, error: null });
   assert.equal(await request, false);
   assert.equal(teamStateController.getDashboard(), null);
   assert.equal(teamStateController.isAdmin(), false);
-  assert.equal(state.teamLoading, false);
+  assert.equal(teamStateController.isDashboardLoading(), false);
 });
 
 test("late group-A members cannot overwrite group-B members", async () => {
@@ -122,7 +118,7 @@ test("latest team-member request clears loading after selection changes without 
 });
 
 function mutationHarness(operation, pending) {
-  const state = { user: { id: "account-A" }, teamMutationRequestId: 0,  };
+  const state = { user: { id: "account-A" } };
   const elements = { teamAddMemberSelect: { value: "new-member" }, teamAddMemberBtn: { disabled: false } };
   const calls = { toasts: [], refreshes: 0, mutations: 0 };
   const query = {
@@ -134,8 +130,8 @@ function mutationHarness(operation, pending) {
     delete() { calls.mutations++; return query; },
     insert() { calls.mutations++; return query; }
   };
-  let selectedGroupId = "group-A";
-  const teamStateController = { dashboard: { groups: [{ id: "group-A", member_count: 1 }] }, getDashboard() { return this.dashboard; }, isAdmin() { return true; }, getSelectedGroupId: () => selectedGroupId, selectGroup: value => { selectedGroupId = value; return value; } };
+  const teamStateController = createTeamStateController("group-A");
+  teamStateController.setDashboard({ groups: [{ id: "group-A", member_count: 1 }, { id: "group-B", member_count: 1 }] });
   const sandbox = {
     state, teamStateController, supabaseClient: { from() { return table; } },
     $: id => elements[id], toast: value => calls.toasts.push(value),
@@ -161,7 +157,7 @@ test("role mutation ignores a late response after account switch", async () => {
 test("member removal ignores a late response after sign-out and same-account relogin", async () => {
   const pending = deferred(), h = mutationHarness("removeTeamMember", pending);
   const request = h.run(member);
-  h.state.teamMutationRequestId++;
+  h.teamStateController.reset();
   h.state.user = null;
   h.state.user = { id: "account-A" };
   pending.resolve({ error: null });
@@ -190,4 +186,21 @@ test("same-user group switch allows completed mutation toast but refreshes curre
   assert.equal(await request, true);
   assert.equal(h.calls.toasts.length, 1);
   assert.equal(h.calls.refreshes, 1);
+});
+
+
+test("older dashboard refresh cannot replace the latest owner snapshot", async () => {
+  const first = deferred(), second = deferred();
+  let index = 0;
+  const { teamStateController, load } = dashboardHarness(() => [first.promise, second.promise][index++]);
+  const older = load();
+  const latest = load();
+  first.resolve({ data: { marker: "stale" }, error: null });
+  assert.equal(await older, false);
+  assert.equal(teamStateController.getDashboard(), null);
+  assert.equal(teamStateController.isDashboardLoading(), true);
+  second.resolve({ data: { marker: "latest" }, error: null });
+  assert.equal(await latest, true);
+  assert.equal(teamStateController.getDashboard().marker, "latest");
+  assert.equal(teamStateController.isDashboardLoading(), false);
 });
