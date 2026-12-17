@@ -427,3 +427,12 @@ The dashboard owner migration is a client-state boundary, not an authorization b
 Focused coverage now includes concurrent patch serialization, stale save responses after conversation changes, stale reads after navigation and Realtime updates, account replacement, same-account reauthentication after reset, loss of admin capability during a save, session queue release, and HTML/template parity.
 
 This is an in-memory client-state extraction only. No SQL, schema, RLS, RPC, Storage, production data, or deployment behavior was changed. Live authenticated owner/admin plus ordinary-member browser acceptance remains a separate release gate; CI mocks do not replace it.
+
+## Custom Lists same-account load ordering — 2026-12-17
+
+- `BizmindCustomListsController.loadLists()` now issues a monotonic load-generation token in addition to the existing authenticated-session generation.
+- Only the latest request for the current session may replace `customLists`, rebuild `chatListItems`, normalize the active list selection, or render the list view. Older successes and failures are ignored.
+- A no-session load attempt and `reset()` both invalidate outstanding list-load generations. The session reset still clears the account-scoped collections through the existing session controller.
+- Added a deterministic deferred-query regression that resolves two loads for the same user in reverse order and proves the older response cannot overwrite the newer list snapshot.
+- The Chat regression workflow runs `node --test tests/*.test.mjs`, so the focused controller test is included without changing workflow scope.
+- Client-side ordering protection only; no SQL, RLS, RPC, Storage, production data, or deployment settings changed.
