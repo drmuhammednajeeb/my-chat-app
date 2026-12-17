@@ -1537,6 +1537,11 @@ function handleMessageDeleteRealtime(payload,conversationId){
   messageReactions.removeMessage(deletedId);
   state.pinnedMessages?.delete(deletedId);
  state.replyMessages?.delete(deletedId);
+ let composerContextChanged=false;
+ if(state.editTarget?.id===deletedId){state.editTarget=null;$('messageInput').value='';composerContextChanged=true}
+ if(state.replyTarget?.id===deletedId){state.replyTarget=null;composerContextChanged=true}
+ if(state.privateReplyPending?.sourceMessageId===deletedId){state.privateReplyPending=null;composerContextChanged=true}
+ if(composerContextChanged){renderComposerContext();resizeComposer()}
  const row=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===deletedId);
  if(row)row.remove();
  const area=$('messages');reconcileMessageTimeline(area);

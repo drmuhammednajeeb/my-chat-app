@@ -216,13 +216,17 @@ test('hard-delete realtime handler removes the row and all local message indexes
     messageIds: new Set(['m1', 'm2']),
     pinnedMessages: new Map([['m1', {}]]),
     replyMessages: new Map([['m1', {}]]),
+    editTarget: { id: 'm1' }, replyTarget: { id: 'm1' }, privateReplyPending: { sourceMessageId: 'm1' },
     conversations: []
   };
   const messageReactions = { removeMessage() {} };
   const messageTimelineStore = createTimelineStore(state);
   const document = { querySelectorAll: selector => selector === '.message' ? [row] : [] };
+  const input = { value: 'draft edit' }; let composerRefreshes = 0;
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageDeleteRealtime') + ')', {
-    state, messageTimelineStore, document, messageReactions: { removeMessage() {} }, $: () => area, reconcileMessageTimeline: () => {},
+    state, messageTimelineStore, document, messageReactions: { removeMessage() {} },
+    $: id => id === 'messageInput' ? input : area, reconcileMessageTimeline: () => {},
+    renderComposerContext: () => { composerRefreshes += 1; }, resizeComposer() {},
     rememberHardDeletedMessage: vm.runInNewContext('(' + extractFunction('rememberHardDeletedMessage') + ')', { state })
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
@@ -230,6 +234,11 @@ test('hard-delete realtime handler removes the row and all local message indexes
   assert.equal(state.messageIds.has('m1'), false);
   assert.equal(state.pinnedMessages.has('m1'), false);
   assert.equal(state.replyMessages.has('m1'), false);
+  assert.equal(state.editTarget, null);
+  assert.equal(state.replyTarget, null);
+  assert.equal(state.privateReplyPending, null);
+  assert.equal(input.value, '');
+  assert.equal(composerRefreshes, 1);
   assert.equal(removed, true);
 });
 
