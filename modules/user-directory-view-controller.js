@@ -13,7 +13,7 @@
       const list = $('directoryList'); if (!list) return;
       if (state.directoryLoading && !state.directoryUsers.length) { if (typeof deps?.showListSkeleton === 'function') deps.showListSkeleton(list, 5); return; }
       list.replaceChildren();
-      const rows = state.directoryUsers.slice(), onlineUsers = state.onlineUsers && typeof state.onlineUsers.has === 'function' ? state.onlineUsers : new Set();
+      const rows = state.directoryUsers.slice(), onlineUsers = getOnlineUserIds();
       const onlineCount = rows.filter(profile => onlineUsers.has(profile.id)).length;
       const filterLabel = state.directoryFilter === 'online' ? ' · المتصلون فقط' : '', summary = $('directorySummary');
       if (summary) summary.textContent = (state.directoryHasMore ? 'عرض ' + rows.length + ' نتيجة' : ' ' + rows.length + ' نتيجة') + filterLabel + ' · ' + onlineCount + ' متصل الآن';
@@ -50,8 +50,11 @@
         row.append(avatar, copy, status, action); list.append(row);
       });
     }
-    let presenceUserId = null, presenceStartUserId = null;
+    let presenceUserId = null, presenceStartUserId = null, presenceChannel = null;
+    let onlineUserIds = new Set();
     let presenceGeneration = 0, presenceStartPromise = null, presenceStartPromiseGeneration = 0;
+    function getOnlineUserIds() { return new Set(onlineUserIds); }
+    function isOnline(userId) { return onlineUserIds.has(userId); }
     function renderPresence() {
       if (state.sidebarView !== 'users') return;
       if (state.directoryFilter === 'online') deps?.loadDirectory?.(true);
@@ -60,11 +63,11 @@
     async function startPresence() {
       const userId = state.user?.id;
       if (!userId) return false;
-      if (presenceUserId === userId && state.presenceChannel) return false;
+      if (presenceUserId === userId && presenceChannel) return false;
       if (presenceStartPromise && presenceStartUserId === userId
           && presenceStartPromiseGeneration === presenceGeneration) return presenceStartPromise;
 
-      if (presenceUserId || state.presenceChannel || (presenceStartUserId && presenceStartUserId !== userId)) {
+      if (presenceUserId || presenceChannel || (presenceStartUserId && presenceStartUserId !== userId)) {
         await stopPresence();
         if (state.user?.id !== userId) return false;
       }
@@ -72,7 +75,7 @@
       const generation = ++presenceGeneration;
       presenceStartUserId = userId;
       let channel = null;
-      const isCurrent = () => state.presenceChannel === channel && state.user?.id === userId
+      const isCurrent = () => presenceChannel === channel && state.user?.id === userId
         && generation === presenceGeneration && channel !== null;
       const startPromise = (async () => {
         const handle = await realtimeService.subscribe({
@@ -80,12 +83,12 @@
           channelConfig: { config: { presence: { key: userId } } },
           configure: nextChannel => {
             channel = nextChannel;
-            if (generation === presenceGeneration && state.user?.id === userId) state.presenceChannel = channel;
+            if (generation === presenceGeneration && state.user?.id === userId) presenceChannel = channel;
             channel.on('presence', { event: 'sync' }, () => {
               if (!isCurrent()) return;
               const presence = channel.presenceState(), ids = new Set();
               Object.values(presence || {}).flat().forEach(item => { if (item?.user_id) ids.add(item.user_id); });
-              state.onlineUsers = ids; renderPresence();
+              onlineUserIds = ids; renderPresence();
             });
             return channel;
           },
@@ -99,13 +102,13 @@
               } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
               if (!isCurrent()) return;
-              state.onlineUsers = new Set(); renderPresence();
+              onlineUserIds = new Set(); renderPresence();
             }
           }
         });
         if (!handle || !isCurrent()) {
           if (handle) await realtimeService.release(handle);
-          if (generation === presenceGeneration && state.presenceChannel === channel) state.presenceChannel = null;
+          if (generation === presenceGeneration && presenceChannel === channel) presenceChannel = null;
           return false;
         }
         presenceUserId = userId;
@@ -127,13 +130,13 @@
       ++presenceGeneration;
       presenceUserId = null;
       presenceStartUserId = null;
-      state.presenceChannel = null;
-      state.onlineUsers = new Set();
+      presenceChannel = null;
+      onlineUserIds = new Set();
       renderPresence();
       if (!userId) return false;
       return realtimeService.release('presence:' + userId);
     }
-    return Object.freeze({ renderDirectory, startPresence, stopPresence });
+    return Object.freeze({ renderDirectory, startPresence, stopPresence, getOnlineUserIds, isOnline });
   }
   const api = Object.freeze({ create }); root.BizmindUserDirectoryView = api;
   // The main application owns state and services; this module owns directory presentation and presence.
