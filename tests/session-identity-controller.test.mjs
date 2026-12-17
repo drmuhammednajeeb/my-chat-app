@@ -36,7 +36,6 @@ function harness() {
   const state = {
     user: { id: 'account-A' }, profile: { id: 'profile-A' },
     conversations: [{ id: 'conversation-A' }], active: { id: 'conversation-A' },
-    notifications: [{ id: 'notification-A' }], notificationUnread: 1,
     directoryUsers: [{ id: 'directory-A' }],
     messageSendGeneration: 2, conversationOpenVersion: 3, messageLoadVersion: 4,
     pendingMessageSends: new Map([['send-A', true]]),
@@ -45,7 +44,7 @@ function harness() {
     userConversationSettings: new Map([['conversation-A', {}]]),
     receiptQueues: new Map([['message-A', []]]),
     messagePollCursor: 'cursor-A', sidebarReturnView: 'team',
-    notificationLoading: true, directoryLoading: true
+    directoryLoading: true
   };
   const conversationReadStateController = { clear() { calls.push(['conversationReadState.clear']); } };
   const teamStateController = { dashboard: { groups: [] }, admin: true, members: [{ user_id: 'member-A' }], dashboardLoading: true, dashboardGeneration: 3, mutationGeneration: 5, loadedFor: 'group-A', requestId: 3, reset() { this.dashboard = null; this.admin = false; this.members = []; this.dashboardLoading = false; this.dashboardGeneration++; this.mutationGeneration++; this.loadedFor = ''; this.requestId++; calls.push(['team.reset']); } };
@@ -89,8 +88,6 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.state.profile, null);
   assert.equal(h.state.active, null);
   assert.equal(h.state.conversations.length, 0);
-  assert.equal(h.state.notifications.length, 0);
-  assert.equal(h.state.notificationUnread, 0);
   assert.equal(h.state.directoryUsers.length, 0);
   assert.equal(Object.hasOwn(h.state, 'onlineUsers'), false);
   assert.equal(Object.hasOwn(h.state, 'presenceChannel'), false);
@@ -108,7 +105,10 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.ok(h.calls.some(call => call[0] === 'classRemove' && call[1] === 'groupManagementModal' && call[2] === 'open'));
   assert.equal(h.elements.get('groupManagementModal').attributes['aria-hidden'], 'true');
   assert.deepEqual(h.elements.get('groupManagementBody').children, []);
-  assert.equal(h.state.notificationLoading, false);
+  assert.equal(Object.hasOwn(h.state, 'notifications'), false);
+  assert.equal(Object.hasOwn(h.state, 'notificationUnread'), false);
+  assert.equal(Object.hasOwn(h.state, 'notificationLoading'), false);
+  assert.equal(Object.hasOwn(h.state, 'notificationChannel'), false);
   assert.equal(h.state.directoryLoading, false);
   assert.equal(h.state.messagePollCursor, null);
   assert.equal(h.state.sidebarReturnView, null);
@@ -176,7 +176,8 @@ test('session reset closes and clears private conversation workspace UI', () => 
 });
 
 
-test('session identity reset no longer mutates Team lifecycle compatibility fields in Core state', () => {
+test('session identity reset no longer mutates notification or Team lifecycle fields in Core state', () => {
+  assert.doesNotMatch(source, /state\.(?:notifications|notificationUnread|notificationFilter|notificationChannel|notificationLoading)/);
   assert.doesNotMatch(source, /state[.]team(?:Loading|DashboardRequestId|MutationRequestId)/);
   assert.match(source, /getTeamStateController\?\.\(\)\?\.reset\?\.\(\)/);
 });

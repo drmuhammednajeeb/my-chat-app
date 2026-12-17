@@ -31,6 +31,11 @@
     let realtimeRevision = 0;
     let initialized = false;
     const listeners = [];
+    // Notification domain state is private to this controller; Core owns identity only.
+    let notifications = [];
+    let unreadCount = 0;
+    let filter = 'unread';
+    let loading = false;
 
     if (!state || !supabaseClient || !realtimeService || !doc) {
       throw new TypeError('NotificationsController requires state, supabaseClient, realtimeService and document');
@@ -48,7 +53,7 @@
 
     function renderBadge() {
       const badge = $('notificationBadge');
-      const count = Number(state.notificationUnread || 0);
+      const count = Number(unreadCount || 0);
       if (badge) {
         badge.textContent = count > 99 ? '99+' : String(count);
         badge.classList.toggle('hidden', count === 0);
@@ -66,21 +71,21 @@
       const unreadTab = $('notificationUnreadTab');
       const allTab = $('notificationAllTab');
       if (unreadTab) {
-        unreadTab.setAttribute('aria-pressed', String(state.notificationFilter === 'unread'));
-        unreadTab.style.background = state.notificationFilter === 'unread' ? '#d9fdd3' : '#f0f2f5';
-        unreadTab.style.color = state.notificationFilter === 'unread' ? '#075e54' : '#54656f';
+        unreadTab.setAttribute('aria-pressed', String(filter === 'unread'));
+        unreadTab.style.background = filter === 'unread' ? '#d9fdd3' : '#f0f2f5';
+        unreadTab.style.color = filter === 'unread' ? '#075e54' : '#54656f';
       }
       if (allTab) {
-        allTab.setAttribute('aria-pressed', String(state.notificationFilter === 'all'));
-        allTab.style.background = state.notificationFilter === 'all' ? '#d9fdd3' : '#f0f2f5';
-        allTab.style.color = state.notificationFilter === 'all' ? '#075e54' : '#54656f';
+        allTab.setAttribute('aria-pressed', String(filter === 'all'));
+        allTab.style.background = filter === 'all' ? '#d9fdd3' : '#f0f2f5';
+        allTab.style.color = filter === 'all' ? '#075e54' : '#54656f';
       }
-      const items = Array.isArray(state.notifications) ? state.notifications : [];
-      const visible = state.notificationFilter === 'unread' ? items.filter(item => !item.read_at) : items;
+      const items = Array.isArray(notifications) ? notifications : [];
+      const visible = filter === 'unread' ? items.filter(item => !item.read_at) : items;
       if (!visible.length) {
         const empty = doc.createElement('div');
         empty.className = 'notification-empty';
-        empty.textContent = state.notificationFilter === 'unread'
+        empty.textContent = filter === 'unread'
           ? 'لا توجد إشعارات غير مقروءة. ستظهر هنا الإشعارات الجديدة.'
           : 'لا توجد إشعارات حتى الآن.';
         list.append(empty);
@@ -122,8 +127,8 @@
     }
 
     async function load() {
-      if (disposed || !state.user || state.notificationLoading) return false;
-      state.notificationLoading = true;
+      if (disposed || !state.user || loading) return false;
+      loading = true;
       const userId = state.user.id;
       const requestGeneration = generation;
       const revisionAtStart = realtimeRevision;
@@ -140,14 +145,14 @@
         if (countResult.error) throw countResult.error;
         if (disposed || requestGeneration !== generation || state.user?.id !== userId) return false;
         const merged = new Map((rows.data || []).map(item => [item.id, item]));
-        (state.notifications || []).forEach(item => {
+        (notifications || []).forEach(item => {
           if (!merged.has(item.id)) merged.set(item.id, item);
         });
-        state.notifications = Array.from(merged.values())
+        notifications = Array.from(merged.values())
           .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
           .slice(0, maxItems);
         // A realtime event arriving during the count query wins over the older snapshot.
-        if (revisionAtStart === realtimeRevision) state.notificationUnread = countResult.count || 0;
+        if (revisionAtStart === realtimeRevision) unreadCount = countResult.count || 0;
         render();
         return true;
       } catch (error) {
@@ -164,7 +169,7 @@
         }
         return false;
       } finally {
-        if (requestGeneration === generation) state.notificationLoading = false;
+        if (requestGeneration === generation) loading = false;
       }
     }
 
@@ -172,7 +177,7 @@
       if (disposed || !state.user || !state.user.id) return false;
       const userId = state.user.id;
       const requestGeneration = generation;
-      if (channel && state.notificationChannel === channel && channelUserId === userId && channelKey) return true;
+      if (channel && channelUserId === userId && channelKey) return true;
       await unsubscribe();
       if (disposed || requestGeneration !== generation || state.user?.id !== userId) return false;
       const handle = await realtimeService.subscribe({
@@ -186,12 +191,12 @@
             const item = payload.new;
             if (!item || item.recipient_id !== userId) return;
             realtimeRevision++;
-            const alreadyKnown = (state.notifications || []).some(existing => existing.id === item.id);
+            const alreadyKnown = (notifications || []).some(existing => existing.id === item.id);
             if (!alreadyKnown) {
-              state.notifications.unshift(item);
-              if (!item.read_at) state.notificationUnread = Number(state.notificationUnread || 0) + 1;
+              notifications.unshift(item);
+              if (!item.read_at) unreadCount = Number(unreadCount || 0) + 1;
             }
-            state.notifications = state.notifications.slice(0, maxItems);
+            notifications = notifications.slice(0, maxItems);
             render();
             const viewing = state.active?.id === item.conversation_id &&
               doc.visibilityState === 'visible' && isMessagesNearBottom();
@@ -211,10 +216,10 @@
             const item = payload.new;
             if (!item || item.recipient_id !== userId) return;
             realtimeRevision++;
-            const current = (state.notifications || []).find(row => row.id === item.id);
+            const current = (notifications || []).find(row => row.id === item.id);
             if (current) {
-              if (!current.read_at && item.read_at) state.notificationUnread = Math.max(0, Number(state.notificationUnread || 0) - 1);
-              else if (current.read_at && !item.read_at) state.notificationUnread = Number(state.notificationUnread || 0) + 1;
+              if (!current.read_at && item.read_at) unreadCount = Math.max(0, Number(unreadCount || 0) - 1);
+              else if (current.read_at && !item.read_at) unreadCount = Number(unreadCount || 0) + 1;
               Object.assign(current, item);
             }
             render();
@@ -234,7 +239,6 @@
       channel = handle.channel;
       channelUserId = userId;
       channelKey = handle.key;
-      state.notificationChannel = channel;
       return true;
     }
 
@@ -243,7 +247,6 @@
       channel = null;
       channelUserId = null;
       channelKey = null;
-      state.notificationChannel = null;
       return key ? realtimeService.release(key) : Promise.resolve(false);
     }
 
@@ -253,7 +256,7 @@
 
     async function markRead(id) {
       if (disposed || !state.user) return false;
-      const item = (state.notifications || []).find(row => row.id === id);
+      const item = (notifications || []).find(row => row.id === id);
       if (!item || item.read_at) return true;
       const userId = state.user.id, requestGeneration = generation;
       const stamp = new Date().toISOString();
@@ -265,14 +268,14 @@
         return false;
       }
       item.read_at = stamp;
-      state.notificationUnread = Math.max(0, Number(state.notificationUnread || 0) - 1);
+      unreadCount = Math.max(0, Number(unreadCount || 0) - 1);
       realtimeRevision++;
       render();
       return true;
     }
 
     async function markAllRead() {
-      if (disposed || !state.user || !state.notificationUnread) return false;
+      if (disposed || !state.user || !unreadCount) return false;
       const button = $('markAllNotificationsRead');
       if (button) button.disabled = true;
       const userId = state.user.id, requestGeneration = generation;
@@ -282,8 +285,8 @@
           .update({ read_at: stamp }).eq('recipient_id', userId).is('read_at', null);
         if (!isCurrentUserRequest(userId, requestGeneration)) return false;
         if (error) throw error;
-        (state.notifications || []).forEach(item => { if (!item.read_at) item.read_at = stamp; });
-        state.notificationUnread = 0;
+        (notifications || []).forEach(item => { if (!item.read_at) item.read_at = stamp; });
+        unreadCount = 0;
         realtimeRevision++;
         render();
         toast('تم تحديد الإشعارات كمقروءة');
@@ -347,8 +350,8 @@
       });
       listen($('closeNotifications'), 'click', closePanel);
       listen($('markAllNotificationsRead'), 'click', () => { void markAllRead(); });
-      listen($('notificationUnreadTab'), 'click', () => { state.notificationFilter = 'unread'; render(); });
-      listen($('notificationAllTab'), 'click', () => { state.notificationFilter = 'all'; render(); });
+      listen($('notificationUnreadTab'), 'click', () => { filter = 'unread'; render(); });
+      listen($('notificationAllTab'), 'click', () => { filter = 'all'; render(); });
       listen(doc, 'keydown', event => {
         if (event.key === 'Escape' && !$('notificationsPanel')?.classList.contains('hidden')) closePanel();
       });
@@ -361,7 +364,11 @@
       generation++;
       realtimeRevision++;
       const cleanup = unsubscribe();
-      state.notificationLoading = false;
+      notifications = [];
+      unreadCount = 0;
+      filter = 'unread';
+      loading = false;
+      renderBadge();
       return cleanup;
     }
 
@@ -373,15 +380,19 @@
         element.removeEventListener(eventName, handler);
       });
       const cleanup = unsubscribe();
-      state.notificationLoading = false;
+      notifications = [];
+      unreadCount = 0;
+      loading = false;
       initialized = false;
+      renderBadge();
       return cleanup;
     }
 
     return Object.freeze({
       init, load, subscribe, unsubscribe, reset, render, renderBadge,
       markRead, markAllRead, open, closePanel, dispose,
-      getChannel: () => channel
+      getChannel: () => channel,
+      getSnapshot: () => ({ notifications: notifications.map(item => ({ ...item })), unreadCount, filter, loading })
     });
   }
 

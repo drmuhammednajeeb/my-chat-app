@@ -57,8 +57,7 @@ function harness() {
     releaseAll: (...args) => realtimeServiceBase.releaseAll(...args),
     getActiveSubscriptions: (...args) => realtimeServiceBase.getActiveSubscriptions(...args)
   };
-  const state = { user: { id: 'user-1' }, notifications: [], notificationUnread: 0,
-    notificationFilter: 'unread', notificationLoading: false, userConversationSettings: new Map() };
+  const state = { user: { id: 'user-1' }, userConversationSettings: new Map() };
   const sandbox = { window: {}, document, console, Date, Set, Map, Array, Number, String, Object, JSON, Math, Promise };
   vm.runInNewContext(source, sandbox);
   const controller = sandbox.window.BizmindNotificationsController.create({
@@ -102,7 +101,7 @@ test('realtime subscription is idempotent for the same user and reset releases i
   assert.equal(h.channels[0].handlers.length, 2);
   await h.controller.reset();
   assert.equal(h.channels[0].removed, true);
-  assert.equal(h.state.notificationChannel, null);
+  assert.equal(h.controller.getChannel(), null);
 });
 
 test('insert and update events deduplicate rows and maintain unread count', async () => {
@@ -115,11 +114,11 @@ test('insert and update events deduplicate rows and maintain unread count', asyn
   const item = { id: 'n1', recipient_id: 'user-1', title: 'Hello', created_at: new Date().toISOString(), read_at: null };
   insert({ new: item });
   insert({ new: item });
-  assert.equal(h.state.notifications.length, 1);
-  assert.equal(h.state.notificationUnread, 1);
+  assert.equal(h.controller.getSnapshot().notifications.length, 1);
+  assert.equal(h.controller.getSnapshot().unreadCount, 1);
   update({ new: { ...item, read_at: new Date().toISOString() } });
-  assert.equal(h.state.notificationUnread, 0);
-  assert.ok(h.state.notifications[0].read_at);
+  assert.equal(h.controller.getSnapshot().unreadCount, 0);
+  assert.ok(h.controller.getSnapshot().notifications[0].read_at);
 });
 
 test('stale realtime callbacks are ignored after reset', async () => {
@@ -128,7 +127,7 @@ test('stale realtime callbacks are ignored after reset', async () => {
   const insert = h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback;
   await h.controller.reset();
   insert({ new: { id: 'late', recipient_id: 'user-1', created_at: new Date().toISOString() } });
-  assert.equal(h.state.notifications.length, 0);
+  assert.equal(h.controller.getSnapshot().notifications.length, 0);
 });
 
 function deferredQuery() {
@@ -141,22 +140,26 @@ function deferredQuery() {
 
 test('late markRead completion is ignored after same-account sign-out and relogin', async () => {
   const h = harness(), pending = deferredQuery();
-  h.state.notifications = [{ id: 'n-stale', read_at: null }];
-  h.state.notificationUnread = 1;
+  h.controller.init();
+  await h.controller.subscribe();
+  h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback({ new: { id: 'n-stale', recipient_id: 'user-1', read_at: null } });
   h.client.from = () => pending.query;
   const request = h.controller.markRead('n-stale');
   await h.controller.reset();
   h.state.user = { id: 'user-1' };
   pending.resolve({ error: null });
   assert.equal(await request, false);
-  assert.equal(h.state.notifications[0].read_at, null);
-  assert.equal(h.state.notificationUnread, 1);
+  assert.equal(h.controller.getSnapshot().notifications.length, 0);
+  assert.equal(h.controller.getSnapshot().unreadCount, 0);
 });
 
 test('late markAllRead completion cannot update a replacement session or its controls', async () => {
   const h = harness(), pending = deferredQuery();
-  h.state.notificationUnread = 2;
-  h.state.notifications = [{ id: 'n1', read_at: null }, { id: 'n2', read_at: null }];
+  h.controller.init();
+  await h.controller.subscribe();
+  const insert = h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback;
+  insert({ new: { id: 'n1', recipient_id: 'user-1', read_at: null } });
+  insert({ new: { id: 'n2', recipient_id: 'user-1', read_at: null } });
   h.client.from = () => pending.query;
   const request = h.controller.markAllRead();
   assert.equal(h.elements.markAllNotificationsRead.disabled, true);
@@ -164,15 +167,17 @@ test('late markAllRead completion cannot update a replacement session or its con
   h.state.user = { id: 'user-1' };
   pending.resolve({ error: null });
   assert.equal(await request, false);
-  assert.equal(h.state.notificationUnread, 2);
-  assert.equal(h.state.notifications.every(item => !item.read_at), true);
+  assert.equal(h.controller.getSnapshot().unreadCount, 0);
+  assert.equal(h.controller.getSnapshot().notifications.length, 0);
   assert.equal(h.elements.markAllNotificationsRead.disabled, true);
   assert.deepEqual(h.toasts, []);
 });
 
 test('opening an old notification stops before changing the new session panel', async () => {
   const h = harness(), pending = deferredQuery();
-  h.state.notifications = [{ id: 'n-stale', read_at: null }];
+  h.controller.init();
+  await h.controller.subscribe();
+  h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback({ new: { id: 'n-stale', recipient_id: 'user-1', read_at: null } });
   h.client.from = () => pending.query;
   h.elements.notificationsPanel.classes.delete('hidden');
   const request = h.controller.open({ id: 'n-stale', conversation_id: 'old-conversation', message_id: 'old-message' });
