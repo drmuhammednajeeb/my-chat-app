@@ -59,6 +59,7 @@ Readers include message rendering/preparation and pin/reply-context enrichment. 
 - `jumpToMessage` rejects a deleted target, filters fetched/current rows against tombstones, and rechecks after reply-parent and metadata awaits and during rendering.
 - Realtime hard-delete records a tombstone only after confirming the row does not belong to another conversation.
 - Realtime edits refresh an existing reply-parent cache entry; hard deletes invalidate that cache entry.
+- `modules/message-render-preparation.js` now rejects tombstoned parents from memory and after asynchronous lookup, and evicts a stale cached parent; `modules/message-pin-presentation.js` refuses to resolve tombstoned cache entries.
 
 ## Remaining audit gaps — do not infer coverage
 

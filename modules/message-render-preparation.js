@@ -7,7 +7,8 @@
       const input = options || {};
       const message = input.message;
       const isCurrent = input.isCurrent;
-      if (!message || !message.id || typeof isCurrent !== "function" || !isCurrent()) return null;
+      const isHardDeleted = typeof input.isHardDeletedMessage === "function" ? input.isHardDeletedMessage : () => false;
+      if (!message || !message.id || typeof isCurrent !== "function" || !isCurrent() || isHardDeleted(message.id)) return null;
 
       const conversation = input.conversation || {};
       const members = Array.isArray(conversation.members) ? conversation.members : [];
@@ -32,6 +33,10 @@
       if (message.reply_to && !message.deleted_at) {
         let parent = (Array.isArray(input.messages) ? input.messages.find(item => item && item.id === message.reply_to) : null)
           || (input.replyMessages && typeof input.replyMessages.get === "function" ? input.replyMessages.get(message.reply_to) : null);
+        if (parent && isHardDeleted(parent.id)) {
+          input.replyMessages?.delete?.(parent.id);
+          parent = null;
+        }
 
         if (!parent) {
           try {
@@ -42,7 +47,8 @@
               .eq("id", message.reply_to)
               .maybeSingle();
             if (!isCurrent()) return null;
-            if (!result.error && result.data) {
+            if (!result.error && result.data && !isHardDeleted(result.data.id)
+              && result.data.conversation_id === (input.conversationId || conversation.id)) {
               parent = result.data;
               if (input.replyMessages && typeof input.replyMessages.set === "function") {
                 input.replyMessages.set(parent.id, parent);

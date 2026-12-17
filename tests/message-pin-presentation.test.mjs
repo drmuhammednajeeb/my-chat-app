@@ -121,3 +121,21 @@ test('presentation module owns no persistence, authorization or pin mutations',(
   assert.match(html,/async function toggleMessagePin/);
   assert.match(html,/function handlePinRealtime/);
 });
+
+test('pin banner does not resolve a reply-parent cache entry fenced by a hard-delete tombstone', () => {
+  const context = vm.createContext({ window: {}, document: { createElement() {} } });
+  vm.runInContext(source, context);
+  const seen = [];
+  const elements = new Map();
+  const $ = id => {
+    if (!elements.has(id)) elements.set(id, { textContent: '', classList: { add() {}, remove() {}, toggle() {} }, onclick: null });
+    return elements.get(id);
+  };
+  const state = { active: { id: 'c1', members: [] }, user: { id: 'u1' }, messages: [],
+    replyMessages: new Map([['m1', { id: 'm1', content: 'stale parent' }]]),
+    messageHardDeletedIds: new Map([['c1', new Set(['m1'])]]),
+    pinnedMessages: new Map([['pin-1', { message_id: 'm1', pinned_at: '2026-12-01T00:00:00Z', pinned_by: 'u1' }]]) };
+  const api = context.window.BizmindMessagePinPresentation.create({ state, document: context.document, $, messagePreview: message => { seen.push(message); return message?.content || 'غير متاح'; }, jumpToMessage() {}, toggleMessagePin() {} });
+  api.renderBanner();
+  assert.equal(seen[0], null);
+});

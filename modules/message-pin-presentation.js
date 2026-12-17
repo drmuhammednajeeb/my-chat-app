@@ -10,6 +10,7 @@
     const {state,document,$,messagePreview,jumpToMessage,toggleMessagePin}=deps;
 
     function findMessage(messageId){
+      if(state.messageHardDeletedIds?.get(state.active?.id)?.has(messageId))return null;
       return state.messages.find(message=>message.id===messageId)||state.replyMessages.get(messageId);
     }
 

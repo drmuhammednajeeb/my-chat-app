@@ -1147,7 +1147,7 @@ function reconcileMessageTimeline(area){
 }
 async function renderMessageInternal(m,conversationId=state.active?.id,requestId=null){
  if(!m?.id||!conversationId||state.active?.id!==conversationId||(requestId!==null&&requestId!==state.messageLoadVersion)||state.messageIds.has(m.id)||state.renderingMessageIds.has(m.id))return false;
- const isCurrent=()=>state.active?.id===conversationId&&(requestId===null||requestId===state.messageLoadVersion);
+ const isCurrent=()=>state.active?.id===conversationId&&(requestId===null||requestId===state.messageLoadVersion)&&!isHardDeletedMessage(conversationId,m.id);
  const messageRenderStarted=performance.now();state.renderingMessageIds.add(m.id);
  try{
   const area=$('messages'),near=state.isLoadingMessages?true:isMessagesNearBottom(area,120);
@@ -1155,7 +1155,7 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
   const prepared=await messageRenderPreparation.prepare({
    message:m,conversation:activeConversation,conversationId,currentUserId:state.user?.id,
    messages:state.messages,replyMessages:state.replyMessages,privateReplyContexts:state.privateReplyContexts,
-   supabaseClient,messagePreview,isCurrent,warn:(message,error)=>console.warn(message,error)
+   supabaseClient,messagePreview,isCurrent,isHardDeletedMessage:id=>isHardDeletedMessage(conversationId,id),warn:(message,error)=>console.warn(message,error)
   });
   if(!prepared)return false;
   const {day,senderName}=prepared;

@@ -219,3 +219,29 @@ test("module wiring, injected contract, inventory, precache and focused CI test 
   assert.ok(inventory.modules.includes("message-render-preparation.js"));
   assert.match(workflow, /tests\/message-render-preparation\.test\.mjs/);
 });
+
+test('hard-deleted reply parents are not reused from cache or written after an in-flight fetch', async () => {
+  const api = setup();
+  const parent = { id: 'parent-deleted', conversation_id: 'c1', sender_id: 'u2', content: 'stale parent' };
+  let deleted = false;
+  let resolveParent;
+  const replyMessages = new Map([[parent.id, parent]]);
+  const query = { select() { return this; }, eq() { return this; }, maybeSingle() { return new Promise(resolve => { resolveParent = resolve; }); } };
+  const supabaseClient = { from() { return query; } };
+  const pending = api.prepare({
+    message: { id: 'reply-1', reply_to: parent.id, created_at: '2026-12-02T10:00:00Z' },
+    conversation: { id: 'c1', members: [] }, messages: [], replyMessages, supabaseClient,
+    messagePreview: preview, isCurrent: current, isHardDeletedMessage: id => deleted && id === parent.id
+  });
+  deleted = true;
+  resolveParent({ data: parent, error: null });
+  const result = await pending;
+  assert.equal(replyMessages.has(parent.id), false, 'a tombstoned parent is evicted from the compatibility cache');
+  assert.deepEqual(plain(result.reply), { targetId: parent.id, senderLabel: 'رد على رسالة', preview: 'رسالة غير متاحة' });
+});
+
+test('render preparation rejects a message whose own hard-delete tombstone is already present', async () => {
+  const api = setup();
+  const result = await api.prepare({ message: { id: 'deleted-message', created_at: '2026-12-02T10:00:00Z' }, conversation: { id: 'c1', members: [] }, isCurrent: current, isHardDeletedMessage: id => id === 'deleted-message' });
+  assert.equal(result, null);
+});
