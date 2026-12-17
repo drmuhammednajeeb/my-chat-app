@@ -45,6 +45,12 @@ function fakeReactionDatabase(initialRows = [], options = {}) {
           const filters = [];
           return {
             eq(key, value) { filters.push([key, value]); return this; },
+            in(key, values) {
+              filters.push([key, values]);
+              const conversationId = filters.find(([name]) => name === 'conversation_id')?.[1];
+              const messageIds = filters.find(([name]) => name === 'message_id')?.[1] || [];
+              return Promise.resolve({ data: [...rows.values()].filter(row => row.conversation_id === conversationId && messageIds.includes(row.message_id)), error: null });
+            },
             maybeSingle() {
               const messageId = filters.find(([key]) => key === 'message_id')?.[1];
               const userId = filters.find(([key]) => key === 'user_id')?.[1];
@@ -58,10 +64,9 @@ function fakeReactionDatabase(initialRows = [], options = {}) {
   return { client, rows, calls };
 }
 
-function createHarness(database, initialRows = [], notices = []) {
+function createHarness(database, notices = []) {
   const state = {
-    user: { id: 'u1' }, active: { id: 'c1' }, messageLoadVersion: 4,
-    reactions: new Map(initialRows.length ? [['m1', initialRows.map(row => ({ ...row }))]] : [])
+    user: { id: 'u1' }, active: { id: 'c1' }, messageLoadVersion: 4
   };
   const document = {
     querySelectorAll: () => [],
@@ -118,11 +123,11 @@ test('add, switch and remove use only INSERT and DELETE privileges', async () =>
   const message = { id: 'm1', conversation_id: 'c1' };
 
   assert.equal(await api.toggle(message, 'like'), true);
-  assert.equal(state.reactions.get('m1')[0].reaction_type, 'like');
+  assert.equal(api.getRows('m1')[0].reaction_type, 'like');
   assert.equal(await api.toggle(message, 'heart'), true);
-  assert.equal(state.reactions.get('m1')[0].reaction_type, 'heart');
+  assert.equal(api.getRows('m1')[0].reaction_type, 'heart');
   assert.equal(await api.toggle(message, 'heart'), true);
-  assert.equal(state.reactions.has('m1'), false);
+  assert.equal(api.getSnapshot().has('m1'), false);
 
   assert.deepEqual(database.calls.map(call => call.kind), ['insert', 'delete', 'insert', 'delete']);
   assert.equal(database.rows.size, 0);
@@ -135,11 +140,12 @@ test('failed reaction switch restores the previous persisted reaction', async ()
   };
   const database = fakeReactionDatabase([previous], { failedInserts: 1 });
   const notices = [];
-  const { state, api } = createHarness(database, [previous], notices);
+  const { state, api } = createHarness(database, notices);
 
+  assert.equal(await api.load('c1', [{ id: 'm1', conversation_id: 'c1' }], 4), true);
   assert.equal(await api.toggle({ id: 'm1', conversation_id: 'c1' }, 'heart'), false);
   assert.equal(database.rows.get('m1:u1')?.reaction_type, 'like');
-  assert.equal(state.reactions.get('m1')[0].reaction_type, 'like');
+  assert.equal(api.getRows('m1')[0].reaction_type, 'like');
   assert.equal(database.calls.map(call => call.kind).join(','), 'delete,insert,insert');
   assert.equal(notices.length, 1);
 });
@@ -150,7 +156,7 @@ test('failed first insert leaves no optimistic reaction behind', async () => {
   const { state, api } = createHarness(database, [], notices);
 
   assert.equal(await api.toggle({ id: 'm1', conversation_id: 'c1' }, 'like'), false);
-  assert.equal(state.reactions.has('m1'), false);
+  assert.equal(api.getSnapshot().has('m1'), false);
   assert.equal(database.rows.size, 0);
   assert.equal(notices.length, 1);
 });
@@ -196,36 +202,39 @@ test('realtime reaction received during load is not overwritten by the older que
 
   resolveQuery({ data: [], error: null });
   assert.equal(await loadPromise, true);
-  assert.deepEqual(state.reactions.get('m1').map(row => [row.user_id, row.reaction_type]), [['u2', 'heart']]);
+  assert.deepEqual(api.getRows('m1').map(row => [row.user_id, row.reaction_type]), [['u2', 'heart']]);
 });
 
-test('stale reaction load cannot mutate the newly active conversation', async () => {
-  let resolveQuery;
+test('stale reaction load cannot overwrite the newly active conversation snapshot', async () => {
+  const pending = [];
   const client = {
     from(table) {
       assert.equal(table, 'message_reactions');
       return {
         select() { return this; },
         eq() { return this; },
-        in() { return new Promise(resolve => { resolveQuery = resolve; }); }
+        in() { return new Promise(resolve => pending.push(resolve)); }
       };
     }
   };
   const { state, api } = createHarness({ client });
-  const loadPromise = api.load('c1', [{ id: 'm1', conversation_id: 'c1' }], 4);
+  const oldLoad = api.load('c1', [{ id: 'm1', conversation_id: 'c1' }], 4);
   state.active = { id: 'c2' };
-  state.reactions = new Map([['m2', [{
+  const newLoad = api.load('c2', [{ id: 'm2', conversation_id: 'c2' }], 4);
+
+  pending[1]({ data: [{
     conversation_id: 'c2', message_id: 'm2',
     user_id: 'u3', reaction_type: 'like'
-  }]]]);
+  }], error: null });
+  assert.equal(await newLoad, true);
 
-  resolveQuery({ data: [{
+  pending[0]({ data: [{
     conversation_id: 'c1', message_id: 'm1',
     user_id: 'u2', reaction_type: 'heart'
   }], error: null });
-  assert.equal(await loadPromise, false);
-  assert.deepEqual([...state.reactions.keys()], ['m2']);
-  assert.equal(state.reactions.get('m2')[0].user_id, 'u3');
+  assert.equal(await oldLoad, false);
+  assert.deepEqual([...api.getSnapshot().keys()], ['m2']);
+  assert.equal(api.getRows('m2')[0].user_id, 'u3');
 });
 
 
@@ -253,7 +262,7 @@ test('duplicate rapid toggles for the same user and message are serialized by pe
   assert.equal(calls.length, 1);
   resolveInsert({ error: null });
   assert.equal(await first, true);
-  assert.equal(state.reactions.get('m1')[0].reaction_type, 'like');
+  assert.equal(api.getRows('m1')[0].reaction_type, 'like');
   assert.equal(calls.length, 1);
 });
 
@@ -293,5 +302,19 @@ test('session reset releases an old pending guard so the same user can react aft
   assert.equal(await newOperation, true);
   resolvers[0]({ error: null });
   assert.equal(await oldOperation, true);
-  assert.equal(state.reactions.get('m1')[0].reaction_type, 'heart');
+  assert.equal(api.getRows('m1')[0].reaction_type, 'heart');
+});
+
+
+test('reaction cache is private and read APIs return defensive snapshots', async () => {
+  const database = fakeReactionDatabase();
+  const { state, api } = createHarness(database);
+  assert.equal(Object.hasOwn(state, 'reactions'), false);
+  await api.toggle({ id: 'm1', conversation_id: 'c1' }, 'like');
+  const rows = api.getRows('m1');
+  rows[0].reaction_type = 'tampered';
+  const snapshot = api.getSnapshot();
+  snapshot.clear();
+  assert.equal(api.getRows('m1')[0].reaction_type, 'like');
+  assert.equal(api.getSnapshot().has('m1'), true);
 });

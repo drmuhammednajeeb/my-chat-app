@@ -98,7 +98,6 @@
       safely('message timeline', () => timelineStore.clear());
       state.messageIds?.clear?.();
       state.renderingMessageIds?.clear?.();
-      state.reactions?.clear?.();
       state.pinnedMessages?.clear?.();
       state.replyMessages?.clear?.();
       state.messageHardDeletedIds?.clear?.();
