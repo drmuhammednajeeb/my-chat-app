@@ -436,3 +436,13 @@ This is an in-memory client-state extraction only. No SQL, schema, RLS, RPC, Sto
 - Added a deterministic deferred-query regression that resolves two loads for the same user in reverse order and proves the older response cannot overwrite the newer list snapshot.
 - The Chat regression workflow runs `node --test tests/*.test.mjs`, so the focused controller test is included without changing workflow scope.
 - Client-side ordering protection only; no SQL, RLS, RPC, Storage, production data, or deployment settings changed.
+
+## Conversation workspace async ownership follow-up — 2026-12-17
+
+- Workspace mutations now capture the initiating user, conversation ID, conversation-open generation, and workspace-open generation before awaiting Supabase or Storage operations.
+- Category writes, label assignment/removal, label/rule creation, private-note save/delete, and document open/share/delete/upload revalidate that context before committing client state or updating the active UI.
+- Document uploads that complete after the initiating workspace becomes stale are not followed by metadata insertion; the uploaded object is submitted for compensating removal. If metadata insertion already succeeded before the context changed, the persisted operation is retained but no stale UI update is applied.
+- Workspace opening revalidates the captured account and open generation after notes/documents hydrate.
+- Workspace-wide classification hydration now has its own monotonic generation in addition to the conversation-load generation. Realtime-triggered overlapping loads cannot overwrite a newer snapshot; session reset invalidates the generation even when the same account signs in again.
+- Deterministic deferred-promise tests cover late category writes after account replacement, late label writes after conversation switching, stale private-note UI completion, workspace load generation, and stale workspace-open completion.
+- This is client-side state/lifecycle protection only. Supabase RLS and Storage authorization remain authoritative. No SQL, schema, RLS, RPC, Storage policy, production data, or deployment behavior was changed.
