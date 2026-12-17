@@ -26,8 +26,7 @@ async function newPage() {
   await page.addScriptTag({ content: teamSearchOwnerSource });
   await page.evaluate(() => {
     const state = window.__state = {
-      sidebarView: 'chats', conversationFilter: 'unread', activeListId: 'chat-list',
-      workspaceCategory: 'work', workspaceActiveLabelId: 'label-1',
+      sidebarView: 'chats',
     };
     window.__calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
     window.__teamSearchStateController = window.BizmindTeamSearchState.create();
@@ -40,6 +39,7 @@ async function newPage() {
       renderMyChannels: () => { window.__calls.channels += 1; },
       renderConversations: () => { window.__calls.conversations += 1; }
     });
+    window.__controller.setConversationCriteria({ conversationFilter: 'unread', activeListId: 'chat-list', workspaceCategory: 'work', workspaceActiveLabelId: 'label-1' });
     window.__switchPane = view => {
       window.__controller.activate(view);
       state.sidebarView = view;
@@ -58,22 +58,25 @@ test('browser: chats, groups and channels retain separate search and custom-list
       controller.handleSearchInput();
 
       window.__switchPane('groups');
-      const groupStartsNeutral = state.workspaceCategory === 'all' && state.workspaceActiveLabelId === null && document.querySelector('[data-workspace-category="all"]').classList.contains('active');
+      const initialGroupCriteria = controller.getConversationCriteria();
+      const groupStartsNeutral = initialGroupCriteria.workspaceCategory === 'all' && initialGroupCriteria.workspaceActiveLabelId === null && document.querySelector('[data-workspace-category="all"]').classList.contains('active');
       search.value = 'regional leaders';
       controller.handleSearchInput();
-      state.activeListId = 'group-list';
+      controller.setFilter('activeListId', 'group-list');
 
       window.__switchPane('channels');
       search.value = 'official updates';
       controller.handleSearchInput();
 
       window.__switchPane('chats');
+      const chatCriteria = controller.getConversationCriteria();
       const chats = {
-        query: search.value, filter: state.conversationFilter, list: state.activeListId,
-        category: state.workspaceCategory, label: state.workspaceActiveLabelId
+        query: search.value, filter: chatCriteria.conversationFilter, list: chatCriteria.activeListId,
+        category: chatCriteria.workspaceCategory, label: chatCriteria.workspaceActiveLabelId
       };
       window.__switchPane('groups');
-      const groups = { query: search.value, list: state.activeListId, category: state.workspaceCategory };
+      const groupCriteria = controller.getConversationCriteria();
+      const groups = { query: search.value, list: groupCriteria.activeListId, category: groupCriteria.workspaceCategory };
       window.__switchPane('channels');
       const channels = search.value;
       return { chats, groups, channels, groupStartsNeutral };
