@@ -139,6 +139,26 @@
       state.workspaceLabels = [];
       state.workspaceLabelItems?.clear?.();
       state.workspaceRules = [];
+      state.workspaceCategory = 'all';
+      state.workspaceLoadVersion = (Number(state.workspaceLoadVersion) || 0) + 1;
+      safely('conversation workspace UI', () => {
+        $('conversationWorkspaceModal')?.classList?.remove?.('open');
+        for (const id of ['workspaceNoteInput', 'workspaceAmount', 'workspaceFollowUp', 'workspaceResponsible', 'workspaceDocumentFile']) {
+          const node = $(id);
+          if (node) node.value = '';
+        }
+        const orderStatus = $('workspaceOrderStatus');
+        if (orderStatus) orderStatus.value = 'none';
+        const currency = $('workspaceCurrency');
+        if (currency) currency.value = 'SAR';
+        const visibility = $('workspaceDocumentVisibility');
+        if (visibility) visibility.value = 'private';
+        const saveButton = $('workspaceSaveNote');
+        if (saveButton) saveButton.textContent = 'حفظ الملاحظة';
+        for (const id of ['workspaceNotesList', 'workspaceDocumentsList', 'workspaceLabels']) $(id)?.replaceChildren?.();
+        const title = $('workspaceTitle');
+        if (title) title.textContent = 'مساحة المحادثة';
+      });
       state.privateReplyContexts?.clear?.();
       state.privateReplyPending = null;
 
