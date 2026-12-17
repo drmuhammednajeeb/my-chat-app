@@ -37,7 +37,7 @@ const functionNames = [
   "loadDirectory",
   "openDirectConversation"
 ];
-const functions = functionNames.map(name => extract(name, name === "openDirectConversation" ? source : name === "loadDirectory" ? moduleSource : policySource)).join("\n");
+const functions = "var users = [], offset = 0, hasMore = false, loading = false, requestId = 0;\n" + functionNames.map(name => extract(name, name === "openDirectConversation" ? source : name === "loadDirectory" ? moduleSource : policySource)).join("\n");
 
 function makeQueryRecorder(onRange = () => Promise.resolve({ data: [], error: null })) {
   const calls = [];
@@ -102,7 +102,7 @@ function makeApi({ client, state, elements, pending, overrides = {}, directorySe
     })
   };
   api = vm.runInNewContext(
-    "(function(){ " + functions + "; return { normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, buildDirectoryQuery, loadDirectory, openDirectConversation }; })()",
+    "(function(){ " + functions + "; return { normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, buildDirectoryQuery, loadDirectory, openDirectConversation, getDirectoryState: () => ({ users, offset, hasMore, loading }) }; })()",
     context
   );
   return api;
@@ -151,8 +151,7 @@ test("a late search response cannot overwrite the newest directory results", asy
   const pending = [];
   const { client } = makeQueryRecorder(() => new Promise(resolve => pending.push(resolve)));
   const state = {
-    user: { id: "current-user" }, directoryOffset: 0, directoryUsers: [],
-    directoryHasMore: false, directoryRequestId: 0, directoryLoading: false,
+    user: { id: "current-user" },
     directorySearch: "قديم", directoryFilter: "all", onlineUsers: new Set(),
     sidebarView: "users"
   };
@@ -172,13 +171,13 @@ test("a late search response cannot overwrite the newest directory results", asy
 
   pending[0]({ data: [{ id: "stale-result" }], error: null });
   await oldRequest;
-  assert.equal(state.directoryLoading, true);
-  assert.equal(state.directoryUsers.length, 0);
+  assert.equal(api.getDirectoryState().loading, true);
+  assert.equal(api.getDirectoryState().users.length, 0);
 
   pending[1]({ data: [{ id: "latest-result" }], error: null });
   await newRequest;
-  assert.deepEqual(Array.from(state.directoryUsers, row => row.id), ["latest-result"]);
-  assert.equal(state.directoryLoading, false);
+  assert.deepEqual(Array.from(api.getDirectoryState().users, row => row.id), ["latest-result"]);
+  assert.equal(api.getDirectoryState().loading, false);
 });
 
 test("directory query errors release the pagination control for retry", async () => {
