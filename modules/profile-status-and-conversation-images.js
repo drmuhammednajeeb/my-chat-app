@@ -227,7 +227,13 @@
     };
     const originalOpenGroupManagement = openGroupManagement;
     openGroupManagement = async function() {
+      const initiatingUserId = currentUserId();
+      const initiatingGeneration = conversationImageGeneration;
+      const initiatingConversationId = state.active?.id || null;
       const result = await originalOpenGroupManagement.apply(this, arguments);
+      if (!initiatingUserId || currentUserId() !== initiatingUserId
+        || conversationImageGeneration !== initiatingGeneration
+        || state.active?.id !== initiatingConversationId) return result;
       const body = byId('groupManagementBody');
       const conversation = state.active;
       if (body && conversation?.type === 'group' && canManageConversation(conversation) && !body.querySelector('[data-conversation-image-control]')) {
