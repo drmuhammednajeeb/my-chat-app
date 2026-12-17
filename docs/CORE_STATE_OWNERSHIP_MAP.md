@@ -16,6 +16,14 @@
 
 A regression test now recomputes these static metrics from both HTML files and checks the module registry against the actual `modules/` directory. Any change to these counts requires an intentional update to this snapshot record. This test is a drift guard, not proof of exclusive ownership or lifecycle correctness.
 
+## Latest static snapshot verification — 2026-12-18 (PR #337)
+
+- **Verified source head:** `17429e59aa1a9798c821d6f7e56f10f079f181d3` (PR #337 head at the time of this inventory refresh).
+- **Static Core inventory, recalculated from both HTML sources:** 65 unique initializer keys, 68 distinct lexical `state.<field>` references, 54 overlaps, 14 referenced-only names, and 11 initializer-only names.
+- **Delta from the 2026-12-17 snapshot:** the new lazy `state.messageHardDeletedIds` map adds one dotted reference but no initializer key. It is conversation-scoped and is cleared by the session identity reset coordinator.
+- **Parity:** `index.html` and `index.template.html` remain identical under the lexical inventory method.
+- **Interpretation limit:** this is a static inventory refresh only; it does not certify exclusive ownership or replace the pending AST-derived reader/writer and lifecycle audit.
+
 ## Targeted semantic ownership spot-check — 2026-12-17
 
 The following source-level traces were inspected at the verified PR #334 source head. This is a bounded spot-check of high-risk ownership boundaries, not a complete AST-derived reader/writer matrix across all 56 modules.
