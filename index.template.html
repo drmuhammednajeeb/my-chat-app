@@ -201,6 +201,7 @@
 <script src="./modules/conversation-read-state.js"></script>
 <script src="./modules/team-search-state.js"></script>
 <script src="./modules/group-settings-state.js"></script>
+<script src="./modules/conversation-realtime-controller.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -227,6 +228,7 @@ const SUPABASE_URL=__deploymentConfig.supabaseUrl;
 const SUPABASE_ANON_KEY=__deploymentConfig.supabaseAnonKey;
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{autoRefreshToken:true,persistSession:true,detectSessionInUrl:true}});
 const realtimeService=window.BizmindRealtimeService.create({supabaseClient});
+const conversationRealtimeController=window.BizmindConversationRealtimeController.create({realtimeService});
 const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});
 const authService=window.BizmindAuthService.create({supabaseClient});
 // Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
@@ -1440,8 +1442,7 @@ function releaseConversationRealtimeChannels(userId=state.user?.id){
  if(state.typingTimer){clearTimeout(state.typingTimer);state.typingTimer=null}
  if(!userId)return Promise.resolve([]);
  return Promise.all([
-  realtimeService.release('conversation:'+userId),
-  realtimeService.release('typing:'+userId),
+  conversationRealtimeController.releaseConversation(userId),
   realtimeService.release('profile:'+userId)
  ]);
 }
@@ -1458,7 +1459,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  let channelHasSubscribed=false;
  let conversationHandle=null;
  try{
-  conversationHandle=await realtimeService.subscribe({
+  conversationHandle=await conversationRealtimeController.subscribe('conversation',{
    key:'conversation:'+userId,
    topic:'chat:'+id,
    userId,conversationId:id,generation:openToken,
@@ -1513,7 +1514,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  }
  let typingChannel=null;
  try{
-  const typingHandle=await realtimeService.subscribe({
+  const typingHandle=await conversationRealtimeController.subscribe('typing',{
    key:'typing:'+userId,
    topic:'typing:'+id,
    userId,conversationId:id,generation:openToken,
