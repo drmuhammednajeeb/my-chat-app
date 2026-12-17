@@ -27,7 +27,7 @@
         },
         onStatus(status, ...args) {
           const handle = handles.get(key);
-          if (epoch !== lifecycle || (handle && handle.channel !== channel)) return;
+          if (epoch !== lifecycle) return;
           onStatus?.(status, ...args);
         }
       };
