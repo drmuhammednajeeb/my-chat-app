@@ -28,7 +28,7 @@ function harness() {
 }
 test("view module is injected, ordered after data controller and registered in architecture contracts",()=>{
   assert.equal(typeof loadApi().create,"function");
-  assert.doesNotMatch(source,/state\.(?:onlineUsers|presenceChannel)/);
+  assert.doesNotMatch(source,/state\.(?:onlineUsers|presenceChannel|directorySearch|directoryFilter|directorySearchTimer)/);
   assert.doesNotMatch(source,/state\.(?:directoryUsers|directoryLoading|directoryHasMore)/);
   assert.doesNotMatch(html,/state\.(?:onlineUsers|presenceChannel)/);
   assert.doesNotMatch(templateHtml,/state\.(?:onlineUsers|presenceChannel)/);

@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 53 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 69 distinct names in `index.html`. The Core initializer declares 62 top-level fields; 22 of the 69 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 53 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 69 distinct names in `index.html`. The Core initializer declares 54 top-level fields; 22 of the 69 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership. `groupSettings` is a deliberate exception to the initializer count: Core exposes it through an `Object.defineProperty` compatibility accessor backed by `BizmindGroupSettingsState`.
 
@@ -32,9 +32,9 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 57 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 69 distinct names: 47 overlap with initializer keys and 22 are referenced but absent from that initializer. Fifteen initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares 54 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 69 distinct names: 47 overlap with initializer keys and 22 are referenced but absent from that initializer. Seven initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
-### Core initializer keys (57)
+### Core initializer keys (54)
 
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
@@ -50,7 +50,7 @@ The top-level Core initializer declares 57 keys. A separate scan of direct `stat
 
 `activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`.
 
-### Initializer keys not seen in Core dotted references (10)
+### Initializer keys not seen in Core dotted references (7)
 
 `attachment`, `conversationFilter`, `directConversationPromises`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`.
 

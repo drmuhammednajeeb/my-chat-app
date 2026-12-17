@@ -44,6 +44,7 @@ test("directory state is private and snapshots return defensive row copies",asyn
 test("Core profile realtime handlers do not write directory data directly",()=>{
  for(const [name,html] of [["template",templateSource],["assembled",assembledSource]]){
   assert.doesNotMatch(html,/state[.]directory(?:Users|Loading|RequestId|Offset|HasMore|Search|Filter|SearchTimer)[ ]*=/,name+" must not write directory data directly");
+  assert.doesNotMatch(html,/directorySearch:[ ]*["\x27]|directoryFilter:[ ]*["\x27]|directorySearchTimer:/,name+" must not initialize List Pane directory criteria in Core");
   assert.match(html,/BizmindUserDirectoryDataController[?][.]mergeProfile[(]updated[)]/,name+" must use the directory owner");
  }
 });
