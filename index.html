@@ -1832,7 +1832,7 @@ async function sendMessage(){
   releaseMessageSendOwnership(sendContext);return;
  }
  try{
-  if(isHardDeletedMessage(conversationId,savedMessage.id)){
+  if(state.messageHardDeletedIds?.get(conversationId)?.has(savedMessage.id)){
    toast('حُذفت الرسالة أثناء الحفظ؛ لم نُعد إدراجها في المحادثة.');
    return;
   }

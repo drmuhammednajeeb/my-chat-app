@@ -1725,8 +1725,8 @@ test('hard-delete tombstones fence late Realtime updates and edit/send persisten
     const update = extractFunction('handleMessageUpdateRealtime', entry);
     const send = extractFunction('sendMessage', entry);
     assert.ok(update.includes('isHardDeletedMessage(conversationId,incoming.id)'), 'Realtime UPDATE must not revive a hard-deleted row');
-    assert.ok(send.includes('if(isHardDeletedMessage(conversationId,savedMessage.id))'), 'a late save completion must not upsert a deleted message');
-    assert.ok(send.indexOf('if(isHardDeletedMessage(conversationId,savedMessage.id))') < send.indexOf('messageTimelineStore.upsert(savedMessage'), 'the tombstone fence must precede the timeline mutation');
+    assert.ok(send.includes('state.messageHardDeletedIds?.get(conversationId)?.has(savedMessage.id)'), 'a late save completion must not upsert a deleted message');
+    assert.ok(send.indexOf('state.messageHardDeletedIds?.get(conversationId)?.has(savedMessage.id)') < send.indexOf('messageTimelineStore.upsert(savedMessage'), 'the tombstone fence must precede the timeline mutation');
   }
 });
 
