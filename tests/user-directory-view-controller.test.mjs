@@ -17,13 +17,14 @@ function element(tag = "div") {
 }
 function harness() {
   const elements={directoryList:element(),directorySummary:element(),loadMoreUsers:element("button")};
-  const state={user:{id:"viewer-1"},sidebarView:"users",directoryFilter:"all",directorySearch:"",directoryUsers:[],directoryLoading:false,directoryHasMore:false};
+  const state={user:{id:"viewer-1"},sidebarView:"users",directoryUsers:[],directoryLoading:false,directoryHasMore:false};
+  let criteria={search:"",filter:"all"};
   const document={createElement:tag=>element(tag),createTextNode:text=>({textContent:text})};
   const warnings=[],opened=[];
   const client={channels:[],removed:[],channel(name,config){const ch={name,config,handlers:{},tracked:[],on(type,filter,fn){this.handlers[type+":"+filter.event]=fn;return this},subscribe(fn){this.statusHandler=fn;return this},presenceState(){return this.presence||{}},async track(value){this.tracked.push(value);return{error:null}}};this.channels.push(ch);return ch},removeChannel(ch){this.removed.push(ch);return Promise.resolve("ok")}};
   const realtimeService=RealtimeService.create({supabaseClient:client});
-  const controller=loadApi().create({state,document,supabaseClient:client,realtimeService,$:id=>elements[id],getDirectorySnapshot:()=>({users:state.directoryUsers,loading:state.directoryLoading,hasMore:state.directoryHasMore}),renderAvatar:(target,p)=>{target.profileId=p.id},formatDirectoryMembershipNumber:v=>"FORMATTED-"+v,directoryMembershipDigits:v=>/^\d+$/.test(v)?v:"",openDirectConversation:(p,b)=>opened.push([p,b]),console:{warn:(...a)=>warnings.push(a)}});
-  return {controller,state,document,elements,client,realtimeService,opened,warnings};
+  const controller=loadApi().create({state,document,supabaseClient:client,realtimeService,$:id=>elements[id],getDirectorySnapshot:()=>({users:state.directoryUsers,loading:state.directoryLoading,hasMore:state.directoryHasMore}),getDirectoryCriteria:()=>criteria,renderAvatar:(target,p)=>{target.profileId=p.id},formatDirectoryMembershipNumber:v=>"FORMATTED-"+v,directoryMembershipDigits:v=>/^\d+$/.test(v)?v:"",openDirectConversation:(p,b)=>opened.push([p,b]),console:{warn:(...a)=>warnings.push(a)}});
+  return {controller,state,document,elements,client,realtimeService,opened,warnings,setCriteria:value=>{criteria=value}};
 }
 test("view module is injected, ordered after data controller and registered in architecture contracts",()=>{
   assert.equal(typeof loadApi().create,"function");
@@ -52,8 +53,8 @@ test("directory message action delegates to the guarded direct-conversation call
   const action=h.elements.directoryList.children[0].children[3];action.onclick();assert.equal(h.opened.length,1);assert.equal(h.opened[0][0],profile);assert.equal(h.opened[0][1],action);
 });
 test("empty directory state distinguishes membership-number and name searches",()=>{
-  const h=harness();h.state.directorySearch="971000000001";h.controller.renderDirectory();assert.match(h.elements.directoryList.children[0].textContent,/رقم العضوية/);
-  h.state.directorySearch="محمد";h.controller.renderDirectory();assert.match(h.elements.directoryList.children[0].textContent,/تطابق/);
+  const h=harness();h.setCriteria({search:"971000000001",filter:"all"});h.controller.renderDirectory();assert.match(h.elements.directoryList.children[0].textContent,/رقم العضوية/);
+  h.setCriteria({search:"محمد",filter:"all"});h.controller.renderDirectory();assert.match(h.elements.directoryList.children[0].textContent,/تطابق/);
 });
 test("presence subscription tracks current user and sync updates online IDs",async()=>{
   const h=harness();assert.equal(await h.controller.startPresence(),true);const ch=h.client.channels[0];assert.equal(ch.name,"online-users");assert.equal(ch.config.config.presence.key,"viewer-1");
@@ -71,7 +72,7 @@ test("presence snapshots are defensive and cannot mutate the owner's private Set
 });
 
 test("presence errors clear online state and refresh online-only view",async()=>{
-  const h=harness();h.state.directoryFilter="online";let loads=0;
+  const h=harness();h.setCriteria({search:"",filter:"online"});let loads=0;
   const controller=loadApi().create({state:h.state,getDirectorySnapshot:()=>({users:[],loading:false,hasMore:false}),document:h.document,supabaseClient:h.client,realtimeService:h.realtimeService,$:id=>h.elements[id],loadDirectory:()=>loads++});
   await controller.startPresence();const channel=h.client.channels[0];channel.presence={member:[{user_id:"member-1"}]};channel.handlers["presence:sync"]();channel.statusHandler("CHANNEL_ERROR");assert.equal(controller.getOnlineUserIds().size,0);assert.equal(loads,2);
 });

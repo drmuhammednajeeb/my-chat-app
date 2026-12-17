@@ -11,10 +11,10 @@ const assembledSource=fs.readFileSync(path.join(here,"../index.html"),"utf8");
 function deferred(){let resolve;const promise=new Promise(done=>{resolve=done});return{promise,resolve}}
 function harness(searchDirectoryPage,getOnlineUserIds=()=>new Set(["online-member"])){
  const elements={loadMoreUsers:{disabled:false,textContent:"",classList:{add(){},toggle(){}}},directoryList:{replaceChildren(){},append(){}},directorySummary:{textContent:""}};
- const state={user:{id:"account-A"},directorySearch:"",directoryFilter:"all",sidebarView:"users"};
+ const state={user:{id:"account-A"},sidebarView:"users"};
  const window={},sandbox={window,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
  vm.runInNewContext(source,sandbox,{filename:"user-directory-data-controller.js"});
- const controller=window.BizmindUserDirectoryData.create({state,getOnlineUserIds,directoryService:{searchDirectoryPage},$:id=>elements[id],showListSkeleton(){},renderDirectory(){},recordPerf(){},performance:{now:()=>0},document:{createElement:()=>({className:"",textContent:""})},console:{error(){}}});
+ const controller=window.BizmindUserDirectoryData.create({state,getDirectoryCriteria:()=>({search:"",filter:"all"}),getOnlineUserIds,directoryService:{searchDirectoryPage},$:id=>elements[id],showListSkeleton(){},renderDirectory(){},recordPerf(){},performance:{now:()=>0},document:{createElement:()=>({className:"",textContent:""})},console:{error(){}}});
  return{state,controller};
 }
 test("sign-out reset invalidates an in-flight directory response and clears private rows",async()=>{
@@ -43,7 +43,7 @@ test("directory state is private and snapshots return defensive row copies",asyn
 });
 test("Core profile realtime handlers do not write directory data directly",()=>{
  for(const [name,html] of [["template",templateSource],["assembled",assembledSource]]){
-  assert.doesNotMatch(html,/state[.]directory(?:Users|Loading|RequestId|Offset|HasMore)[ ]*=/,name+" must not write directory data directly");
+  assert.doesNotMatch(html,/state[.]directory(?:Users|Loading|RequestId|Offset|HasMore|Search|Filter|SearchTimer)[ ]*=/,name+" must not write directory data directly");
   assert.match(html,/BizmindUserDirectoryDataController[?][.]mergeProfile[(]updated[)]/,name+" must use the directory owner");
  }
 });

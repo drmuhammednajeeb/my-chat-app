@@ -64,6 +64,7 @@ function makeApi({ client, state, elements, pending, overrides = {}, directorySe
     directoryService,
     state,
     getOnlineUserIds: () => new Set(),
+    getDirectoryCriteria: () => ({ search: state.directorySearch || "", filter: state.directoryFilter || "all" }),
     supabaseClient: client,
     client,
     performanceRef: { now: () => 1 },

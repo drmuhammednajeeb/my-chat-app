@@ -39,7 +39,7 @@ The top-level Core initializer declares 57 keys. A separate scan of direct `stat
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
 - Team/membership: no Team dashboard, membership-row, or Team request/mutation lifecycle fields remain in the Core initializer; these are privately owned by `BizmindTeamStateController`.
-- Directory: `directorySearch`, `directoryFilter`, `directorySearchTimer`; result rows, loading, request generation and pagination are private to `BizmindUserDirectoryDataController`.
+- Directory: search/filter criteria and debounce timer are private to `BizmindListPaneStateController`; result rows, loading, request generation and pagination are private to `BizmindUserDirectoryDataController`.
 - Notifications: no notification-domain data or lifecycle fields remain in the Core initializer; `BizmindNotificationsController` privately owns notification rows, unread count, filter, loading state, and the Realtime channel reference. Session reset delegates to its `reset()` API.
 - Message timeline/interactions: `messageIds`, `messages`, `reactions`, `hasMoreMessages`, `loadingOlderMessages`, `loadingOlderRequestId`, `batchRenderingMessages`, `batchRenderingConversationId`, `pinnedMessages`, `replyMessages`, `hiddenMessageIds`, `hiddenMessageIdsReady`, `hiddenMessageRequestId`, `replyTarget`, `editTarget`, `messageLoadVersion`, `renderingMessageIds`.
 - Realtime/delivery: `channel`, `typingChannel`, `typingTimer`, `typingSent`, `realtimeStatus`, `messagePollTimer`, `messagePollBusy`, `messagePollGeneration`, `messagePollCursor`, `messagePollLastCheckedAt`, `messagePollOffset`, `messagePollOffsetConversationId`, `pendingMessageSends`.
@@ -52,7 +52,7 @@ The top-level Core initializer declares 57 keys. A separate scan of direct `stat
 
 ### Initializer keys not seen in Core dotted references (10)
 
-`attachment`, `conversationFilter`, `directConversationPromises`, `directoryFilter`, `directorySearch`, `directorySearchTimer`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`.
+`attachment`, `conversationFilter`, `directConversationPromises`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`.
 
 > Scope note: these counts describe only the assembled Core `index.html`. The separate 53-module scan reveals additional consumers and lazily attached fields (for example, message-loader lifecycle fields). The cross-file matrix must reconcile those references and classify aliasing, nested mutations, Map/Set operations, and cleanup paths; this static count is not yet the final semantic matrix.
 
@@ -147,12 +147,12 @@ This pass inspected the complete current source of `custom-lists-controller.js`,
 | State | Observed behavior | Cleanup / reset | Status |
 |---|---|---|---|
 | Private `snapshots` Map | Created inside `BizmindListPaneState.create()`; stores one snapshot for each of six sidebar sections. `activate()` captures the previous section then restores the next; `snapshot()` returns a frozen shallow copy. | The Map is closure-private and has no public dispose/reset method. It is scoped to the controller instance; no persistence is involved. | Encapsulated, but lifetime is controller lifetime. |
-| `directorySearchTimer` | Debounced search schedules a 250 ms callback; subsequent input cancels the prior timer. | Leaving Users cancels it; Escape cancels it and clears the field. | Partial; timer cancellation paths are explicit. |
-| `directorySearch`, `directoryFilter` | List Pane writes these on restore, search input, Escape, and `setFilter()`; Directory Data Controller reads them for query construction. | Search timer is canceled on relevant section/filter changes; directory result request invalidation is owned by Directory Data Controller. | Partial; cross-controller contract |
+| `directorySearchTimer` | Private to List Pane; debounced search schedules a 250 ms callback and subsequent input cancels the prior timer. | Leaving Users, changing filter, Escape, and session reset cancel it. | Migrated; timer handle is not exposed. |
+| `directorySearch`, `directoryFilter` | Private to List Pane; snapshots restore them and `getDirectoryCriteria()` exposes a frozen `{ search, filter }` snapshot to data/view consumers. | Directory Data Controller builds queries from the injected criteria provider; Directory View uses the same provider for empty-state and presence refresh. | Migrated; no Core initializer or direct Core field access remains |
 | `teamSearch` | `BizmindTeamSearchState` owns the normalized query; List Pane delegates input, snapshot, restore and reset operations. | Both search inputs preserve their existing presentation and route writes through the List Pane facade. | Migrated |
 | `conversationFilter`, `activeListId`, `workspaceCategory`, `workspaceActiveLabelId` | Captured/restored by List Pane; `setFilter()` writes only an allow-listed key for the active section. | Non-Chats sections reset workspace category/label; Chats and Groups restore their own snapshots. | Partial; overlaps Core and feature writers |
 
-The List Pane module already encapsulates its snapshots Map, but it does not own the underlying filter fields; those remain shared on `state`. It is therefore not yet a candidate for declaring the whole filter domain migrated.
+The List Pane now owns directory search/filter values and the debounce timer privately. Its public criteria API returns a frozen snapshot; the Core initializer and HTML entry points no longer expose these fields. Other List Pane fields (conversation filters, active list and workspace selection) remain separate shared-state concerns.
 
 ## Updated next action and selection gate
 
@@ -477,5 +477,5 @@ Validation must be performed on the resulting commit before considering this fol
 - Moved directory result rows, loading state, request generation, offset and pagination completion into private variables in `BizmindUserDirectoryDataController`.
 - Added `getSnapshot()` with defensive row copies; `BizmindUserDirectoryViewController` renders from this snapshot instead of reading Core data fields.
 - Session reset delegates invalidation and clearing to `UserDirectoryDataController.reset()` and no longer increments or clears its internal fields directly.
-- Search, filter and debounce timer intentionally remain in `BizmindListPaneStateController` for a separate follow-up ownership pass; this is a staged boundary, not a claim that all directory-related Core fields have been removed.
+- Directory search, filter and debounce timer are now private to `BizmindListPaneStateController`; query and view consumers use the frozen `getDirectoryCriteria()` API. This closes the remaining directory criteria ownership boundary without changing search normalization, filter semantics, debounce duration, or persistence behavior.
 - Added stale-response, defensive snapshot, profile-merge and session-reset contract coverage. No SQL, RLS, RPC, schema or production data changes.

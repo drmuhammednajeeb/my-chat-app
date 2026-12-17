@@ -38,7 +38,6 @@ function harness() {
   const state = {
     sidebarView: "chats", conversationFilter: "unread", activeListId: "list-a",
     workspaceCategory: "work", workspaceActiveLabelId: "label-a",
-    directorySearch: "", directoryFilter: "all", directorySearchTimer: null
   };
   const calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
   const document = {
@@ -98,14 +97,14 @@ test("directory search and online filter survive navigation away and back", () =
   h.go("users");
   h.search.value = "  MEMBER  ";
   h.controller.handleSearchInput();
-  h.state.directoryFilter = "online";
+  h.controller.setFilter("directoryFilter", "online");
   h.go("channels");
   h.search.value = "announcements";
   h.controller.handleSearchInput();
   h.go("users");
   assert.equal(h.search.value, "  MEMBER  ");
-  assert.equal(h.state.directorySearch, "member");
-  assert.equal(h.state.directoryFilter, "online");
+  assert.equal(h.controller.getDirectoryCriteria().search, "member");
+  assert.equal(h.controller.getDirectoryCriteria().filter, "online");
   assert.equal(h.buttons.find(x => x.dataset.directoryFilter === "online").classList.contains("active"), true);
 });
 
@@ -162,8 +161,7 @@ test("Escape in the directory clears immediately and cancels the pending debounc
   assert.equal(h.timers.size, 1);
   assert.equal(h.controller.handleSearchKeydown({ key: "Escape" }), true);
   assert.equal(h.search.value, "");
-  assert.equal(h.state.directorySearch, "");
-  assert.equal(h.state.directorySearchTimer, null);
+  assert.equal(h.controller.getDirectoryCriteria().search, "");
   assert.equal(h.timers.size, 0);
   assert.equal(h.calls.directory, 1);
 });
@@ -184,18 +182,21 @@ test("session reset clears every section snapshot, search value, filter and pend
   h.teamSearch.value = "private team";
   assert.equal(h.controller.reset(), true);
   assert.equal(h.timers.size, 0);
-  assert.equal(h.state.directorySearchTimer, null);
+  assert.equal(h.timers.size, 0);
   assert.equal(h.state.sidebarView, "chats");
   assert.equal(h.search.value, "");
   assert.equal(h.teamSearch.value, "");
-  assert.equal(h.state.directorySearch, "");
-  assert.equal(h.state.directoryFilter, "all");
+  assert.equal(h.controller.getDirectoryCriteria().search, "");
+  assert.equal(h.controller.getDirectoryCriteria().filter, "all");
   assert.equal(h.teamSearchStateController.getQuery(), "");
   assert.equal(h.state.conversationFilter, "all");
   assert.equal(h.state.activeListId, null);
   assert.equal(h.state.workspaceCategory, "all");
   assert.equal(h.state.workspaceActiveLabelId, null);
   assert.deepEqual(plain(h.controller.snapshot("users")), { query: "", directorySearch: "", directoryFilter: "all" });
+  assert.equal(Object.hasOwn(h.state, "directorySearch"), false);
+  assert.equal(Object.hasOwn(h.state, "directoryFilter"), false);
+  assert.equal(Object.hasOwn(h.state, "directorySearchTimer"), false);
   assert.deepEqual(plain(h.controller.snapshot("chats")), {
     query: "", conversationFilter: "all", activeListId: null,
     workspaceCategory: "all", workspaceActiveLabelId: null
