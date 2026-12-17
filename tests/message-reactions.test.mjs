@@ -153,7 +153,7 @@ test('failed reaction switch restores the previous persisted reaction', async ()
 test('failed first insert leaves no optimistic reaction behind', async () => {
   const database = fakeReactionDatabase([], { failedInserts: 1 });
   const notices = [];
-  const { state, api } = createHarness(database, [], notices);
+  const { state, api } = createHarness(database, notices);
 
   assert.equal(await api.toggle({ id: 'm1', conversation_id: 'c1' }, 'like'), false);
   assert.equal(api.getSnapshot().has('m1'), false);
