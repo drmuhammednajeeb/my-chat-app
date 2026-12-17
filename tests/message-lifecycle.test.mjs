@@ -237,7 +237,7 @@ test('hard-delete realtime handler removes the row and all local message indexes
   assert.equal(state.editTarget, null);
   assert.equal(state.replyTarget, null);
   assert.equal(state.privateReplyPending, null);
-  assert.equal(input.value, '');
+  assert.equal(input.value, 'draft edit', 'the unsent edit text is preserved when its target is deleted');
   assert.equal(composerRefreshes, 1);
   assert.equal(removed, true);
 });
