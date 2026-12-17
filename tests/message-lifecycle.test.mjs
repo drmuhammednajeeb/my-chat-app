@@ -1671,7 +1671,7 @@ test('older-history page filters hard deletes arriving during asynchronous metad
   });
   assert.equal(result, true);
   assert.deepEqual(rendered, ['live-older', 'deleted-during-render']);
-  assert.deepEqual(Array.from(state.messages, message => message.id), ['m3', 'live-older']);
+  assert.deepEqual(Array.from(state.messages, message => message.id), ['live-older', 'm3']);
   assert.deepEqual([...state.messageIds].sort(), ['live-older', 'm3']);
   assert.equal(state.replyMessages.has('deleted-during-metadata'), false);
   assert.equal(state.loadedHistoryIds.has('deleted-during-metadata'), false);
