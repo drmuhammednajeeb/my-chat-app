@@ -59,6 +59,10 @@ function parseSource(source, filename, offset = 0) {
       aliases.add(pattern.name);
       return;
     }
+    if (pattern?.type === "Identifier" && sourceNode?.type === "MemberExpression") {
+      const property = stateProperty(sourceNode, aliases);
+      if (property !== null) propertyAliases.set(pattern.name, property);
+    }
     if (pattern?.type === "ObjectPattern" && sourceNode?.type === "Identifier" && (sourceNode.name === "state" || aliases.has(sourceNode.name))) {
       for (const property of pattern.properties) {
         if (property.type !== "Property") continue;
@@ -93,8 +97,12 @@ function parseSource(source, filename, offset = 0) {
     }
 
     if (node.type === "CallExpression" && node.callee?.type === "MemberExpression" && mutationMethods.has(staticProperty(node.callee))) {
+      const method = staticProperty(node.callee);
       const property = stateProperty(node.callee.object, aliases);
-      if (property !== null) record(property, "mutation", node, "collection-method:" + staticProperty(node.callee));
+      if (property !== null) record(property, "mutation", node, "collection-method:" + method);
+      else if (node.callee.object?.type === "Identifier" && propertyAliases.has(node.callee.object.name)) {
+        record(propertyAliases.get(node.callee.object.name), "mutation", node, "destructured-collection-method:" + method);
+      }
     }
 
     if (node.type === "Identifier" && propertyAliases.has(node.name)) {
