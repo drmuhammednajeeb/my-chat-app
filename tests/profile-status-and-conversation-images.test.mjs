@@ -90,3 +90,7 @@ test('signed conversation image URLs cannot repopulate the cache after an accoun
   assert.match(client, /createSignedUrl\(path, SIGNED_URL_TTL_SECONDS\);\s*if \(currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation\) return null;/);
   assert.match(client, /if \(!url \|\| currentUserId\(\) !== userId \|\| conversationImageGeneration !== generation/);
 });
+
+test('group management image controls cannot attach after account or conversation changes', () => {
+  assert.match(client, /const initiatingUserId = currentUserId\(\);[\s\S]*?const initiatingGeneration = conversationImageGeneration;[\s\S]*?const initiatingConversationId = state[.]active[?][.]id \|\| null;[\s\S]*?await originalOpenGroupManagement[.]apply\(this, arguments\);[\s\S]*?currentUserId\(\) !== initiatingUserId[\s\S]*?state[.]active[?][.]id !== initiatingConversationId\) return result;/);
+});
