@@ -2,9 +2,11 @@
 (function(root){
  'use strict';
  async function loadOlderMessages(deps){
- const {state,$,repository:injectedRepository,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
+ const {state,$,repository:injectedRepository,timelineStore,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
  const conversationId=state.active?.id,area=$('messages');
  if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
+ if(!timelineStore||typeof timelineStore.replace!=='function')throw new TypeError('OlderMessageLoader requires timelineStore');
+ const replaceMessages=rows=>timelineStore.replace(rows,{conversationId});
  const repository=injectedRepository||root.BizmindChatMessageRepository?.create({supabaseClient:deps.supabaseClient});
  if(!repository)throw new TypeError('OlderMessageLoader requires a chat message repository');
  const oldest=state.messages[0];if(!oldest?.created_at||!oldest?.id)return false;
@@ -42,7 +44,7 @@
   // reconciliation must treat these in-flight rows as loaded history.
   older.forEach(message=>state.loadedHistoryIds.add(message.id));
   const merged=new Map([...older,...state.messages].map(message=>[message.id,message]));
-  state.messages=Array.from(merged.values()).sort((a,b)=>compareMessagesChronologically(a,b));
+  replaceMessages(Array.from(merged.values()).sort((a,b)=>compareMessagesChronologically(a,b)));
   state.hasMoreMessages=older.length===50;
   state.isLoadingMessages=true;state.batchRenderingMessages=true;state.batchRenderingConversationId=conversationId;area.style.overflowAnchor='none';
   const beforeRenderNodes=new Set(Array.from(area.childNodes));
@@ -75,7 +77,7 @@
     for(const message of state.messages||[]){
      if(!originalMessageIdSet.has(message.id))restored.set(message.id,message);
     }
-    state.messages=Array.from(restored.values()).sort((a,b)=>compareMessagesChronologically(a,b));
+    replaceMessages(Array.from(restored.values()).sort((a,b)=>compareMessagesChronologically(a,b)));
     state.hasMoreMessages=originalHasMore;
     state.batchRenderingMessages=false;state.batchRenderingConversationId=null;
     state.isLoadingMessages=false;area.style.overflowAnchor='';

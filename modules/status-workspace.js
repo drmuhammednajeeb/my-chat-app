@@ -4,8 +4,8 @@ const BUCKET='profile-status-media',MAX_TEXT=280,MAX_BYTES=25*1024*1024;
 const IMAGES=new Set(['image/jpeg','image/png','image/webp']);
 const VIDEOS=new Set(['video/mp4','video/webm','video/quicktime']);
 const EXT={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','video/mp4':'mp4','video/webm':'webm','video/quicktime':'mov'};
-let grouped=new Map(),channel=null,channelUserId=null,realtimeHandle=null,channelGeneration=0,realtimeRetryTimer=null,realtimeRetryAttempt=0,timer=null,request=0,loadEpoch=0,refreshQueued=false,previewUrl=null,viewerUser=null,viewerIndex=0,viewerRequest=0,busy=false;
-const $=id=>document.getElementById(id),actor=()=>state.user?.id||null;
+let grouped=new Map(),channel=null,channelUserId=null,realtimeHandle=null,channelGeneration=0,realtimeRetryTimer=null,realtimeRetryAttempt=0,timer=null,request=0,loadEpoch=0,refreshQueued=false,previewUrl=null,viewerUser=null,viewerIndex=0,viewerRequest=0,composerRequest=0,busy=false,sessionGeneration=0;
+const $=id=>document.getElementById(id),actor=()=>state.user?.id||null,isCurrentSession=(uid,generation)=>actor()===uid&&sessionGeneration===generation;
 const label=p=>p?.display_name||p?.username||'عضو',profile=r=>r?.profile||r?.profiles||{};
 function message(value){const n=$('statusPageMessage');if(n)n.textContent=value||''}
 function inform(value){if(typeof toast==='function')toast(value)}
@@ -39,10 +39,12 @@ async function load(){
   }
  }}
 function shell(id,title){let m=$(id);if(m)return m;m=document.createElement('div');m.id=id;m.className='status-modal';m.setAttribute('aria-hidden','true');const d=document.createElement('section');d.className='status-dialog';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');const h=document.createElement('header'),t=document.createElement('h3'),x=document.createElement('button'),body=document.createElement('div');t.textContent=title;x.type='button';x.className='status-close';x.textContent='×';x.setAttribute('aria-label','إغلاق');x.onclick=()=>close(m);h.append(t,x);body.className='status-dialog-body';d.append(h,body);m.append(d);m.onclick=e=>{if(e.target===m)close(m)};document.body.append(m);return m}
-function close(m){if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');if(m.id==='statusComposer')clearPreview()}
+function close(m){if(!m)return;m.classList.remove('open');m.setAttribute('aria-hidden','true');if(m.id==='statusComposer'){composerRequest++;clearPreview()}}
 function show(m){m.classList.add('open');m.setAttribute('aria-hidden','false')}
 function clearPreview(){if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;const p=$('statusComposerPreview');if(p){p.replaceChildren();p.hidden=true}}
 async function compose(){
+ const composerUid=actor(),composerGeneration=sessionGeneration,composerSeq=++composerRequest;
+ if(!composerUid)return inform('سجّل الدخول أولاً');
  const m=shell('statusComposer','إضافة حالة'),body=m.querySelector('.status-dialog-body');body.replaceChildren();
  const hint=document.createElement('p');hint.className='status-hint';hint.textContent='اكتب تحديثاً أو اختر صورة أو فيديو. الحد الأقصى 25 ميجابايت، وتختفي الحالة بعد 24 ساعة.';
  const text=document.createElement('textarea');text.id='statusComposerText';text.maxLength=MAX_TEXT;text.rows=4;text.placeholder='بماذا تفكر؟';
@@ -63,12 +65,13 @@ async function compose(){
  const msg=document.createElement('p');msg.id='statusComposerMessage';msg.className='status-hint';msg.setAttribute('role','status');
  const actions=document.createElement('div');actions.className='status-actions';
  const cancel=document.createElement('button');cancel.type='button';cancel.className='status-secondary';cancel.textContent='إلغاء';cancel.onclick=()=>close(m);
- const publish=document.createElement('button');publish.type='button';publish.className='status-primary';publish.textContent='نشر الحالة';publish.onclick=()=>publishStatus(text,input,publish,msg,mode,audienceList);
+ const publish=document.createElement('button');publish.type='button';publish.className='status-primary';publish.textContent='نشر الحالة';publish.onclick=()=>publishStatus(text,input,publish,msg,mode,audienceList,composerSeq);
  actions.append(cancel,publish);
  input.onchange=()=>{const f=input.files?.[0];clearPreview();if(!f)return;if((!IMAGES.has(f.type)&&!VIDEOS.has(f.type))||f.size>MAX_BYTES){input.value='';inform('الملف غير مدعوم أو يتجاوز 25 ميجابايت');return}previewUrl=URL.createObjectURL(f);const media=document.createElement(IMAGES.has(f.type)?'img':'video');media.src=previewUrl;media.alt='معاينة الحالة';if(media.tagName==='VIDEO'){media.controls=true;media.muted=true}previewEl.append(media);previewEl.hidden=false};
  body.append(hint,text,audienceSection,labelEl,previewEl,actions,msg);show(m);
  try{
   const result=await supabaseClient.rpc('get_profile_status_audience_candidates');
+  if(!isCurrentSession(composerUid,composerGeneration)||composerSeq!==composerRequest||!m.classList.contains('open'))return;
   if(result.error)throw result.error;
   const candidates=Array.isArray(result.data)?result.data:[];
   audienceList.replaceChildren();
@@ -82,13 +85,14 @@ async function compose(){
    copy.append(name,username);item.append(check,avatar(person),copy);audienceList.append(item);
   });
  }catch(error){
+  if(!isCurrentSession(composerUid,composerGeneration)||composerSeq!==composerRequest||!m.classList.contains('open'))return;
   console.warn('Status audience candidates failed:',error);
   audienceList.replaceChildren();
   const failed=document.createElement('p');failed.className='status-audience-empty';failed.textContent='تعذر تحميل قائمة الأعضاء. يمكنك النشر لجميع الأعضاء، أو إعادة فتح النافذة للمحاولة مجدداً.';audienceList.append(failed);
   selectedOption.disabled=true;
  }
 }
-async function publishStatus(text,input,button,msg,mode,audienceList){
+async function publishStatus(text,input,button,msg,mode,audienceList,composerSeq){
  const uid=actor(),content=text.value.trim(),file=input.files?.[0]||null,audienceMode=mode.value;
  const selectedIds=audienceMode==='selected'?[...audienceList.querySelectorAll('input[type="checkbox"]:checked')].map(item=>item.value):[];
  if(!uid)return inform('سجّل الدخول أولاً');
@@ -96,32 +100,46 @@ async function publishStatus(text,input,button,msg,mode,audienceList){
  if(content.length>MAX_TEXT)return inform('الحد الأقصى للنص 280 حرفاً');
  if(file&&((!IMAGES.has(file.type)&&!VIDEOS.has(file.type))||file.size>MAX_BYTES))return inform('الوسائط غير مدعومة أو تتجاوز 25 ميجابايت');
  if(audienceMode==='selected'&&!selectedIds.length)return inform('اختر شخصاً واحداً على الأقل لمشاهدة الحالة');
- const id=crypto.randomUUID();let path=null;button.disabled=true;msg.textContent='جارٍ رفع الحالة…';
+ const id=crypto.randomUUID(),generation=sessionGeneration;let path=null,persisted=false;button.disabled=true;msg.textContent='جارٍ رفع الحالة…';
  try{
   let mediaType=null;
   if(file){
    mediaType=IMAGES.has(file.type)?'image':'video';path=uid+'/'+id+'.'+EXT[file.type];
    const upload=await supabaseClient.storage.from(BUCKET).upload(path,file,{contentType:file.type,cacheControl:'60',upsert:false});
    if(upload.error)throw upload.error;
+   if(!isCurrentSession(uid,generation)||composerSeq!==composerRequest||!$('statusComposer')?.classList.contains('open')){
+    if(actor()===uid){
+     const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);
+     if(cleanup.error)console.warn('Stale status upload cleanup failed:',cleanup.error);
+    }else console.warn('Stale status upload cleanup skipped after account change; orphan cleanup may reclaim the object.');
+    return;
+   }
   }
   const saved=await supabaseClient.rpc('create_profile_status',{
    p_content:content||null,p_image_path:path,p_media_type:mediaType,
    p_audience_mode:audienceMode,p_audience_user_ids:selectedIds
   });
   if(saved.error)throw saved.error;
+  persisted=true;
+  if(!isCurrentSession(uid,generation)||composerSeq!==composerRequest)return;
   close($('statusComposer'));inform('تم نشر الحالة بنجاح');await load();
  }catch(e){
-  if(path){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}
+  if(path&&!persisted){if(actor()===uid){const cleanup=await supabaseClient.storage.from(BUCKET).remove([path]);if(cleanup.error)console.warn('Status upload rollback cleanup failed:',cleanup.error)}else console.warn('Status upload rollback cleanup skipped after account change; orphan cleanup may reclaim the object.')}
+  if(!isCurrentSession(uid,generation)||composerSeq!==composerRequest)return;
   console.error('Status publish failed:',e);msg.textContent=e.message||'تعذر نشر الحالة';inform('تعذر نشر الحالة');button.disabled=false;
  }
 }
 async function view(uid){viewerUser=uid;viewerIndex=0;await renderViewer()}
 async function recordStatusView(row,seq){
- if(!row||row.user_id===actor())return;
+ const viewerId=actor(),generation=sessionGeneration;
+ if(!row||!viewerId||row.user_id===viewerId||seq!==viewerRequest||!isCurrentSession(viewerId,generation))return;
  try{
   const result=await supabaseClient.rpc('record_profile_status_view',{p_status_id:row.id});
+  if(!isCurrentSession(viewerId,generation)||seq!==viewerRequest)return;
   if(result.error)throw result.error;
- }catch(error){console.warn('Status view recording failed:',error)}
+ }catch(error){
+  if(isCurrentSession(viewerId,generation)&&seq===viewerRequest)console.warn('Status view recording failed:',error);
+ }
 }
 async function loadStatusViewers(row,button,panel,seq){
  button.disabled=true;panel.hidden=false;panel.replaceChildren();
@@ -178,7 +196,7 @@ async function renderViewer(){
  actions.append(prev,next);
  if(viewerUser===actor()){
   const del=document.createElement('button');del.type='button';del.className='status-danger';del.textContent='حذف الحالة';
-  del.onclick=async()=>{del.disabled=true;const removed=await supabaseClient.from('profile_statuses').delete().eq('id',row.id).eq('user_id',actor());if(removed.error){del.disabled=false;inform('تعذر حذف الحالة');return}if(row.image_path){const storage=await supabaseClient.storage.from(BUCKET).remove([row.image_path]);if(storage.error)console.warn('Status object cleanup failed:',storage.error)}await load();const left=grouped.get(viewerUser)||[];if(!left.length)close(m);else{viewerIndex=Math.min(viewerIndex,left.length-1);await renderViewer()}};
+  del.onclick=async()=>{const deleteUid=actor(),deleteGeneration=sessionGeneration;if(deleteUid!==row.user_id)return;del.disabled=true;const removed=await supabaseClient.from('profile_statuses').delete().eq('id',row.id).eq('user_id',deleteUid);if(!isCurrentSession(deleteUid,deleteGeneration))return;if(removed.error){del.disabled=false;inform('تعذر حذف الحالة');return}if(row.image_path){const storage=await supabaseClient.storage.from(BUCKET).remove([row.image_path]);if(!isCurrentSession(deleteUid,deleteGeneration))return;if(storage.error)console.warn('Status object cleanup failed:',storage.error)}await load();if(!isCurrentSession(deleteUid,deleteGeneration))return;const left=grouped.get(viewerUser)||[];if(!left.length)close(m);else{viewerIndex=Math.min(viewerIndex,left.length-1);await renderViewer()}};
   actions.append(del);
  }
  body.append(heading,content,actions);
@@ -261,7 +279,7 @@ function stopRealtime(){
  $('chat')?.classList.remove('status-mode');$('sidebar')?.classList.remove('status-sidebar-mode');
 }
 function reset(){
- closeWorkspace();grouped=new Map();
+ sessionGeneration++;closeWorkspace();grouped=new Map();
  $('statusOwnCard')?.replaceChildren();$('statusFeed')?.replaceChildren();message('');
  $('statusPage')?.setAttribute('aria-busy','false');
 }
@@ -290,7 +308,7 @@ window.BizmindStatusWorkspace=Object.freeze({open,close:closeWorkspace,refresh:l
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 supabaseClient.auth.onAuthStateChange((_event,session)=>{
  if(session?.user){
-  if(actor()!==session.user.id){closeWorkspace();grouped=new Map();return}
+  if(actor()!==session.user.id){sessionGeneration++;closeWorkspace();grouped=new Map();return}
   if(isOpen()){subscribe();ensureTimer();void load()}
  }else reset();
 });

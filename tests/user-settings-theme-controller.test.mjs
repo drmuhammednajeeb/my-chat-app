@@ -5,6 +5,10 @@ import vm from "node:vm";
 
 const source = await readFile(new URL("../modules/user-settings-theme-controller.js", import.meta.url), "utf8");
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const templateHtml = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
+const sessionIdentitySource = await readFile(new URL("../modules/session-identity-controller.js", import.meta.url), "utf8");
+const timelineStoreSource = await readFile(new URL("../modules/message-timeline-store.js", import.meta.url), "utf8");
+const conversationReadStateSource = await readFile(new URL("../modules/conversation-read-state.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 const inventory = JSON.parse(await readFile(new URL("../docs/architecture-safety-module-inventory.json", import.meta.url), "utf8"));
@@ -75,7 +79,14 @@ test("factory requires explicit injected dependencies and exports a narrow contr
   vm.runInContext(source, context);
   assert.throws(() => context.window.BizmindUserSettingsThemeController.create({}), /requires state, supabaseClient, document and \$/);
   const { api } = setup();
-  assert.deepEqual(Object.keys(api).sort(), ["applyAppTheme", "dispose", "initialize", "loadUserSettings", "saveUserSetting", "toggleAppTheme"].sort());
+  assert.deepEqual(Object.keys(api).sort(), ["applyAppTheme", "dispose", "initialize", "loadUserSettings", "resetUserSettings", "saveUserSetting", "toggleAppTheme"].sort());
+});
+
+test("resetUserSettings clears only the account-scoped settings object", () => {
+  const x = setup();
+  x.state.userSettings = { theme: "dark", language: "ar", privateFlag: true };
+  assert.equal(x.api.resetUserSettings(), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(x.state.userSettings)), {});
 });
 
 test("initialization applies system theme and registers listeners exactly once", () => {
@@ -186,6 +197,172 @@ test("index, dependency registry, inventory and service-worker cache include Wav
     assert.ok(item.dependsOn.includes(dependency), "missing declared dependency " + dependency);
   }
   assert.ok(inventory.modules.includes("user-settings-theme-controller.js"));
-  assert.match(worker, /CACHE_VERSION = "v101"/);
+  assert.match(worker, /CACHE_VERSION = "v110"/);
   assert.match(worker, /\.\/modules\/user-settings-theme-controller\.js/);
+  assert.match(worker, /\.\/modules\/session-identity-controller\.js/);
+});
+
+test("shared identity reset clears account data and sensitive UI before the next account is revealed", () => {
+  const start = html.indexOf("function resetSessionIdentityState()");
+  const end = html.indexOf("async function enterApp(user)", start);
+  const templateStart = templateHtml.indexOf("function resetSessionIdentityState()");
+  const templateEnd = templateHtml.indexOf("async function enterApp(user)", templateStart);
+  assert.notEqual(start, -1, "session identity reset helper must exist in assembled source");
+  assert.notEqual(end, -1, "session identity reset helper must end before enterApp");
+  assert.equal(html.slice(start, end), templateHtml.slice(templateStart, templateEnd),
+    "assembled and template reset implementations must remain identical");
+
+  const state = {
+    user: { id: "account-A" },
+    profile: { id: "account-A", display_name: "Private profile" },
+    userSettings: { theme: "dark", language: "ar" },
+    messageSendGeneration: 0, uploading: true, uploadingSendGeneration: 1,
+    pendingMessageSends: new Map([["pending", {}]]),
+    conversationsLoadVersion: 0, conversationOpenVersion: 0, messageLoadVersion: 0,
+    hiddenMessageRequestId: 0, teamDashboardRequestId: 0,
+    teamMutationRequestId: 0, chatSearchRequest: 0,
+    conversations: [{ id: "private-conversation-A" }], conversationsLoading: true,
+    chatPrefs: new Map([["private-conversation-A", {}]]),
+    pinnedConversationIds: new Set(["private-conversation-A"]), activeChatPreference: { cleared_before: "private" },
+    active: { id: "private-conversation-A" }, messages: [{ id: "private-message-A" }],
+    messageIds: new Set(["private-message-A"]), renderingMessageIds: new Set(["private-message-A"]),
+    reactions: new Map([["private-message-A", []]]), pinnedMessages: new Map([["private-message-A", {}]]),
+    replyMessages: new Map([["private-message-A", {}]]), hiddenMessageIds: new Set(["private-message-A"]),
+    hiddenMessageIdsReady: true, hasMoreMessages: true, loadingOlderMessages: true,
+    messagePollCursor: { conversationId: "private-conversation-A", id: "private-message-A" },
+    messagePollLastCheckedAt: "2026-12-14T12:00:00.000Z", messagePollOffset: 200,
+    messagePollOffsetConversationId: "private-conversation-A",
+    messageLoadPromise: new Promise(() => {}),
+    messageTimelineConversationId: "private-conversation-A",
+    messageTimelineCommitVersion: 41, messageTimelineRenderOwner: 42,
+    loadingOlderRequestId: "old-request", batchRenderingMessages: true,
+    batchRenderingConversationId: "private-conversation-A", replyTarget: { id: "private-message-A" },
+    editTarget: { id: "private-message-A" }, newMessageCount: 3,
+    customLists: [{ id: "private-list-A" }], chatListItems: new Map([["private-conversation-A", new Set(["private-list-A"])]]),
+    userConversationSettings: new Map([["private-conversation-A", {}]]), starredMessageIds: new Set(["private-message-A"]),
+    activeListId: "private-list-A", selectedMessageIds: new Set(["private-message-A"]), selectionMode: true,
+    groupSettings: { private: true }, teamLoading: true,
+    onlineUsers: new Set(["account-A"]),
+    workspaceClassifications: new Map([["private-conversation-A", "work"]]),
+    workspaceActiveLabelId: "private-label-A", workspaceEditingNoteId: "private-note-A",
+    workspaceLabels: [{ id: "private-label-A" }], workspaceLabelItems: new Map([["private-conversation-A", []]]),
+    workspaceRules: [{ id: "private-rule-A" }], privateReplyContexts: new Map([["private-message-A", {}]]),
+    privateReplyPending: { messageId: "private-message-A" }, channel: {}, typingChannel: {},
+    personalChannel: {}, profileChannel: {}, presenceChannel: {},
+    sidebarView: "users", sidebarReturnView: "team",
+    chatSearchTimer: 1, typingTimer: 3
+  };
+  const domIds = ["conversationList", "directoryList", "messages", "teamMembersList", "messageInput", "sendBtn", "chatTitle", "chatSub", "chatAvatar", "myName", "myHandle", "myAvatar", "notificationsPanel", "notificationBell"];
+  const nodes = Object.fromEntries(domIds.map(id => [id, {
+    children: ["private"], value: "private", disabled: false, textContent: "private", className: "private",
+    classList: { add() {} }, setAttribute() {}, replaceChildren() { this.children = []; }
+  }]));
+  const teamStateController = { members: [{ user_id: "private-user-A" }], loading: true, loadedFor: "private-group-A", reset() { this.members = []; this.loading = false; this.loadedFor = ""; } };
+  const userSettingsThemeController = { resetUserSettings() { state.userSettings = {}; } };
+  const attachmentDraft = { clear() { state.attachment = null; state.voiceDuration = 0; } };
+  const clearedTimers = [];
+  const sessionBoundaryCalls = { history: 0, conversation: 0, listPane: 0 };
+  let pollStops = 0;
+  let notificationResetCount = 0;
+  let directoryResetCount = 0;
+  const context = vm.createContext({
+    state, userSettingsThemeController, attachmentDraft,
+    $: id => nodes[id] || null,
+    window: { BizmindUserDirectoryDataController: { reset() { directoryResetCount++; } }, BizmindStatusWorkspace: { reset() {} } },
+    clearTimeout: id => clearedTimers.push(id),
+    stopMessagePolling() { pollStops++; },
+    voiceMessagePlayer: { stopAll() {} },
+    voiceRecorder: { isActive: () => false, cancel() {} },
+    messageReactions: { reset() {} },
+    notificationsController: { reset() { notificationResetCount++; } },
+    customListsController: { reset() {} },
+    getConversationDraftController: () => ({ resetUser() {} }),
+    realtimeService: { releaseUser: async () => true },
+    stopPresence() {},
+    renderNotificationBadge() {}
+  });
+  vm.runInContext(sessionIdentitySource, context);
+  vm.runInContext(timelineStoreSource, context);
+  vm.runInContext(conversationReadStateSource, context);
+  const conversationReadState = context.window.BizmindConversationReadState.create();
+  conversationReadState.set('private-conversation-A', 'read');
+  const timelineStore = context.window.BizmindMessageTimelineStore.create({ state });
+  context.sessionIdentityController = context.window.BizmindSessionIdentityController.create({
+    state, timelineStore, $: context.$, clearTimeout: context.clearTimeout, attachmentDraft,
+    userSettingsThemeController, voiceMessagePlayer: context.voiceMessagePlayer,
+    realtimeService: context.realtimeService, console,
+    getVoiceRecorder: () => context.voiceRecorder,
+    getMessageReactions: () => context.messageReactions,
+    getConversationDraftController: context.getConversationDraftController,
+    stopMessagePolling: context.stopMessagePolling,
+    getUserDirectoryDataController: () => context.window.BizmindUserDirectoryDataController,
+    getCustomListsController: () => context.customListsController,
+    getNotificationsController: () => context.notificationsController,
+    getStatusWorkspace: () => context.window.BizmindStatusWorkspace,
+    stopPresence: context.stopPresence,
+    renderNotificationBadge: context.renderNotificationBadge,
+    getNavigationHistoryController: () => ({ destroy() { sessionBoundaryCalls.history++; } }),
+    getConversationNavigationController: () => ({ reset() { state.sidebarView = 'chats'; state.sidebarReturnView = null; sessionBoundaryCalls.conversation++; } }),
+    getListPaneStateController: () => ({ reset() { sessionBoundaryCalls.listPane++; } }),
+    getTeamStateController: () => teamStateController,
+    getConversationReadStateController: () => conversationReadState
+  });
+  vm.runInContext(html.slice(start, end), context);
+  context.resetSessionIdentityState();
+
+  assert.deepEqual(sessionBoundaryCalls, { history: 1, conversation: 1, listPane: 1 });
+  assert.equal(state.user, null);
+  assert.equal(state.profile, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.userSettings)), {});
+  assert.equal(state.conversations.length, 0);
+  assert.equal(state.messages.length, 0);
+  assert.equal(state.messageIds.size, 0);
+  assert.equal(state.active, null);
+  assert.equal(conversationReadState.snapshot().size, 0);
+  assert.equal(state.pinnedConversationIds.size, 0);
+  assert.equal(state.chatPrefs.size, 0);
+  assert.equal(state.hiddenMessageIdsReady, false);
+  assert.equal(state.messagePollCursor, null);
+  assert.equal(state.messagePollLastCheckedAt, null);
+  assert.equal(state.messagePollOffset, 0);
+  assert.equal(state.messagePollOffsetConversationId, null);
+  assert.equal(state.messageLoadPromise, null);
+  assert.equal(state.messageTimelineConversationId, null);
+  assert.equal(state.messageTimelineCommitVersion, 0);
+  assert.equal(state.messageTimelineRenderOwner, null);
+  assert.equal(notificationResetCount, 1, "session reset must delegate notification cleanup to its owner");
+  assert.equal(Object.hasOwn(state, "notifications"), false);
+  assert.equal(Object.hasOwn(state, "notificationUnread"), false);
+  assert.equal(Object.hasOwn(state, "notificationLoading"), false);
+  assert.equal(Object.hasOwn(state, "notificationChannel"), false);
+  assert.equal(teamStateController.members.length, 0);
+  assert.equal(teamStateController.loading, false);
+  assert.equal(teamStateController.loadedFor, '');
+  assert.equal(directoryResetCount, 1, "session reset must delegate directory cleanup to its owner");
+  for (const key of ["directoryUsers", "directoryLoading", "directoryRequestId", "directoryOffset", "directoryHasMore"]) assert.equal(Object.hasOwn(state, key), false);
+  assert.equal(state.pendingMessageSends.size, 0);
+  assert.equal(state.uploading, false);
+  assert.equal(state.conversationsLoadVersion > 0, true);
+  assert.equal(state.conversationOpenVersion > 0, true);
+  assert.equal(state.messageLoadVersion > 0, true);
+  assert.equal(pollStops, 1);
+  assert.deepEqual(clearedTimers, [1, 3]);
+  for (const id of ["conversationList", "directoryList", "messages", "teamMembersList"]) {
+    assert.deepEqual(nodes[id].children, [], id + " must not retain previous-account content");
+  }
+  assert.equal(nodes.messageInput.value, "");
+  assert.equal(nodes.messageInput.disabled, true);
+  assert.equal(nodes.sendBtn.disabled, true);
+  assert.equal(nodes.chatTitle.textContent, "اختر محادثة");
+  assert.equal(nodes.myName.textContent, "");
+  assert.deepEqual(nodes.myAvatar.children, []);
+
+  const entryStart = html.indexOf("async function enterAppInternal");
+  const resetAt = html.indexOf("resetSessionIdentityState();state.user=user", entryStart);
+  const homeViewAt = html.indexOf("setSidebarView('chats')", entryStart);
+  const revealAt = html.indexOf("$('app').classList.remove('hidden')", entryStart);
+  assert.ok(resetAt >= 0 && revealAt > resetAt,
+    "previous-account data must be cleared before the next account's app shell is revealed");
+  assert.ok(homeViewAt >= 0 && revealAt > homeViewAt,
+    "the previous account's active workspace must be switched to Home before the app shell is revealed");
 });

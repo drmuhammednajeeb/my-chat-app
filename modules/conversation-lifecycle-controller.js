@@ -9,7 +9,7 @@
     const findDirectConversation = deps?.findDirectConversation;
     const loadConversations = deps?.loadConversations;
     const supabaseClient = deps?.supabaseClient;
-    const toast = deps?.toast || (() => {});
+    const toast = deps?.toast || root.BizmindToast || (() => {});
     const logger = deps?.console || root.console || { error() {} };
     const openPromises = new Map();
 
@@ -150,7 +150,7 @@
       findDirectConversation,
       loadConversations,
       supabaseClient,
-      toast,
+      toast: root.BizmindToast,
       console: root.console,
       onClose: () => {
         window.BizmindNavigationHistoryController?.record({ view: state.sidebarView || 'chats', conversationId: null, sidebarOpen: !$('sidebar')?.classList.contains('closed') });

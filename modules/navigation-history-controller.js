@@ -82,6 +82,13 @@
           pendingPopState = null;
           const previousSnapshot = lastSnapshot ? { ...lastSnapshot } : { ...getSnapshot() };
           const previousIndex = lastIndex;
+          const currentUserId = getSnapshot()?.userId || null;
+          const targetUserId = target.snapshot.userId || null;
+          if (targetUserId !== currentUserId) {
+            if (pendingPopState) continue;
+            write(previousSnapshot, true, target.index);
+            continue;
+          }
           let restored = false;
           try {
             restored = await restoreSnapshot({ ...target.snapshot });

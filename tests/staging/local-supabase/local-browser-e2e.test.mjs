@@ -17,8 +17,8 @@ test('application test endpoint override is loopback-only and preserves producti
   assert.match(app, /window\.BizmindRuntimeConfig\.isPublicAnonKey/);
   assert.match(app, /__deploymentConfig=window\.BizmindRuntimeConfig\.resolve/);
   assert.match(app, /p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id/);
-  assert.match(app, /state\.diagnostics\.lastRealtimeReceivedConversationId=p\.new\?\.conversation_id\|\|null/);
-  assert.match(app, /state\.diagnostics\.lastRealtimeConversationId=id/);
+  assert.match(app, /diagnosticsController\.recordRealtimeReceived\(p\.new\?\.conversation_id\|\|null\)/);
+  assert.match(app, /diagnosticsController\.recordRealtimeApplied\([^;]*,id,'INSERT'\)/);
 });
 
 test('full browser E2E requires local-only endpoints and two synthetic authenticated users', async () => {
@@ -76,6 +76,47 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
   assert.match(runner, /productionRequests/);
   assert.match(runner, /pageErrors/);
   assert.doesNotMatch(runner, /SUPABASE_SERVICE_ROLE_KEY/);
+});
+
+test('two-user group settings acceptance covers owner UI, member Realtime and RLS denial', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  for (const token of [
+    'provision a two-user group with an owner and ordinary member',
+    "VALUES (:'conversation_id'::uuid, 'group',",
+    ":'owner_id'::uuid, 'owner'",
+    ":'member_id'::uuid, 'member'",
+    'public.conversation_group_settings',
+    'SELECT count(*) FROM public.conversation_group_settings',
+    "provisionGroupSettings.stdout.trim(), '1'",
+    'owner enables admin-only group messaging through the real UI',
+    'ordinary member receives group settings over authenticated Realtime',
+    'BROWSER_E2E_GROUP_SETTINGS_REALTIME=PASSED',
+    'BROWSER_E2E_GROUP_MEMBER_COMPOSER_LOCK=PASSED',
+    'ordinary member attempts a direct unauthorized settings update',
+    "method: 'PATCH'",
+    "Authorization: 'Bearer ' + tokenB",
+    'RLS must reject or affect zero rows',
+    'BROWSER_E2E_GROUP_SETTINGS_RLS_DENIAL=PASSED',
+    'ownerVerifiedSettings[0].updated_by, users.direct_a'
+  ]) assert.ok(runner.includes(token), 'missing group settings acceptance assertion: ' + token);
+  assert.match(runner, /async function openGroupChat\(page, conversationId, title\)\s*\{[\s\S]*?page\.locator\('#groupsTab'\)[\s\S]*?await groupsTab\.click\(\)/,
+    'The group acceptance test must navigate to the dedicated Groups section before locating a group.');
+  assert.match(runner, /await page\.waitForFunction\([\s\S]*?eval\('state\.groupSettings'\) !== null[\s\S]*?!document\.querySelector\('#messageInput'\)\.disabled/,
+    'The group acceptance test must wait for persisted settings and composer readiness before asserting send permissions.');
+  assert.match(runner, /accountA\.page\.locator\('#chatHeaderMenuBtn'\)\.click\(\);\s*await accountA\.page\.locator\('#groupInfoBtn'\)\.click\(\)/,
+    'The owner must open the conversation actions menu before selecting group information.');
+  assert.match(runner, /accountB\.page\.locator\('#chatHeaderMenuBtn'\)\.click\(\);\s*await accountB\.page\.locator\('#groupInfoBtn'\)\.click\(\)/,
+    'The member must open the conversation actions menu before selecting group information.');
+  assert.match(runner, /async function openDirectChat\(page, otherName\)\s*\{[\s\S]*?page\.locator\('#chatsTab'\)[\s\S]*?await chatsTab\.click\(\)/,
+    'The group acceptance test must return to the Chats section before locating a direct conversation.');
+  assert.match(runner, /async function openDirectChat\(page, otherName\)\s*\{[\s\S]*?page\.locator\('#groupManagementModal\.open'\)[\s\S]*?page\.locator\('#groupManagementClose'\)\.click\(\)[\s\S]*?page\.locator\('#groupManagementModal'\)\.waitFor\(\{\s*state:\s*'hidden'/,
+    'The browser test must close and await the group-management dialog before navigating to Chats.');
+  assert.doesNotMatch(runner, /INSERT INTO public\.conversation_group_settings/i,
+    'The conversation creation trigger owns default group settings row creation.');
+  assert.doesNotMatch(runner, /THEN 1 ELSE 1\/0 END/i,
+    'Avoid planner-foldable division-by-zero expressions in fixture assertions.');
+  assert.match(runner, /openGroupChat\(accountA\.page, groupSettingsConversation, groupSettingsTitle\)/);
+  assert.match(runner, /openGroupChat\(accountB\.page, groupSettingsConversation, groupSettingsTitle\)/);
 });
 
 test('real browser E2E validates the desktop three-pane shell and mobile bottom navigation', async () => {

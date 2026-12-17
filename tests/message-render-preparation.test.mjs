@@ -212,9 +212,9 @@ test("module wiring, injected contract, inventory, precache and focused CI test 
   assert.equal(html.split("./modules/message-render-preparation.js").length - 1, 1);
   assert.match(html, /messageRenderPreparation\.prepare\(/);
   assert.match(worker, /new URL\("\.\/modules\/message-render-preparation\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v101"/);
+  assert.match(worker, /CACHE_VERSION = "v110"/);
   assert.ok(contracts.modules.some(item => item.path === "modules/message-render-preparation.js"
-    && item.loadOrder === 18 && item.dependencyMode === "injected"
+    && item.loadOrder === 19 && item.dependencyMode === "injected"
     && item.dependsOn.includes("deps.supabaseClient") && item.dependsOn.includes("deps.messagePreview")));
   assert.ok(inventory.modules.includes("message-render-preparation.js"));
   assert.match(workflow, /tests\/message-render-preparation\.test\.mjs/);

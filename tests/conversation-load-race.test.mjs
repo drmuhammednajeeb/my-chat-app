@@ -81,6 +81,7 @@ function makeHarness() {
   };
   const sandbox = {
     state,
+    conversationReadState: { reads: new Map(), setAll(rows) { this.reads = new Map((rows || []).map(row => [row.conversation_id, row.last_read_at])); }, get(id) { return this.reads.get(id) || null; }, set(id, value) { this.reads.set(id, value); }, clear() { this.reads.clear(); } },
     performance: { now: () => 1 },
     recordPerf: (...args) => calls.perf.push(args),
     showListSkeleton() {},
@@ -131,10 +132,12 @@ test('preference and workspace hydration reject stale conversation generations',
   const preferences = extractAsyncFunction('loadDirectChatPreferences', organizationSource);
   const workspace = extractAsyncFunction('loadWorkspaceData', workspaceSource);
   const rules = extractAsyncFunction('runWorkspaceClassificationRules', workspaceSource);
-  for (const source of [preferences, workspace, rules]) {
-    assert.ok(source.includes('state.conversationsLoadVersion===requestId'));
+  assert.ok(preferences.includes('state.conversationsLoadVersion===requestId'));
+  for (const source of [workspace, rules]) {
+    assert.ok(source.includes('state.conversationsLoadVersion===conversationLoadVersion'));
     assert.ok(source.includes('state.user?.id===userId'));
   }
+  assert.ok(preferences.includes('state.user?.id===userId'));
 });
 
 
