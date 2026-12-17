@@ -2,9 +2,9 @@
 (function(root){
  'use strict';
  function create(deps){
-  const required=['state','document','$','renderConversations','manageCustomList','toggleConversationInList','createCustomList'];
+  const required=['state','document','$','renderConversations','getConversationCriteria','setConversationCriteria','manageCustomList','toggleConversationInList','createCustomList'];
   for(const key of required){if(!deps||deps[key]===undefined||deps[key]===null)throw new Error('Custom lists view requires '+key)}
-  const {state,document,$,renderConversations,manageCustomList,toggleConversationInList,createCustomList}=deps;
+  const {state,document,$,renderConversations,getConversationCriteria,setConversationCriteria,manageCustomList,toggleConversationInList,createCustomList}=deps;
   const panel=$('customListsPanel'),items=$('customListsItems'),toggle=$('customListsToggle'),current=$('customListsCurrent');
   let menuEventsBound=false;
   function closeMenu(restoreFocus=false){
@@ -13,7 +13,7 @@
    if(restoreFocus)toggle?.focus();
   }
   function setActiveList(id){
-   state.activeListId=id;closeMenu();renderLists();renderConversations();
+   setConversationCriteria({activeListId:id});closeMenu();renderLists();renderConversations();
   }
   function bindMenuEvents(){
    if(menuEventsBound||!toggle||!items)return;
@@ -32,7 +32,7 @@
   }
   function makeOption(label,id){
    const button=document.createElement('button');button.type='button';button.className='custom-list-menu-option';
-   button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String(state.activeListId===id));
+   button.setAttribute('role','menuitemradio');button.setAttribute('aria-checked',String(getConversationCriteria()?.activeListId===id));
    button.textContent=label;button.onclick=()=>setActiveList(id);return button;
   }
   function renderLists(){
@@ -41,7 +41,8 @@
    panel.classList.toggle('hidden',!visible);
    if(!visible){closeMenu();items.replaceChildren();return}
    bindMenuEvents();items.replaceChildren();
-   const activeList=state.activeListId==='__favorites__'?'المفضلة':state.customLists.find(list=>list.id===state.activeListId)?.name||'الكل';
+   const activeListId=getConversationCriteria()?.activeListId??null;
+   const activeList=activeListId==='__favorites__'?'المفضلة':state.customLists.find(list=>list.id===activeListId)?.name||'الكل';
    if(current)current.textContent='قوائمي: '+activeList;
    if(toggle)toggle.setAttribute('aria-label','قوائمي: '+activeList+'، فتح القوائم');
    items.append(makeOption('الكل',null));

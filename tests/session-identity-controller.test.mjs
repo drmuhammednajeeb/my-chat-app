@@ -83,6 +83,7 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.controller.reset(), true);
 
   assert.equal(h.state.user, null);
+  for (const key of ['activeListId', 'workspaceCategory', 'workspaceActiveLabelId']) assert.equal(Object.hasOwn(h.state, key), false);
   assert.ok(h.calls.some(call => call[0] === 'directory.reset'));
   for (const key of ['directoryUsers', 'directoryLoading', 'directoryRequestId', 'directoryOffset', 'directoryHasMore']) assert.equal(Object.hasOwn(h.state, key), false);
   assert.equal(h.state.profile, null);
@@ -137,6 +138,7 @@ test('session reset clears sensitive composer and notification UI surfaces', () 
   assert.ok(h.calls.some(call => call[0] === 'notifications.reset'));
   assert.ok(h.calls.some(call => call[0] === 'history.destroy'));
   assert.ok(h.calls.some(call => call[0] === 'listPane.reset'));
+  assert.doesNotMatch(source, /state\\.(?:activeListId|workspaceCategory|workspaceActiveLabelId)/);
 });
 
 test('session reset closes and clears private conversation workspace UI', () => {

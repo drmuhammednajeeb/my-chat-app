@@ -58,7 +58,7 @@
           activeListId: state.activeListId || null, workspaceCategory: state.workspaceCategory || 'all',
           workspaceActiveLabelId: state.workspaceActiveLabelId || null };
       }
-      if (section === 'groups') return { query, activeListId: state.activeListId || null };
+      if (section === 'groups') return { query, activeListId };
       return { query };
     }
 

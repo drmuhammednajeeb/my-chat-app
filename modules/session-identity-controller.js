@@ -116,18 +116,15 @@
       state.chatListItems?.clear?.();
       state.userConversationSettings?.clear?.();
       state.starredMessageIds?.clear?.();
-      state.activeListId = null;
       state.selectedMessageIds?.clear?.();
       state.selectionMode = false;
 
 
       state.workspaceClassifications?.clear?.();
-      state.workspaceActiveLabelId = null;
       state.workspaceEditingNoteId = null;
       state.workspaceLabels = [];
       state.workspaceLabelItems?.clear?.();
       state.workspaceRules = [];
-      state.workspaceCategory = 'all';
       state.workspaceLoadVersion = (Number(state.workspaceLoadVersion) || 0) + 1;
       safely('conversation workspace UI', () => {
         $('conversationWorkspaceModal')?.classList?.remove?.('open');

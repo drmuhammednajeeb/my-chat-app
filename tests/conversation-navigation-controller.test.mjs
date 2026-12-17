@@ -51,7 +51,7 @@ function element() {
 test("conversation navigation module exposes an injected controller factory", () => {
   const api = loadApi();
   assert.equal(typeof api.create, "function");
-  assert.match(moduleSource, /ConversationNavigationController requires state, document, \$, and getConversationFilter/);
+  assert.match(moduleSource, /ConversationNavigationController requires state, document, \$, and getConversationCriteria/);
   assert.match(html, /<script src="\.\/modules\/conversation-navigation-controller\.js"><\/script>/);
   assert.ok(html.indexOf("./modules/conversation-navigation-controller.js") > html.indexOf("./modules/conversation-workspace.js"));
 });
@@ -78,7 +78,7 @@ test("conversation list renderer keeps the empty state in the controller", () =>
   };
   const controller = api.create({
     state,
-    getConversationFilter: () => "all",
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: id => id === "search" ? search : id === "conversationList" ? list : element()
@@ -112,7 +112,7 @@ test("conversation navigation reads its filter from the List Pane owner rather t
   };
   const controller = api.create({
     state,
-    getConversationFilter: () => "archived",
+    getConversationCriteria: () => ({ conversationFilter: "archived", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: id => id === "conversationList" ? list : element(),
@@ -132,7 +132,7 @@ test("unauthorized team navigation is rejected before changing the active sideba
   const notices = [];
   const controller = api.create({
     state,
-    getConversationFilter: () => "all",
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: () => element(),
@@ -163,7 +163,7 @@ test("team navigation reads dashboard state from the team owner, not the removed
   const state = { isTeamAdmin: true, sidebarView: "chats", active: null };
   const elements = new Map();
   const controller = loadApi().create({
-    state, getConversationFilter: () => "all", teamStateController: owner,
+    state, getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }), teamStateController: owner,
     document: { createElement: () => element(), querySelector: () => element() },
     window: { innerWidth: 1024 },
     $: id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
@@ -207,7 +207,7 @@ test("direct conversation row opens the selected conversation", () => {
   let opened = null;
   const controller = api.create({
     state,
-    getConversationFilter: () => "all",
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: id => id === "conversationList" ? list : element(),
@@ -244,7 +244,7 @@ test("swipe archive action invokes the existing archive operation", () => {
   let archived = null;
   const controller = api.create({
     state,
-    getConversationFilter: () => "all",
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: id => id === "conversationList" ? list : element(),
@@ -304,7 +304,7 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   };
   const controller = api.create({
     state,
-    getConversationFilter: () => "all",
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document,
     window,
     $: id => {
@@ -391,7 +391,7 @@ test("team navigation does not start a duplicate dashboard request while the own
   const owner = { getDashboard: () => null, isDashboardLoading: () => true };
   const state = { isTeamAdmin: true, sidebarView: "chats", active: null };
   const controller = loadApi().create({
-    state, getConversationFilter: () => "all", teamStateController: owner,
+    state, getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }), teamStateController: owner,
     document: { createElement: () => element(), querySelector: () => element() },
     window: { innerWidth: 1024 }, $: () => element(),
     showTeamDashboardSkeleton: () => calls.skeleton++,

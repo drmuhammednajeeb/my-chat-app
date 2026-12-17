@@ -72,6 +72,7 @@ test("List Pane state controller is injected and registered as an eager, offline
 
 test("chat and group panes preserve independent query and custom-list selection", () => {
   const h = harness();
+  h.go("chats");
   h.controller.setFilter("conversationFilter", "unread");
   h.search.value = "sales";
   h.go("groups");

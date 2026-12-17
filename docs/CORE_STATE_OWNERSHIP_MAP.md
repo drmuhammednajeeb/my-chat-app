@@ -480,3 +480,12 @@ Validation must be performed on the resulting commit before considering this fol
 - `ConversationNavigationController` receives a `getConversationFilter()` function. Its module is initialized before the List Pane owner, so the bridge resolves the owner lazily and uses `all` only during the bootstrap interval before owner creation.
 - Session identity reset already delegates to `BizmindListPaneStateController.reset()`, which clears the filter to `all`. Focused tests cover private ownership, snapshot restoration, reset, and navigation behavior driven by the injected owner rather than a Core mirror.
 - Service Worker shell cache version advanced to `v110`. No query semantics, DOM structure, database schema, RLS, RPC, production data, or deployment behavior changed.
+
+## List Pane conversation criteria ownership — 2026-12-17
+
+- Extended `BizmindListPaneStateController` to privately own the conversation filter, active custom-list selection, workspace category, and active workspace-label selection.
+- Added a frozen `getConversationCriteria()` snapshot and an allow-listed `setConversationCriteria(patch)` API. Validation rejects unknown keys, invalid filter/category values, and malformed identifiers before applying any part of a patch.
+- Chat and group section snapshots continue to preserve their independent active-list selection. Chat snapshots also preserve the conversation filter, workspace category, and active label. Leaving Chats clears workspace-only criteria as before; session reset restores all criteria to defaults.
+- Conversation navigation, custom-list presentation/persistence, and workspace inbox tabs now consume the List Pane API. Both Core HTML sources no longer initialize or access `activeListId`, `workspaceCategory`, or `workspaceActiveLabelId` on the shared state object.
+- Session reset delegates these values to the existing List Pane reset instead of clearing the fields directly. Custom-list deletion and stale-list normalization clear selection through the owner API.
+- This is an in-memory client-state ownership migration only. No SQL, schema, RLS, RPC, Storage, production data, or deployment behavior changed.

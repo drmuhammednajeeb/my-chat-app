@@ -2,12 +2,12 @@
 (function(root){
  'use strict';
  function create(deps){
-  const required=['state','supabaseClient','document','window','$','toast','renderConversations','ensureGroupModal','customListsView'];
+  const required=['state','supabaseClient','document','window','$','toast','renderConversations','ensureGroupModal','customListsView','getConversationCriteria','setConversationCriteria'];
   for(const key of required){if(!deps||deps[key]===undefined||deps[key]===null)throw new Error('Custom lists controller requires '+key)}
-  const {state,supabaseClient,document,window,$,toast,renderConversations,ensureGroupModal,customListsView}=deps;
+  const {state,supabaseClient,document,window,$,toast,renderConversations,ensureGroupModal,customListsView,getConversationCriteria,setConversationCriteria}=deps;
   let editorTarget=null,editorBusy=false,sessionGeneration=0,loadGeneration=0;
   const isCurrent=(userId,generation)=>state.user?.id===userId&&sessionGeneration===generation;
-  const view=customListsView.create({state,document,$,renderConversations,manageCustomList:manageList,toggleConversationInList:toggleConversation,createCustomList:createList});
+  const view=customListsView.create({state,document,$,renderConversations,getConversationCriteria,setConversationCriteria,manageCustomList:manageList,toggleConversationInList:toggleConversation,createCustomList:createList});
 
   async function loadLists(){
    const userId=state.user?.id;
@@ -23,7 +23,8 @@
     if(lists.error)throw lists.error;if(items.error)throw items.error;
     state.customLists=lists.data||[];state.chatListItems=new Map();
     (items.data||[]).forEach(item=>{const set=state.chatListItems.get(item.conversation_id)||new Set();set.add(item.list_id);state.chatListItems.set(item.conversation_id,set)});
-    if(state.activeListId&&state.activeListId!=='__favorites__'&&!state.customLists.some(item=>item.id===state.activeListId))state.activeListId=null;
+    const activeListId=getConversationCriteria()?.activeListId;
+    if(activeListId&&activeListId!=='__favorites__'&&!state.customLists.some(item=>item.id===activeListId))setConversationCriteria({activeListId:null});
     view.renderLists();return true;
    }catch(error){if(ownsLoad())console.warn('Custom chat lists could not be loaded:',error?.message||error);return false}
   }
@@ -98,7 +99,7 @@
    try{
     const {error}=await supabaseClient.from('chat_lists').delete().eq('id',list.id).eq('user_id',userId);
     if(!isCurrent(userId,requestGeneration))return false;if(error)throw error;
-    state.customLists=state.customLists.filter(item=>item.id!==list.id);if(state.activeListId===list.id)state.activeListId=null;
+    state.customLists=state.customLists.filter(item=>item.id!==list.id);if(getConversationCriteria()?.activeListId===list.id)setConversationCriteria({activeListId:null});
     await loadLists();if(!isCurrent(userId,requestGeneration))return false;closeEditor();renderConversations();toast('تم حذف القائمة دون حذف المحادثات');return true;
    }catch(error){if(!isCurrent(userId,requestGeneration))return false;console.error('Custom list delete failed:',error);$('customListEditorError').textContent='تعذر حذف القائمة. حاول مرة أخرى.';$('customListEditorDelete').dataset.confirm='';$('customListEditorDelete').textContent='حذف القائمة';return false}
    finally{if(isCurrent(userId,requestGeneration)){editorBusy=false;if($('customListEditorDelete'))$('customListEditorDelete').disabled=false;if($('customListEditorSave'))$('customListEditorSave').disabled=false}}

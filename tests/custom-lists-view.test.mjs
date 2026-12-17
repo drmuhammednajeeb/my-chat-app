@@ -15,12 +15,15 @@ class Element{
 }
 function setup(overrides={}){
  const ids=['customListsPanel','customListsItems','customListsToggle','customListsCurrent','customListBody'];const elements=Object.fromEntries(ids.map(id=>[id,new Element()]));
- const state={sidebarView:'chats',activeListId:null,customLists:[],chatListItems:new Map(),active:{id:'c1'},...overrides};
+ const state={sidebarView:'chats',customLists:[],chatListItems:new Map(),active:{id:'c1'},...overrides};
+ const criteria={activeListId:overrides.activeListId??null};
+ const getConversationCriteria=()=>Object.freeze({...criteria});
+ const setConversationCriteria=patch=>{Object.assign(criteria,patch);return true};
  elements.customListsItems.hidden=true;
  const calls={render:0,manage:[],toggle:[],create:0};const sandbox={window:{},document:{createElement:()=>new Element(),addEventListener(){}},Object,Set,Map,Array,String,Number,Promise};
  vm.runInNewContext(source,sandbox);
- const view=sandbox.window.BizmindCustomListsView.create({state,document:sandbox.document,$:id=>elements[id],renderConversations:()=>calls.render++,manageCustomList:x=>calls.manage.push(x),toggleConversationInList:(id,on)=>calls.toggle.push([id,on]),createCustomList:async()=>{calls.create++}});
- return {view,state,elements,calls};
+ const view=sandbox.window.BizmindCustomListsView.create({state,document:sandbox.document,$:id=>elements[id],renderConversations:()=>calls.render++,getConversationCriteria,setConversationCriteria,manageCustomList:x=>calls.manage.push(x),toggleConversationInList:(id,on)=>calls.toggle.push([id,on]),createCustomList:async()=>{calls.create++}});
+ return {view,state,elements,calls,criteria};
 }
 test('view and controller are wired, inventoried, contracted and precached',()=>{
  assert.match(html,/getCustomListsController\(\)\.renderLists\(\)/);assert.match(html,/getCustomListsController\(\)\.openPicker\(\)/);
@@ -32,9 +35,9 @@ test('view and controller are wired, inventoried, contracted and precached',()=>
 });
 test('sidebar list view preserves all, favorites, selection and manage callbacks',()=>{
  const h=setup({customLists:[{id:'l1',name:'العمل'}]});h.view.renderLists();assert.equal(h.elements.customListsItems.children.length,3);assert.equal(h.elements.customListsCurrent.textContent,'قوائمي: الكل');
- h.elements.customListsItems.children[0].onclick();assert.equal(h.state.activeListId,null);assert.equal(h.calls.render,1);
- h.elements.customListsItems.children[1].onclick();assert.equal(h.state.activeListId,'__favorites__');assert.equal(h.calls.render,2);
- h.elements.customListsItems.children[2].children[0].onclick();assert.equal(h.state.activeListId,'l1');assert.equal(h.calls.render,3);
+ h.elements.customListsItems.children[0].onclick();assert.equal(h.criteria.activeListId,null);assert.equal(h.calls.render,1);
+ h.elements.customListsItems.children[1].onclick();assert.equal(h.criteria.activeListId,'__favorites__');assert.equal(h.calls.render,2);
+ h.elements.customListsItems.children[2].children[0].onclick();assert.equal(h.criteria.activeListId,'l1');assert.equal(h.calls.render,3);
  h.elements.customListsItems.children[2].children[1].onclick();assert.equal(h.calls.manage[0].id,'l1');
 });
 test('dropdown opens with accessible state and closes after choosing a list',()=>{

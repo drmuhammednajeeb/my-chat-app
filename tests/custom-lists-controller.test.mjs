@@ -4,7 +4,10 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync(new URL('../modules/custom-lists-controller.js',import.meta.url),'utf8');
 function makeController({state,rows={},client,viewCalls={}}={}){
- const runtimeState=state||{user:{id:'u1'},customLists:[],chatListItems:new Map(),activeListId:'missing',active:{id:'c1'}};
+ const runtimeState=state||{user:{id:'u1'},customLists:[],chatListItems:new Map(),active:{id:'c1'}};
+ const criteria={activeListId:'missing'};
+ const getConversationCriteria=()=>Object.freeze({...criteria});
+ const setConversationCriteria=patch=>{Object.assign(criteria,patch);return true};
  const calls={render:0,picker:0,toast:[],...viewCalls};
  const database=client||{from(table){const result={data:rows[table]||[],error:null};const q={select(){return q},eq(){return q},order(){return q},insert(){return q},update(){return q},delete(){return q},upsert(){return q},single(){return Promise.resolve({data:{id:'created',name:'New',sort_order:0},error:null})},then(resolve,reject){return Promise.resolve(result).then(resolve,reject)}};return q}};
  const window={requestAnimationFrame:fn=>fn()};
@@ -13,8 +16,8 @@ function makeController({state,rows={},client,viewCalls={}}={}){
  const sandbox={window,console,Date,Map,Set,Object,Array,String,Promise};
  vm.runInNewContext(source,sandbox);
  const customListsView={create(options){calls.viewOptions=options;return {renderLists(){calls.render++},renderPicker(){calls.picker++}}}};
- const controller=sandbox.window.BizmindCustomListsController.create({state:runtimeState,supabaseClient:database,document:{},window,$,toast:message=>calls.toast.push(message),renderConversations:()=>calls.render++,ensureGroupModal(){},customListsView});
- return {controller,state:runtimeState,calls,database,elements};
+ const controller=sandbox.window.BizmindCustomListsController.create({state:runtimeState,supabaseClient:database,document:{},window,$,toast:message=>calls.toast.push(message),renderConversations:()=>calls.render++,ensureGroupModal(){},customListsView,getConversationCriteria,setConversationCriteria});
+ return {controller,state:runtimeState,calls,database,elements,criteria};
 }
 test('controller requires explicit dependencies',()=>{
  const sandbox={window:{},console};vm.runInNewContext(source,sandbox);
@@ -25,7 +28,7 @@ test('loads user lists and maps conversation membership without retaining stale 
  assert.equal(await h.controller.loadLists(),true);
  assert.deepEqual(Array.from(h.state.customLists,x=>x.id),['l1']);
  assert.deepEqual(Array.from(h.state.chatListItems.get('c1')),['l1']);
- assert.equal(h.state.activeListId,null);assert.equal(h.calls.render,1);
+ assert.equal(h.criteria.activeListId,null);assert.equal(h.calls.render,1);
 });
 test('does not hydrate data after the authenticated account changes during loading',async()=>{
  let resolveLists,resolveItems;

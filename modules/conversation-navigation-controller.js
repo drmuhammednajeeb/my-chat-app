@@ -30,20 +30,24 @@
     const showTeamDashboardSkeleton = deps.showTeamDashboardSkeleton || (() => {});
     const loadTeamDashboard = deps.loadTeamDashboard || (() => {});
     const teamStateController = deps.teamStateController;
-    const getConversationFilter = deps.getConversationFilter;
+    const getConversationCriteria = deps.getConversationCriteria;
 
-    if (!state || !document || typeof $ !== 'function' || typeof getConversationFilter !== 'function') {
-      throw new TypeError('ConversationNavigationController requires state, document, $, and getConversationFilter');
+    if (!state || !document || typeof $ !== 'function' || typeof getConversationCriteria !== 'function') {
+      throw new TypeError('ConversationNavigationController requires state, document, $, and getConversationCriteria');
     }
 
 function renderConversations(section=state.sidebarView==='groups'?'groups':'direct'){
  const q=$('search').value.trim().toLowerCase(),list=$('conversationList');
- const conversationFilter = getConversationFilter() || 'all';
+ const criteria = getConversationCriteria() || {};
+ const conversationFilter = criteria.conversationFilter || 'all';
+ const activeListId = criteria.activeListId ?? null;
+ const workspaceCategory = criteria.workspaceCategory || 'all';
+ const workspaceActiveLabelId = criteria.workspaceActiveLabelId ?? null;
  if(state.conversationsLoading&&!state.conversations.length){showListSkeleton(list,6);return}
  list.replaceChildren();
  const selfConversation=state.conversations.find(isSelfConversation);
  const selfPref=selfConversation?(state.chatPrefs.get(selfConversation.id)||{}):{};
- const selfListVisible=!state.activeListId||(state.activeListId==='__favorites__'?!!state.userConversationSettings.get(selfConversation?.id)?.is_favorite:!!state.chatListItems.get(selfConversation?.id)?.has(state.activeListId));
+ const selfListVisible=!activeListId||(activeListId==='__favorites__'?!!state.userConversationSettings.get(selfConversation?.id)?.is_favorite:!!state.chatListItems.get(selfConversation?.id)?.has(activeListId));
  const selfVisible=section==='direct'&&!!selfConversation&&!selfPref.is_archived&&selfListVisible&&
   ((convName(selfConversation)+' أنا مراسلة نفسك ملاحظاتي '+convPreview(selfConversation)+' '+(state.profile?.username||'')).toLowerCase().includes(q));
  if(selfVisible){
@@ -59,13 +63,13 @@ function renderConversations(section=state.sidebarView==='groups'?'groups':'dire
   if(showGroups&&archived)return false;
   if(!showGroups&&(conversationFilter==='archived'?!archived:archived))return false;
   const matchesSearch=(convName(c)+' '+convPreview(c)+' '+(otherMember(c)?.username||'')).toLowerCase().includes(q);
-  if(state.activeListId==='__favorites__'&&!state.userConversationSettings.get(c.id)?.is_favorite)return false;if(state.activeListId&&state.activeListId!=='__favorites__'&&!state.chatListItems.get(c.id)?.has(state.activeListId))return false;
+  if(activeListId==='__favorites__'&&!state.userConversationSettings.get(c.id)?.is_favorite)return false;if(activeListId&&activeListId!=='__favorites__'&&!state.chatListItems.get(c.id)?.has(activeListId))return false;
   const unread=!!(c.last_message&&c.last_message.sender_id!==state.user.id&&c.last_message.created_at&&(!c.last_read_at||new Date(c.last_message.created_at)>new Date(c.last_read_at))&&(!pref.cleared_before||new Date(c.last_message.created_at)>new Date(pref.cleared_before)));
   const isFavorite=!!state.userConversationSettings.get(c.id)?.is_favorite;
   const matchesFilter=showGroups||conversationFilter==='all'||conversationFilter==='archived'||(conversationFilter==='unread'&&unread)||(conversationFilter==='favorites'&&isFavorite);
   const category=state.workspaceClassifications.get(c.id)?.category||null;
-  const labels=state.workspaceLabelItems.get(c.id)||new Set();const labelMatch=!state.workspaceActiveLabelId||labels.has(state.workspaceActiveLabelId);
-  return matchesSearch&&matchesFilter&&(state.workspaceCategory==='all'||category===state.workspaceCategory)&&labelMatch;
+  const labels=state.workspaceLabelItems.get(c.id)||new Set();const labelMatch=!workspaceActiveLabelId||labels.has(workspaceActiveLabelId);
+  return matchesSearch&&matchesFilter&&(workspaceCategory==='all'||category===workspaceCategory)&&labelMatch;
  });
  if(!rows.length&&!selfVisible){const p=document.createElement('p');p.textContent=section==='groups'?(q?'لا توجد مجموعات تطابق البحث.':'لا توجد مجموعات عمل بعد. أنشئ مجموعة جديدة للبدء.'):conversationFilter==='archived'?'لا توجد محادثات مؤرشفة':q?'لا توجد نتائج':'لا توجد محادثات شخصية بعد';p.style.cssText='text-align:center;color:var(--muted);font-size:12px;padding:30px 8px';list.append(p);return}
  rows.forEach(c=>{
@@ -195,7 +199,8 @@ function setSidebarView(view){
       loadTeamDashboard,
       teamStateController: typeof teamStateController !== 'undefined' ? teamStateController : null,
       // Resolve lazily: the List Pane owner is initialized later in Core bootstrap.
-      getConversationFilter: () => root.BizmindListPaneStateController?.getConversationFilter?.() ?? 'all'
+      // Resolve lazily: the List Pane owner is initialized later in Core bootstrap.
+      getConversationCriteria: () => root.BizmindListPaneStateController?.getConversationCriteria?.() ?? { conversationFilter: 'all', activeListId: null, workspaceCategory: 'all', workspaceActiveLabelId: null }
     });
     root.BizmindConversationNavigationController = controller;
     root.renderConversations = controller.renderConversations;
