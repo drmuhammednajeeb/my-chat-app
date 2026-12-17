@@ -19,6 +19,9 @@
     const performanceRef = deps?.performance || root.performance;
     const documentRef = deps?.document || root.document;
     const consoleRef = deps?.console || root.console;
+    const getOnlineUserIds = typeof deps?.getOnlineUserIds === 'function'
+      ? deps.getOnlineUserIds
+      : () => root.BizmindUserDirectoryViewController?.getOnlineUserIds?.() || new Set();
     if (!state || !directoryService || typeof directoryService.searchDirectoryPage !== 'function' || typeof $ !== 'function') throw new TypeError('UserDirectoryDataController requires state, directoryService and $');
     function reset() {
       state.directoryRequestId = (Number(state.directoryRequestId) || 0) + 1;
@@ -55,7 +58,7 @@
       try {
         ({ data, error } = await directoryService.searchDirectoryPage({
           userId, search: state.directorySearch, filter: state.directoryFilter,
-          onlineIds: state.onlineUsers, from, to
+          onlineIds: getOnlineUserIds(), from, to
         }));
       } catch (caught) { error = caught; }
       recordPerf('directory_query', performanceRef.now() - started, { success: !error, rows: data?.length || 0 });
