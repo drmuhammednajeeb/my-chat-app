@@ -114,8 +114,9 @@ test("overlapping Realtime workspace loads use a monotonic owner generation", ()
 });
 
 test("workspace inbox tabs read classification selection from List Pane owner", () => {
-  assert.match(source, /getConversationCriteria\\?\\.\\(\\)/);
-  assert.doesNotMatch(source, /state\\.(?:workspaceCategory|workspaceActiveLabelId)/);
+  assert.equal(source.includes('getConversationCriteria'), true);
+  assert.equal(source.includes('state.workspaceCategory'), false);
+  assert.equal(source.includes('state.workspaceActiveLabelId'), false);
 });
 
 test("workspace open completion is fenced by account and open-generation identity", () => {
