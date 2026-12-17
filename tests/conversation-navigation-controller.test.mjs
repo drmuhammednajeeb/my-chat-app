@@ -288,8 +288,12 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   let closeCalls = 0;
   let hostActivations = 0;
   let listActivations = 0;
+  let historyRecord = null;
   const window = {
     innerWidth: 1024,
+    BizmindNavigationHistoryController: {
+      record(snapshot) { historyRecord = snapshot; }
+    },
     BizmindWorkspaceHostController: {
       activate() { hostActivations += 1; return true; }
     },
@@ -320,6 +324,7 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   });
   return {
     controller, state,
+    get historyRecord() { return historyRecord; },
     get closeCalls() { return closeCalls; },
     get hostActivations() { return hostActivations; },
     get listActivations() { return listActivations; }
@@ -334,6 +339,17 @@ test("switching sections closes the active conversation before changing the work
   assert.equal(harness.state.sidebarView, "channels");
   assert.equal(harness.hostActivations, 1);
   assert.equal(harness.listActivations, 1);
+});
+
+test("section history snapshots preserve the authenticated user identity", () => {
+  const harness = navigationHarness();
+  harness.controller.setSidebarView("channels");
+  assert.deepEqual(harness.historyRecord, {
+    view: "channels",
+    userId: "user-1",
+    conversationId: null,
+    sidebarOpen: true
+  });
 });
 
 test("returning to the chats section closes the selected conversation and leaves the list visible", () => {
