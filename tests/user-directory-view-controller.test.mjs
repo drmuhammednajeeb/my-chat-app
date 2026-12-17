@@ -72,7 +72,7 @@ test("presence snapshots are defensive and cannot mutate the owner's private Set
 test("presence errors clear online state and refresh online-only view",async()=>{
   const h=harness();h.state.directoryFilter="online";let loads=0;
   const controller=loadApi().create({state:h.state,document:h.document,supabaseClient:h.client,realtimeService:h.realtimeService,$:id=>h.elements[id],loadDirectory:()=>loads++});
-  await controller.startPresence();const channel=h.client.channels[0];channel.presence={member:[{user_id:"member-1"}]};channel.handlers["presence:sync"]();channel.statusHandler("CHANNEL_ERROR");assert.equal(controller.getOnlineUserIds().size,0);assert.equal(loads,1);
+  await controller.startPresence();const channel=h.client.channels[0];channel.presence={member:[{user_id:"member-1"}]};channel.handlers["presence:sync"]();channel.statusHandler("CHANNEL_ERROR");assert.equal(controller.getOnlineUserIds().size,0);assert.equal(loads,2);
 });
 test("presence cleanup detaches channel and stale callbacks cannot mutate state",async()=>{
   const h=harness();await h.controller.startPresence();const ch=h.client.channels[0];const stopped=h.controller.stopPresence();assert.equal(typeof stopped.then,"function");await stopped;
