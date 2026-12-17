@@ -22,6 +22,7 @@
     const schedule = deps.setTimeout || setTimeout;
     const cancel = deps.clearTimeout || clearTimeout;
     const snapshots = new Map();
+    let conversationFilter = 'all';
     let directorySearch = '', directoryFilter = 'all', directorySearchTimer = null;
     function cancelDirectorySearch() { if (directorySearchTimer) cancel(directorySearchTimer); directorySearchTimer = null; }
     function getDirectoryCriteria() { return Object.freeze({ search: directorySearch, filter: directoryFilter }); }
@@ -34,7 +35,7 @@
         return { query: '', teamSearch: teamSearchStateController.getQuery(), teamQuery: $('teamGroupSearch')?.value || teamSearchStateController.getQuery() };
       }
       if (section === 'chats') {
-        return { query: '', conversationFilter: state.conversationFilter || 'all',
+        return { query: '', conversationFilter,
           activeListId: state.activeListId || null, workspaceCategory: state.workspaceCategory || 'all',
           workspaceActiveLabelId: state.workspaceActiveLabelId || null };
       }
@@ -53,7 +54,7 @@
       }
       if (section === 'team') return { query: '', teamSearch: teamSearchStateController.getQuery(), teamQuery: $('teamGroupSearch')?.value || teamSearchStateController.getQuery() };
       if (section === 'chats') {
-        return { query, conversationFilter: state.conversationFilter || 'all',
+        return { query, conversationFilter,
           activeListId: state.activeListId || null, workspaceCategory: state.workspaceCategory || 'all',
           workspaceActiveLabelId: state.workspaceActiveLabelId || null };
       }
@@ -88,11 +89,11 @@
         const teamSearch = $('teamGroupSearch');
         if (teamSearch) teamSearch.value = snapshot.teamQuery ?? teamSearchStateController.getQuery();
       } else if (section === 'chats') {
-        state.conversationFilter = snapshot.conversationFilter || 'all';
+        conversationFilter = snapshot.conversationFilter || 'all';
         state.activeListId = snapshot.activeListId || null;
         state.workspaceCategory = snapshot.workspaceCategory || 'all';
         state.workspaceActiveLabelId = snapshot.workspaceActiveLabelId || null;
-        setPressed('.chat-filter', 'filter', state.conversationFilter);
+        setPressed('.chat-filter', 'filter', conversationFilter);
         setPressed('[data-workspace-category]', 'workspaceCategory', state.workspaceCategory);
       } else if (section === 'groups') {
         state.activeListId = snapshot.activeListId || null;
@@ -121,6 +122,7 @@
       const section = normalizeSection(state.sidebarView);
       if (!allowed[section]?.has(key)) return false;
       if (section === 'users' && key === 'directoryFilter') { cancelDirectorySearch(); directoryFilter = value || 'all'; }
+      else if (section === 'chats' && key === 'conversationFilter') conversationFilter = value || 'all';
       else state[key] = value;
       updateSnapshot(section);
       return true;
@@ -182,7 +184,7 @@
       directorySearch = '';
       directoryFilter = 'all';
       teamSearchStateController.reset();
-      state.conversationFilter = 'all';
+      conversationFilter = 'all';
       state.activeListId = null;
       state.workspaceCategory = 'all';
       state.workspaceActiveLabelId = null;
@@ -203,7 +205,7 @@
       return value ? Object.freeze({ ...value }) : null;
     }
 
-    return Object.freeze({ activate, setFilter, handleSearchInput, handleTeamSearchInput, handleSearchKeydown, snapshot, getDirectoryCriteria, reset });
+    return Object.freeze({ activate, setFilter, handleSearchInput, handleTeamSearchInput, handleSearchKeydown, snapshot, getDirectoryCriteria, getConversationFilter: () => conversationFilter, reset });
   }
 
   root.BizmindListPaneState = Object.freeze({ create, sections: SECTIONS });

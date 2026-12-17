@@ -36,7 +36,7 @@ function harness() {
     buttons.push(button);
   }
   const state = {
-    sidebarView: "chats", conversationFilter: "unread", activeListId: "list-a",
+    sidebarView: "chats", activeListId: "list-a",
     workspaceCategory: "work", workspaceActiveLabelId: "label-a",
   };
   const calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
@@ -72,6 +72,7 @@ test("List Pane state controller is injected and registered as an eager, offline
 
 test("chat and group panes preserve independent query and custom-list selection", () => {
   const h = harness();
+  h.controller.setFilter("conversationFilter", "unread");
   h.search.value = "sales";
   h.go("groups");
   assert.equal(h.search.value, "");
@@ -83,7 +84,7 @@ test("chat and group panes preserve independent query and custom-list selection"
   h.controller.handleSearchInput();
   h.go("chats");
   assert.equal(h.search.value, "sales");
-  assert.equal(h.state.conversationFilter, "unread");
+  assert.equal(h.controller.getConversationFilter(), "unread");
   assert.equal(h.state.activeListId, "list-a");
   assert.equal(h.state.workspaceCategory, "work");
   assert.equal(h.state.workspaceActiveLabelId, "label-a");
@@ -175,7 +176,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   assert.equal(h.timers.size, 1);
   h.controller.setFilter("directoryFilter", "online");
   h.teamSearchStateController.setQuery("private team");
-  h.state.conversationFilter = "unread";
+  h.controller.setFilter("conversationFilter", "unread");
   h.state.activeListId = "private-list";
   h.state.workspaceCategory = "work";
   h.state.workspaceActiveLabelId = "private-label";
@@ -188,7 +189,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   assert.equal(h.controller.getDirectoryCriteria().search, "");
   assert.equal(h.controller.getDirectoryCriteria().filter, "all");
   assert.equal(h.teamSearchStateController.getQuery(), "");
-  assert.equal(h.state.conversationFilter, "all");
+  assert.equal(h.controller.getConversationFilter(), "all");
   assert.equal(h.state.activeListId, null);
   assert.equal(h.state.workspaceCategory, "all");
   assert.equal(h.state.workspaceActiveLabelId, null);
@@ -196,6 +197,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   assert.equal(Object.hasOwn(h.state, "directorySearch"), false);
   assert.equal(Object.hasOwn(h.state, "directoryFilter"), false);
   assert.equal(Object.hasOwn(h.state, "directorySearchTimer"), false);
+  assert.equal(Object.hasOwn(h.state, "conversationFilter"), false);
   assert.deepEqual(plain(h.controller.snapshot("chats")), {
     query: "", conversationFilter: "all", activeListId: null,
     workspaceCategory: "all", workspaceActiveLabelId: null
@@ -229,4 +231,17 @@ test("List Pane no longer reads or writes teamSearch on shared Core state", () =
   assert.equal(source.includes("teamSearchStateController.setQuery("), true);
   const h = harness();
   assert.equal(Object.hasOwn(h.state, "teamSearch"), false);
+});
+
+
+test("conversation filter is private to List Pane and exposed through its owner API", () => {
+  const h = harness();
+  assert.equal(h.controller.getConversationFilter(), "all");
+  assert.equal(Object.hasOwn(h.state, "conversationFilter"), false);
+  assert.equal(h.controller.setFilter("conversationFilter", "unread"), true);
+  assert.equal(h.controller.getConversationFilter(), "unread");
+  assert.equal(h.controller.snapshot("chats").conversationFilter, "unread");
+  h.controller.reset();
+  assert.equal(h.controller.getConversationFilter(), "all");
+  assert.equal(Object.hasOwn(h.state, "conversationFilter"), false);
 });

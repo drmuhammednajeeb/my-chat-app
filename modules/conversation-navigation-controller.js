@@ -30,13 +30,15 @@
     const showTeamDashboardSkeleton = deps.showTeamDashboardSkeleton || (() => {});
     const loadTeamDashboard = deps.loadTeamDashboard || (() => {});
     const teamStateController = deps.teamStateController;
+    const getConversationFilter = deps.getConversationFilter;
 
-    if (!state || !document || typeof $ !== 'function') {
-      throw new TypeError('ConversationNavigationController requires state, document and $');
+    if (!state || !document || typeof $ !== 'function' || typeof getConversationFilter !== 'function') {
+      throw new TypeError('ConversationNavigationController requires state, document, $, and getConversationFilter');
     }
 
 function renderConversations(section=state.sidebarView==='groups'?'groups':'direct'){
  const q=$('search').value.trim().toLowerCase(),list=$('conversationList');
+ const conversationFilter = getConversationFilter() || 'all';
  if(state.conversationsLoading&&!state.conversations.length){showListSkeleton(list,6);return}
  list.replaceChildren();
  const selfConversation=state.conversations.find(isSelfConversation);
@@ -51,21 +53,21 @@ function renderConversations(section=state.sidebarView==='groups'?'groups':'dire
   selfRow.innerHTML='<div class="conv-avatar self-chat-avatar"><i class="ph ph-note-pencil"></i></div><div class="conv-copy"><div class="conv-top"><strong>'+esc(state.profile?.display_name||state.profile?.username||'أنا')+' <span class="self-chat-tag">أنا</span></strong><span class="conv-time">'+(selfConversation.last_message?.created_at?time(selfConversation.last_message.created_at):'')+'</span></div><div class="conv-last">'+esc(convPreview(selfConversation)==='ابدأ المحادثة الآن'?'مراسلة نفسك':convPreview(selfConversation))+'</div></div>';
   selfRow.addEventListener('click',()=>openConversation(selfConversation));list.append(selfRow);
  }
- const showGroups=section==='groups'||state.conversationFilter==='groups';
+ const showGroups=section==='groups'||conversationFilter==='groups';
  const rows=state.conversations.filter(c=>showGroups?c.type==='group'&&!isSelfConversation(c):c.type==='direct').slice().sort((a,b)=>Number(!!(state.pinnedConversationIds?.has(b.id)||state.chatPrefs.get(b.id)?.is_shortcut))-Number(!!(state.pinnedConversationIds?.has(a.id)||state.chatPrefs.get(a.id)?.is_shortcut))).filter(c=>{
   const pref=state.chatPrefs.get(c.id)||{},archived=!!pref.is_archived;
   if(showGroups&&archived)return false;
-  if(!showGroups&&(state.conversationFilter==='archived'?!archived:archived))return false;
+  if(!showGroups&&(conversationFilter==='archived'?!archived:archived))return false;
   const matchesSearch=(convName(c)+' '+convPreview(c)+' '+(otherMember(c)?.username||'')).toLowerCase().includes(q);
   if(state.activeListId==='__favorites__'&&!state.userConversationSettings.get(c.id)?.is_favorite)return false;if(state.activeListId&&state.activeListId!=='__favorites__'&&!state.chatListItems.get(c.id)?.has(state.activeListId))return false;
   const unread=!!(c.last_message&&c.last_message.sender_id!==state.user.id&&c.last_message.created_at&&(!c.last_read_at||new Date(c.last_message.created_at)>new Date(c.last_read_at))&&(!pref.cleared_before||new Date(c.last_message.created_at)>new Date(pref.cleared_before)));
   const isFavorite=!!state.userConversationSettings.get(c.id)?.is_favorite;
-  const matchesFilter=showGroups||state.conversationFilter==='all'||state.conversationFilter==='archived'||(state.conversationFilter==='unread'&&unread)||(state.conversationFilter==='favorites'&&isFavorite);
+  const matchesFilter=showGroups||conversationFilter==='all'||conversationFilter==='archived'||(conversationFilter==='unread'&&unread)||(conversationFilter==='favorites'&&isFavorite);
   const category=state.workspaceClassifications.get(c.id)?.category||null;
   const labels=state.workspaceLabelItems.get(c.id)||new Set();const labelMatch=!state.workspaceActiveLabelId||labels.has(state.workspaceActiveLabelId);
   return matchesSearch&&matchesFilter&&(state.workspaceCategory==='all'||category===state.workspaceCategory)&&labelMatch;
  });
- if(!rows.length&&!selfVisible){const p=document.createElement('p');p.textContent=section==='groups'?(q?'لا توجد مجموعات تطابق البحث.':'لا توجد مجموعات عمل بعد. أنشئ مجموعة جديدة للبدء.'):state.conversationFilter==='archived'?'لا توجد محادثات مؤرشفة':q?'لا توجد نتائج':'لا توجد محادثات شخصية بعد';p.style.cssText='text-align:center;color:var(--muted);font-size:12px;padding:30px 8px';list.append(p);return}
+ if(!rows.length&&!selfVisible){const p=document.createElement('p');p.textContent=section==='groups'?(q?'لا توجد مجموعات تطابق البحث.':'لا توجد مجموعات عمل بعد. أنشئ مجموعة جديدة للبدء.'):conversationFilter==='archived'?'لا توجد محادثات مؤرشفة':q?'لا توجد نتائج':'لا توجد محادثات شخصية بعد';p.style.cssText='text-align:center;color:var(--muted);font-size:12px;padding:30px 8px';list.append(p);return}
  rows.forEach(c=>{
   const pref=state.chatPrefs.get(c.id)||{},archived=!!pref.is_archived;
   const shell=document.createElement('div');shell.className='conversation-swipe-shell'+(archived?' is-archived':'');
@@ -191,7 +193,9 @@ function setSidebarView(view){
       renderTeamDashboard,
       showTeamDashboardSkeleton,
       loadTeamDashboard,
-      teamStateController: typeof teamStateController !== 'undefined' ? teamStateController : null
+      teamStateController: typeof teamStateController !== 'undefined' ? teamStateController : null,
+      // Resolve lazily: the List Pane owner is initialized later in Core bootstrap.
+      getConversationFilter: () => root.BizmindListPaneStateController?.getConversationFilter?.() ?? 'all'
     });
     root.BizmindConversationNavigationController = controller;
     root.renderConversations = controller.renderConversations;

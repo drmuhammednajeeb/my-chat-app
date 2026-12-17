@@ -325,7 +325,8 @@
         "deps.renderMyChannels",
         "deps.renderTeamDashboard",
         "deps.showTeamDashboardSkeleton",
-        "deps.loadTeamDashboard"
+        "deps.loadTeamDashboard",
+        "deps.getConversationFilter"
       ],
       "dependencyMode": "injected",
       "moduleDependencies": [
