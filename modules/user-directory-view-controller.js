@@ -9,6 +9,7 @@
     const openDirectConversation = deps?.openDirectConversation || (() => {});
     const consoleRef = deps?.console || root.console || { warn() {} };
     const getDirectorySnapshot = deps?.getDirectorySnapshot;
+    const getDirectoryCriteria = typeof deps?.getDirectoryCriteria === 'function' ? deps.getDirectoryCriteria : () => root.BizmindListPaneStateController?.getDirectoryCriteria?.() || { search: '', filter: 'all' };
     if (!state || !documentRef || !supabaseClient || !realtimeService ||
         typeof $ !== 'function' || typeof getDirectorySnapshot !== 'function') {
       throw new TypeError('UserDirectoryViewController requires state, snapshot, Supabase, realtime, document and selector dependencies');
@@ -17,18 +18,19 @@
     function renderDirectory() {
       const list = $('directoryList'); if (!list) return;
       const directory = getDirectorySnapshot();
+      const criteria = getDirectoryCriteria() || { search: '', filter: 'all' };
       if (directory.loading && !directory.users.length) { if (typeof deps?.showListSkeleton === 'function') deps.showListSkeleton(list, 5); return; }
       list.replaceChildren();
       const rows = directory.users.slice(), onlineUsers = getOnlineUserIds();
       const onlineCount = rows.filter(profile => onlineUsers.has(profile.id)).length;
-      const filterLabel = state.directoryFilter === 'online' ? ' · المتصلون فقط' : '', summary = $('directorySummary');
+      const filterLabel = criteria.filter === 'online' ? ' · المتصلون فقط' : '', summary = $('directorySummary');
       if (summary) summary.textContent = (directory.hasMore ? 'عرض ' + rows.length + ' نتيجة' : ' ' + rows.length + ' نتيجة') + filterLabel + ' · ' + onlineCount + ' متصل الآن';
       rows.sort((a, b) => Number(onlineUsers.has(b.id)) - Number(onlineUsers.has(a.id)) || (a.display_name || a.username || '').localeCompare(b.display_name || b.username || '', 'ar'));
       if (!rows.length) {
         const empty = documentRef.createElement('div'); empty.className = 'directory-empty';
-        empty.textContent = state.directorySearch
-          ? (directoryMembershipDigits(state.directorySearch) ? 'لا يوجد عضو برقم العضوية المدخل. تأكد من الرقم الرسمي المعتمد.' : 'لا توجد حسابات تطابق «' + state.directorySearch + '».')
-          : (state.directoryFilter === 'online' ? 'لا يوجد مستخدمون متصلون الآن.' : 'لا يوجد مستخدمون آخرون حتى الآن.');
+        empty.textContent = criteria.search
+          ? (directoryMembershipDigits(criteria.search) ? 'لا يوجد عضو برقم العضوية المدخل. تأكد من الرقم الرسمي المعتمد.' : 'لا توجد حسابات تطابق «' + criteria.search + '».')
+          : (criteria.filter === 'online' ? 'لا يوجد مستخدمون متصلون الآن.' : 'لا يوجد مستخدمون آخرون حتى الآن.');
         list.append(empty); return;
       }
       rows.forEach(profile => {
@@ -63,7 +65,7 @@
     function isOnline(userId) { return onlineUserIds.has(userId); }
     function renderPresence() {
       if (state.sidebarView !== 'users') return;
-      if (state.directoryFilter === 'online') deps?.loadDirectory?.(true);
+      if (getDirectoryCriteria()?.filter === 'online') deps?.loadDirectory?.(true);
       else renderDirectory();
     }
     async function startPresence() {
@@ -147,6 +149,7 @@
   const api = Object.freeze({ create }); root.BizmindUserDirectoryView = api;
   // The main application owns state and services; this module owns directory presentation and presence.
   if (root.document && typeof state !== 'undefined' && typeof supabaseClient !== 'undefined' && typeof $ === 'function') {
-    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, realtimeService, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, getDirectorySnapshot: () => root.BizmindUserDirectoryDataController?.getSnapshot?.() || { users: [], loading: false, hasMore: false }, console });
+    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, realtimeService, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, getDirectorySnapshot: () => root.BizmindUserDirectoryDataController?.getSnapshot?.() || { users: [], loading: false, hasMore: false },
+      getDirectoryCriteria: () => root.BizmindListPaneStateController?.getDirectoryCriteria?.() || { search: '', filter: 'all' }, console });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

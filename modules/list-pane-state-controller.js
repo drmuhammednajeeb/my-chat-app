@@ -22,11 +22,13 @@
     const schedule = deps.setTimeout || setTimeout;
     const cancel = deps.clearTimeout || clearTimeout;
     const snapshots = new Map();
+    let directorySearch = '', directoryFilter = 'all', directorySearchTimer = null;
+    function cancelDirectorySearch() { if (directorySearchTimer) cancel(directorySearchTimer); directorySearchTimer = null; }
+    function getDirectoryCriteria() { return Object.freeze({ search: directorySearch, filter: directoryFilter }); }
 
     function initialSnapshot(section) {
       if (section === 'users') {
-        return { query: state.directorySearch || '', directorySearch: state.directorySearch || '',
-          directoryFilter: state.directoryFilter || 'all' };
+        return { query: directorySearch, directorySearch, directoryFilter };
       }
       if (section === 'team') {
         return { query: '', teamSearch: teamSearchStateController.getQuery(), teamQuery: $('teamGroupSearch')?.value || teamSearchStateController.getQuery() };
@@ -46,8 +48,8 @@
       const search = $('search');
       const query = search ? String(search.value || '') : '';
       if (section === 'users') {
-        return { query, directorySearch: state.directorySearch || normalizeDirectorySearch(query),
-          directoryFilter: state.directoryFilter || 'all' };
+        return { query, directorySearch: directorySearch || normalizeDirectorySearch(query),
+          directoryFilter };
       }
       if (section === 'team') return { query: '', teamSearch: teamSearchStateController.getQuery(), teamQuery: $('teamGroupSearch')?.value || teamSearchStateController.getQuery() };
       if (section === 'chats') {
@@ -78,9 +80,9 @@
       }
 
       if (section === 'users') {
-        state.directorySearch = snapshot.directorySearch || '';
-        state.directoryFilter = snapshot.directoryFilter || 'all';
-        setPressed('.directory-filter', 'directoryFilter', state.directoryFilter);
+        directorySearch = snapshot.directorySearch || '';
+        directoryFilter = snapshot.directoryFilter || 'all';
+        setPressed('.directory-filter', 'directoryFilter', directoryFilter);
       } else if (section === 'team') {
         teamSearchStateController.setQuery(snapshot.teamSearch || '');
         const teamSearch = $('teamGroupSearch');
@@ -101,10 +103,7 @@
       const next = normalizeSection(nextSection);
       const current = normalizeSection(state.sidebarView);
       snapshots.set(current, capture(current));
-      if (current === 'users' && next !== 'users' && state.directorySearchTimer) {
-        cancel(state.directorySearchTimer);
-        state.directorySearchTimer = null;
-      }
+      if (current === 'users' && next !== 'users') cancelDirectorySearch();
       restore(next);
       return Object.freeze({ previous: current, current: next });
     }
@@ -121,11 +120,8 @@
       };
       const section = normalizeSection(state.sidebarView);
       if (!allowed[section]?.has(key)) return false;
-      if (section === 'users' && key === 'directoryFilter' && state.directorySearchTimer) {
-        cancel(state.directorySearchTimer);
-        state.directorySearchTimer = null;
-      }
-      state[key] = value;
+      if (section === 'users' && key === 'directoryFilter') { cancelDirectorySearch(); directoryFilter = value || 'all'; }
+      else state[key] = value;
       updateSnapshot(section);
       return true;
     }
@@ -135,13 +131,10 @@
       const search = $('search');
       const raw = String(search?.value || '');
       if (section === 'users') {
-        state.directorySearch = normalizeDirectorySearch(raw);
+        directorySearch = normalizeDirectorySearch(raw);
         updateSnapshot(section);
-        if (state.directorySearchTimer) cancel(state.directorySearchTimer);
-        state.directorySearchTimer = schedule(() => {
-          state.directorySearchTimer = null;
-          if (state.sidebarView === 'users') loadDirectory(true);
-        }, 250);
+        cancelDirectorySearch();
+        directorySearchTimer = schedule(() => { directorySearchTimer = null; if (state.sidebarView === 'users') loadDirectory(true); }, 250);
       } else if (section === 'team') {
         teamSearchStateController.setQuery(raw);
         updateSnapshot(section);
@@ -173,9 +166,8 @@
       search.value = '';
       const section = normalizeSection(state.sidebarView);
       if (section === 'users') {
-        state.directorySearch = '';
-        if (state.directorySearchTimer) cancel(state.directorySearchTimer);
-        state.directorySearchTimer = null;
+        directorySearch = '';
+        cancelDirectorySearch();
         updateSnapshot(section);
         loadDirectory(true);
       } else {
@@ -185,11 +177,10 @@
     }
 
     function reset() {
-      if (state.directorySearchTimer) cancel(state.directorySearchTimer);
-      state.directorySearchTimer = null;
+      cancelDirectorySearch();
       state.sidebarView = 'chats';
-      state.directorySearch = '';
-      state.directoryFilter = 'all';
+      directorySearch = '';
+      directoryFilter = 'all';
       teamSearchStateController.reset();
       state.conversationFilter = 'all';
       state.activeListId = null;
@@ -212,7 +203,7 @@
       return value ? Object.freeze({ ...value }) : null;
     }
 
-    return Object.freeze({ activate, setFilter, handleSearchInput, handleTeamSearchInput, handleSearchKeydown, snapshot, reset });
+    return Object.freeze({ activate, setFilter, handleSearchInput, handleTeamSearchInput, handleSearchKeydown, snapshot, getDirectoryCriteria, reset });
   }
 
   root.BizmindListPaneState = Object.freeze({ create, sections: SECTIONS });

@@ -19,9 +19,8 @@
     const performanceRef = deps?.performance || root.performance;
     const documentRef = deps?.document || root.document;
     const consoleRef = deps?.console || root.console;
-    const getOnlineUserIds = typeof deps?.getOnlineUserIds === 'function'
-      ? deps.getOnlineUserIds
-      : () => root.BizmindUserDirectoryViewController?.getOnlineUserIds?.() || new Set();
+    const getOnlineUserIds = typeof deps?.getOnlineUserIds === 'function' ? deps.getOnlineUserIds : () => root.BizmindUserDirectoryViewController?.getOnlineUserIds?.() || new Set();
+    const getDirectoryCriteria = typeof deps?.getDirectoryCriteria === 'function' ? deps.getDirectoryCriteria : () => root.BizmindListPaneStateController?.getDirectoryCriteria?.() || { search: '', filter: 'all' };
     // Directory result rows and pagination are private to this domain owner.
     let users = [], offset = 0, hasMore = false, loading = false, requestId = 0;
     if (!state || !directoryService || typeof directoryService.searchDirectoryPage !== 'function' || typeof $ !== 'function') throw new TypeError('UserDirectoryDataController requires state, directoryService and $');
@@ -55,8 +54,9 @@
       const started = performanceRef.now();
       let data = null, error = null;
       try {
+        const criteria = getDirectoryCriteria() || { search: '', filter: 'all' };
         ({ data, error } = await directoryService.searchDirectoryPage({
-          userId, search: state.directorySearch, filter: state.directoryFilter,
+          userId, search: criteria.search || '', filter: criteria.filter || 'all',
           onlineIds: getOnlineUserIds(), from, to
         }));
       } catch (caught) { error = caught; }
@@ -93,6 +93,7 @@
   // The inline application script owns state and UI; this controller owns directory data operations.
   const directoryService = root.BizmindUserDirectoryServiceInstance;
   if (root.document && typeof state !== 'undefined' && directoryService && typeof $ === 'function' && typeof renderDirectory === 'function') {
-    root.BizmindUserDirectoryDataController = create({ state, directoryService, $, showListSkeleton, renderDirectory, recordPerf, performance, document, console });
+    root.BizmindUserDirectoryDataController = create({ state, directoryService, $, showListSkeleton, renderDirectory, recordPerf, performance, document, console,
+      getDirectoryCriteria: () => root.BizmindListPaneStateController?.getDirectoryCriteria?.() || { search: '', filter: 'all' } });
   }
 })(typeof window !== 'undefined' ? window : globalThis);
