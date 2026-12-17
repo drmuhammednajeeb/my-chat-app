@@ -27,9 +27,9 @@ function harness() {
 }
 test("view module is injected, ordered after data controller and registered in architecture contracts",()=>{
   assert.equal(typeof loadApi().create,"function");
-  assert.doesNotMatch(source,/state\\.(?:onlineUsers|presenceChannel)/);
-  assert.doesNotMatch(html,/state\\.(?:onlineUsers|presenceChannel)/);
-  assert.doesNotMatch(templateHtml,/state\\.(?:onlineUsers|presenceChannel)/);
+  assert.doesNotMatch(source,/state\.(?:onlineUsers|presenceChannel)/);
+  assert.doesNotMatch(html,/state\.(?:onlineUsers|presenceChannel)/);
+  assert.doesNotMatch(templateHtml,/state\.(?:onlineUsers|presenceChannel)/);
   assert.match(source,/UserDirectoryViewController requires state, supabaseClient, realtimeService, document and \$/);
   assert.ok(html.indexOf("./modules/user-directory-view-controller.js")>html.indexOf("./modules/user-directory-data-controller.js"));
   assert.match(html,/function renderDirectory\(\)\{return window\.BizmindUserDirectoryViewController\?\.renderDirectory\(\)\}/);
