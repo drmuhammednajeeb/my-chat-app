@@ -24,7 +24,7 @@
 | `modules/message-loader.js` | Initial fetch, merge, timeline replace/restore, message ID and reply-cache reconciliation, render rollback. | Uses `messageLoadVersion` plus active conversation; serialized load promise. |
 | `modules/older-message-loader.js` | Older-page merge, loaded-history IDs, reply parents, paging/render flags, DOM insertion and rollback. | Uses captured load version + conversation ID; stale page regression is covered by PR #336. |
 | `index.html` / `index.template.html` — Realtime handlers | Message update uses store upsert; hard delete uses store remove and clears related indexes/DOM. | Handler checks active conversation; revision comparison protects edits/tombstones from older revisions. |
-| `index.html` / `index.template.html` — fallback polling | Reconciles fetched rows and updates via the store. | Poll generation, active conversation, and message-load version are checked across awaits. A fetch-vs-hard-delete race remains a separate test target. |
+| `index.html` / `index.template.html` — fallback polling | Reconciles fetched rows and updates via the store. | Poll generation, active conversation, and message-load version are checked across awaits. Hard-delete tombstones now fence stale in-flight poll snapshots; tombstones are cleared on account/session reset. |
 | `index.html` / `index.template.html` — `jumpToMessage` | Rebuilds a bounded chronological window, resets reply-parent cache, re-renders rows. | Now preserves late inserts and newer revisions for IDs present in the fetched window; covered by a focused regression test. |
 | `index.html` / `index.template.html` — `sendMessage` | Persists sends/edits, then upserts the saved row and renders or reloads. | Send generation, auth lifecycle, user identity, conversation ID, and open generation fence async completion. |
 | `modules/session-identity-controller.js` | Coordinates account reset; invalidates message load and clears timeline, indexes, reply cache, paging/history state. | Reset coordinator, not exclusive owner of every shared field. |
@@ -39,9 +39,10 @@ Before this change, `jumpToMessage` retained Realtime inserts absent from the in
 
 Rows that were already loaded but lie outside the requested window are intentionally not carried into the rebuilt window.
 
+A second race closure records hard-delete IDs per conversation before local removal. Poll reconciliation checks these tombstones before processing fetched rows and prunes the poll's local working set immediately before each timeline commit, so a DELETE event arriving during an in-flight fetch or render cannot be undone by that poll response. The tombstone map is cleared during session identity reset. The focused regression test covers stale snapshots, conversation scoping, and preservation of unrelated rows.
+
 ## Remaining audit gaps — do not infer coverage
 
-- Poll fetch response racing with a hard-delete Realtime event (possible stale-row resurrection).
 - Hard-delete/edit/rollback ordering while an older-history render batch is in progress.
 - A full reader/writer inventory including aliases, destructuring, Map/Set mutations, and DOM side effects.
 - Reply-parent cache ownership and invalidation when a parent is edited, hidden, or hard-deleted.
