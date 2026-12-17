@@ -69,6 +69,7 @@
       state.uploadingSendGeneration = 0;
       state.pendingMessageSends?.clear?.();
       state.conversationsLoadVersion = (Number(state.conversationsLoadVersion) || 0) + 1;
+      state.workspaceDataGeneration = (Number(state.workspaceDataGeneration) || 0) + 1;
       state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
       // A superseded fetch must not serialize the next account's timeline behind its unresolved promise.
