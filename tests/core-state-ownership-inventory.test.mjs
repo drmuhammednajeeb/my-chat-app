@@ -108,3 +108,40 @@ test("ownership map labels the refreshed snapshot and its semantic-audit boundar
   assert.match(map, /56 JavaScript files under `modules\//);
   assert.match(map, /does \*\*not\*\* re-run the historical reader\/writer/);
 });
+
+test("targeted private owner boundaries and remaining shared mirrors are documented accurately", () => {
+  const team = read("modules/team-state-controller.js");
+  const notifications = read("modules/notifications-controller.js");
+  const directory = read("modules/user-directory-data-controller.js");
+  const groupSettings = read("modules/group-settings-state.js");
+  const navigation = read("modules/conversation-navigation-controller.js");
+  const listPane = read("modules/list-pane-state-controller.js");
+  const timeline = read("modules/message-timeline-store.js");
+  const messageLoader = read("modules/message-loader.js");
+  const customLists = read("modules/custom-lists-controller.js");
+  const attachment = read("modules/composer-attachment-state.js");
+  const session = read("modules/session-identity-controller.js");
+  const map = read("docs/CORE_STATE_OWNERSHIP_MAP.md");
+
+  assert.doesNotMatch(team, /\\bstate\\./, "Team domain data must remain private to its owner");
+  assert.doesNotMatch(groupSettings, /\\bstate\\./, "Group settings owner must not depend on Core state");
+  assert.doesNotMatch(notifications, /state\\.(?:notifications|notificationUnread|notificationFilter|notificationLoading|notificationChannel)\\b/);
+  assert.doesNotMatch(directory, /state\\.(?:directoryUsers|directoryLoading|directoryOffset|directoryHasMore|directoryRequestId)\\b/);
+  assert.match(navigation, /Object\\.defineProperty\\(state, key/);
+  assert.match(navigation, /navigationState\\.sidebarView/);
+  assert.match(listPane, /let conversationFilter = 'all'/);
+  assert.match(listPane, /let directorySearch = '', directoryFilter = 'all'/);
+
+  assert.match(timeline, /state\\.messages=orderedUnique/);
+  assert.match(messageLoader, /state\\.messages/);
+  assert.match(customLists, /state\\.customLists=lists\\.data/);
+  assert.match(customLists, /state\\.chatListItems=new Map/);
+  assert.match(attachment, /state\\.attachment=file/);
+  assert.match(attachment, /state\\.voiceDuration=voiceDuration/);
+  assert.match(session, /getNotificationsController\\(\\)\\?\\.reset/);
+  assert.match(session, /getGroupSettingsStateController\\?\\.\\(\\)\\?\\.reset/);
+
+  assert.ok(map.includes("Targeted semantic ownership spot-check — 2026-12-17"));
+  assert.ok(map.includes("Message timeline state is **not** fully encapsulated"));
+  assert.ok(map.includes("Session controller is the reset coordinator"));
+});
