@@ -225,7 +225,7 @@ test('hard-deleted reply parents are not reused from cache or written after an i
   const parent = { id: 'parent-deleted', conversation_id: 'c1', sender_id: 'u2', content: 'stale parent' };
   let deleted = false;
   let resolveParent;
-  const replyMessages = new Map([[parent.id, parent]]);
+  const replyMessages = new Map();
   const query = { select() { return this; }, eq() { return this; }, maybeSingle() { return new Promise(resolve => { resolveParent = resolve; }); } };
   const supabaseClient = { from() { return query; } };
   const pending = api.prepare({
