@@ -7,7 +7,7 @@
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 53 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 75 distinct names in `index.html`. The Core initializer declares 74 top-level fields; 23 of the 75 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static source scan was performed against the assembled `index.html` and all 53 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 69 distinct names in `index.html`. The Core initializer declares 67 top-level fields; 22 of the 69 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership. `groupSettings` is a deliberate exception to the initializer count: Core exposes it through an `Object.defineProperty` compatibility accessor backed by `BizmindGroupSettingsState`.
 
@@ -32,9 +32,9 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 74 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 75 distinct names: 52 overlap with initializer keys and 23 are referenced but absent from that initializer. Twenty-two initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares 67 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 69 distinct names: 47 overlap with initializer keys and 22 are referenced but absent from that initializer. Twenty initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
-### Core initializer keys (77)
+### Core initializer keys (67)
 
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
@@ -46,15 +46,15 @@ The top-level Core initializer declares 74 keys. A separate scan of direct `stat
 - Composer/media: `voiceDuration`, `attachment`, `uploading`, `newMessageCount`, `messageSendGeneration`, `uploadingSendGeneration`.
 - Search/diagnostics: `chatSearchTimer`, `chatSearchRequest`, `diagnostics`.
 
-### Dotted references absent from the Core initializer (23)
+### Dotted references absent from the Core initializer (22)
 
-`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`, `membershipEvents`.
+`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`.
 
-### Initializer keys not seen in Core dotted references (22)
+### Initializer keys not seen in Core dotted references (20)
 
 `attachment`, `conversationFilter`, `directConversationPromises`, `directoryFilter`, `directoryHasMore`, `directoryLoading`, `directoryOffset`, `directoryRequestId`, `directorySearch`, `directorySearchTimer`, `directoryUsers`, `hiddenMessageRequestId`, `notificationChannel`, `notificationFilter`, `notificationLoading`, `notificationUnread`, `notifications`, `reactions`, `userSettings`, `voiceDuration`.
 
-> Scope note: these counts describe only the assembled Core `index.html`. The separate 48-module scan reveals additional consumers and lazily attached fields (for example, message-loader lifecycle fields). The cross-file matrix must reconcile those references and classify aliasing, nested mutations, Map/Set operations, and cleanup paths; this static count is not yet the final semantic matrix.
+> Scope note: these counts describe only the assembled Core `index.html`. The separate 53-module scan reveals additional consumers and lazily attached fields (for example, message-loader lifecycle fields). The cross-file matrix must reconcile those references and classify aliasing, nested mutations, Map/Set operations, and cleanup paths; this static count is not yet the final semantic matrix.
 
 ## Reader / writer / initialization / cleanup matrix status
 
