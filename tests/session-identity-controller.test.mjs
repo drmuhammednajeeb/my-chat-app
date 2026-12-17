@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const source = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
 
 test('session identity reset delegates presence cleanup without mutating legacy Core presence fields', () => {
-  assert.doesNotMatch(source, /state\\.(?:onlineUsers|presenceChannel)/);
+  assert.doesNotMatch(source, /state\.(?:onlineUsers|presenceChannel)/);
   assert.match(source, /deps\\.stopPresence\\(\\)/);
 });
 
