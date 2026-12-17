@@ -42,6 +42,7 @@
     "older-message-loader.js",
     "password-strength.js",
     "performance-analytics.js",
+    "personal-chat-realtime-events.js",
     "profile-status-and-conversation-images.js",
     "runtime-config.js",
     "session-identity-controller.js",
