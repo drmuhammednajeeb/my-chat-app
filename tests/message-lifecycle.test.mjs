@@ -1760,3 +1760,18 @@ test('hide-for-me removes the message from active timeline indexes without erasi
   assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
   assert.match(source, /hiddenMessageIds:state\.hiddenMessageIds/);
 });
+
+
+test('private reply quote loading and realtime are fenced by the current user hidden-source policy', () => {
+  for (const entry of [source, templateSource]) {
+    const replyAction = extractFunction('replyPrivatelyToGroupMessage', entry);
+    const loader = extractFunction('loadPrivateReplyContexts', entry);
+    const realtime = extractFunction('applyPrivateReplyContextRealtime', entry);
+    assert.ok(replyAction.includes('state.hiddenMessageIdsReady===false') && replyAction.includes('state.hiddenMessageIds?.has(m?.id)'), 'a hidden or not-yet-verified source cannot be quoted into a direct chat');
+    assert.ok(loader.includes("source_conversation_id,source_message_id"), 'context reads must retain source identity for visibility checks');
+    assert.ok(loader.includes("from('user_hidden_messages')") && loader.includes('.in(\'message_id\',sourceIds)'), 'context hydration must check this user hidden-source markers');
+    assert.ok(loader.includes('state.privateReplyContexts=new Map()'), 'failed visibility verification must fail closed');
+    assert.ok(realtime.includes("from('user_hidden_messages')") && realtime.includes('.maybeSingle()'), 'realtime inserts must verify hidden-source state before rendering');
+    assert.ok(realtime.includes('if(data){state.privateReplyContexts.delete(context.direct_message_id);return false}'), 'hidden sources must never enter the realtime quote cache');
+  }
+});
