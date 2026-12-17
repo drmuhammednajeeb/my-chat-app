@@ -10,7 +10,10 @@ function harness() {
   const elements = new Map();
   for (const id of [
     'messageInput', 'sendBtn', 'chatTitle', 'chatSub', 'chatAvatar',
-    'myName', 'myHandle', 'myAvatar', 'notificationsPanel', 'notificationBell', 'groupManagementModal', 'groupManagementBody'
+    'myName', 'myHandle', 'myAvatar', 'notificationsPanel', 'notificationBell', 'groupManagementModal', 'groupManagementBody',
+    'conversationWorkspaceModal', 'workspaceNoteInput', 'workspaceAmount', 'workspaceFollowUp', 'workspaceResponsible',
+    'workspaceDocumentFile', 'workspaceOrderStatus', 'workspaceCurrency', 'workspaceDocumentVisibility',
+    'workspaceSaveNote', 'workspaceNotesList', 'workspaceDocumentsList', 'workspaceLabels', 'workspaceTitle'
   ]) {
     elements.set(id, {
       value: 'stale draft',
@@ -127,4 +130,36 @@ test('session reset clears sensitive composer and notification UI surfaces', () 
   assert.ok(h.calls.some(call => call[0] === 'notifications.reset'));
   assert.ok(h.calls.some(call => call[0] === 'history.destroy'));
   assert.ok(h.calls.some(call => call[0] === 'listPane.reset'));
+});
+
+test('session reset closes and clears private conversation workspace UI', () => {
+  const h = harness();
+  const values = {
+    workspaceNoteInput: 'private client note',
+    workspaceAmount: '450',
+    workspaceFollowUp: '2026-12-20T10:00',
+    workspaceResponsible: 'member-A',
+    workspaceDocumentFile: 'fake-file',
+    workspaceOrderStatus: 'paid',
+    workspaceCurrency: 'USD',
+    workspaceDocumentVisibility: 'shared'
+  };
+  for (const [id, value] of Object.entries(values)) h.elements.get(id).value = value;
+  h.elements.get('conversationWorkspaceModal').classList.add('open');
+  h.elements.get('workspaceSaveNote').textContent = 'حفظ التعديل';
+  h.elements.get('workspaceNotesList').children = ['private note row'];
+  h.elements.get('workspaceDocumentsList').children = ['private document row'];
+  h.elements.get('workspaceLabels').children = ['private label'];
+  h.elements.get('workspaceTitle').textContent = 'مساحة: عميل خاص';
+
+  assert.equal(h.controller.reset(), true);
+  for (const id of Object.keys(values)) {
+    assert.equal(h.elements.get(id).value, id === 'workspaceCurrency' ? 'SAR' : id === 'workspaceOrderStatus' ? 'none' : id === 'workspaceDocumentVisibility' ? 'private' : '');
+  }
+  assert.equal(h.elements.get('conversationWorkspaceModal').classList.contains('open'), false);
+  assert.deepEqual(h.elements.get('workspaceNotesList').children, []);
+  assert.deepEqual(h.elements.get('workspaceDocumentsList').children, []);
+  assert.deepEqual(h.elements.get('workspaceLabels').children, []);
+  assert.equal(h.elements.get('workspaceSaveNote').textContent, 'حفظ الملاحظة');
+  assert.equal(h.elements.get('workspaceTitle').textContent, 'مساحة المحادثة');
 });
