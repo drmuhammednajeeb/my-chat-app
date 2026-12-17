@@ -37,9 +37,6 @@
         }
         handles.set(key, { kind, userId: options.userId, conversationId: options.conversationId, channel: handle.channel, handle });
         return handle;
-      }).catch(error => {
-        if (epoch === lifecycle) handles.delete(key);
-        throw error;
       });
       return pending;
     }
