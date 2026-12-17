@@ -11,8 +11,8 @@ function isCurrentWorkspaceContext(context,requireActiveConversation=true){
 }
 
 async function loadWorkspaceData(requestId=null,expectedUserId=state.user?.id){
- const userId=expectedUserId,ids=state.conversations.map(c=>c.id),loadGeneration=state.workspaceDataGeneration=(Number(state.workspaceDataGeneration)||0)+1;
- const isCurrent=()=>!!userId&&state.user?.id===userId&&state.workspaceDataGeneration===loadGeneration&&(requestId===null||state.conversationsLoadVersion===requestId);
+ const userId=expectedUserId,ids=state.conversations.map(c=>c.id),conversationLoadVersion=requestId===null?state.conversationsLoadVersion:requestId,loadGeneration=state.workspaceDataGeneration=(Number(state.workspaceDataGeneration)||0)+1;
+ const isCurrent=()=>!!userId&&state.user?.id===userId&&state.workspaceDataGeneration===loadGeneration&&state.conversationsLoadVersion===conversationLoadVersion;
  if(!isCurrent())return;
  try{
   const [cl,lb,rl]=await Promise.all([
@@ -40,8 +40,8 @@ async function loadWorkspaceData(requestId=null,expectedUserId=state.user?.id){
  }catch(e){if(isCurrent())console.warn('Workspace load:',e?.message||e)}
 }
 async function runWorkspaceClassificationRules(requestId=null,expectedUserId=state.user?.id,workspaceGeneration=state.workspaceDataGeneration){
- const userId=expectedUserId;
- const isCurrent=()=>!!userId&&state.user?.id===userId&&state.workspaceDataGeneration===workspaceGeneration&&(requestId===null||state.conversationsLoadVersion===requestId);
+ const userId=expectedUserId,conversationLoadVersion=requestId===null?state.conversationsLoadVersion:requestId;
+ const isCurrent=()=>!!userId&&state.user?.id===userId&&state.workspaceDataGeneration===workspaceGeneration&&state.conversationsLoadVersion===conversationLoadVersion;
  if(!isCurrent())return;
  const conversations=state.conversations.slice();
  for(const c of conversations){
