@@ -26,12 +26,15 @@ const voiceSource = await readFile(new URL('../modules/voice-recorder.js', impor
 const composerAttachmentSource = await readFile(new URL('../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 const sessionIdentitySource = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
 const conversationRealtimeSource = await readFile(new URL('../modules/conversation-realtime-controller.js', import.meta.url), 'utf8');
+const conversationRealtimeEventsSource = await readFile(new URL('../modules/conversation-realtime-events.js', import.meta.url), 'utf8');
 
 function createConversationRealtimeController(realtimeService) {
   const sandbox = { window: {}, console };
   vm.runInNewContext(conversationRealtimeSource, sandbox);
   return sandbox.window.BizmindConversationRealtimeController.create({ realtimeService });
 }
+
+function createConversationRealtimeEvents() { const sandbox = { window: {} }; vm.runInNewContext(conversationRealtimeEventsSource, sandbox); return sandbox.window.BizmindConversationRealtimeEvents.create(); }
 
 function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -232,9 +235,9 @@ test('hard-delete realtime handler removes the row and all local message indexes
 test('conversation subscription listens for hard deletes and soft-delete rendering is local', () => {
   const subscribe = extractFunction('subscribeConversation');
   const update = extractFunction('handleMessageUpdateRealtime');
-  assert.match(subscribe, /event:'DELETE',schema:'public',table:'chat_messages'/);
-  assert.match(subscribe, /event:'INSERT',schema:'public',table:'chat_messages'\}, guardConversationRealtimeHandler\(p=>\{diagnosticsController\.recordRealtimeReceived\(p\.new\?\.conversation_id\|\|null\);if\(p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id\)return/);
-  assert.doesNotMatch(subscribe, /event:'INSERT',schema:'public',table:'chat_messages',filter:/);
+  assert.match(subscribe, /filter:\{event:'DELETE',schema:'public',table:'chat_messages'\}/);
+  assert.match(subscribe, /filter:\{event:'INSERT',schema:'public',table:'chat_messages'\},handler:guardConversationRealtimeHandler\(p=>\{diagnosticsController\.recordRealtimeReceived\(p\.new\?\.conversation_id\|\|null\);if\(p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id\)return/);
+  assert.doesNotMatch(subscribe, /filter:\{event:'INSERT',schema:'public',table:'chat_messages',filter:/);
   assert.match(subscribe, /handleMessageDeleteRealtime\(p,id\)/);
   assert.match(subscribe, /channelHasSubscribed&&s==='SUBSCRIBED'/);
   assert.match(subscribe, /requestImmediateMessageReconciliation\(s==='SUBSCRIBED'\?'realtime-subscribed':'realtime-unavailable'\)/);
@@ -925,7 +928,7 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
   const conversationRealtimeController = createConversationRealtimeController(realtimeService);
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, realtimeService, conversationRealtimeController, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, conversationRealtimeController, conversationRealtimeEvents: createConversationRealtimeEvents(), performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
@@ -974,7 +977,7 @@ test('typing events and delayed clears from a previous conversation are ignored'
   const conversationRealtimeController = createConversationRealtimeController(realtimeService);
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, realtimeService, conversationRealtimeController, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, conversationRealtimeController, conversationRealtimeEvents: createConversationRealtimeEvents(), performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
@@ -1230,7 +1233,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v110"/);
+  assert.match(worker, /CACHE_VERSION = "v111"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });

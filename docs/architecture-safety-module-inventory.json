@@ -53,7 +53,8 @@
     "user-settings-theme-controller.js",
     "voice-recorder.js",
     "workspace-host-controller.js",
-    "conversation-realtime-controller.js"
+    "conversation-realtime-controller.js",
+    "conversation-realtime-events.js"
   ],
   "implicitGlobals": [
     {

@@ -111,10 +111,12 @@ test('all conversation postgres-change handlers are wrapped by the session guard
   const start = source.indexOf('function subscribeConversation(openToken=');
   const end = source.indexOf('\nasync function editMessage', start);
   const body = source.slice(start, end);
-  const registered = (body.match(/\.on\(/g) || []).length;
+  const registered = (body.match(/filter:\{event:/g) || []).length;
   const guarded = (body.match(/guardConversationRealtimeHandler\(/g) || []).length;
   assert.equal(registered, 17);
   assert.equal(guarded, registered);
+  assert.ok(body.includes('conversationRealtimeEvents.registerPostgresChanges(channel,'));
+  assert.ok(body.includes('conversationRealtimeEvents.registerBroadcast(typingChannel,'));
   assert.ok(body.includes('if(!isCurrent())return'));
   assert.ok(body.includes('await loadConversations();if(!isCurrent())return;'), 'async membership refreshes must recheck the open session after awaiting');
 });
