@@ -1552,3 +1552,32 @@ test('session identity reset completes core cleanup when individual teardown dep
   assert.ok(events.some(event => event[0] === 'release' && event[1] === 'account-A'));
   assert.ok(warnings.length >= 3, 'each failed teardown should be reported without aborting reset');
 });
+
+
+test('jump-to-message window reconciliation preserves newer realtime edits and inserts', () => {
+  const helperSource = [
+    extractFunction('isMessageRevisionNewer'),
+    extractFunction('compareMessagesChronologically'),
+    extractFunction('reconcileJumpToMessageWindow')
+  ].join('\\n');
+  const context = vm.createContext({});
+  vm.runInContext(helperSource, context);
+  const fetched = [
+    { id: 'edited', conversation_id: 'c1', content: 'stale body', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'target', conversation_id: 'c1', created_at: '2026-01-01T11:00:00Z' }
+  ];
+  const current = [
+    { id: 'edited', conversation_id: 'c1', content: 'realtime body', updated_at: '2026-01-01T10:05:00Z', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'late-insert', conversation_id: 'c1', content: 'arrived during fetch', created_at: '2026-01-01T12:00:00Z' },
+    { id: 'outside-window', conversation_id: 'c1', created_at: '2025-12-31T10:00:00Z' }
+  ];
+  const rows = context.reconcileJumpToMessageWindow(fetched, current, 'c1', new Set(['edited', 'outside-window']));
+  assert.equal(rows.find(message => message.id === 'edited').content, 'realtime body');
+  assert.ok(rows.some(message => message.id === 'late-insert'));
+  assert.ok(!rows.some(message => message.id === 'outside-window'), 'existing rows outside the requested window stay excluded');
+  assert.deepEqual(rows.map(message => message.id), ['edited', 'target', 'late-insert']);
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /reconcileJumpToMessageWindow\\(/);
+    assert.match(entry, /isMessageRevisionNewer\\(message,existing\\)/);
+  }
+});

@@ -1029,6 +1029,14 @@ async function searchActiveConversation(term){
   visibleData.forEach(message=>{const button=document.createElement('button');button.type='button';button.className='chat-search-result';const member=(state.active?.members||[]).find(m=>m.user_id===message.sender_id);const name=document.createElement('strong');name.textContent=member?.profile?.display_name||(message.sender_id===state.user?.id?'أنت':'عضو');const body=document.createElement('span');body.textContent=message.deleted_at?'تم حذف هذه الرسالة':message.content||'مرفق';const date=document.createElement('small');date.textContent=new Date(message.created_at).toLocaleString('ar-SA');button.append(name,body,date);button.onclick=()=>{$('chatSearchPanel').classList.add('hidden');jumpToMessage(message.id)};panel.append(button)});
  }catch(error){console.error('Conversation search failed:',error);panel.replaceChildren();const p=document.createElement('p');p.textContent='تعذر البحث. حاول مرة أخرى.';panel.append(p)}
 }
+function reconcileJumpToMessageWindow(fetchedRows,currentRows,conversationId,initialMessageIds){
+ const merged=new Map((fetchedRows||[]).filter(message=>message?.id&&message.conversation_id===conversationId).map(message=>[message.id,message]));
+ (currentRows||[]).filter(message=>message?.id&&message.conversation_id===conversationId).forEach(message=>{
+  const existing=merged.get(message.id);
+  if(!initialMessageIds.has(message.id)|| (existing&&isMessageRevisionNewer(message,existing)))merged.set(message.id,message);
+ });
+ return Array.from(merged.values()).sort(compareMessagesChronologically);
+}
 async function jumpToMessage(id){
  if(state.hiddenMessageIdsReady===false){toast('تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة.');return false;}
  if(state.hiddenMessageIds?.has(id)){toast('هذه الرسالة مخفية لديك');return false;}
@@ -1053,10 +1061,13 @@ async function jumpToMessage(id){
   const [beforeResult,afterResult]=await Promise.all([beforeQuery,afterQuery]);
   if(!isCurrent())return;
   if(beforeResult.error||afterResult.error)throw beforeResult.error||afterResult.error;
-  const merged=new Map([...(beforeResult.data||[]),target,...(afterResult.data||[])].map(message=>[message.id,message]));
-  // Preserve Realtime inserts received during history fetch.
-  (state.messages||[]).filter(m=>m.conversation_id===conversationId&&!initialMessageIds.has(m.id)).forEach(m=>merged.set(m.id,m));
-  const rows=Array.from(merged.values()).sort(compareMessagesChronologically);
+  // Preserve Realtime inserts and newer revisions that arrived while the history window was loading.
+  const rows=reconcileJumpToMessageWindow(
+   [...(beforeResult.data||[]),target,...(afterResult.data||[])],
+   state.messages||[],
+   conversationId,
+   initialMessageIds
+  );
   messageTimelineStore.replace(rows,{conversationId});state.replyMessages=new Map();
   const replyIds=[...new Set(rows.map(m=>m.reply_to).filter(x=>x&&!rows.some(m=>m.id===x)))];
   if(replyIds.length){
