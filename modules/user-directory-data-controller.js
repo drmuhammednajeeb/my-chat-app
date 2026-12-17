@@ -22,19 +22,20 @@
     const getOnlineUserIds = typeof deps?.getOnlineUserIds === 'function'
       ? deps.getOnlineUserIds
       : () => root.BizmindUserDirectoryViewController?.getOnlineUserIds?.() || new Set();
+    // Directory result rows and pagination are private to this domain owner.
+    let users = [], offset = 0, hasMore = false, loading = false, requestId = 0;
     if (!state || !directoryService || typeof directoryService.searchDirectoryPage !== 'function' || typeof $ !== 'function') throw new TypeError('UserDirectoryDataController requires state, directoryService and $');
     function reset() {
-      state.directoryRequestId = (Number(state.directoryRequestId) || 0) + 1;
-      state.directoryUsers = [];
-      state.directoryOffset = 0;
-      state.directoryHasMore = false;
-      state.directoryLoading = false;
+      requestId++;
+      users = []; offset = 0; hasMore = false; loading = false;
+      const button = $('loadMoreUsers');
+      if (button) { button.disabled = false; button.classList.add('hidden'); button.textContent = 'عرض المزيد من المستخدمين'; }
     }
+    function getSnapshot() { return Object.freeze({ users: users.map(item => Object.freeze({ ...item })), offset, hasMore, loading }); }
     function mergeProfile(profile) {
       if (!profile || !profile.id) return false;
-      const current = Array.isArray(state.directoryUsers) ? state.directoryUsers : [];
       let changed = false;
-      state.directoryUsers = current.map(item => {
+      users = users.map(item => {
         if (item.id !== profile.id) return item;
         changed = true;
         return { ...item, ...profile };
@@ -42,17 +43,15 @@
       return changed;
     }
     async function loadDirectory(resetPage = true) {
-      if (!state.user || (!resetPage && state.directoryLoading)) return;
+      if (!state.user || (!resetPage && loading)) return;
       const userId = state.user.id;
-      if (resetPage) {
-        state.directoryOffset = 0; state.directoryUsers = []; state.directoryHasMore = false; state.directoryRequestId++;
-      }
-      const requestId = state.directoryRequestId;
-      state.directoryLoading = true;
+      if (resetPage) { offset = 0; users = []; hasMore = false; requestId++; }
+      const requestToken = requestId;
+      loading = true;
       $('loadMoreUsers').disabled = true;
       $('loadMoreUsers').textContent = 'جارٍ تحميل المستخدمين…';
       if (resetPage) showListSkeleton($('directoryList'), 5);
-      const from = state.directoryOffset, to = from + 49;
+      const from = offset, to = from + 49;
       const started = performanceRef.now();
       let data = null, error = null;
       try {
@@ -62,9 +61,9 @@
         }));
       } catch (caught) { error = caught; }
       recordPerf('directory_query', performanceRef.now() - started, { success: !error, rows: data?.length || 0 });
-      if (requestId !== state.directoryRequestId) return;
-      if (state.user?.id !== userId) { state.directoryLoading = false; return; }
-      state.directoryLoading = false;
+      if (requestToken !== requestId) return;
+      if (state.user?.id !== userId) { loading = false; return; }
+      loading = false;
       if (error) {
         consoleRef.error('Directory search failed:', error);
         if (resetPage) $('directoryList').replaceChildren();
@@ -79,15 +78,15 @@
         return;
       }
       const page = data || [];
-      state.directoryUsers = resetPage ? page : state.directoryUsers.concat(page);
-      state.directoryOffset += page.length;
-      state.directoryHasMore = page.length === 50;
+      users = resetPage ? page : users.concat(page);
+      offset += page.length;
+      hasMore = page.length === 50;
       renderDirectory();
-      $('loadMoreUsers').classList.toggle('hidden', !state.directoryHasMore || state.sidebarView !== 'users');
+      $('loadMoreUsers').classList.toggle('hidden', !hasMore || state.sidebarView !== 'users');
       $('loadMoreUsers').disabled = false;
       $('loadMoreUsers').textContent = 'عرض المزيد من المستخدمين';
     }
-    return Object.freeze({ loadDirectory, reset, mergeProfile });
+    return Object.freeze({ loadDirectory, reset, mergeProfile, getSnapshot });
   }
   const api = Object.freeze({ create, normalizeDirectoryDigits, normalizeDirectorySearch, directoryMembershipDigits, formatDirectoryMembershipNumber, buildDirectoryQuery });
   root.BizmindUserDirectoryData = api;

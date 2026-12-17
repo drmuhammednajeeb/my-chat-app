@@ -21,7 +21,7 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 | Message interactions and metadata | `reactions`, `pinnedMessages`, `replyMessages`, `privateReplyContexts`, `privateReplyPending`, `hiddenMessageIds`, `hiddenMessageIdsReady`, `hiddenMessageRequestId`, `replyTarget`, `editTarget`, `selectedMessageIds`, `selectionMode`, `starredMessageIds` | Message interaction subcontrollers, with explicit conversation/message identifiers | `message-reactions.js`, `message-lifecycle.js`, `message-pin-presentation.js`, `conversation-composer-view.js`, Core | High: message identity and active-conversation coupling |
 | Realtime and delivery | `channel`, `typingChannel`, `typingTimer`, `typingSent`, `realtimeStatus`, `messagePollTimer`, `messagePollBusy`, `messagePollGeneration`, `messagePollCursor`, `messagePollLastCheckedAt`, `messagePollOffset`, `messagePollOffsetConversationId`, `pendingMessageSends`, `receiptQueues`, `personalChannel` | Realtime/session service and message delivery coordinator; explicit dispose/reset contract | Core; `message-loader.js`; `diagnostics-controller.js`; `profile-status-and-conversation-images.js`; `status-workspace.js` | Critical: subscription cleanup, account switching, duplicate delivery |
 | Notifications | `notifications`, `notificationUnread`, `notificationFilter`, `notificationChannel`, `notificationLoading` | Notifications controller and notification repository | `notifications-controller.js`, Core | High: user-scoped channel and stale notification results |
-| Directory and presence | `directoryUsers`, `directoryLoading`, `directoryRequestId`, `directorySearch`, `directoryFilter`, `directorySearchTimer`, `directoryOffset`, `directoryHasMore` | Directory data controller; presence snapshot and channel are private to `user-directory-view-controller.js` | `user-directory-data-controller.js`, `user-directory-view-controller.js`, `conversation-navigation-controller.js` | High: user scope, request generations, subscription cleanup |
+| Directory and presence | `directoryUsers`, `directoryLoading`, `directoryRequestId`, `directoryOffset`, `directoryHasMore` | `BizmindUserDirectoryDataController` privately owns rows, request generation, loading and pagination; `BizmindListPaneStateController` owns search/filter/debounce; presence snapshot and channel are private to `user-directory-view-controller.js` | `user-directory-data-controller.js`, `user-directory-view-controller.js`, `conversation-navigation-controller.js` | High: user scope, request generations, subscription cleanup |
 | Team and membership | No Team lifecycle fields remain in the Core state initializer | `BizmindTeamStateController` owns dashboard payload/admin capability, dashboard loading/request generation, selected group, member rows/load metadata, and membership mutation session generation; `BizmindTeamSearchState` owns the normalized group query | Core query/write/render orchestration, navigation and membership integration | Critical: role/authorization and tenant isolation |
 | Conversation read state | `memberReads` | `BizmindConversationReadState` privately owns per-conversation `last_read_at` timestamps; Core consumes the owner API during the compatibility period | Core conversation loading, list rendering and read-receipt update flow | High: account-scoped receipt isolation |
 | Group settings | `groupSettings` (temporary Core compatibility accessor) | `BizmindGroupSettingsState` owns settings data, load/revision tokens, per-conversation save queues and lifecycle generation; Core retains Supabase query/upsert and presentation orchestration | Core conversation open, composer permissions, group management UI and conversation Realtime | Critical: stale conversation/account writes and admin capability |
@@ -32,14 +32,14 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 62 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 69 distinct names: 47 overlap with initializer keys and 22 are referenced but absent from that initializer. Fifteen initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares 57 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 69 distinct names: 47 overlap with initializer keys and 22 are referenced but absent from that initializer. Fifteen initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
 
-### Core initializer keys (62)
+### Core initializer keys (57)
 
 - Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
 - Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
 - Team/membership: no Team dashboard, membership-row, or Team request/mutation lifecycle fields remain in the Core initializer; these are privately owned by `BizmindTeamStateController`.
-- Directory: `directoryUsers`, `directoryLoading`, `directoryRequestId`, `directorySearch`, `directoryFilter`, `directorySearchTimer`, `directoryOffset`, `directoryHasMore`. Presence IDs and channel are controller-private, not Core initializer fields.
+- Directory: `directorySearch`, `directoryFilter`, `directorySearchTimer`; result rows, loading, request generation and pagination are private to `BizmindUserDirectoryDataController`.
 - Notifications: no notification-domain data or lifecycle fields remain in the Core initializer; `BizmindNotificationsController` privately owns notification rows, unread count, filter, loading state, and the Realtime channel reference. Session reset delegates to its `reset()` API.
 - Message timeline/interactions: `messageIds`, `messages`, `reactions`, `hasMoreMessages`, `loadingOlderMessages`, `loadingOlderRequestId`, `batchRenderingMessages`, `batchRenderingConversationId`, `pinnedMessages`, `replyMessages`, `hiddenMessageIds`, `hiddenMessageIdsReady`, `hiddenMessageRequestId`, `replyTarget`, `editTarget`, `messageLoadVersion`, `renderingMessageIds`.
 - Realtime/delivery: `channel`, `typingChannel`, `typingTimer`, `typingSent`, `realtimeStatus`, `messagePollTimer`, `messagePollBusy`, `messagePollGeneration`, `messagePollCursor`, `messagePollLastCheckedAt`, `messagePollOffset`, `messagePollOffsetConversationId`, `pendingMessageSends`.
@@ -52,7 +52,7 @@ The top-level Core initializer declares 62 keys. A separate scan of direct `stat
 
 ### Initializer keys not seen in Core dotted references (20)
 
-`attachment`, `conversationFilter`, `directConversationPromises`, `directoryFilter`, `directoryHasMore`, `directoryLoading`, `directoryOffset`, `directoryRequestId`, `directorySearch`, `directorySearchTimer`, `directoryUsers`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`.
+`attachment`, `conversationFilter`, `directConversationPromises`, `directoryFilter`, `directorySearch`, `directorySearchTimer`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`.
 
 > Scope note: these counts describe only the assembled Core `index.html`. The separate 53-module scan reveals additional consumers and lazily attached fields (for example, message-loader lifecycle fields). The cross-file matrix must reconcile those references and classify aliasing, nested mutations, Map/Set operations, and cleanup paths; this static count is not yet the final semantic matrix.
 
@@ -470,3 +470,12 @@ Validation must be performed on the resulting commit before considering this fol
 - `SessionIdentityController.reset()` delegates Team request invalidation and loading cleanup to the Team owner reset rather than incrementing Core counters.
 - Mutation semantics are preserved: account/session replacement invalidates pending UI completions; switching groups as the same user does not invalidate a submitted membership mutation, and its refresh targets the currently selected context.
 - Both HTML sources remain aligned. No RPC, SQL, RLS, Storage policy, authorization rule, production data, or deployment configuration changed.
+
+
+## Directory data ownership closure — 2026-12-17
+
+- Moved directory result rows, loading state, request generation, offset and pagination completion into private variables in `BizmindUserDirectoryDataController`.
+- Added `getSnapshot()` with defensive row copies; `BizmindUserDirectoryViewController` renders from this snapshot instead of reading Core data fields.
+- Session reset delegates invalidation and clearing to `UserDirectoryDataController.reset()` and no longer increments or clears its internal fields directly.
+- Search, filter and debounce timer intentionally remain in `BizmindListPaneStateController` for a separate follow-up ownership pass; this is a staged boundary, not a claim that all directory-related Core fields have been removed.
+- Added stale-response, defensive snapshot, profile-merge and session-reset contract coverage. No SQL, RLS, RPC, schema or production data changes.

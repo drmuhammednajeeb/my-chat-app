@@ -22,7 +22,7 @@ function harness() {
   const warnings=[],opened=[];
   const client={channels:[],removed:[],channel(name,config){const ch={name,config,handlers:{},tracked:[],on(type,filter,fn){this.handlers[type+":"+filter.event]=fn;return this},subscribe(fn){this.statusHandler=fn;return this},presenceState(){return this.presence||{}},async track(value){this.tracked.push(value);return{error:null}}};this.channels.push(ch);return ch},removeChannel(ch){this.removed.push(ch);return Promise.resolve("ok")}};
   const realtimeService=RealtimeService.create({supabaseClient:client});
-  const controller=loadApi().create({state,document,supabaseClient:client,realtimeService,$:id=>elements[id],renderAvatar:(target,p)=>{target.profileId=p.id},formatDirectoryMembershipNumber:v=>"FORMATTED-"+v,directoryMembershipDigits:v=>/^\d+$/.test(v)?v:"",openDirectConversation:(p,b)=>opened.push([p,b]),console:{warn:(...a)=>warnings.push(a)}});
+  const controller=loadApi().create({state,document,supabaseClient:client,realtimeService,$:id=>elements[id],getDirectorySnapshot:()=>({users:state.directoryUsers,loading:state.directoryLoading,hasMore:state.directoryHasMore}),renderAvatar:(target,p)=>{target.profileId=p.id},formatDirectoryMembershipNumber:v=>"FORMATTED-"+v,directoryMembershipDigits:v=>/^\d+$/.test(v)?v:"",openDirectConversation:(p,b)=>opened.push([p,b]),console:{warn:(...a)=>warnings.push(a)}});
   return {controller,state,document,elements,client,realtimeService,opened,warnings};
 }
 test("view module is injected, ordered after data controller and registered in architecture contracts",()=>{

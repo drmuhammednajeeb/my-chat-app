@@ -78,9 +78,8 @@
       state.messageTimelineCommitVersion = 0;
       state.messageTimelineRenderOwner = null;
       state.hiddenMessageRequestId = (Number(state.hiddenMessageRequestId) || 0) + 1;
-      state.directoryRequestId = (Number(state.directoryRequestId) || 0) + 1;
       state.chatSearchRequest = (Number(state.chatSearchRequest) || 0) + 1;
-      for (const key of ['chatSearchTimer', 'directorySearchTimer', 'typingTimer']) {
+      for (const key of ['chatSearchTimer', 'typingTimer']) {
         if (state[key]) safely('timer ' + key, () => clearTimeoutFn(state[key]));
         state[key] = null;
       }
@@ -121,10 +120,6 @@
       state.selectedMessageIds?.clear?.();
       state.selectionMode = false;
 
-      state.directoryUsers = [];
-      state.directoryLoading = false;
-      state.directoryOffset = 0;
-      state.directoryHasMore = false;
 
       state.workspaceClassifications?.clear?.();
       state.workspaceActiveLabelId = null;

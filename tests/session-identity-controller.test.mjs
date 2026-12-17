@@ -36,7 +36,6 @@ function harness() {
   const state = {
     user: { id: 'account-A' }, profile: { id: 'profile-A' },
     conversations: [{ id: 'conversation-A' }], active: { id: 'conversation-A' },
-    directoryUsers: [{ id: 'directory-A' }],
     messageSendGeneration: 2, conversationOpenVersion: 3, messageLoadVersion: 4,
     pendingMessageSends: new Map([['send-A', true]]),
     messageIds: new Set(['message-A']), hiddenMessageIds: new Set(['hidden-A']),
@@ -44,7 +43,6 @@ function harness() {
     userConversationSettings: new Map([['conversation-A', {}]]),
     receiptQueues: new Map([['message-A', []]]),
     messagePollCursor: 'cursor-A', sidebarReturnView: 'team',
-    directoryLoading: true
   };
   const conversationReadStateController = { clear() { calls.push(['conversationReadState.clear']); } };
   const teamStateController = { dashboard: { groups: [] }, admin: true, members: [{ user_id: 'member-A' }], dashboardLoading: true, dashboardGeneration: 3, mutationGeneration: 5, loadedFor: 'group-A', requestId: 3, reset() { this.dashboard = null; this.admin = false; this.members = []; this.dashboardLoading = false; this.dashboardGeneration++; this.mutationGeneration++; this.loadedFor = ''; this.requestId++; calls.push(['team.reset']); } };
@@ -85,10 +83,11 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.controller.reset(), true);
 
   assert.equal(h.state.user, null);
+  assert.ok(h.calls.some(call => call[0] === 'directory.reset'));
+  for (const key of ['directoryUsers', 'directoryLoading', 'directoryRequestId', 'directoryOffset', 'directoryHasMore']) assert.equal(Object.hasOwn(h.state, key), false);
   assert.equal(h.state.profile, null);
   assert.equal(h.state.active, null);
   assert.equal(h.state.conversations.length, 0);
-  assert.equal(h.state.directoryUsers.length, 0);
   assert.equal(Object.hasOwn(h.state, 'onlineUsers'), false);
   assert.equal(Object.hasOwn(h.state, 'presenceChannel'), false);
   assert.equal(h.teamStateController.members.length, 0);
@@ -109,7 +108,6 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(Object.hasOwn(h.state, 'notificationUnread'), false);
   assert.equal(Object.hasOwn(h.state, 'notificationLoading'), false);
   assert.equal(Object.hasOwn(h.state, 'notificationChannel'), false);
-  assert.equal(h.state.directoryLoading, false);
   assert.equal(h.state.messagePollCursor, null);
   assert.equal(h.state.sidebarReturnView, null);
   assert.equal(h.state.messageSendGeneration, 3);

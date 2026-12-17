@@ -8,15 +8,17 @@
     const directoryMembershipDigits = deps?.directoryMembershipDigits || (() => '');
     const openDirectConversation = deps?.openDirectConversation || (() => {});
     const consoleRef = deps?.console || root.console || { warn() {} };
+    const getDirectorySnapshot = typeof deps?.getDirectorySnapshot === 'function' ? deps.getDirectorySnapshot : () => ({ users: state.directoryUsers || [], loading: !!state.directoryLoading, hasMore: !!state.directoryHasMore });
     if (!state || !documentRef || !supabaseClient || !realtimeService || typeof $ !== 'function') throw new TypeError('UserDirectoryViewController requires state, supabaseClient, realtimeService, document and $');
     function renderDirectory() {
       const list = $('directoryList'); if (!list) return;
-      if (state.directoryLoading && !state.directoryUsers.length) { if (typeof deps?.showListSkeleton === 'function') deps.showListSkeleton(list, 5); return; }
+      const directory = getDirectorySnapshot();
+      if (directory.loading && !directory.users.length) { if (typeof deps?.showListSkeleton === 'function') deps.showListSkeleton(list, 5); return; }
       list.replaceChildren();
-      const rows = state.directoryUsers.slice(), onlineUsers = getOnlineUserIds();
+      const rows = directory.users.slice(), onlineUsers = getOnlineUserIds();
       const onlineCount = rows.filter(profile => onlineUsers.has(profile.id)).length;
       const filterLabel = state.directoryFilter === 'online' ? ' · المتصلون فقط' : '', summary = $('directorySummary');
-      if (summary) summary.textContent = (state.directoryHasMore ? 'عرض ' + rows.length + ' نتيجة' : ' ' + rows.length + ' نتيجة') + filterLabel + ' · ' + onlineCount + ' متصل الآن';
+      if (summary) summary.textContent = (directory.hasMore ? 'عرض ' + rows.length + ' نتيجة' : ' ' + rows.length + ' نتيجة') + filterLabel + ' · ' + onlineCount + ' متصل الآن';
       rows.sort((a, b) => Number(onlineUsers.has(b.id)) - Number(onlineUsers.has(a.id)) || (a.display_name || a.username || '').localeCompare(b.display_name || b.username || '', 'ar'));
       if (!rows.length) {
         const empty = documentRef.createElement('div'); empty.className = 'directory-empty';
@@ -141,6 +143,6 @@
   const api = Object.freeze({ create }); root.BizmindUserDirectoryView = api;
   // The main application owns state and services; this module owns directory presentation and presence.
   if (root.document && typeof state !== 'undefined' && typeof supabaseClient !== 'undefined' && typeof $ === 'function') {
-    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, realtimeService, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, console });
+    root.BizmindUserDirectoryViewController = create({ state, supabaseClient, realtimeService, document, $, renderAvatar, formatDirectoryMembershipNumber, directoryMembershipDigits, openDirectConversation, showListSkeleton, loadDirectory, getDirectorySnapshot: () => root.BizmindUserDirectoryDataController?.getSnapshot?.() || { users: [], loading: false, hasMore: false }, console });
   }
 })(typeof window !== 'undefined' ? window : globalThis);
