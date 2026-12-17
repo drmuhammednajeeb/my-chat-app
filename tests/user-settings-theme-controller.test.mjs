@@ -242,7 +242,6 @@ test("shared identity reset clears account data and sensitive UI before the next
     userConversationSettings: new Map([["private-conversation-A", {}]]), starredMessageIds: new Set(["private-message-A"]),
     activeListId: "private-list-A", selectedMessageIds: new Set(["private-message-A"]), selectionMode: true,
     groupSettings: { private: true }, teamLoading: true,
-    notifications: [{ id: "private-notification-A" }], notificationUnread: 1, notificationLoading: true,
     onlineUsers: new Set(["account-A"]), directoryUsers: [{ id: "private-user-A" }],
     directoryLoading: true, directoryOffset: 50, directoryHasMore: true,
     workspaceClassifications: new Map([["private-conversation-A", "work"]]),
@@ -250,7 +249,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     workspaceLabels: [{ id: "private-label-A" }], workspaceLabelItems: new Map([["private-conversation-A", []]]),
     workspaceRules: [{ id: "private-rule-A" }], privateReplyContexts: new Map([["private-message-A", {}]]),
     privateReplyPending: { messageId: "private-message-A" }, channel: {}, typingChannel: {},
-    personalChannel: {}, profileChannel: {}, notificationChannel: {}, presenceChannel: {},
+    personalChannel: {}, profileChannel: {}, presenceChannel: {},
     sidebarView: "users", sidebarReturnView: "team",
     chatSearchTimer: 1, directorySearchTimer: 2, typingTimer: 3
   };
@@ -265,6 +264,7 @@ test("shared identity reset clears account data and sensitive UI before the next
   const clearedTimers = [];
   const sessionBoundaryCalls = { history: 0, conversation: 0, listPane: 0 };
   let pollStops = 0;
+  let notificationResetCount = 0;
   const context = vm.createContext({
     state, userSettingsThemeController, attachmentDraft,
     $: id => nodes[id] || null,
@@ -274,7 +274,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     voiceMessagePlayer: { stopAll() {} },
     voiceRecorder: { isActive: () => false, cancel() {} },
     messageReactions: { reset() {} },
-    notificationsController: { reset() {} },
+    notificationsController: { reset() { notificationResetCount++; } },
     customListsController: { reset() {} },
     getConversationDraftController: () => ({ resetUser() {} }),
     realtimeService: { releaseUser: async () => true },
@@ -330,7 +330,11 @@ test("shared identity reset clears account data and sensitive UI before the next
   assert.equal(state.messageTimelineConversationId, null);
   assert.equal(state.messageTimelineCommitVersion, 0);
   assert.equal(state.messageTimelineRenderOwner, null);
-  assert.equal(state.notifications.length, 0);
+  assert.equal(notificationResetCount, 1, "session reset must delegate notification cleanup to its owner");
+  assert.equal(Object.hasOwn(state, "notifications"), false);
+  assert.equal(Object.hasOwn(state, "notificationUnread"), false);
+  assert.equal(Object.hasOwn(state, "notificationLoading"), false);
+  assert.equal(Object.hasOwn(state, "notificationChannel"), false);
   assert.equal(teamStateController.members.length, 0);
   assert.equal(teamStateController.loading, false);
   assert.equal(teamStateController.loadedFor, '');

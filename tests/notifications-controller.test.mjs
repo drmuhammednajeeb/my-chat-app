@@ -157,6 +157,7 @@ test('late markAllRead completion cannot update a replacement session or its con
   const h = harness(), pending = deferredQuery();
   h.controller.init();
   await h.controller.subscribe();
+  h.elements.notificationsPanel.classes.delete('hidden'); // Keep setup events from producing user-facing toasts.
   const insert = h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback;
   insert({ new: { id: 'n1', recipient_id: 'user-1', read_at: null } });
   insert({ new: { id: 'n2', recipient_id: 'user-1', read_at: null } });
