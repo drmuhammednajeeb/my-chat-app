@@ -23,12 +23,25 @@
         && state.user?.id === userId;
     }
 
+    // Tombstones are needed only for the active conversation: every navigation
+    // advances the open generation, fencing pending work from the conversation
+    // being left. Keep the destination's set, and evict all inactive sets.
+    function retainActiveConversationTombstones(conversationId) {
+      const tombstones = state.messageHardDeletedIds;
+      if (!tombstones || typeof tombstones.keys !== 'function' || typeof tombstones.delete !== 'function') return 0;
+      for (const id of tombstones.keys()) {
+        if (id !== conversationId) tombstones.delete(id);
+      }
+      return tombstones.size;
+    }
+
     function openConversation(conversation) {
       if (!conversation?.id || !state.user?.id) return Promise.resolve(false);
       const existingOpen = openPromises.get(conversation.id);
       if (existingOpen && state.active?.id === conversation.id) return existingOpen;
       const userId = state.user.id;
       const openToken = state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
+      retainActiveConversationTombstones(conversation.id);
       state.active = conversation;
       try { deps.onOpenStart?.(conversation); } catch (error) { logger.error('Navigation history open hook failed:', error); }
       const lifecycle = Object.freeze({
@@ -54,6 +67,7 @@
     function resetActiveConversation() {
       state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
+      state.messageHardDeletedIds?.clear?.();
       state.active = null;
       state.activeChatPreference = null;
       return true;
@@ -66,6 +80,7 @@
       state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
       const closed = performClose() !== false;
+      if (closed) state.messageHardDeletedIds?.clear?.();
       if (closed && options.recordHistory !== false) {
         try { deps.onClose?.(); } catch (error) { logger.error('Navigation history close hook failed:', error); }
       }
