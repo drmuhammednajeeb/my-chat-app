@@ -2,12 +2,12 @@
 
 - Repository: `drmuhammednajeeb/my-chat-app`
 - Branch: `engineering/step1-architecture-hardening-20261214`
-- Baseline source head audited: `85a5b9540d8d84cafe16b583858eb86719ad5a28`
+- Source head audited: `8a44c856091fefd255fc4854bf2230e8dbde4859`
 - Status: partial ownership migration; group-settings state owner extracted; remaining Core ownership work is not complete.
 
 ## Method and limits
 
-A static source scan was performed against the assembled `index.html` and all 53 JavaScript files under `modules/` on this branch. The Core-only scan of dotted references of the form `state.<field>` found 69 distinct names in `index.html`. The Core initializer declares 54 top-level fields; 22 of the 69 Core-referenced names are not in that initializer and therefore appear to be lazily added, initialized elsewhere, or attached by a lifecycle path. The module scan is a separate consumer inventory and includes additional names not necessarily referenced by the Core text.
+A static inventory was recalculated against the assembled `index.html`, `index.template.html`, and all 53 JavaScript files under `modules/` at source head `8a44c856091fefd255fc4854bf2230e8dbde4859`. The Core scan counts unique top-level keys in the initial state object plus top-level keys passed to `Object.assign(state, { ... })`, and unique dotted references matching `state.<field>`. Both HTML sources produce the same inventory: 71 initializer keys, 70 distinct dotted-reference names, 59 overlaps, 11 referenced-only names, and 12 initializer-only names. These are syntactic counts, not a semantic ownership proof.
 
 This is a reliable first inventory, not a semantic read/write proof. A dotted-reference scan alone cannot distinguish reads from writes, property-descriptor access, destructuring, alias writes, nested object mutation, Map/Set mutation, callback-mediated access, or references captured before an account/conversation switch. Those require targeted source/AST and lifecycle review before moving ownership. `groupSettings` is a deliberate exception to the initializer count: Core exposes it through an `Object.defineProperty` compatibility accessor backed by `BizmindGroupSettingsState`.
 
@@ -32,30 +32,21 @@ This is a reliable first inventory, not a semantic read/write proof. A dotted-re
 
 ## Core initializer and dotted-reference inventory
 
-The top-level Core initializer declares 54 keys. A separate scan of direct `state.<field>` references in assembled `index.html` found 69 distinct names: 47 overlap with initializer keys and 22 are referenced but absent from that initializer. Seven initializer keys do not appear in this dotted-reference scan; they may be accessed through another syntax or may be unused, and must be resolved during the semantic pass. `[Core-init]` means present in the initializer; `[lazy/other-init]` means directly referenced but absent from it.
+The top-level Core initializer declares **71 keys** when the initial object literal and top-level `Object.assign(state, { ... })` additions are counted. The assembled `index.html` has **70 distinct direct dotted-reference names**. Of these, **59 overlap** with initializer keys, **11 are referenced but absent** from the initializer, and **12 initializer keys are absent** from the dotted-reference scan. The same counts were verified against `index.template.html`. `[Core-init]` means present in the combined initializer inventory; `[lazy/other-init]` means directly referenced but absent from it.
 
-### Core initializer keys (54)
+### Combined Core initializer keys (71)
 
-- Identity/session: `user`, `profile`, `userSettings`, `profileChannel`, `authMode`.
-- Conversation/navigation: `conversations`, `conversationsLoading`, `active`, `conversationFilter`, `sidebarView`, `sidebarReturnView`, `chatPrefs`, `activeChatPreference`, `directConversationPromises`, `pinnedConversationIds`.
-- Team/membership: no Team dashboard, membership-row, or Team request/mutation lifecycle fields remain in the Core initializer; these are privately owned by `BizmindTeamStateController`.
-- Directory: search/filter criteria and debounce timer are private to `BizmindListPaneStateController`; result rows, loading, request generation and pagination are private to `BizmindUserDirectoryDataController`.
-- Notifications: no notification-domain data or lifecycle fields remain in the Core initializer; `BizmindNotificationsController` privately owns notification rows, unread count, filter, loading state, and the Realtime channel reference. Session reset delegates to its `reset()` API.
-- Message timeline/interactions: `messageIds`, `messages`, `reactions`, `hasMoreMessages`, `loadingOlderMessages`, `loadingOlderRequestId`, `batchRenderingMessages`, `batchRenderingConversationId`, `pinnedMessages`, `replyMessages`, `hiddenMessageIds`, `hiddenMessageIdsReady`, `hiddenMessageRequestId`, `replyTarget`, `editTarget`, `messageLoadVersion`, `renderingMessageIds`.
-- Realtime/delivery: `channel`, `typingChannel`, `typingTimer`, `typingSent`, `realtimeStatus`, `messagePollTimer`, `messagePollBusy`, `messagePollGeneration`, `messagePollCursor`, `messagePollLastCheckedAt`, `messagePollOffset`, `messagePollOffsetConversationId`, `pendingMessageSends`.
-- Composer/media: `voiceDuration`, `attachment`, `uploading`, `newMessageCount`, `messageSendGeneration`, `uploadingSendGeneration`.
-- Search/diagnostics: `chatSearchTimer`, `chatSearchRequest`, `diagnostics`.
+`active`, `activeChatPreference`, `activeListId`, `attachment`, `authMode`, `batchRenderingConversationId`, `batchRenderingMessages`, `channel`, `chatListItems`, `chatPrefs`, `chatSearchRequest`, `chatSearchTimer`, `conversationFilter`, `conversations`, `conversationsLoading`, `customLists`, `diagnostics`, `directConversationPromises`, `editTarget`, `hasMoreMessages`, `hiddenMessageIds`, `hiddenMessageIdsReady`, `hiddenMessageRequestId`, `loadingOlderMessages`, `loadingOlderRequestId`, `messageIds`, `messageLoadVersion`, `messagePollBusy`, `messagePollCursor`, `messagePollGeneration`, `messagePollLastCheckedAt`, `messagePollOffset`, `messagePollOffsetConversationId`, `messagePollTimer`, `messageSendGeneration`, `messages`, `newMessageCount`, `pendingMessageSends`, `personalChannel`, `pinnedConversationIds`, `pinnedMessages`, `privateReplyContexts`, `privateReplyPending`, `profile`, `profileChannel`, `reactions`, `realtimeStatus`, `renderingMessageIds`, `replyMessages`, `replyTarget`, `selectedMessageIds`, `selectionMode`, `sidebarReturnView`, `sidebarView`, `starredMessageIds`, `typingChannel`, `typingSent`, `typingTimer`, `uploading`, `uploadingSendGeneration`, `user`, `userConversationSettings`, `userSettings`, `voiceDuration`, `workspaceActiveLabelId`, `workspaceCategory`, `workspaceClassifications`, `workspaceEditingNoteId`, `workspaceLabelItems`, `workspaceLabels`, `workspaceRules`.
 
-### Dotted references absent from the Core initializer (22)
+### Dotted references absent from the combined Core initializer (11)
 
-`activeListId`, `chatListItems`, `conversationOpenVersion`, `conversationsLoadVersion`, `customLists`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `personalChannel`, `privateReplyContexts`, `privateReplyPending`, `receiptQueues`, `selectedMessageIds`, `selectionMode`, `starredMessageIds`, `userConversationSettings`, `workspaceActiveLabelId`, `workspaceCategory`.
+`conversationOpenVersion`, `conversationsLoadVersion`, `groupSettings`, `historyScrollFrame`, `isLoadingMessages`, `js`, `loadedHistoryIds`, `messageRenderPromises`, `messageTimelineCommitVersion`, `messageTimelineRenderOwner`, `receiptQueues`.
 
-### Initializer keys not seen in Core dotted references (7)
+### Combined initializer keys not seen in Core dotted references (12)
 
-`attachment`, `conversationFilter`, `directConversationPromises`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`.
+`attachment`, `conversationFilter`, `directConversationPromises`, `hiddenMessageRequestId`, `reactions`, `userSettings`, `voiceDuration`, `workspaceClassifications`, `workspaceEditingNoteId`, `workspaceLabelItems`, `workspaceLabels`, `workspaceRules`.
 
-> Scope note: these counts describe only the assembled Core `index.html`. The separate 53-module scan reveals additional consumers and lazily attached fields (for example, message-loader lifecycle fields). The cross-file matrix must reconcile those references and classify aliasing, nested mutations, Map/Set operations, and cleanup paths; this static count is not yet the final semantic matrix.
-
+> Scope note: these counts describe syntactic Core inventory only. The separate 53-module scan reveals additional consumers and lazily attached fields. The `js` token is retained in the dotted-reference count because the scan is lexical; it must be resolved in the semantic pass. The scan does not classify reads, writes, alias access, nested mutations, Map/Set operations, or lifecycle ownership.
 ## Reader / writer / initialization / cleanup matrix status
 
 This table separates what is confirmed from what still needs semantic tracing. “Observed modules” identifies source-level references, not proof that a module is the exclusive owner. “Cleanup/reset” remains explicitly pending unless a concrete invalidation or disposal path has been verified.
