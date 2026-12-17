@@ -275,6 +275,7 @@ test('duplicate soft-delete events do not repeatedly replace the tombstone row',
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageUpdateRealtime') + ')', {
     state, document: { querySelectorAll: () => [row] },
     isMessageRevisionNewer: vm.runInNewContext('(' + extractFunction('isMessageRevisionNewer') + ')'),
+    isHardDeletedMessage: () => false,
     renderMessage: () => { renders += 1; }, console
   });
   handler({ new: { id: 'm1', conversation_id: 'c1', deleted_at: deletedAt } }, 'c1');
