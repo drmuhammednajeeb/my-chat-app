@@ -50,12 +50,43 @@ test('membership mutation refuses a list outside the loaded account state',async
  assert.deepEqual(h.calls.toast,['القائمة غير متاحة']);
 });
 
+function deferredQuery() {
+ let resolve;
+ const promise=new Promise(done=>{resolve=done});
+ const query={select(){return query},eq(){return query},order(){return query},then(onFulfilled,onRejected){return promise.then(onFulfilled,onRejected)}};
+ return {query,resolve};
+}
+
 function deferredResult() {
  let resolve;
  const promise=new Promise(done=>{resolve=done});
  const query={select(){return query},eq(){return query},order(){return query},upsert(){return query},delete(){return query},then(a,b){return promise.then(a,b)}};
  return {query,resolve};
 }
+test('the newest same-account list load wins when overlapping requests resolve out of order',async()=>{
+ const pending={chat_lists:[],chat_list_items:[]};
+ const client={from(table){const request=deferredQuery();pending[table].push(request);return request.query}};
+ const state={user:{id:'u1'},customLists:[{id:'initial',name:'Initial'}],chatListItems:new Map(),activeListId:null};
+ const h=makeController({state,client});
+ const older=h.controller.loadLists();
+ const newer=h.controller.loadLists();
+ assert.equal(pending.chat_lists.length,2);
+ assert.equal(pending.chat_list_items.length,2);
+
+ pending.chat_lists[1].resolve({data:[{id:'newer',name:'Newer',sort_order:0}],error:null});
+ pending.chat_list_items[1].resolve({data:[{list_id:'newer-list',conversation_id:'newer-conversation'}],error:null});
+ assert.equal(await newer,true);
+ assert.deepEqual(Array.from(state.customLists,row=>row.id),['newer']);
+ assert.deepEqual(Array.from(state.chatListItems.get('newer-conversation')),['newer-list']);
+
+ pending.chat_lists[0].resolve({data:[{id:'older',name:'Older',sort_order:0}],error:null});
+ pending.chat_list_items[0].resolve({data:[{list_id:'older-list',conversation_id:'older-conversation'}],error:null});
+ assert.equal(await older,false);
+ assert.deepEqual(Array.from(state.customLists,row=>row.id),['newer']);
+ assert.equal(state.chatListItems.has('older-conversation'),false);
+ assert.equal(h.calls.render,1);
+});
+
 test('same-account sign-out and relogin invalidates a pending custom-list snapshot',async()=>{
  let resolveLists,resolveItems;
  const client={from(table){const q={select(){return q},eq(){return q},order(){return q},then(resolve){return new Promise(done=>{if(table==='chat_lists')resolveLists=()=>done(resolve({data:[{id:'late',name:'Late'}],error:null}));else resolveItems=()=>done(resolve({data:[{list_id:'late',conversation_id:'c1'}],error:null}))})}};return q}};
