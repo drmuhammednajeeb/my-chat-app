@@ -58,6 +58,10 @@
       state.sidebarView = 'chats';
       safely('presence', () => deps.stopPresence());
       if (previousUserId) {
+        safely('conversation realtime owner reset', () => {
+          Promise.resolve(deps.getConversationRealtimeController?.()?.releaseConversation(previousUserId))
+            .catch(error => safely('conversation realtime cleanup logging', () => log?.warn?.('Conversation channel cleanup failed:', error?.message || error)));
+        });
         safely('realtime release', () => {
           Promise.resolve(realtimeService.releaseUser(previousUserId))
             .catch(error => safely('realtime release rejection logging', () => log?.warn?.('Session channel cleanup failed:', error?.message || error)));
