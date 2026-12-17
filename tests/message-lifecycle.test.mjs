@@ -222,7 +222,8 @@ test('hard-delete realtime handler removes the row and all local message indexes
   const messageTimelineStore = createTimelineStore(state);
   const document = { querySelectorAll: selector => selector === '.message' ? [row] : [] };
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageDeleteRealtime') + ')', {
-    state, messageTimelineStore, document, messageReactions: { removeMessage() {} }, $: () => area, reconcileMessageTimeline: () => {}
+    state, messageTimelineStore, document, messageReactions: { removeMessage() {} }, $: () => area, reconcileMessageTimeline: () => {},
+    rememberHardDeletedMessage: vm.runInNewContext('(' + extractFunction('rememberHardDeletedMessage') + ')', { state })
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
   assert.deepEqual(Array.from(state.messages, message => message.id), ['m2']);
@@ -255,7 +256,7 @@ test('hard-deleting the final message restores the empty-conversation state', ()
   const messageTimelineStore = createTimelineStore(state);
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageDeleteRealtime') + ')', {
     state, messageTimelineStore, document: { querySelectorAll: () => [] }, messageReactions: { removeMessage() {} }, $: () => area,
-    reconcileMessageTimeline() {}
+    reconcileMessageTimeline() {}, rememberHardDeletedMessage: vm.runInNewContext('(' + extractFunction('rememberHardDeletedMessage') + ')', { state })
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
   assert.equal(state.messages.length, 0);
