@@ -22,7 +22,7 @@ function harness() {
       className: 'stale',
       attributes: {},
       children: ['stale'],
-      classList: { add(name) { calls.push(['classAdd', id, name]); }, remove(name) { calls.push(['classRemove', id, name]); } },
+      classList: (() => { const names = new Set(); return { add(name) { names.add(name); calls.push(['classAdd', id, name]); }, remove(name) { names.delete(name); calls.push(['classRemove', id, name]); }, contains(name) { return names.has(name); } }; })(),
       replaceChildren(...children) { this.children = children; },
       setAttribute(name, value) { this.attributes[name] = value; }
     });
