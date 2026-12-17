@@ -73,7 +73,8 @@
   if(requestId===state.messageLoadVersion&&state.active?.id===conversationId){
    const rollbackApplied=rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds);
    if(rollbackApplied){
-    const restored=new Map(originalMessages.map(message=>[message.id,message]));
+    const hardDeletedIds=state.messageHardDeletedIds?.get(conversationId);
+    const restored=new Map(originalMessages.filter(message=>!hardDeletedIds?.has(message.id)).map(message=>[message.id,message]));
     for(const message of state.messages||[]){
      if(!originalMessageIdSet.has(message.id))restored.set(message.id,message);
     }

@@ -604,7 +604,7 @@ test('fallback synchronization pages full batches without dropping loaded histor
 test('failed older-history batch restores the original transcript and pagination state', async () => {
   const existing = { className: 'message', dataset: { messageId: 'm3' }, getBoundingClientRect: () => ({ top: 10, bottom: 30 }) };
   const area = {
-    children: [existing], scrollTop: 40, style: {},
+    children: [existing, { className: 'message', dataset: { messageId: 'm-deleted' }, getBoundingClientRect: () => ({ top: 40, bottom: 60 }) }], scrollTop: 40, style: {},
     get childNodes() { return this.children; },
     getBoundingClientRect: () => ({ top: 0 }),
     querySelectorAll(selector) { return selector === '.message' ? this.children.filter(node => node.className === 'message') : []; },
@@ -613,8 +613,8 @@ test('failed older-history batch restores the original transcript and pagination
   };
   const state = {
     active: { id: 'c1' }, messageLoadVersion: 4, loadingOlderMessages: false,
-    hasMoreMessages: true, messages: [{ id: 'm3', conversation_id: 'c1', created_at: '2026-01-03T00:00:00Z' }],
-    messageIds: new Set(['m3']), replyMessages: new Map(), pinnedMessages: new Map()
+    hasMoreMessages: true, messages: [{ id: 'm3', conversation_id: 'c1', created_at: '2026-01-03T00:00:00Z' }, { id: 'm-deleted', conversation_id: 'c1', created_at: '2026-01-04T00:00:00Z' }],
+    messageIds: new Set(['m3', 'm-deleted']), messageHardDeletedIds: new Map(), replyMessages: new Map(), pinnedMessages: new Map()
   };
   const rows = [
     { id: 'm2', conversation_id: 'c1', created_at: '2026-01-02T00:00:00Z' },
@@ -645,6 +645,11 @@ test('failed older-history batch restores the original transcript and pagination
     renderMessage: async message => {
       renderCount += 1;
       if (renderCount === 1) {
+        // A hard-delete arrives after the older-page snapshot but before the render batch fails.
+        state.messageHardDeletedIds.set('c1', new Set(['m-deleted']));
+        timelineStore.remove('m-deleted', { conversationId: 'c1' });
+        state.messageIds.delete('m-deleted');
+        area.children = area.children.filter(node => node.dataset?.messageId !== 'm-deleted');
         const node = { className: 'message', dataset: { messageId: message.id }, parent: area, remove() { area.children = area.children.filter(item => item !== this); } };
         area.children.push(node); state.messageIds.add(message.id); return true;
       }
