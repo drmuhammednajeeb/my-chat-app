@@ -1642,7 +1642,7 @@ test('older-history page filters hard deletes arriving during asynchronous metad
     replyMessages: new Map(), pinnedMessages: new Map()
   };
   const rows = [
-    { id: 'deleted-during-metadata', conversation_id: 'c1', reply_to: 'deleted-parent', created_at: '2026-01-02T00:00:00Z' },
+    { id: 'deleted-during-metadata', conversation_id: 'c1', reply_to: 'deleted-during-metadata', created_at: '2026-01-02T00:00:00Z' },
     { id: 'deleted-during-render', conversation_id: 'c1', created_at: '2026-01-02T01:00:00Z' },
     { id: 'live-older', conversation_id: 'c1', created_at: '2026-01-02T02:00:00Z' }
   ];
@@ -1656,7 +1656,7 @@ test('older-history page filters hard deletes arriving during asynchronous metad
   const rendered = [];
   const result = await olderLoaderApi.loadOlderMessages({
     state, timelineStore, document, $: () => area, console,
-    repository: { fetchOlderPage: async () => ({ data: rows, error: null }), fetchReplyParents: async () => ({ data: [{ id: 'deleted-parent', conversation_id: 'c1' }], error: null }) },
+    repository: { fetchOlderPage: async () => ({ data: rows, error: null }), fetchReplyParents: async () => ({ data: [{ id: 'deleted-during-metadata', conversation_id: 'c1' }], error: null }) },
     rollbackCancelledOlderHistory: () => false,
     compareMessagesChronologically: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at),
     loadMessagePins: async () => true,
@@ -1673,7 +1673,7 @@ test('older-history page filters hard deletes arriving during asynchronous metad
   assert.deepEqual(rendered, ['live-older', 'deleted-during-render']);
   assert.deepEqual(Array.from(state.messages, message => message.id), ['m3', 'live-older']);
   assert.deepEqual([...state.messageIds].sort(), ['live-older', 'm3']);
-  assert.equal(state.replyMessages.has('deleted-parent'), false);
+  assert.equal(state.replyMessages.has('deleted-during-metadata'), false);
   assert.equal(state.loadedHistoryIds.has('deleted-during-metadata'), false);
   assert.equal(state.loadedHistoryIds.has('deleted-during-render'), false);
   assert.equal(area.querySelectorAll('.message').some(node => node.dataset.messageId === 'deleted-during-render'), false);
