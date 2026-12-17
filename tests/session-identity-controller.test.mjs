@@ -7,7 +7,7 @@ const source = await readFile(new URL('../modules/session-identity-controller.js
 
 test('session identity reset delegates presence cleanup without mutating legacy Core presence fields', () => {
   assert.doesNotMatch(source, /state\.(?:onlineUsers|presenceChannel)/);
-  assert.match(source, /deps\\.stopPresence\\(\\)/);
+  assert.match(source, /deps\.stopPresence\(\)/);
 });
 
 function harness() {
