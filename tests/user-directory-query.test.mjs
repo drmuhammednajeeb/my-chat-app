@@ -63,6 +63,7 @@ function makeApi({ client, state, elements, pending, overrides = {}, directorySe
   const sandbox = {
     directoryService,
     state,
+    getOnlineUserIds: () => new Set(),
     supabaseClient: client,
     client,
     performanceRef: { now: () => 1 },
