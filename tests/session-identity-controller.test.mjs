@@ -5,6 +5,11 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
 
+test('session identity reset delegates presence cleanup without mutating legacy Core presence fields', () => {
+  assert.doesNotMatch(source, /state\\.(?:onlineUsers|presenceChannel)/);
+  assert.match(source, /deps\\.stopPresence\\(\\)/);
+});
+
 function harness() {
   const calls = [];
   const elements = new Map();
@@ -87,6 +92,8 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.state.notifications.length, 0);
   assert.equal(h.state.notificationUnread, 0);
   assert.equal(h.state.directoryUsers.length, 0);
+  assert.equal(Object.hasOwn(h.state, 'onlineUsers'), false);
+  assert.equal(Object.hasOwn(h.state, 'presenceChannel'), false);
   assert.equal(h.teamStateController.members.length, 0);
   assert.equal(h.teamStateController.loading, false);
   assert.equal(h.teamStateController.loadedFor, '');
