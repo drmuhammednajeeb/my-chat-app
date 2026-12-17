@@ -302,7 +302,7 @@ test("shared identity reset clears account data and sensitive UI before the next
     stopPresence: context.stopPresence,
     renderNotificationBadge: context.renderNotificationBadge,
     getNavigationHistoryController: () => ({ destroy() { sessionBoundaryCalls.history++; } }),
-    getConversationNavigationController: () => ({ consumeSidebarReturnView() { sessionBoundaryCalls.conversation++; } }),
+    getConversationNavigationController: () => ({ reset() { state.sidebarView = 'chats'; state.sidebarReturnView = null; sessionBoundaryCalls.conversation++; } }),
     getListPaneStateController: () => ({ reset() { sessionBoundaryCalls.listPane++; } }),
     getTeamStateController: () => teamStateController,
     getConversationReadStateController: () => conversationReadState
