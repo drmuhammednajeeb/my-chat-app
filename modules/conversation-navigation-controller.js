@@ -29,6 +29,7 @@
     const renderTeamDashboard = deps.renderTeamDashboard || (() => {});
     const showTeamDashboardSkeleton = deps.showTeamDashboardSkeleton || (() => {});
     const loadTeamDashboard = deps.loadTeamDashboard || (() => {});
+    const teamStateController = deps.teamStateController;
 
     if (!state || !document || typeof $ !== 'function') {
       throw new TypeError('ConversationNavigationController requires state, document and $');
@@ -143,7 +144,7 @@ function setSidebarView(view){
  $('search').setAttribute('aria-label',users?'البحث في المستخدمين':channels?'البحث في القنوات':groups?'البحث في مجموعات العمل':team?'البحث في المجموعات':'بحث المحادثات الشخصية');
  $('teamDashboard').classList.toggle('hidden',!team);$('chat').classList.toggle('team-mode',team);
  if(status){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');window.BizmindStatusWorkspace?.open?.()}
- else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(state.teamData)renderTeamDashboard();else showTeamDashboardSkeleton();if(!state.teamLoading&&!state.teamData)loadTeamDashboard(true)}
+ else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(teamStateController?.getDashboard())renderTeamDashboard();else showTeamDashboardSkeleton();if(!state.teamLoading&&!teamStateController?.getDashboard())loadTeamDashboard(true)}
  else if(users){renderDirectory();if(!state.directoryUsers.length&&!state.directoryLoading)loadDirectory()}
  else if(channels){renderMyChannels()}else renderConversations();
  window.BizmindNavigationHistoryController?.record({view:state.sidebarView,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
@@ -189,7 +190,8 @@ function setSidebarView(view){
       renderMyChannels,
       renderTeamDashboard,
       showTeamDashboardSkeleton,
-      loadTeamDashboard
+      loadTeamDashboard,
+      teamStateController: typeof teamStateController !== 'undefined' ? teamStateController : null
     });
     root.BizmindConversationNavigationController = controller;
     root.renderConversations = controller.renderConversations;
