@@ -44,6 +44,7 @@ self.addEventListener("install", event => {
       new URL("./modules/conversation-read-state.js", base).href,
       new URL("./modules/team-search-state.js", base).href,
       new URL("./modules/group-settings-state.js", base).href,
+      new URL("./modules/conversation-realtime-controller.js", base).href,
       new URL("./modules/list-pane-state-controller.js", base).href,
       new URL("./modules/workspace-host-controller.js", base).href,
       new URL("./modules/conversation-organization-controller.js", base).href,

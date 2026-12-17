@@ -280,8 +280,16 @@
       "dependsOn": []
     },
     {
-      "path": "modules/conversation-workspace.js",
+      "path": "modules/conversation-realtime-controller.js",
       "loadOrder": 29,
+      "dependsOn": [
+        "deps.realtimeService"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-workspace.js",
+      "loadOrder": 30,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -303,7 +311,7 @@
     },
     {
       "path": "modules/conversation-navigation-controller.js",
-      "loadOrder": 30,
+      "loadOrder": 31,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -335,14 +343,14 @@
     },
     {
       "path": "modules/conversation-image-policy.js",
-      "loadOrder": 31,
+      "loadOrder": 32,
       "dependsOn": [
         "window"
       ]
     },
     {
       "path": "modules/profile-status-and-conversation-images.js",
-      "loadOrder": 32,
+      "loadOrder": 33,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -355,7 +363,7 @@
     },
     {
       "path": "modules/status-workspace.js",
-      "loadOrder": 33,
+      "loadOrder": 34,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -367,7 +375,7 @@
     },
     {
       "path": "modules/backup-restore.js",
-      "loadOrder": 34,
+      "loadOrder": 35,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -377,7 +385,7 @@
     },
     {
       "path": "modules/conversation-composer-view.js",
-      "loadOrder": 35,
+      "loadOrder": 36,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -387,7 +395,7 @@
     },
     {
       "path": "modules/message-media-presentation.js",
-      "loadOrder": 36,
+      "loadOrder": 37,
       "dependsOn": [
         "deps.document"
       ],
@@ -395,7 +403,7 @@
     },
     {
       "path": "modules/message-options-presentation.js",
-      "loadOrder": 37,
+      "loadOrder": 38,
       "dependsOn": [
         "deps.document",
         "deps.window"
@@ -404,7 +412,7 @@
     },
     {
       "path": "modules/message-gesture-presentation.js",
-      "loadOrder": 38,
+      "loadOrder": 39,
       "dependsOn": [
         "deps.window"
       ],
@@ -412,7 +420,7 @@
     },
     {
       "path": "modules/message-status-presentation.js",
-      "loadOrder": 39,
+      "loadOrder": 40,
       "dependsOn": [
         "deps.document"
       ],
@@ -420,7 +428,7 @@
     },
     {
       "path": "modules/message-pin-presentation.js",
-      "loadOrder": 40,
+      "loadOrder": 41,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -433,7 +441,7 @@
     },
     {
       "path": "modules/custom-lists-view.js",
-      "loadOrder": 41,
+      "loadOrder": 42,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -447,7 +455,7 @@
     },
     {
       "path": "modules/custom-lists-controller.js",
-      "loadOrder": 42,
+      "loadOrder": 43,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -463,7 +471,7 @@
     },
     {
       "path": "modules/older-message-loader.js",
-      "loadOrder": 43,
+      "loadOrder": 44,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -484,12 +492,12 @@
     },
     {
       "path": "modules/user-directory-query-policy.js",
-      "loadOrder": 44,
+      "loadOrder": 45,
       "dependsOn": []
     },
     {
       "path": "modules/user-directory-data-controller.js",
-      "loadOrder": 45,
+      "loadOrder": 46,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -509,7 +517,7 @@
     },
     {
       "path": "modules/user-directory-view-controller.js",
-      "loadOrder": 46,
+      "loadOrder": 47,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -528,7 +536,7 @@
     },
     {
       "path": "modules/conversation-organization-controller.js",
-      "loadOrder": 47,
+      "loadOrder": 48,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -543,7 +551,7 @@
     },
     {
       "path": "modules/conversation-lifecycle-controller.js",
-      "loadOrder": 48,
+      "loadOrder": 49,
       "dependsOn": [
         "deps.afterOpen",
         "deps.canClose",
@@ -560,7 +568,7 @@
     },
     {
       "path": "modules/list-pane-state-controller.js",
-      "loadOrder": 49,
+      "loadOrder": 50,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -577,7 +585,7 @@
     },
     {
       "path": "modules/workspace-host-controller.js",
-      "loadOrder": 50,
+      "loadOrder": 51,
       "dependsOn": [
         "deps.document",
         "deps.isAuthorized"
@@ -586,7 +594,7 @@
     },
     {
       "path": "modules/conversation-drafts.js",
-      "loadOrder": 51,
+      "loadOrder": 52,
       "dependsOn": [
         "deps.storage"
       ],
@@ -594,7 +602,7 @@
     },
     {
       "path": "modules/navigation-history-controller.js",
-      "loadOrder": 52,
+      "loadOrder": 53,
       "dependsOn": [
         "deps.window",
         "deps.getSnapshot",
@@ -607,7 +615,7 @@
     },
     {
       "path": "modules/conversation-actions-controller.js",
-      "loadOrder": 53,
+      "loadOrder": 54,
       "dependsOn": [
         "deps.state",
         "deps.saveUserConversationSettings",

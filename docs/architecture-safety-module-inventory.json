@@ -52,7 +52,8 @@
     "user-directory-view-controller.js",
     "user-settings-theme-controller.js",
     "voice-recorder.js",
-    "workspace-host-controller.js"
+    "workspace-host-controller.js",
+    "conversation-realtime-controller.js"
   ],
   "implicitGlobals": [
     {

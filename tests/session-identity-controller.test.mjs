@@ -51,13 +51,14 @@ function harness() {
   const userSettingsThemeController = { resetUserSettings() { calls.push(['settings.reset']); } };
   const voiceMessagePlayer = { stopAll() { calls.push(['voice.stopAll']); } };
   const realtimeService = { releaseUser(id) { calls.push(['realtime.releaseUser', id]); return Promise.resolve(5); } };
+  const conversationRealtimeController = { releaseConversation(id) { calls.push(['conversationRealtime.release', id]); return Promise.resolve(2); } };
   const controllerDeps = {
     state, timelineStore, $, attachmentDraft, userSettingsThemeController, voiceMessagePlayer,
     getTeamStateController: () => teamStateController,
     getConversationReadStateController: () => conversationReadStateController,
     getGroupMembershipHistoryController: () => ({ reset() { calls.push(['membershipHistory.reset']); } }),
     getGroupSettingsStateController: () => ({ reset() { calls.push(['groupSettings.reset']); } }),
-    realtimeService, clearTimeout() {},
+    realtimeService, getConversationRealtimeController: () => conversationRealtimeController, clearTimeout() {},
     getVoiceRecorder: () => ({ isActive: () => false, cancel() { calls.push(['recorder.cancel']); } }),
     getMessageReactions: () => ({ reset() { calls.push(['reactions.reset']); } }),
     getConversationDraftController: () => ({ resetUser() { calls.push(['draft.reset']); } }),
@@ -122,6 +123,7 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.state.userConversationSettings.size, 0);
   assert.equal(h.state.receiptQueues.size, 0);
   assert.ok(h.calls.some(call => call[0] === 'timeline.clear'));
+  assert.ok(h.calls.some(call => call[0] === 'conversationRealtime.release' && call[1] === 'account-A'));
   assert.ok(h.calls.some(call => call[0] === 'realtime.releaseUser' && call[1] === 'account-A'));
 });
 

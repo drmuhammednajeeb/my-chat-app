@@ -25,6 +25,13 @@ const overrides = await readFile(new URL('../app-overrides.css', import.meta.url
 const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');
 const composerAttachmentSource = await readFile(new URL('../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 const sessionIdentitySource = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
+const conversationRealtimeSource = await readFile(new URL('../modules/conversation-realtime-controller.js', import.meta.url), 'utf8');
+
+function createConversationRealtimeController(realtimeService) {
+  const sandbox = { window: {}, console };
+  vm.runInNewContext(conversationRealtimeSource, sandbox);
+  return sandbox.window.BizmindConversationRealtimeController.create({ realtimeService });
+}
 
 function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -915,9 +922,10 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
     removeChannel() { return Promise.resolve('ok'); }
   };
   const realtimeService = RealtimeService.create({ supabaseClient });
+  const conversationRealtimeController = createConversationRealtimeController(realtimeService);
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, realtimeService, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, conversationRealtimeController, performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
@@ -963,9 +971,10 @@ test('typing events and delayed clears from a previous conversation are ignored'
     removeChannel() { return Promise.resolve('ok'); }
   };
   const realtimeService = RealtimeService.create({ supabaseClient });
+  const conversationRealtimeController = createConversationRealtimeController(realtimeService);
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, realtimeService, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, conversationRealtimeController, performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
