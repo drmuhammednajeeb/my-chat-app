@@ -7,6 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../index.html");
 const moduleSource = read("../modules/conversation-navigation-controller.js");
 const worker = read("../service-worker.js");
+const templateHtml = read("../index.template.html");
 
 function loadApi() {
   const context = vm.createContext({ console });
@@ -109,6 +110,33 @@ test("navigation and conversation-list implementations are no longer embedded in
   assert.match(html, /function setSidebarView\(view\)\{return window\.BizmindConversationNavigationController/);
   assert.match(moduleSource, /BizmindListPaneStateController\?\.activate\(view\)/);
   assert.match(html, /function renderConversations\(section\)\{return window\.BizmindConversationNavigationController/);
+});
+
+
+test("team navigation reads dashboard state from the team owner, not the removed Core alias", () => {
+  assert.doesNotMatch(moduleSource, /state\\.teamData/);
+  assert.match(moduleSource, /teamStateController\\?\\.getDashboard\\(\\)/);
+  const calls = { render: 0, skeleton: 0, load: 0 };
+  const owner = { getDashboard: () => null };
+  const state = { isTeamAdmin: true, sidebarView: "chats", teamLoading: false, active: null };
+  const elements = new Map();
+  const controller = loadApi().create({
+    state, teamStateController: owner,
+    document: { createElement: () => element(), querySelector: () => element() },
+    window: { innerWidth: 1024 },
+    $: id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
+    showTeamDashboardSkeleton: () => calls.skeleton++,
+    renderTeamDashboard: () => calls.render++,
+    loadTeamDashboard: () => calls.load++
+  });
+  controller.setSidebarView("team");
+  assert.deepEqual(calls, { render: 0, skeleton: 1, load: 1 });
+  owner.getDashboard = () => ({ groups: [] });
+  state.sidebarView = "chats";
+  controller.setSidebarView("team");
+  assert.equal(calls.render, 1);
+  assert.equal(calls.load, 1);
+  assert.match(templateHtml, /teamStateController:typeof teamStateController !== 'undefined' \? teamStateController : null/);
 });
 
 test("service worker precaches the extracted navigation controller", () => {
