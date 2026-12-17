@@ -70,7 +70,7 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     const messageTimelineStore = window.BizmindMessageTimelineStore.create({ state });
     const attachmentDraft = window.BizmindComposerAttachmentState.create({ state });
     const backend = window.__backend = {
-      insertCalls: [], insertMode: 'success', verifyCommitted: false,
+      insertCalls: [], insertMode: 'success', verifyCommitted: false, editCalls: [], delayEdit: false, releaseEdit: null,
       delayInsert: false, releaseInsert: null, uploadCalls: 0, notices: [], sessionUserId: 'user-1', delayUpload: false, releaseUpload: null, removed: []
     };
     let uuidCounter = 0;
@@ -82,6 +82,13 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     const supabaseClient = {
       auth: { getSession: async () => ({ data: { session: { user: { id: backend.sessionUserId } } }, error: null }) },
       storage: { from() { return { remove: async paths => { backend.removed.push(...paths); return { error: null }; } }; } },
+      rpc(name, args) {
+        backend.editCalls.push({ name, args: { ...args } });
+        return new Promise(resolve => {
+          backend.releaseEdit = () => resolve({ data: [{ id: args.p_message_id, conversation_id: 'conversation-1', sender_id: 'user-1', content: args.p_new_content, created_at: '2026-11-09T10:00:00.000Z', edited_at: '2026-11-09T10:05:00.000Z', edit_revision: 1 }], error: null });
+          if (!backend.delayEdit) backend.releaseEdit();
+        });
+      },
       from(table) {
         return {
           insert(payload) {
@@ -523,4 +530,41 @@ test('isolated voice recorder completes two consecutive browser record/send cycl
   assert.equal(result.tracksStopped, true);
   assert.equal(result.active, false);
   await page.close();
+});
+
+test('browser: a late successful edit completion cannot resurrect a message hard-deleted while the RPC was pending', async () => {
+  const page = await newPage();
+  try {
+    await installSendHarness(page, { text: 'edited body' });
+    await page.evaluate(() => {
+      const state = window.__state;
+      state.messages = [{ id: 'message-1', conversation_id: 'conversation-1', sender_id: 'user-1', content: 'before', edit_revision: 0 }];
+      state.messageIds.add('message-1');
+      state.messageHardDeletedIds = new Map([['conversation-1', new Set()]]);
+      state.editTarget = state.messages[0];
+      window.__backend.delayEdit = true;
+      window.__editPromise = window.__runSend();
+    });
+    await page.waitForFunction(() => window.__backend.editCalls.length === 1 && typeof window.__backend.releaseEdit === 'function');
+    await page.evaluate(() => {
+      const state = window.__state;
+      state.messageHardDeletedIds.get('conversation-1').add('message-1');
+      state.messages = state.messages.filter(message => message.id !== 'message-1');
+      state.messageIds.delete('message-1');
+      window.__backend.releaseEdit();
+    });
+    await page.evaluate(() => window.__editPromise);
+    const result = await page.evaluate(() => ({
+      edits: window.__backend.editCalls.length,
+      messages: window.__state.messages.map(message => message.id),
+      ids: [...window.__state.messageIds],
+      draft: document.getElementById('messageInput').value,
+      uploading: window.__state.uploading
+    }));
+    assert.equal(result.edits, 1);
+    assert.deepEqual(result.messages, []);
+    assert.deepEqual(result.ids, []);
+    assert.equal(result.draft, 'edited body');
+    assert.equal(result.uploading, false);
+  } finally { await page.close(); }
 });
