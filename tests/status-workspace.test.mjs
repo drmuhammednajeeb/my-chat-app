@@ -260,3 +260,12 @@ test('status view recording is scoped to the viewer session and current viewer r
   assert.match(client, /seq!==viewerRequest\|\|!isCurrentSession\(viewerId,generation\)/);
   assert.match(client, /if\(!isCurrentSession\(viewerId,generation\)\|\|seq!==viewerRequest\)return/);
 });
+
+test('status composer audience and publish requests are invalidated on close or reopen', () => {
+  assert.match(client, /composerRequest=0/);
+  assert.match(client, /if\(m[.]id==='statusComposer'\)\{composerRequest\+\+;clearPreview\(\)\}/);
+  assert.match(client, /const composerUid=actor\(\),composerGeneration=sessionGeneration,composerSeq=\+\+composerRequest/);
+  assert.match(client, /composerSeq!==composerRequest\|\|!m[.]classList[.]contains\('open'\)/);
+  assert.match(client, /async function publishStatus\(text,input,button,msg,mode,audienceList,composerSeq\)/);
+  assert.match(client, /composerSeq!==composerRequest\|\|!\$\('statusComposer'\)[?]?[.]classList[.]contains\('open'\)/);
+});
