@@ -28,7 +28,6 @@ async function newPage() {
     const state = window.__state = {
       sidebarView: 'chats', conversationFilter: 'unread', activeListId: 'chat-list',
       workspaceCategory: 'work', workspaceActiveLabelId: 'label-1',
-      directorySearch: '', directoryFilter: 'all', directorySearchTimer: null
     };
     window.__calls = { directory: 0, team: 0, teamGroups: 0, channels: 0, conversations: 0 };
     window.__teamSearchStateController = window.BizmindTeamSearchState.create();
@@ -102,7 +101,7 @@ test('browser: directory query and filter are restored while pending debounce is
       await new Promise(resolve => setTimeout(resolve, 300));
       window.__switchPane('users');
       return {
-        query: search.value, normalized: state.directorySearch, filter: state.directoryFilter,
+        query: search.value, normalized: controller.getDirectoryCriteria().search, filter: controller.getDirectoryCriteria().filter,
         activeFilter: document.querySelector('.directory-filter[data-directory-filter="online"]').classList.contains('active'),
         staleLoads: window.__calls.directory
       };
