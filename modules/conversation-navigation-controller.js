@@ -1,13 +1,45 @@
 (function (root) {
   'use strict';
 
-  function createState(initialReturnView = null) {
-    return { sidebarReturnView: initialReturnView ?? null };
+  const SECTIONS = Object.freeze(['chats', 'groups', 'channels', 'users', 'status', 'team']);
+
+  function normalizeSidebarView(value) {
+    return SECTIONS.includes(value) ? value : 'chats';
+  }
+
+  function createState(initialReturnView = null, initialView = 'chats') {
+    return { sidebarView: normalizeSidebarView(initialView), sidebarReturnView: initialReturnView ?? null };
   }
 
   function create(deps) {
     const state = deps.state;
-    const navigationState = deps.navigationState || createState(state?.sidebarReturnView);
+    const navigationState = deps.navigationState || createState(state?.sidebarReturnView, state?.sidebarView);
+
+    function bindCompatibilityState() {
+      for (const key of ['sidebarView', 'sidebarReturnView']) {
+        const descriptor = Object.getOwnPropertyDescriptor(state, key);
+        if (descriptor?.configurable === false) {
+          throw new TypeError('ConversationNavigationController requires configurable Core compatibility fields');
+        }
+        const initialValue = descriptor && Object.prototype.hasOwnProperty.call(descriptor, 'value')
+          ? descriptor.value : navigationState[key];
+        if (key === 'sidebarView') navigationState.sidebarView = normalizeSidebarView(initialValue);
+        else navigationState.sidebarReturnView = initialValue ?? null;
+        Object.defineProperty(state, key, {
+          configurable: true,
+          enumerable: descriptor?.enumerable ?? true,
+          get: () => navigationState[key],
+          set: value => {
+            if (key === 'sidebarView') {
+              if (SECTIONS.includes(value)) navigationState.sidebarView = value;
+            } else {
+              navigationState.sidebarReturnView = value == null ? null : normalizeSidebarView(value);
+            }
+          }
+        });
+      }
+    }
+    bindCompatibilityState();
     const document = deps.document;
     const window = deps.window || root;
     const $ = deps.$;
@@ -36,7 +68,7 @@
       throw new TypeError('ConversationNavigationController requires state, document, $, and getConversationCriteria');
     }
 
-function renderConversations(section=state.sidebarView==='groups'?'groups':'direct'){
+function renderConversations(section=navigationState.sidebarView==='groups'?'groups':'direct'){
  const q=$('search').value.trim().toLowerCase(),list=$('conversationList');
  const criteria = getConversationCriteria() || {};
  const conversationFilter = criteria.conversationFilter || 'all';
@@ -127,18 +159,18 @@ function bindConversationSwipe(shell,row,action,conversation,archived,list){
 }
 
 function setSidebarView(view){
- if(view==='team'&&!state.isTeamAdmin){toast('لا تملك صلاحية إدارة الفريق');return}
+ if(!SECTIONS.includes(view))return false;
+ if(view==='team'&&!teamStateController?.isAdmin?.()){toast('لا تملك صلاحية إدارة الفريق');return}
  // A section switch must first relinquish ownership of the active conversation.
  // The lifecycle controller invalidates pending opens/message loads before clearing the workspace.
  if(state.active && closeActiveConversation({recordHistory:false})===false)return;
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
- if(view==='users'&&state.sidebarView!=='users'){
-  navigationState.sidebarReturnView=state.sidebarView;
-  state.sidebarReturnView=navigationState.sidebarReturnView; // Compatibility alias for legacy Core callers.
+ if(view==='users'&&navigationState.sidebarView!=='users'){
+  navigationState.sidebarReturnView=navigationState.sidebarView;
  }
  if (window.BizmindWorkspaceHostController && !window.BizmindWorkspaceHostController.activate(view)) return;
     window.BizmindListPaneStateController?.activate(view);
- state.sidebarView=view;const users=view==='users',channels=view==='channels',groups=view==='groups',team=view==='team',personal=view==='chats',status=view==='status';
+ navigationState.sidebarView=view;const users=view==='users',channels=view==='channels',groups=view==='groups',team=view==='team',personal=view==='chats',status=view==='status';
  $('chatsTab').classList.toggle('active',personal);$('statusTab').classList.toggle('active',status);$('groupsTab').classList.toggle('active',groups);$('channelsTab').classList.toggle('active',channels);$('teamTab').classList.toggle('active',team);
  $('chatsTab').setAttribute('aria-selected',String(personal));$('statusTab').setAttribute('aria-selected',String(status));$('groupsTab').setAttribute('aria-selected',String(groups));$('channelsTab').setAttribute('aria-selected',String(channels));$('teamTab').setAttribute('aria-selected',String(team));
  $('chatFilters').classList.toggle('hidden',!personal);$('workspaceInboxTabs').classList.toggle('hidden',!personal);$('directoryFilters').classList.toggle('hidden',!users);$('conversationList').classList.toggle('hidden',!personal&&!groups);
@@ -153,18 +185,28 @@ function setSidebarView(view){
  else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(teamStateController?.getDashboard())renderTeamDashboard();else showTeamDashboardSkeleton();if(!teamStateController?.isDashboardLoading?.()&&!teamStateController?.getDashboard())loadTeamDashboard(true)}
  else if(users){renderDirectory();if(!state.directoryUsers.length&&!state.directoryLoading)loadDirectory()}
  else if(channels){renderMyChannels()}else renderConversations();
- window.BizmindNavigationHistoryController?.record({view:state.sidebarView,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
+ window.BizmindNavigationHistoryController?.record({view:navigationState.sidebarView,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
  window.updateNavigationBackButton?.();
 }
 
     function consumeSidebarReturnView(){
       const previous=navigationState.sidebarReturnView;
       navigationState.sidebarReturnView=null;
-      if(state)state.sidebarReturnView=null; // Keep the legacy alias synchronized until old callers are removed.
       return previous;
     }
 
-    return Object.freeze({ renderConversations, setSidebarView, consumeSidebarReturnView });
+    function reset() {
+      navigationState.sidebarView = 'chats';
+      navigationState.sidebarReturnView = null;
+      window.BizmindWorkspaceHostController?.activate?.('chats');
+      return true;
+    }
+
+    return Object.freeze({
+      renderConversations, setSidebarView, consumeSidebarReturnView,
+      getSidebarView: () => navigationState.sidebarView,
+      reset
+    });
   }
 
   const api = Object.freeze({ create, createState });
@@ -173,7 +215,7 @@ function setSidebarView(view){
   // The main inline application script owns state and service operations.
   // This controller is installed only after those declarations have executed.
   if (root.document && typeof state !== 'undefined' && typeof $ === 'function') {
-    const navigationState = createState(state.sidebarReturnView);
+    const navigationState = createState(state.sidebarReturnView, state.sidebarView);
     const controller = create({
       state,
       navigationState,

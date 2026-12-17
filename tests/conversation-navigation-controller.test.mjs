@@ -128,7 +128,7 @@ test("conversation navigation reads its filter from the List Pane owner rather t
 
 test("unauthorized team navigation is rejected before changing the active sidebar view", () => {
   const api = loadApi();
-  const state = { isTeamAdmin: false, sidebarView: "chats" };
+  const state = { sidebarView: "chats" };
   const notices = [];
   const controller = api.create({
     state,
@@ -159,8 +159,8 @@ test("team navigation reads dashboard state from the team owner, not the removed
   assert.equal(moduleSource.includes("teamStateController?.isDashboardLoading?.()"), true);
   assert.equal(moduleSource.includes("state.teamLoading"), false);
   const calls = { render: 0, skeleton: 0, load: 0 };
-  const owner = { getDashboard: () => null, isDashboardLoading: () => false };
-  const state = { isTeamAdmin: true, sidebarView: "chats", active: null };
+  const owner = { getDashboard: () => null, isDashboardLoading: () => false, isAdmin: () => true };
+  const state = { sidebarView: "chats", active: null };
   const elements = new Map();
   const controller = loadApi().create({
     state, getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }), teamStateController: owner,
@@ -366,6 +366,28 @@ test("list refresh never opens the active or first conversation implicitly", () 
 });
 
 
+test("navigation owns the active section and resets both navigation values through one API", () => {
+  const harness = navigationHarness({ active: false });
+  harness.state.sidebarView = "channels";
+  harness.state.sidebarReturnView = "groups";
+  assert.equal(harness.controller.getSidebarView(), "channels");
+  const viewDescriptor = Object.getOwnPropertyDescriptor(harness.state, "sidebarView");
+  const returnDescriptor = Object.getOwnPropertyDescriptor(harness.state, "sidebarReturnView");
+  assert.equal(typeof viewDescriptor.get, "function");
+  assert.equal(typeof returnDescriptor.get, "function");
+  assert.equal(harness.controller.reset(), true);
+  assert.equal(harness.controller.getSidebarView(), "chats");
+  assert.equal(harness.state.sidebarView, "chats");
+  assert.equal(harness.state.sidebarReturnView, null);
+  assert.equal(harness.hostActivations, 1);
+});
+
+test("Core no longer initializes navigation-owned fields", () => {
+  for (const source of [html, templateHtml]) {
+    assert.doesNotMatch(source, /sidebarView:'chats',sidebarReturnView:null/);
+  }
+});
+
 test("sidebar return-view state is created independently and consumed by its navigation owner", () => {
   const api = loadApi();
   const first = api.createState("channels");
@@ -388,7 +410,7 @@ test("sidebar return-view state is created independently and consumed by its nav
 
 test("team navigation does not start a duplicate dashboard request while the owner is loading", () => {
   const calls = { render: 0, skeleton: 0, load: 0 };
-  const owner = { getDashboard: () => null, isDashboardLoading: () => true };
+  const owner = { getDashboard: () => null, isDashboardLoading: () => true, isAdmin: () => true };
   const state = { isTeamAdmin: true, sidebarView: "chats", active: null };
   const controller = loadApi().create({
     state, getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }), teamStateController: owner,

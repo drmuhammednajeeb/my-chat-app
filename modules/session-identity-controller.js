@@ -49,13 +49,12 @@
       safely('notifications', () => deps.getNotificationsController()?.reset?.());
       safely('status workspace', () => deps.getStatusWorkspace()?.reset?.());
       safely('navigation history', () => deps.getNavigationHistoryController()?.destroy?.());
-      safely('conversation navigation', () => deps.getConversationNavigationController()?.consumeSidebarReturnView?.());
+      safely('conversation navigation', () => deps.getConversationNavigationController()?.reset?.());
       safely('list pane', () => deps.getListPaneStateController()?.reset?.());
       safely('team state', () => deps.getTeamStateController?.()?.reset?.());
       safely('group membership history', () => deps.getGroupMembershipHistoryController?.()?.reset?.());
       safely('group settings state', () => deps.getGroupSettingsStateController?.()?.reset?.());
       safely('group management modal', () => { $('groupManagementModal')?.classList.remove('open'); $('groupManagementModal')?.setAttribute('aria-hidden', 'true'); $('groupManagementBody')?.replaceChildren(); });
-      state.sidebarView = 'chats';
       safely('presence', () => deps.stopPresence());
       if (previousUserId) {
         safely('realtime release', () => {
@@ -151,7 +150,6 @@
       state.typingChannel = null;
       state.personalChannel = null;
       state.profileChannel = null;
-      state.sidebarReturnView = null;
       state.typingSent = 0;
       state.messagePollBusy = false;
       state.messagePollCursor = null;

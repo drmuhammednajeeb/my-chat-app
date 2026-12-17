@@ -205,7 +205,6 @@
 
     function reset() {
       cancelDirectorySearch();
-      state.sidebarView = 'chats';
       directorySearch = '';
       directoryFilter = 'all';
       teamSearchStateController.reset();

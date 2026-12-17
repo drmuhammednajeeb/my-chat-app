@@ -69,7 +69,7 @@ function harness() {
     stopPresence() { calls.push(['presence.stop']); },
     renderNotificationBadge() { calls.push(['notificationBadge.render']); },
     getNavigationHistoryController: () => ({ destroy() { calls.push(['history.destroy']); } }),
-    getConversationNavigationController: () => ({ consumeSidebarReturnView() { calls.push(['navigation.consumeReturn']); } }),
+    getConversationNavigationController: () => ({ reset() { state.sidebarView = 'chats'; state.sidebarReturnView = null; calls.push(['navigation.reset']); } }),
     getListPaneStateController: () => ({ reset() { calls.push(['listPane.reset']); } }),
     console
   };
@@ -137,6 +137,7 @@ test('session reset clears sensitive composer and notification UI surfaces', () 
   assert.deepEqual(h.elements.get('myAvatar').children, []);
   assert.ok(h.calls.some(call => call[0] === 'notifications.reset'));
   assert.ok(h.calls.some(call => call[0] === 'history.destroy'));
+  assert.ok(h.calls.some(call => call[0] === 'navigation.reset'));
   assert.ok(h.calls.some(call => call[0] === 'listPane.reset'));
   assert.doesNotMatch(source, /state\\.(?:activeListId|workspaceCategory|workspaceActiveLabelId)/);
 });

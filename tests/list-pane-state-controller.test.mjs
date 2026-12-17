@@ -186,7 +186,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   h.teamSearch.value = "private team";
   assert.equal(h.controller.reset(), true);
   assert.equal(h.timers.size, 0);
-  assert.equal(h.state.sidebarView, "chats");
+  assert.equal(h.state.sidebarView, "users"); // Navigation reset belongs to ConversationNavigationController.
   assert.equal(h.search.value, "");
   assert.equal(h.teamSearch.value, "");
   assert.equal(h.controller.getDirectoryCriteria().search, "");
@@ -236,6 +236,15 @@ test("List Pane no longer reads or writes teamSearch on shared Core state", () =
   assert.equal(Object.hasOwn(h.state, "teamSearch"), false);
 });
 
+
+test("List Pane reset clears pane criteria without mutating the active navigation section", () => {
+  const h = harness();
+  h.go("users");
+  assert.equal(h.state.sidebarView, "users");
+  h.controller.reset();
+  assert.equal(h.state.sidebarView, "users");
+  assert.doesNotMatch(source, /state\.sidebarView\s*=/);
+});
 
 test("conversation filter, list selection and workspace criteria are private to List Pane", () => {
   const h = harness();
