@@ -11,8 +11,8 @@ function isCurrentWorkspaceContext(context,requireActiveConversation=true){
 }
 
 async function loadWorkspaceData(requestId=null,expectedUserId=state.user?.id){
- const userId=expectedUserId,ids=state.conversations.map(c=>c.id);
- const isCurrent=()=>!!userId&&(requestId===null||(state.conversationsLoadVersion===requestId&&state.user?.id===userId));
+ const userId=expectedUserId,ids=state.conversations.map(c=>c.id),loadGeneration=state.workspaceDataGeneration=(Number(state.workspaceDataGeneration)||0)+1;
+ const isCurrent=()=>!!userId&&state.user?.id===userId&&state.workspaceDataGeneration===loadGeneration&&(requestId===null||state.conversationsLoadVersion===requestId);
  if(!isCurrent())return;
  try{
   const [cl,lb,rl]=await Promise.all([
@@ -34,14 +34,14 @@ async function loadWorkspaceData(requestId=null,expectedUserId=state.user?.id){
   state.workspaceLabels=lb.data||[];
   state.workspaceRules=rl.data||[];
   state.workspaceLabelItems=labelItems;
-  await runWorkspaceClassificationRules(requestId,userId);
+  await runWorkspaceClassificationRules(requestId,userId,loadGeneration);
   if(!isCurrent())return;
   renderWorkspaceInboxTabs();
  }catch(e){if(isCurrent())console.warn('Workspace load:',e?.message||e)}
 }
-async function runWorkspaceClassificationRules(requestId=null,expectedUserId=state.user?.id){
+async function runWorkspaceClassificationRules(requestId=null,expectedUserId=state.user?.id,workspaceGeneration=state.workspaceDataGeneration){
  const userId=expectedUserId;
- const isCurrent=()=>!!userId&&(requestId===null||(state.conversationsLoadVersion===requestId&&state.user?.id===userId));
+ const isCurrent=()=>!!userId&&state.user?.id===userId&&state.workspaceDataGeneration===workspaceGeneration&&(requestId===null||state.conversationsLoadVersion===requestId);
  if(!isCurrent())return;
  const conversations=state.conversations.slice();
  for(const c of conversations){
