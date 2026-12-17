@@ -1719,3 +1719,14 @@ test('hard-delete tombstones fence late Realtime updates and edit/send persisten
     assert.ok(send.indexOf('if(isHardDeletedMessage(conversationId,savedMessage.id))') < send.indexOf('messageTimelineStore.upsert(savedMessage'), 'the tombstone fence must precede the timeline mutation');
   }
 });
+
+test('pin realtime and async pin mutations cannot restore hard-deleted message indexes', () => {
+  for (const entry of [source, templateSource]) {
+    const realtime = extractFunction('handlePinRealtime', entry);
+    const toggle = extractFunction('toggleMessagePin', entry);
+    const loader = extractFunction('loadMessagePins', entry);
+    assert.ok(realtime.includes('isHardDeletedMessage(id,r.message_id)'), 'late pin events must respect the delete tombstone');
+    assert.ok(toggle.includes('isHardDeletedMessage(id,m.id)'), 'late pin insert completion must not restore a deleted pin');
+    assert.ok(loader.includes('state.conversationOpenVersion===openVersion'), 'pin hydration must remain bound to the captured conversation lifecycle');
+  }
+});

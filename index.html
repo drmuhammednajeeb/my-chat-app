@@ -1118,7 +1118,8 @@ async function jumpToMessage(id){
  }
 }
 async function loadMessagePins(id,requestId=null){
- const isCurrent=()=>requestId===null||(requestId===state.messageLoadVersion&&state.active?.id===id);
+ const openVersion=state.conversationOpenVersion,userId=state.user?.id;
+ const isCurrent=()=>state.active?.id===id&&state.conversationOpenVersion===openVersion&&state.user?.id===userId&&(requestId===null||requestId===state.messageLoadVersion);
  const hardDeletedIds=()=>state.messageHardDeletedIds?.get(id)||new Set();
  try{
   const {data,error}=await supabaseClient.from('message_pins').select('id,conversation_id,message_id,pinned_by,pinned_at').eq('conversation_id',id).order('pinned_at',{ascending:false});
@@ -1141,7 +1142,7 @@ async function loadMessagePins(id,requestId=null){
   state.pinnedMessages=new Map();renderPinnedBanner();return false;
  }
 }
-async function toggleMessagePin(m){if(!m?.id||!state.active?.id)return;const id=state.active.id,existing=state.pinnedMessages.get(m.id);try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;state.pinnedMessages.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:state.user.id}).select().single();if(error)throw error;state.pinnedMessages.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m)}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك')}}
+async function toggleMessagePin(m){if(!m?.id||!state.active?.id)return;const id=state.active.id,userId=state.user?.id,openVersion=state.conversationOpenVersion,existing=state.pinnedMessages.get(m.id),isCurrent=()=>state.active?.id===id&&state.user?.id===userId&&state.conversationOpenVersion===openVersion;try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;if(!isCurrent())return false;state.pinnedMessages.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:userId}).select().single();if(error)throw error;if(!isCurrent()||isHardDeletedMessage(id,m.id))return false;state.pinnedMessages.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m);return true}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك');return false}}
 function renderMessagePinMark(row,m){return getMessagePinPresentation().renderMessageMark(row,m)}
 function latestReceiptTimestamp(current,incoming){
  const currentTime=Date.parse(current||''),incomingTime=Date.parse(incoming||'');
@@ -1156,7 +1157,7 @@ function mergeConversationMemberReceipts(current,incoming){
  return merged;
 }
 function renderMessageStatus(m,bubble){return getMessageStatusPresentation().render({message:m,bubble,currentUserId:state.user?.id,members:state.active?.members||[]})}
-function handlePinRealtime(p,id){const r=p.eventType==='DELETE'?p.old:p.new;if(r?.conversation_id!==id)return;if(p.eventType==='DELETE')state.pinnedMessages.delete(r.message_id);else state.pinnedMessages.set(r.message_id,r);renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===r.message_id),m=state.messages.find(x=>x.id===r.message_id);if(row&&m)renderMessagePinMark(row,m)}
+function handlePinRealtime(p,id){const r=p.eventType==='DELETE'?p.old:p.new;if(r?.conversation_id!==id||state.active?.id!==id)return;if(isHardDeletedMessage(id,r.message_id)){state.pinnedMessages.delete(r.message_id);return}if(p.eventType==='DELETE')state.pinnedMessages.delete(r.message_id);else state.pinnedMessages.set(r.message_id,r);renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===r.message_id),m=state.messages.find(x=>x.id===r.message_id);if(row&&m)renderMessagePinMark(row,m)}
 function handleMembershipRealtime(p,id){const m=p.new;if(m?.conversation_id!==id||state.active?.id!==id)return;const members=state.active.members||(state.active.members=[]),index=members.findIndex(x=>x.user_id===m.user_id);if(index>=0)members[index]=mergeConversationMemberReceipts(members[index],m);else members.push(m);document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}})}
 async function markConversationReceipt(conversationId,markRead=true,requestId=null){
  const userId=state.user?.id;
