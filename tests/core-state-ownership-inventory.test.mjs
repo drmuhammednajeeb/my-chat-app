@@ -50,7 +50,7 @@ function topLevelKeys(objectBody) {
     else if ("}])".includes(char)) depth--;
     if ((char === "," && depth === 0) || i === objectBody.length) {
       const part = objectBody.slice(start, i).trim();
-      const match = part.match(/^(?:([A-Za-z_$][\\w$]*)|["']([^"']+)["'])\\s*:/);
+      const match = part.match(/^(?:([A-Za-z_$][\w$]*)|["']([^"']+)["'])\s*:/);
       if (match) keys.push(match[1] || match[2]);
       start = i + 1;
     }
@@ -59,18 +59,18 @@ function topLevelKeys(objectBody) {
 }
 
 function inventory(source) {
-  const stateMatch = source.match(/const state\\s*=\\s*\\{/);
+  const stateMatch = source.match(/const state\s*=\s*\{/);
   assert.ok(stateMatch, "Core state initializer must remain discoverable");
   const objectStart = stateMatch.index + stateMatch[0].length - 1;
   const objectEnd = matchingBrace(source, objectStart);
   const initial = topLevelKeys(source.slice(objectStart + 1, objectEnd));
   const additions = [];
-  for (const match of source.matchAll(/Object\\.assign\\s*\\(\\s*state\\s*,\\s*\\{/g)) {
+  for (const match of source.matchAll(/Object\.assign\s*\(\s*state\s*,\s*\{/g)) {
     const start = match.index + match[0].lastIndexOf("{");
     additions.push(...topLevelKeys(source.slice(start + 1, matchingBrace(source, start))));
   }
   const initializerKeys = [...new Set([...initial, ...additions])].sort();
-  const dottedReferences = [...new Set([...source.matchAll(/\\bstate\\.([A-Za-z_$][\\w$]*)/g)].map(match => match[1]))].sort();
+  const dottedReferences = [...new Set([...source.matchAll(/\bstate\.([A-Za-z_$][\w$]*)/g)].map(match => match[1]))].sort();
   return {
     initializerKeys,
     dottedReferences,
