@@ -127,7 +127,6 @@
       state.notifications = [];
       state.notificationUnread = 0;
       state.notificationLoading = false;
-      state.onlineUsers?.clear?.();
       state.directoryUsers = [];
       state.directoryLoading = false;
       state.directoryOffset = 0;
@@ -167,7 +166,6 @@
       state.personalChannel = null;
       state.profileChannel = null;
       state.notificationChannel = null;
-      state.presenceChannel = null;
       state.sidebarReturnView = null;
       state.typingSent = 0;
       state.messagePollBusy = false;
