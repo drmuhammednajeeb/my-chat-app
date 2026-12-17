@@ -153,6 +153,8 @@ test('session reset closes and clears private conversation workspace UI', () => 
   h.elements.get('workspaceTitle').textContent = 'مساحة: عميل خاص';
 
   assert.equal(h.controller.reset(), true);
+  assert.equal(h.state.workspaceDataGeneration, 1);
+  assert.equal(h.state.workspaceLoadVersion, 1);
   for (const id of Object.keys(values)) {
     assert.equal(h.elements.get(id).value, id === 'workspaceCurrency' ? 'SAR' : id === 'workspaceOrderStatus' ? 'none' : id === 'workspaceDocumentVisibility' ? 'private' : '');
   }
