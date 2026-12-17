@@ -5,25 +5,27 @@
   const required=['state','supabaseClient','document','window','$','toast','renderConversations','ensureGroupModal','customListsView'];
   for(const key of required){if(!deps||deps[key]===undefined||deps[key]===null)throw new Error('Custom lists controller requires '+key)}
   const {state,supabaseClient,document,window,$,toast,renderConversations,ensureGroupModal,customListsView}=deps;
-  let editorTarget=null,editorBusy=false,sessionGeneration=0;
+  let editorTarget=null,editorBusy=false,sessionGeneration=0,loadGeneration=0;
   const isCurrent=(userId,generation)=>state.user?.id===userId&&sessionGeneration===generation;
   const view=customListsView.create({state,document,$,renderConversations,manageCustomList:manageList,toggleConversationInList:toggleConversation,createCustomList:createList});
 
   async function loadLists(){
-   const userId=state.user?.id;if(!userId)return false;
-   const requestGeneration=sessionGeneration;
+   const userId=state.user?.id;
+   if(!userId){loadGeneration++;return false}
+   const requestGeneration=sessionGeneration,requestId=++loadGeneration;
+   const ownsLoad=()=>isCurrent(userId,requestGeneration)&&requestId===loadGeneration;
    try{
     const [lists,items]=await Promise.all([
      supabaseClient.from('chat_lists').select('id,name,sort_order').eq('user_id',userId).order('sort_order').order('created_at'),
      supabaseClient.from('chat_list_items').select('list_id,conversation_id').eq('user_id',userId)
     ]);
-    if(!isCurrent(userId,requestGeneration))return false;
+    if(!ownsLoad())return false;
     if(lists.error)throw lists.error;if(items.error)throw items.error;
     state.customLists=lists.data||[];state.chatListItems=new Map();
     (items.data||[]).forEach(item=>{const set=state.chatListItems.get(item.conversation_id)||new Set();set.add(item.list_id);state.chatListItems.set(item.conversation_id,set)});
     if(state.activeListId&&state.activeListId!=='__favorites__'&&!state.customLists.some(item=>item.id===state.activeListId))state.activeListId=null;
     view.renderLists();return true;
-   }catch(error){if(isCurrent(userId,requestGeneration))console.warn('Custom chat lists could not be loaded:',error?.message||error);return false}
+   }catch(error){if(ownsLoad())console.warn('Custom chat lists could not be loaded:',error?.message||error);return false}
   }
   function renderLists(){return view.renderLists()}
   function ensureEditor(){
@@ -120,7 +122,7 @@
    renderConversations();toast(add?'أضيفت المحادثة إلى القائمة':'أزيلت المحادثة من القائمة');return true;
   }
   function reset(){
-   sessionGeneration++;
+   sessionGeneration++;loadGeneration++;
    editorTarget=null;editorBusy=false;
    closeEditor();
    return true;
