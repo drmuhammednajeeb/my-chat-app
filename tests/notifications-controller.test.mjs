@@ -104,6 +104,26 @@ test('realtime subscription is idempotent for the same user and reset releases i
   assert.equal(h.controller.getChannel(), null);
 });
 
+test('session reset clears notification rows and closes the panel before another account is shown', async () => {
+  const h = harness();
+  h.controller.init();
+  await h.controller.subscribe();
+  h.channels[0].handlers.find(item => item.filter.event === 'INSERT').callback({
+    new: { id: 'private-row', recipient_id: 'user-1', title: 'Private', read_at: null }
+  });
+  assert.equal(h.elements.notificationList.children.length, 1);
+  h.elements.notificationsPanel.classes.delete('hidden');
+  h.elements.notificationBell.setAttribute('aria-expanded', 'true');
+
+  await h.controller.reset();
+
+  assert.equal(h.controller.getSnapshot().notifications.length, 0);
+  assert.equal(h.controller.getSnapshot().unreadCount, 0);
+  assert.equal(h.elements.notificationList.children.length, 0);
+  assert.equal(h.elements.notificationsPanel.classList.contains('hidden'), true);
+  assert.equal(h.elements.notificationBell.attributes['aria-expanded'], 'false');
+});
+
 test('insert and update events deduplicate rows and maintain unread count', async () => {
   const h = harness();
   h.controller.init();

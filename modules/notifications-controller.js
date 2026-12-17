@@ -368,6 +368,8 @@
       unreadCount = 0;
       filter = 'unread';
       loading = false;
+      closePanel();
+      $('notificationList')?.replaceChildren();
       renderBadge();
       return cleanup;
     }
@@ -384,6 +386,8 @@
       unreadCount = 0;
       loading = false;
       initialized = false;
+      closePanel();
+      $('notificationList')?.replaceChildren();
       renderBadge();
       return cleanup;
     }
