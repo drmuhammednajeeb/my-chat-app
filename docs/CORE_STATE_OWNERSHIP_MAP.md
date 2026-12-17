@@ -5,6 +5,17 @@
 - Source head audited: `6f965095f683397d8389668178f3e6f22d3d6668`
 - Status: partial ownership migration; group-settings, all four List Pane conversation criteria, and navigation section/return state now have explicit owners; remaining Core ownership work is not complete.
 
+## Latest static snapshot verification — 2026-12-17
+
+- **Verified source head:** `c263bd6cd73e43df7fb83acacf206487f24780e9` (PR #334 head; branch `engineering/personal-chat-realtime-events-port-on-333-20261217`).
+- **Current extracted-module inventory:** 56 JavaScript files under `modules/`; the checked-in `docs/module-dependency-contracts.json` also declares 56 unique module paths. The registry was checked against the repository tree at this source head.
+- **Static Core inventory, recalculated independently from both HTML files:** 65 unique top-level initializer keys (51 in the `const state` object plus 14 top-level `Object.assign(state, { ... })` additions), 67 distinct lexical `state.<field>` references, 54 overlaps, 13 referenced-only names, and 11 initializer-only names.
+- **Parity:** `index.html` and `index.template.html` produce identical key sets and identical counts under the documented lexical method.
+- **Interpretation limit:** this refresh revalidates the static initializer/reference inventory and module count only. It does **not** re-run the historical reader/writer/alias/Map/Set/cleanup/session-lifecycle semantic audit described below. The detailed ownership matrix and implementation narratives remain provenance-bound to the historical audit and intervening dated notes; they must not be treated as a fully re-certified semantic ownership map for this source head.
+- **Lexical caveat retained:** the token `state.js` remains in the 67-reference count because the scan is syntactic; it is not asserted to be a real application state field.
+
+A regression test now recomputes these static metrics from both HTML files and checks the module registry against the actual `modules/` directory. Any change to these counts requires an intentional update to this snapshot record. This test is a drift guard, not proof of exclusive ownership or lifecycle correctness.
+
 ## Method and limits
 
 A static inventory was recalculated against the assembled `index.html`, `index.template.html`, and all 53 JavaScript files under `modules/` at source head `6f965095f683397d8389668178f3e6f22d3d6668`. The Core scan counts unique top-level keys in the initial state object plus top-level keys passed to `Object.assign(state, { ... })`, and unique dotted references matching `state.<field>`. Both HTML sources produce the same inventory at the reviewed head: 65 initializer keys, 67 distinct dotted-reference names, 54 overlaps, 13 referenced-only names, and 11 initializer-only names. These are syntactic counts, not a semantic ownership proof.
