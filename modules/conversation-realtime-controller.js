@@ -26,7 +26,6 @@
           return configure(nextChannel);
         },
         onStatus(status, ...args) {
-          const handle = handles.get(key);
           if (epoch !== lifecycle) return;
           onStatus?.(status, ...args);
         }
