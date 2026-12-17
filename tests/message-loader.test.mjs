@@ -307,3 +307,44 @@ test('render rollback cannot restore a hard-deleted row from its pre-render snap
   assert.equal(h.area.querySelectorAll('.message').some(node => node.dataset.messageId === 'old'), false);
   assert.equal(h.area.querySelectorAll('.message').length, 0);
 });
+
+
+test('clear-before invalidation fences pending loads and clears pre-boundary timeline metadata', () => {
+  const h = harness();
+  h.state.messagePollGeneration = 4;
+  h.state.messagePollBusy = true;
+  h.state.messagePollCursor = { id: 'old' };
+  h.state.messagePollLastCheckedAt = '2026-01-01T00:00:00Z';
+  h.state.messagePollOffset = 12;
+  h.state.loadedHistoryIds = new Set(['old']);
+  h.state.renderingMessageIds = new Set(['old']);
+  h.state.privateReplyContexts = new Map([['old', { quoted_content: 'old quote' }]]);
+  h.state.pinnedMessages = new Map([['old', {}]]);
+  h.state.messageHardDeletedIds = new Map([['conversation-1', new Set(['hard-deleted'])]]);
+  h.state.replyTarget = { id: 'old' };
+  h.state.editTarget = { id: 'old' };
+  const oldLoadVersion = h.state.messageLoadVersion;
+  const oldPollGeneration = h.state.messagePollGeneration;
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'conversation-1'), true);
+  assert.equal(h.state.messageLoadVersion, oldLoadVersion + 1);
+  assert.equal(h.state.messagePollGeneration, oldPollGeneration + 1);
+  assert.equal(h.state.messagePollBusy, false);
+  assert.equal(h.state.messagePollCursor, null);
+  assert.equal(h.state.messagePollLastCheckedAt, null);
+  assert.equal(h.state.messagePollOffset, 0);
+  assert.equal(h.state.messageLoadPromise, null);
+  assert.equal(h.state.isLoadingMessages, false);
+  assert.equal(h.state.hasMoreMessages, false);
+  assert.equal(h.state.loadingOlderMessages, false);
+  assert.equal(h.state.loadingOlderRequestId, null);
+  assert.equal(h.state.batchRenderingMessages, false);
+  assert.equal(h.state.messages.length, 0);
+  assert.equal(h.state.messageIds.size, 0);
+  assert.equal(h.state.renderingMessageIds.size, 0);
+  assert.equal(h.state.loadedHistoryIds.size, 0);
+  assert.equal(h.state.replyMessages.size, 0);
+  assert.equal(h.state.privateReplyContexts.size, 0);
+  assert.equal(h.state.pinnedMessages.size, 0);
+  assert.equal(h.state.messageHardDeletedIds.get('conversation-1').has('hard-deleted'), true);
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'other-conversation'), false);
+});

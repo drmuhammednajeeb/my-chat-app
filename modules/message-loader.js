@@ -378,5 +378,33 @@
     }
   }
 
-  root.BizmindMessageLoader = Object.freeze({ loadMessages, mergeWindow });
+  function invalidateVisibilityBoundary(state, conversationId) {
+    if (!state || !conversationId || state.active?.id !== conversationId) return false;
+    state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
+    state.messagePollGeneration = (Number(state.messagePollGeneration) || 0) + 1;
+    state.messagePollBusy = false;
+    state.messagePollCursor = null;
+    state.messagePollLastCheckedAt = null;
+    state.messagePollOffset = 0;
+    state.messagePollOffsetConversationId = conversationId;
+    state.messageLoadPromise = null;
+    state.messageTimelineRenderOwner = null;
+    state.messageTimelineCommitVersion = (Number(state.messageTimelineCommitVersion) || 0) + 1;
+    state.isLoadingMessages = false;
+    state.hasMoreMessages = false;
+    state.loadingOlderMessages = false;
+    state.loadingOlderRequestId = null;
+    state.batchRenderingMessages = false;
+    state.batchRenderingConversationId = null;
+    state.loadedHistoryIds?.clear?.();
+    state.messageIds?.clear?.();
+    state.renderingMessageIds?.clear?.();
+    state.replyMessages?.clear?.();
+    state.privateReplyContexts?.clear?.();
+    state.pinnedMessages?.clear?.();
+    state.messages = [];
+    return true;
+  }
+
+  root.BizmindMessageLoader = Object.freeze({ loadMessages, mergeWindow, invalidateVisibilityBoundary });
 })(typeof window !== 'undefined' ? window : globalThis);
