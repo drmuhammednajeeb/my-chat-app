@@ -173,7 +173,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   h.search.value = "private member";
   h.controller.handleSearchInput();
   assert.equal(h.timers.size, 1);
-  h.state.directoryFilter = "online";
+  h.controller.setFilter("directoryFilter", "online");
   h.teamSearchStateController.setQuery("private team");
   h.state.conversationFilter = "unread";
   h.state.activeListId = "private-list";
@@ -181,7 +181,6 @@ test("session reset clears every section snapshot, search value, filter and pend
   h.state.workspaceActiveLabelId = "private-label";
   h.teamSearch.value = "private team";
   assert.equal(h.controller.reset(), true);
-  assert.equal(h.timers.size, 0);
   assert.equal(h.timers.size, 0);
   assert.equal(h.state.sidebarView, "chats");
   assert.equal(h.search.value, "");
