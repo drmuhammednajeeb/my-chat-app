@@ -6,6 +6,7 @@ import vm from "node:vm";
 const read=path=>readFileSync(new URL(path,import.meta.url),"utf8");
 const html=read("../index.html");
 const source=read("../modules/message-status-presentation.js");
+const receiptStateSource=read("../modules/conversation-read-state.js");
 const worker=read("../service-worker.js");
 const contracts=JSON.parse(read("../docs/module-dependency-contracts.json"));
 const inventory=JSON.parse(read("../docs/architecture-safety-module-inventory.json"));
@@ -105,7 +106,7 @@ test("presentation module has no persistence, authorization or receipt mutation 
 
 test("receipt merge keeps the newest delivered and read timestamps",function(){
  const context=vm.createContext({console});vm.runInContext(source,context);
- const merge=context.BizmindMessageStatusPresentation.mergeConversationMemberReceipts;
+ const merge=context.BizmindConversationReadState.mergeConversationMemberReceipts;
  const older="2026-11-30T10:00:00.000Z",newer="2026-11-30T10:02:00.000Z";
  const result=merge({last_delivered_at:newer,last_read_at:older},{last_delivered_at:older,last_read_at:newer});
  assert.equal(result.last_delivered_at,newer);
