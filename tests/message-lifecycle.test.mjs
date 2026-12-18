@@ -268,7 +268,7 @@ test('conversation subscription listens for hard deletes and soft-delete renderi
 test('hard-deleting the final message restores the empty-conversation state', () => {
   const state = {
     active: { id: 'c1' }, messages: [{ id: 'm1', conversation_id: 'c1' }],
-    messageIds: new Set(['m1']), pinnedMessages: new Map(),
+    messageIds: new Set(['m1']), loadedHistoryIds: new Set(['m1']), pinnedMessages: new Map(),
     replyMessages: new Map(), conversations: []
   };
   const area = { innerHTML: '' };
@@ -348,7 +348,7 @@ test('cancelled older-history loading rolls back only its own rows and protects 
       { id: 'recent-1', conversation_id: 'c1' },
       { id: 'realtime-1', conversation_id: 'c1' }
     ],
-    messageIds: new Set(['old-1', 'recent-1', 'realtime-1']),
+    messageIds: new Set(['old-1', 'recent-1', 'realtime-1']), loadedHistoryIds: new Set(['old-1']),
     messageTimelineRenderOwner: null
   };
   const runFor = targetState => vm.runInNewContext('(' + rollback + ')', { messageTimelineStore: createTimelineStore(targetState) });
