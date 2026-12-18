@@ -49,6 +49,32 @@
       return Object.freeze({ value: cleaned, stickerEmoji: null });
     }
 
+
+    function restoreComposerValue(input, content) {
+      const result = sanitizeComposerValue(content);
+      input.value = result.value;
+      if (result.stickerEmoji) input.dataset.bizmindStickerEmoji = result.stickerEmoji;
+      else delete input.dataset.bizmindStickerEmoji;
+      return result;
+    }
+
+    function sanitizeComposerInput(input) {
+      const result = sanitizeComposerValue(input.value);
+      if (input.value !== result.value) input.value = result.value;
+      if (result.stickerEmoji) input.dataset.bizmindStickerEmoji = result.stickerEmoji;
+      else if (input.dataset.bizmindStickerEmoji && input.value.trim() !== input.dataset.bizmindStickerEmoji) delete input.dataset.bizmindStickerEmoji;
+      return result;
+    }
+
+    function getComposerContent(input) {
+      const value = String(input?.value ?? '').trim();
+      return input?.dataset?.bizmindStickerEmoji === value ? encodeSticker(value) || value : value;
+    }
+
+    function clearComposerSticker(input) {
+      if (input?.dataset) delete input.dataset.bizmindStickerEmoji;
+    }
+
     function renderContent(content) {
       if (!content) return null;
       const sticker = decodeSticker(content);
@@ -76,6 +102,10 @@
       encodeSticker,
       decodeSticker,
       sanitizeComposerValue,
+      restoreComposerValue,
+      sanitizeComposerInput,
+      getComposerContent,
+      clearComposerSticker,
       renderContent,
       preview
     });
