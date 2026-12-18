@@ -68,7 +68,7 @@ function extractFunction(name, input = source) {
     if (char === '{') depth += 1;
     if (char === '}') {
       depth -= 1;
-      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages').replaceAll('pinStore.replace(nextPins)', 'state.pinnedMessages = nextPins').replaceAll('pinStore', 'state.pinnedMessages').replaceAll('historyIndex', 'state.loadedHistoryIds');
+      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages').replaceAll('pinStore.replace(nextPins)', 'state.pinnedMessages = nextPins').replaceAll('pinStore', 'state.pinnedMessages') .replaceAll('historyIndex.delete(', 'state.loadedHistoryIds.delete(');
     }
   }
   throw new Error('Unbalanced function body: ' + name);
@@ -321,7 +321,7 @@ test('message loader reconciles the latest server page while preserving explicit
   assert.match(loaderSource, /function mergeWindow\(currentRows, fetchedRows, conversationId, syncStartedAt, clearedBefore, compare, loadedHistoryIds\)/);
   assert.match(loaderSource, /isAfterClear\(row, clearedBefore\)/);
   assert.match(older, /older\.forEach\(message=>state\.loadedHistoryIds\.add\(message\.id\)\)/);
-  assert.match(open, /state\.loadedHistoryIds=new Set\(\)/);
+  assert.match(open, /historyIndex\.clear\(\)/);
   assert.match(older, /rollbackCancelledOlderHistory\(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds\)/);
   assert.match(older, /const rollbackApplied=rollbackCancelledOlderHistory/);
   assert.match(older, /if\(rollbackApplied\)\{/);
