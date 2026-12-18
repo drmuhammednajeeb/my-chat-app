@@ -8,7 +8,7 @@
 ## Latest static snapshot verification — 2026-12-17
 
 - **Verified source head:** `c263bd6cd73e43df7fb83acacf206487f24780e9` (PR #334 head; branch `engineering/personal-chat-realtime-events-port-on-333-20261217`).
-- **Current extracted-module inventory:** 56 JavaScript files under `modules/`; the checked-in `docs/module-dependency-contracts.json` also declares 56 unique module paths. The registry was checked against the repository tree at this source head.
+- **Current extracted-module inventory:** 57 JavaScript files under `modules/`; the checked-in `docs/module-dependency-contracts.json` also declares 56 unique module paths. The registry was checked against the repository tree at this source head.
 - **Static Core inventory, recalculated independently from both HTML files:** 65 unique top-level initializer keys (51 in the `const state` object plus 14 top-level `Object.assign(state, { ... })` additions), 67 distinct lexical `state.<field>` references, 54 overlaps, 13 referenced-only names, and 11 initializer-only names.
 - **Parity:** `index.html` and `index.template.html` produce identical key sets and identical counts under the documented lexical method.
 - **Interpretation limit:** this refresh revalidates the static initializer/reference inventory and module count only. It does **not** re-run the historical reader/writer/alias/Map/Set/cleanup/session-lifecycle semantic audit described below. The detailed ownership matrix and implementation narratives remain provenance-bound to the historical audit and intervening dated notes; they must not be treated as a fully re-certified semantic ownership map for this source head.
@@ -26,7 +26,7 @@ A regression test now recomputes these static metrics from both HTML files and c
 
 ## Targeted semantic ownership spot-check — 2026-12-17
 
-The following source-level traces were inspected at the verified PR #334 source head. This is a bounded spot-check of high-risk ownership boundaries, not a complete AST-derived reader/writer matrix across all 56 modules.
+The following source-level traces were inspected at the verified PR #334 source head. This is a bounded spot-check of high-risk ownership boundaries, not a complete AST-derived reader/writer matrix across all 57 modules.
 
 | Boundary | Direct source evidence | Current assessment |
 |---|---|---|
@@ -538,3 +538,13 @@ Validation must be performed on the resulting commit before considering this fol
 - Team-section authorization now reads `BizmindTeamStateController.isAdmin()` instead of the removed Core `state.isTeamAdmin` mirror. Navigation rejects unknown sections before closing the active conversation or mutating workspace state.
 - Focused tests cover private navigation ownership, compatibility accessors, unified reset, List Pane/navigation reset separation, and Team-owner authorization.
 - This remains a client-side presentation/navigation change. No database schema, RLS, RPC, production data, or deployment behavior changed.
+
+
+## Message render-index ownership extraction — 2026-12-18
+
+- New owner: `modules/message-render-index.js`.
+- The owner keeps the set of IDs represented by rendered message DOM nodes private and exposes only `add`, `delete`, `has`, `clear`, defensive `snapshot`/`restore`, and read-only `size`.
+- The former `state.messageIds` property was removed from application state. Both HTML entrypoints now create and inject the owner into initial loading, older-page loading, session reset, and diagnostics.
+- This index is deliberately separate from `MessageTimelineStore`: it tracks rendered DOM presence, not persisted or cached timeline rows.
+- `renderingMessageIds` remains a separate in-flight guard and is not moved by this change.
+- This extraction does not privatize `state.messages`, paging state, reply caches, or hard-delete tombstones.
