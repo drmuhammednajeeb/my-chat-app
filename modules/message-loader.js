@@ -185,7 +185,7 @@
     state.isLoadingMessages = true;
     if (!sameConversationTimeline) {
       area.replaceChildren(makeStatus(documentRef, 'جارٍ تحميل الرسائل', 'يرجى الانتظار...', true));
-      state.messageIds.clear();
+      activeRenderIndex.clear();
     }
     updateNewMessagesIndicator();
     diagLog('fetch-start', { conversationId, requestId });
@@ -279,7 +279,7 @@
       replaceMessages(messages);
       state.replyMessages = nextReplyMessages;
       area.replaceChildren();
-      state.messageIds.clear();
+      activeRenderIndex.clear();
 
       if (!messages.length) {
         area.replaceChildren(makeStatus(
@@ -578,7 +578,7 @@
       timelineStore.replace(timelineRows, { conversationId });
       const area = $('messages');
       area.replaceChildren();
-      state.messageIds.clear();
+      activeRenderIndex.clear();
       state.renderingMessageIds.clear();
       for (const message of timelineRows) {
         if (!isCurrent()) {
