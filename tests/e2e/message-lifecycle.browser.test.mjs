@@ -29,7 +29,7 @@ function extractFunction(name) {
     if (char === '/' && next === '*') { blockComment = true; i += 1; continue; }
     if (char === "'" || char === '"' || char === '\x60') { quote = char; continue; }
     if (char === '{') depth += 1;
-    if (char === '}') { depth -= 1; if (depth === 0) return html.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds'); }
+    if (char === '}') { depth -= 1; if (depth === 0) return html.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages'); }
   }
   throw new Error('Unbalanced function body: ' + name);
 }

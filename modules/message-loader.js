@@ -106,7 +106,7 @@
 
   async function runLoadMessages(deps, requestId, requestedConversationId) {
     const {
-      state, $, repository: injectedRepository, timelineStore, renderIndex, supabaseClient, document: documentRef,
+      state, $, repository: injectedRepository, timelineStore, renderIndex, replyParentCache: injectedReplyParentCache, supabaseClient, document: documentRef,
       updateNewMessagesIndicator = () => {},
       diagLog = () => {},
       recordPerf = () => {},
@@ -141,7 +141,7 @@
     const syncStartedAt = new Date(Date.now() - 60000).toISOString();
     state.diagnostics ||= {};
     state.messages ||= [];
-    state.replyMessages ||= new Map();
+    const replyCache = injectedReplyParentCache || (state.replyMessages ||= new Map());
 
     const area = $('messages');
     if (!area) return false;
@@ -151,7 +151,7 @@
     const originalNodes = Array.from(area.childNodes || area.children || []);
     const originalMessages = state.messages;
     const originalIds = activeRenderIndex.snapshot();
-    const originalReplyMessages = state.replyMessages;
+    const originalReplyMessages = typeof replyCache.snapshot === "function" ? replyCache.snapshot() : new Map(replyCache);
     const originalTimelineId = state.messageTimelineConversationId;
 
     const rollbackOwnedRender = () => {
@@ -166,8 +166,9 @@
       else replaceMessages(restoredMessages);
       activeRenderIndex.clear();
       originalIds.forEach(id => { if (!hardDeletedIds.has(id)) activeRenderIndex.add(id); });
-      state.replyMessages = originalReplyMessages;
-      for (const id of hardDeletedIds) state.replyMessages.delete(id);
+      if (typeof replyCache.restore === "function") replyCache.restore(originalReplyMessages);
+      else { replyCache.clear(); for (const [id, row] of originalReplyMessages) replyCache.set(id, row); }
+      for (const id of hardDeletedIds) replyCache.delete(id);
       state.messageTimelineConversationId = originalTimelineId;
       state.messageTimelineRenderOwner = null;
       state.isLoadingMessages = false;
@@ -269,7 +270,8 @@
       // Commit the new model and rebuild only after the authoritative fetch succeeded.
       state.messageTimelineRenderOwner = requestId;
       replaceMessages(messages);
-      state.replyMessages = nextReplyMessages;
+      if (typeof replyCache.replace === "function") replyCache.replace(nextReplyMessages);
+      else { replyCache.clear(); for (const [id, row] of nextReplyMessages) replyCache.set(id, row); }
       area.replaceChildren();
       activeRenderIndex.clear();
 
@@ -300,7 +302,8 @@
         messages = filterHardDeleted(state.messages || messages);
         replaceMessages(messages);
         for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id);
-        state.replyMessages = nextReplyMessages;
+        if (typeof replyCache.replace === "function") replyCache.replace(nextReplyMessages);
+        else { replyCache.clear(); for (const [id, row] of nextReplyMessages) replyCache.set(id, row); }
 
         if (allMessagesRendered) {
           if (wasNearBottom || !sameConversationTimeline) {
@@ -385,7 +388,7 @@
     }
   }
 
-  function invalidateVisibilityBoundary(state, conversationId, renderIndex) {
+  function invalidateVisibilityBoundary(state, conversationId, renderIndex, replyParentCache) {
     if (!state || !conversationId || state.active?.id !== conversationId) return false;
     state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
     state.messagePollGeneration = (Number(state.messagePollGeneration) || 0) + 1;
@@ -406,7 +409,7 @@
     state.loadedHistoryIds?.clear?.();
     if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.();
     state.renderingMessageIds?.clear?.();
-    state.replyMessages?.clear?.();
+    if (replyParentCache?.clear) replyParentCache.clear(); else state.replyMessages?.clear?.();
     state.privateReplyContexts?.clear?.();
     state.pinnedMessages?.clear?.();
     state.messages = [];

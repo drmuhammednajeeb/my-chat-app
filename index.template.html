@@ -205,6 +205,7 @@
 <script src="./modules/conversation-realtime-events.js"></script>
 <script src="./modules/personal-chat-realtime-events.js"></script>
 <script src="./modules/message-render-index.js"></script>
+<script src="./modules/message-reply-parent-cache.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -294,7 +295,7 @@ function scheduleMessagesBottom(area=$('messages'),behavior='auto'){
  if(messagesScrollFrame)cancelAnimationFrame(messagesScrollFrame);
  messagesScrollFrame=requestAnimationFrame(()=>{messagesScrollFrame=0;if(area.isConnected)area.scrollTo({top:area.scrollHeight,behavior})});
 }
-const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,directConversationPromises:new Map(),active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),replyMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
+const state={user:null,profile:null,userSettings:{},profileChannel:null,voiceDuration:0,conversations:[],conversationsLoading:false,directConversationPromises:new Map(),active:null,chatPrefs:new Map(),activeChatPreference:null,channel:null,typingChannel:null,typingTimer:null,typingSent:0,attachment:null,uploading:false,newMessageCount:0,chatSearchTimer:null,chatSearchRequest:0,authMode:'login',messages:[],reactions:new Map(),hasMoreMessages:false,loadingOlderMessages:false,loadingOlderRequestId:null,batchRenderingMessages:false,batchRenderingConversationId:null,pinnedMessages:new Map(),hiddenMessageIds:new Set(),hiddenMessageIdsReady:false,hiddenMessageRequestId:0,pinnedConversationIds:new Set(),replyTarget:null,editTarget:null,messageLoadVersion:0,realtimeStatus:'CONNECTING',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0,messagePollCursor:null,messagePollLastCheckedAt:null,messagePollOffset:0,messagePollOffsetConversationId:null,pendingMessageSends:new Map(),messageSendGeneration:0,uploadingSendGeneration:0,renderingMessageIds:new Set(),diagnostics:window.BizmindDiagnosticsController.createState()};
 Object.assign(state,{workspaceClassifications:new Map(),workspaceLabels:[],workspaceLabelItems:new Map(),workspaceRules:[],privateReplyPending:null,privateReplyContexts:new Map(),workspaceEditingNoteId:null});
 const teamStateController=window.BizmindTeamStateController.create();
 const membershipHistoryController=window.BizmindGroupMembershipHistoryController.create();
@@ -377,6 +378,7 @@ const messageReactions=window.BizmindMessageReactions.create({state,repository:c
 const messageTimelineRenderer=window.BizmindMessageTimelineRenderer.create({document});
 const messageTimelineStore=window.BizmindMessageTimelineStore.create({state,compare:compareMessagesChronologically,isRevisionNewer:isMessageRevisionNewer});
 const messageRenderIndex=window.BizmindMessageRenderIndex.create();
+const replyParentCache=window.BizmindMessageReplyParentCache.create();
 const messageTextStickerRenderer=window.BizmindMessageTextStickerRenderer.create({document});
 let messageMediaPresentation=null;
 function getMessageMediaPresentation(){if(!messageMediaPresentation)messageMediaPresentation=window.BizmindMessageMediaPresentation.create({document});return messageMediaPresentation}
@@ -387,7 +389,7 @@ function getMessageGesturePresentation(){if(!messageGesturePresentation)messageG
 let messageStatusPresentation=null;
 function getMessageStatusPresentation(){if(!messageStatusPresentation)messageStatusPresentation=window.BizmindMessageStatusPresentation.create({document});return messageStatusPresentation}
 let messagePinPresentation=null;
-function getMessagePinPresentation(){if(!messagePinPresentation)messagePinPresentation=window.BizmindMessagePinPresentation.create({state,document,$,messagePreview,jumpToMessage,toggleMessagePin});return messagePinPresentation}
+function getMessagePinPresentation(){if(!messagePinPresentation)messagePinPresentation=window.BizmindMessagePinPresentation.create({state,replyParentCache,document,$,messagePreview,jumpToMessage,toggleMessagePin});return messagePinPresentation}
 
 let conversationOrganizationController=null;
 function getConversationOrganizationController(){
@@ -564,7 +566,7 @@ async function enterAppInternal(user,lifecycleVersion){
  getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  void releaseConversationRealtimeChannels();if(window.BizmindConversationLifecycleController?.resetActiveConversation)window.BizmindConversationLifecycleController.resetActiveConversation();else{state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;state.messageLoadVersion++;state.active=null;state.activeChatPreference=null;}
  messageTimelineStore.clear();messageRenderIndex.clear();state.renderingMessageIds.clear();
- state.pinnedMessages=new Map();state.replyMessages=new Map();
+ state.pinnedMessages=new Map();replyParentCache.clear();
  state.replyTarget=null;state.editTarget=null;state.groupSettings=null;
  $('messageInput').value='';$('messageInput').disabled=true;$('sendBtn').disabled=true;
  $('chatTitle').textContent=conversationsLoaded&&state.conversations.length?'مرحباً بك':'لا توجد محادثات بعد';
@@ -817,7 +819,7 @@ async function clearDirectChatForMe(){
  if(!confirm('سيتم إخفاء الرسائل السابقة من حسابك فقط. لن تُحذف الرسائل من قاعدة البيانات ولن تتأثر لدى الطرف الآخر. هل تريد المتابعة؟'))return;
  const cutoff=new Date().toISOString();
  if(!await saveDirectChatPreference({cleared_before:cutoff}))return;
- messageTimelineStore.clear();state.hasMoreMessages=false;messageRenderIndex.clear();state.renderingMessageIds.clear();state.replyMessages=new Map();state.pinnedMessages=new Map();state.newMessageCount=0;updateNewMessagesIndicator();renderPinnedBanner();$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-chat-teardrop-text"></i></div><h2>تم مسح سجل الدردشة من طرفك</h2><p>ستظهر هنا الرسائل الجديدة فقط. لا يزال السجل السابق متاحاً للطرف الآخر.</p></div>';
+ messageTimelineStore.clear();state.hasMoreMessages=false;messageRenderIndex.clear();state.renderingMessageIds.clear();replyParentCache.clear();state.pinnedMessages=new Map();state.newMessageCount=0;updateNewMessagesIndicator();renderPinnedBanner();$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-chat-teardrop-text"></i></div><h2>تم مسح سجل الدردشة من طرفك</h2><p>ستظهر هنا الرسائل الجديدة فقط. لا يزال السجل السابق متاحاً للطرف الآخر.</p></div>';
  toast('تم إخفاء الرسائل السابقة من حسابك فقط');
 }
 
@@ -845,7 +847,7 @@ async function performOpenConversation(c,lifecycle){
  applyDirectChatTheme();messageTimelineStore.clear();state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;$('messages').style.overflowAnchor='';
  state.messagePollCursor=null;state.messagePollLastCheckedAt=null;state.messagePollOffset=0;state.messagePollOffsetConversationId=c.id;state.newMessageCount=0;updateNewMessagesIndicator();
  $('chatSearchPanel').classList.add('hidden');$('chatSearchInput').value='';
- state.pinnedMessages=new Map();state.replyMessages=new Map();state.privateReplyContexts=new Map();
+ state.pinnedMessages=new Map();replyParentCache.clear();state.privateReplyContexts=new Map();
  state.replyTarget=null;state.editTarget=null;renderComposerContext();renderPinnedBanner();
  messageRenderIndex.clear();state.renderingMessageIds.clear();
  diagLog('conversation-open',{id:c.id,openToken});renderConversations();$('chatTitle').textContent=convName(c);renderChatAvatar(c);
@@ -1016,7 +1018,7 @@ async function jumpToMessage(id){
   );
   if(!rows.some(message=>message.id===id)){state.isLoadingMessages=false;toast('تعذر العثور على الرسالة المطلوبة');return}
   let timelineRows=rows;
-  messageTimelineStore.replace(timelineRows,{conversationId});state.replyMessages=new Map();
+  messageTimelineStore.replace(timelineRows,{conversationId});replyParentCache.clear();
   const replyIds=[...new Set(rows.map(m=>m.reply_to).filter(x=>x&&!rows.some(m=>m.id===x)))];
   if(replyIds.length){
    const {data:parents,error:parentError}=await supabaseClient.from('chat_messages').select('id,conversation_id,sender_id,content,deleted_at,created_at').eq('conversation_id',conversationId).in('id',replyIds);
@@ -1025,7 +1027,7 @@ async function jumpToMessage(id){
    timelineRows=pruneHardDeletedPollRows(timelineRows,conversationId);
    if(!timelineRows.some(message=>message.id===id)){state.isLoadingMessages=false;toast('تعذر العثور على الرسالة المطلوبة');return}
    messageTimelineStore.replace(timelineRows,{conversationId});
-   (parents||[]).filter(m=>m.conversation_id===conversationId&&!isHardDeletedMessage(conversationId,m.id)).forEach(m=>state.replyMessages.set(m.id,m));
+   (parents||[]).filter(m=>m.conversation_id===conversationId&&!isHardDeletedMessage(conversationId,m.id)).forEach(m=>replyParentCache.set(m.id,m));
   }
   await Promise.all([
    loadMessagePins(conversationId,requestId),
@@ -1035,7 +1037,7 @@ async function jumpToMessage(id){
   if(!isCurrent())return;
   timelineRows=pruneHardDeletedPollRows(timelineRows,conversationId);
   if(!timelineRows.some(message=>message.id===id)){state.isLoadingMessages=false;toast('تعذر العثور على الرسالة المطلوبة');return}
-  for(const deletedId of state.messageHardDeletedIds?.get(conversationId)||[])state.replyMessages.delete(deletedId);
+  for(const deletedId of state.messageHardDeletedIds?.get(conversationId)||[])replyParentCache.delete(deletedId);
   messageTimelineStore.replace(timelineRows,{conversationId});
   const area=$('messages');area.replaceChildren();messageRenderIndex.clear();state.renderingMessageIds.clear();
   for(const message of timelineRows){
@@ -1045,7 +1047,7 @@ async function jumpToMessage(id){
    if(isHardDeletedMessage(conversationId,message.id)){
     messageTimelineStore.remove(message.id,{conversationId});
     messageRenderIndex.delete(message.id);
-    state.replyMessages.delete(message.id);
+    replyParentCache.delete(message.id);
     const deletedRow=Array.from(area.querySelectorAll('.message')).find(node=>node.dataset.messageId===message.id);
     if(deletedRow)deletedRow.remove();
    }
@@ -1070,15 +1072,15 @@ async function loadMessagePins(id,requestId=null){
   if(!isCurrent())return false;
   if(error)throw error;
   const nextPins=new Map((data||[]).filter(pin=>!hardDeletedIds().has(pin.message_id)).map(x=>[x.message_id,x]));
-  const missing=[...nextPins.keys()].filter(mid=>!hardDeletedIds().has(mid)&&!state.messages.some(m=>m.id===mid)&&!state.replyMessages.has(mid));
+  const missing=[...nextPins.keys()].filter(mid=>!hardDeletedIds().has(mid)&&!state.messages.some(m=>m.id===mid)&&!replyParentCache.has(mid));
   if(missing.length){
    const {data:rows,error:messageError}=await supabaseClient.from('chat_messages').select('id,conversation_id,sender_id,content,deleted_at,created_at,attachment_path').eq('conversation_id',id).in('id',missing);
    if(!isCurrent())return false;
    if(messageError)console.warn('Pinned message details could not be loaded:',messageError.message);
-   else (rows||[]).filter(m=>m.conversation_id===id&&!hardDeletedIds().has(m.id)).forEach(m=>state.replyMessages.set(m.id,m));
+   else (rows||[]).filter(m=>m.conversation_id===id&&!hardDeletedIds().has(m.id)).forEach(m=>replyParentCache.set(m.id,m));
   }
   if(!isCurrent())return false;
-  for(const deletedId of hardDeletedIds()){nextPins.delete(deletedId);state.replyMessages.delete(deletedId)}
+  for(const deletedId of hardDeletedIds()){nextPins.delete(deletedId);replyParentCache.delete(deletedId)}
   state.pinnedMessages=nextPins;renderPinnedBanner();return true;
  }catch(error){
   if(!isCurrent())return false;
@@ -1161,7 +1163,7 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
   const activeConversation=state.active;
   const prepared=await messageRenderPreparation.prepare({
    message:m,conversation:activeConversation,conversationId,currentUserId:state.user?.id,
-   messages:state.messages,replyMessages:state.replyMessages,privateReplyContexts:state.privateReplyContexts,
+   messages:state.messages,replyParentCache,privateReplyContexts:state.privateReplyContexts,
    supabaseClient,messagePreview,isCurrent,isHardDeletedMessage:id=>isHardDeletedMessage(conversationId,id),warn:(message,error)=>console.warn(message,error)
   });
   if(!prepared)return false;
@@ -1215,7 +1217,7 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
 }
 async function loadMessages(){
  return window.BizmindMessageLoader.loadMessages({
-  state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,supabaseClient,document,performance,
+  state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,supabaseClient,document,performance,
   updateNewMessagesIndicator,diagLog,recordPerf,
   compareMessagesChronologically,
   loadMessageReactions:(id,messages,requestId)=>messageReactions.load(id,messages,requestId),
@@ -1248,7 +1250,7 @@ function rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHis
 }
 async function loadOlderMessages(){
  return window.BizmindOlderHistory.loadOlderMessages({
-  state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,
+  state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,
   messageReactions,renderMessage,compareMessagesChronologically,
   rollbackCancelledOlderHistory,reconcileMessageTimeline,toast
  });
@@ -1429,7 +1431,7 @@ function handleMessageUpdateRealtime(payload,conversationId){
  const incoming=payload?.new;if(!incoming?.id||incoming.conversation_id!==conversationId||state.active?.id!==conversationId||isHardDeletedMessage(conversationId,incoming.id))return;
  const index=state.messages.findIndex(message=>message.id===incoming.id);
  if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;
- if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming);
+ if(replyParentCache.has(incoming.id))replyParentCache.set(incoming.id,incoming);
  const existingRow=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===incoming.id);
  if(incoming.deleted_at&&index>=0&&state.messages[index].deleted_at===incoming.deleted_at&&existingRow?.querySelector('.bubble.deleted'))return;
  messageTimelineStore.upsert(incoming,{conversationId});
@@ -1480,7 +1482,7 @@ function handleMessageDeleteRealtime(payload,conversationId){
  messageRenderIndex?.delete(deletedId);
   messageReactions.removeMessage(deletedId);
   state.pinnedMessages?.delete(deletedId);
- state.replyMessages?.delete(deletedId);
+ replyParentCache.delete(deletedId);
  state.privateReplyContexts?.delete(deletedId);
  state.hiddenMessageIds?.delete(deletedId);
  state.selectedMessageIds?.delete(deletedId);
@@ -2218,7 +2220,7 @@ $('workspaceInboxTabs').addEventListener('click',e=>{const criteria=window.Bizmi
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
 const groupSettingsState=window.BizmindGroupSettingsState.create();
 Object.defineProperty(state,"groupSettings",{configurable:true,enumerable:true,get:()=>groupSettingsState.get(),set:value=>{if(value==null)groupSettingsState.clear();else groupSettingsState.set(value)}});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState,getGroupSettingsStateController:()=>groupSettingsState,getConversationRealtimeController:()=>conversationRealtimeController});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState,getGroupSettingsStateController:()=>groupSettingsState,getConversationRealtimeController:()=>conversationRealtimeController});
 function handleAuthStateChange(event,session){
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
   authLifecycleVersion++;

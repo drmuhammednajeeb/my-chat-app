@@ -68,7 +68,7 @@ function extractFunction(name, input = source) {
     if (char === '{') depth += 1;
     if (char === '}') {
       depth -= 1;
-      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds');
+      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages');
     }
   }
   throw new Error('Unbalanced function body: ' + name);
@@ -269,7 +269,7 @@ test('conversation subscription listens for hard deletes and soft-delete renderi
 test('hard-deleting the final message restores the empty-conversation state', () => {
   const state = {
     active: { id: 'c1' }, messages: [{ id: 'm1', conversation_id: 'c1' }],
-    messageIds: new Set(['m1']), pinnedMessages: new Map(),
+    messageIds: new Set(['m1']), replyMessages: new Map(), pinnedMessages: new Map(),
     replyMessages: new Map(), conversations: []
   };
   const area = { innerHTML: '' };
@@ -289,7 +289,8 @@ test('duplicate soft-delete events do not repeatedly replace the tombstone row',
   const state = {
     active: { id: 'c1' },
     messages: [{ id: 'm1', conversation_id: 'c1', deleted_at: deletedAt }],
-    messageIds: new Set(['m1'])
+    messageIds: new Set(['m1']),
+    replyMessages: new Map()
   };
   let renders = 0;
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageUpdateRealtime') + ')', {
@@ -1260,7 +1261,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v113"/);
+  assert.match(worker, /CACHE_VERSION = "v114"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
@@ -1706,7 +1707,7 @@ test('message loader and jump-to-message keep reply-parent cache tombstone-aware
   assert.ok(loaderSource.includes('for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id)'));
   for (const entry of [source, templateSource]) {
     assert.ok(entry.includes('(parents||[]).filter(m=>m.conversation_id===conversationId&&!isHardDeletedMessage(conversationId,m.id))'));
-    assert.ok(entry.includes('if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming)'));
+    assert.ok(entry.includes('if(replyParentCache.has(incoming.id))replyParentCache.set(incoming.id,incoming)'));
   }
 });
 
@@ -1758,7 +1759,7 @@ test('hide-for-me removes the message from active timeline indexes without erasi
   const hideEnd = source.indexOf('async function deleteMessageForEveryone', hideStart);
   const hide = source.slice(hideStart, hideEnd);
   assert.match(hide, /messageTimelineStore\.remove\(message\.id/);
-  assert.match(hide, /state\.replyMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /replyParentCache\.delete\(message\.id\)/);
   assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
   assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
   assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
