@@ -103,5 +103,5 @@ test('composer sticker selection sets only the emoji and dispatches input', () =
 });
 
 test('defines the message preview helper exactly once', () => {
- assert.equal((source.match(/function previewMessage\\s*\\(/g) || []).length, 1);
+ assert.equal((source.match(/function previewMessage\s*\(/g) || []).length, 1);
 });
