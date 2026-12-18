@@ -320,7 +320,7 @@ test('message loader reconciles the latest server page while preserving explicit
   assert.match(load, /window\.BizmindMessageLoader\.loadMessages/);
   assert.match(loaderSource, /function mergeWindow\(currentRows, fetchedRows, conversationId, syncStartedAt, clearedBefore, compare, loadedHistoryIds\)/);
   assert.match(loaderSource, /isAfterClear\(row, clearedBefore\)/);
-  assert.match(older, /older\.forEach\(message=>state\.loadedHistoryIds\.add\(message\.id\)\)/);
+  assert.match(older, /older\.forEach\(message=>historyIndex\.add\(message\.id\)\)/);
   assert.match(open, /historyIndex\.clear\(\)/);
   assert.match(older, /rollbackCancelledOlderHistory\(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds\)/);
   assert.match(older, /const rollbackApplied=rollbackCancelledOlderHistory/);
