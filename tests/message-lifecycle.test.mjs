@@ -11,6 +11,8 @@ const olderLoaderSource = await readFile(new URL('../modules/older-message-loade
 const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
+const receiptStateSource = await readFile(new URL('../modules/conversation-read-state.js', import.meta.url), 'utf8');
+const stickerRendererSource = await readFile(new URL('../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
 const messageVisibilityMigration = await readFile(new URL('../supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
@@ -109,7 +111,7 @@ test('stickers are sent through the existing message pipeline and rendered as va
   assert.match(source, /stickerRenderer\.decodeSticker\(content\)/);
   assert.match(source, /stickerRenderer\.renderContent\(m\.content\)/);
   assert.doesNotMatch(source, /CHAT_STICKERS\.includes\(emoji\)/);
-  assert.match(source, /sanitizeComposerValue/);
+  assert.match(stickerRendererSource, /function sanitizeComposerValue\(/);
 });
 
 test('voice recording is isolated in its own module and legacy capture code is absent from the app shell', () => {
@@ -576,8 +578,8 @@ test('receipt writes are serialized per conversation and delivery/read cursors a
   const document = { querySelectorAll: () => [] };
   const conversationReadState = { set() {}, get() { return null; }, clear() {} };
   const receiptContext = vm.createContext({ state, conversationReadState, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
-  receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', receiptContext);
-  receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', receiptContext);
+  receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp', receiptStateSource) + ')', receiptContext);
+  receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts', receiptStateSource) + ')', receiptContext);
   const receipt = vm.runInContext('(' + extractFunction('markConversationReceipt') + ')', receiptContext);
   const first = receipt('c1', false, 3);
   await new Promise(resolve => setImmediate(resolve));
