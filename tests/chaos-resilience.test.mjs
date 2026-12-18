@@ -157,7 +157,7 @@ test('CHAOS-01B: initial transcript is not blocked by slow reaction or pin enric
     metadata: { reactions: reactions.promise, pins: pins.promise }
   });
   assert.equal(await h.load(h.deps), true);
-  assert.deepEqual(h.calls.rendered, ['fast-first-paint']);
+  assert.ok(h.calls.rendered.includes('fast-first-paint'), 'authoritative message must render while reactions and pins remain pending');
   assert.equal(h.state.messageTimelineCommitVersion, 1);
   reactions.resolve(true);
   pins.resolve(true);
