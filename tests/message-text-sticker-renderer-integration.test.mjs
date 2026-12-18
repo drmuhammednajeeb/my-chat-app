@@ -12,9 +12,9 @@ test('text and sticker renderer loads once after bubble structure and before the
  assert.ok(html.indexOf(source)<html.indexOf('__bootMainScriptStarted'));
 });
 test('message preview and bubble rendering delegate to the extracted renderer',()=>{
- assert.match(html,/messageTextStickerRenderer\.preview\(m\.content\)/);
- assert.match(html,/messageTextStickerRenderer\.preview\(m\.content\)/);
- assert.match(html,/messageTextStickerRenderer\.preview\(m\.content\)/);
+ assert.match(html,/stickerRenderer\.preview\(m\.content\)/);
+ assert.match(html,/stickerRenderer\.preview\(m\.content\)/);
+ assert.match(html,/stickerRenderer\.preview\(m\.content\)/);
  assert.doesNotMatch(html,/visual\.className='message-sticker'/);
  assert.doesNotMatch(html,/t\.className='message-content';t\.textContent=m\.content/);
 });
@@ -24,7 +24,7 @@ test('service worker precaches the renderer under a new shell cache version',()=
 });
 
 test('legacy sticker token format is handled by the shared renderer and never shown raw in previews',()=>{
- assert.match(html,/messageTextStickerRenderer\.preview\(m\.content\)/);
+ assert.match(html,/stickerRenderer\.preview\(m\.content\)/);
 });
 
 test('conversation sidebar preview uses the shared message preview formatter instead of raw message content',()=>{
