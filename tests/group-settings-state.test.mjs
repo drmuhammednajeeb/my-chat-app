@@ -78,3 +78,38 @@ test('session reset clears settings and invalidates pending lifecycle tokens', (
   assert.equal(owner.isCurrentWrite(write), false);
   assert.equal(owner.getLifecycleGeneration(), 1);
 });
+
+
+test('group settings snapshots isolate caller-owned objects and freeze nested values', () => {
+  const owner = createOwner();
+  const input = {
+    conversation_id: 'group-a',
+    theme_color: 'blue',
+    policy: { allowed_roles: ['owner', 'admin'] }
+  };
+  owner.set(input);
+  assert.equal(Object.getPrototypeOf(owner.get()), Object.getPrototypeOf(input));
+  input.theme_color = 'red';
+  input.policy.allowed_roles.push('member');
+
+  const snapshot = owner.get('group-a');
+  assert.equal(snapshot.theme_color, 'blue');
+  assert.deepEqual(Array.from(snapshot.policy.allowed_roles), ['owner', 'admin']);
+  assert.equal(Object.isFrozen(snapshot), true);
+  assert.equal(Object.isFrozen(snapshot.policy), true);
+  assert.equal(Object.isFrozen(snapshot.policy.allowed_roles), true);
+  assert.throws(() => { snapshot.theme_color = 'green'; }, TypeError);
+  assert.throws(() => { snapshot.policy.allowed_roles.push('guest'); }, TypeError);
+  assert.equal(owner.get('group-a').theme_color, 'blue');
+});
+
+test('group settings getters do not expose mutable owner-held references', () => {
+  const owner = createOwner();
+  owner.set({ conversation_id: 'group-a', preferences: { pinned: ['one'] } });
+  const first = owner.get();
+  const second = owner.get('group-a');
+  assert.equal(first, second);
+  assert.equal(Object.isFrozen(first.preferences), true);
+  assert.throws(() => { first.preferences.pinned[0] = 'changed'; }, TypeError);
+  assert.equal(owner.get().preferences.pinned[0], 'one');
+});
