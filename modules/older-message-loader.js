@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  async function loadOlderMessages(deps){
- const {state,$,repository:injectedRepository,timelineStore,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
+ const {state,$,repository:injectedRepository,timelineStore,renderIndex,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
  const conversationId=state.active?.id,area=$('messages');
  if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
  if(!timelineStore||typeof timelineStore.replace!=='function')throw new TypeError('OlderMessageLoader requires timelineStore');
@@ -11,7 +11,7 @@
  const filterDeleted=rows=>(rows||[]).filter(message=>message?.conversation_id===conversationId&&!hardDeletedIds().has(message.id));
  const reconcileHardDeletes=()=>{
   for(const id of hardDeletedIds()){
-   timelineStore.remove(id,{conversationId});state.messageIds?.delete(id);state.loadedHistoryIds?.delete(id);state.replyMessages?.delete(id);
+   timelineStore.remove(id,{conversationId});activeRenderIndex?.delete(id);state.loadedHistoryIds?.delete(id);state.replyMessages?.delete(id);
    const node=Array.from(area.querySelectorAll('.message')).find(item=>item.dataset.messageId===id);if(node)node.remove();
   }
  };
@@ -67,11 +67,11 @@
    if(requestId!==state.messageLoadVersion||state.active?.id!==conversationId){rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds);return false;}
    reconcileHardDeletes();
    if(hardDeletedIds().has(message.id))continue;
-   if(state.messageIds.has(message.id))continue;
+   if(activeRenderIndex.has(message.id))continue;
    if(!originalMessageIdSet.has(message.id))renderedHistoryIds.add(message.id);
    const rendered=await renderMessage(message,conversationId,requestId);
    if(hardDeletedIds().has(message.id)){reconcileHardDeletes();continue}
-   if(!rendered&&!state.messageIds.has(message.id))throw new Error('Older message rendering did not complete');
+   if(!rendered&&!activeRenderIndex.has(message.id))throw new Error('Older message rendering did not complete');
   }
   if(requestId!==state.messageLoadVersion||state.active?.id!==conversationId){rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds);return false;}
   reconcileHardDeletes();
