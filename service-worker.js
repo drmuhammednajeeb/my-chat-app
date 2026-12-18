@@ -61,6 +61,8 @@ self.addEventListener("install", event => {
       new URL("./membership.js", base).href,
       new URL("./membership.css", base).href,
       new URL("./modules/app-shell.css", base).href,
+      new URL("./modules/conversation-menu-ux.css", base).href,
+      new URL("./conversation-menu-ux.js", base).href,
       new URL("./modules/loading-diagnostics.css", base).href,
       new URL("./modules/interface-polish.css", base).href,
       new URL("./modules/user-directory-dashboard.css", base).href,
