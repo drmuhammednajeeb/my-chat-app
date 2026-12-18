@@ -9,6 +9,7 @@ const source = await readFile(new URL('../index.html', import.meta.url), 'utf8')
 const templateSource = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
+const renderIndexSource = await readFile(new URL('../modules/message-render-index.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
 const messageVisibilityMigration = await readFile(new URL('../supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql', import.meta.url), 'utf8');
@@ -16,6 +17,7 @@ const repositorySource = await readFile(new URL('../services/chat-message-reposi
 const olderLoaderContext = { window: {}, console };
 vm.runInNewContext(repositorySource, olderLoaderContext);
 vm.runInNewContext(timelineStoreSource, olderLoaderContext);
+vm.runInNewContext(renderIndexSource, olderLoaderContext);
 vm.runInNewContext(olderLoaderSource, olderLoaderContext);
 const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
 function createTimelineStore(state) { return olderLoaderContext.window.BizmindMessageTimelineStore.create({ state, compare: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at) }); }
@@ -66,7 +68,7 @@ function extractFunction(name, input = source) {
     if (char === '{') depth += 1;
     if (char === '}') {
       depth -= 1;
-      if (depth === 0) return input.slice(start, i + 1);
+      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds');
     }
   }
   throw new Error('Unbalanced function body: ' + name);
