@@ -12,6 +12,19 @@
     let dashboardRequestGeneration = 0;
     let dashboardLoading = false;
     let mutationGeneration = 0;
+
+    // Keep Team payloads private at both ingress and egress. RPC payloads are
+    // JSON-shaped data; recursively copy arrays and plain object fields so a
+    // renderer or caller cannot mutate the controller's internal snapshot.
+    function cloneSnapshot(value) {
+      if (Array.isArray(value)) return Object.freeze(value.map(cloneSnapshot));
+      if (value && typeof value === 'object') {
+        const copy = {};
+        for (const [key, item] of Object.entries(value)) copy[key] = cloneSnapshot(item);
+        return Object.freeze(copy);
+      }
+      return value;
+    }
     function beginDashboardLoad(userId) {
       const token = Object.freeze({ generation: ++dashboardRequestGeneration, userId });
       dashboardLoading = true;
@@ -34,7 +47,7 @@
       return !!context && context.userId === userId && context.generation === mutationGeneration;
     }
     function getDashboard() { return dashboardData; }
-    function setDashboard(data) { dashboardData = data && typeof data === 'object' ? data : {}; admin = true; return dashboardData; }
+    function setDashboard(data) { dashboardData = data && typeof data === 'object' ? cloneSnapshot(data) : {}; admin = true; return dashboardData; }
     function clearDashboard() { dashboardData = null; admin = false; return true; }
     function isAdmin() { return admin; }
     function getMembers() { return members; }
@@ -52,7 +65,7 @@
     }
     function setMembers(token, userId, groupId, rows) {
       if (!isCurrentMembersLoad(token, userId, groupId)) return false;
-      members = Array.isArray(rows) ? rows : [];
+      members = cloneSnapshot(Array.isArray(rows) ? rows : []);
       membersLoadedFor = groupId;
       membersLoading = false;
       return true;
