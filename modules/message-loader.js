@@ -624,7 +624,7 @@
     }
   }
 
-  function invalidateVisibilityBoundary(state, conversationId, timelineStore, renderIndex, replyParentCache) {
+  function invalidateVisibilityBoundary(state, conversationId, timelineStore, renderIndex, replyParentCache, pinStore) {
     if (!state || !conversationId || state.active?.id !== conversationId
       || typeof timelineStore?.clear !== 'function') return false;
     state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
