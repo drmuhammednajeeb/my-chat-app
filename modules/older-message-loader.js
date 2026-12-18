@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  async function loadOlderMessages(deps){
- const {state,$,repository:injectedRepository,timelineStore,renderIndex,replyParentCache:injectedReplyParentCache,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
+ const {state,$,repository:injectedRepository,timelineStore,renderIndex,replyParentCache:injectedReplyParentCache,historyIndex:injectedHistoryIndex,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
  const conversationId=state.active?.id,area=$('messages');
  if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
  if(!timelineStore||typeof timelineStore.replace!=='function')throw new TypeError('OlderMessageLoader requires timelineStore');
@@ -13,7 +13,7 @@
  const filterDeleted=rows=>(rows||[]).filter(message=>message?.conversation_id===conversationId&&!hardDeletedIds().has(message.id));
  const reconcileHardDeletes=()=>{
   for(const id of hardDeletedIds()){
-   timelineStore.remove(id,{conversationId});activeRenderIndex?.delete(id);state.loadedHistoryIds?.delete(id);replyCache.delete(id);
+   timelineStore.remove(id,{conversationId});activeRenderIndex?.delete(id);(injectedHistoryIndex||state.loadedHistoryIds)?.delete(id);replyCache.delete(id);
    const node=Array.from(area.querySelectorAll('.message')).find(item=>item.dataset.messageId===id);if(node)node.remove();
   }
  };
@@ -29,8 +29,8 @@
  const loader=document.createElement('div');loader.className='messages-history-loader';loader.textContent='جارٍ تحميل الرسائل الأقدم…';area.prepend(loader);
  const originalFirstChild=loader.nextSibling;
  let olderIds=new Set(),renderedHistoryIds=new Set(),requestRowsById=new Map();
- state.loadedHistoryIds ||= new Set();
- const originalLoadedHistoryIds=new Set(state.loadedHistoryIds);
+ const historyIndex=injectedHistoryIndex||(state.loadedHistoryIds||(state.loadedHistoryIds=new Set()));
+ const originalLoadedHistoryIds=typeof historyIndex.snapshot==='function'?historyIndex.snapshot():new Set(historyIndex);
  try{
   const {data,error}=await repository.fetchOlderPage({conversationId,cursor:oldest,clearedBefore:state.activeChatPreference?.cleared_before||null,limit:50});
   if(error)throw error;
@@ -57,7 +57,7 @@
   else (replyResult?.data||[]).filter(parent=>parent.conversation_id===conversationId&&!hardDeletedIds().has(parent.id)).forEach(parent=>replyCache.set(parent.id,parent));
   // Mark the page as retained before yielding to asynchronous rendering. A concurrent
   // reconciliation must treat these in-flight rows as loaded history.
-  older.forEach(message=>state.loadedHistoryIds.add(message.id));
+  older.forEach(message=>historyIndex.add(message.id));
   reconcileHardDeletes();
   older=filterDeleted(older);
   const merged=new Map([...older,...filterDeleted(state.messages)].map(message=>[message.id,message]));
