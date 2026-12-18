@@ -8,10 +8,11 @@
       if(!deps||deps[key]===undefined||deps[key]===null)throw new Error('Message pin presentation requires '+key);
     }
     const {state,document,$,messagePreview,jumpToMessage,toggleMessagePin}=deps;
+    const replyParentCache=deps.replyParentCache;
 
     function findMessage(messageId){
       if(state.messageHardDeletedIds?.get(state.active?.id)?.has(messageId))return null;
-      return state.messages.find(message=>message.id===messageId)||state.replyMessages.get(messageId);
+      return state.messages.find(message=>message.id===messageId)||replyParentCache?.get?.(messageId)||state.replyMessages?.get?.(messageId);
     }
 
     function renderBanner(){
