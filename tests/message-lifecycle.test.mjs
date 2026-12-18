@@ -1759,7 +1759,7 @@ test('hide-for-me removes the message from active timeline indexes without erasi
   const hideEnd = source.indexOf('async function deleteMessageForEveryone', hideStart);
   const hide = source.slice(hideStart, hideEnd);
   assert.match(hide, /messageTimelineStore\.remove\(message\.id/);
-  assert.match(hide, /state\.replyMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /replyParentCache\.delete\(message\.id\)/);
   assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
   assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
   assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
