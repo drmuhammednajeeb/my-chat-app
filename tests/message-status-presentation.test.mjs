@@ -105,7 +105,7 @@ test("presentation module has no persistence, authorization or receipt mutation 
 });
 
 test("receipt merge keeps the newest delivered and read timestamps",function(){
- const context=vm.createContext({console});vm.runInContext(source,context);
+ const context=vm.createContext({console,Map,Object,Array,Date});vm.runInContext(receiptStateSource,context);
  const merge=context.BizmindConversationReadState.mergeConversationMemberReceipts;
  const older="2026-11-30T10:00:00.000Z",newer="2026-11-30T10:02:00.000Z";
  const result=merge({last_delivered_at:newer,last_read_at:older},{last_delivered_at:older,last_read_at:newer});
