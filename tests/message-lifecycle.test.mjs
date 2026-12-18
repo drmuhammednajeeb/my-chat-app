@@ -102,7 +102,9 @@ test('stickers are sent through the existing message pipeline and rendered as va
   assert.match(source, /messageTextStickerRenderer\.decodeSticker\(content\)/);
   assert.match(source, /messageTextStickerRenderer\.renderContent\(m\.content\)/);
   assert.doesNotMatch(source, /CHAT_STICKERS\.includes\(emoji\)/);
-  assert.match(source, /\$\('messageInput'\)\.value=encodeChatSticker\(emoji\);sendMessage\(\)/);
+  assert.match(source, /input\\.value=emoji;input\\.dataset\\.bizmindStickerEmoji=emoji;sendMessage\\(\\)/);
+  assert.match(source, /sanitizeComposerValue/);
+  assert.doesNotMatch(source, /messageInput'\\)\\.value=encodeChatSticker\\(emoji/);
 });
 
 test('voice recording is isolated in its own module and legacy capture code is absent from the app shell', () => {
@@ -1778,4 +1780,24 @@ test('private reply quote loading and realtime are fenced by the current user hi
     assert.ok(realtime.includes("from('user_hidden_messages')") && realtime.includes('.maybeSingle()'), 'realtime inserts must verify hidden-source state before rendering');
     assert.ok(realtime.includes('if(data){state.privateReplyContexts.delete(context.direct_message_id);return false}'), 'hidden sources must never enter the realtime quote cache');
   }
+});
+
+
+test("sticker composer sanitization converts valid internal tokens to emoji and removes malformed internal labels", async () => {
+  const stickerSource = await readFile(new URL('../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
+  const sandbox = {
+    window: {},
+    document: { createElement: () => ({ setAttribute() {} }) }
+  };
+  vm.runInNewContext(stickerSource, sandbox);
+  const renderer = sandbox.window.BizmindMessageTextStickerRenderer.create({ document: sandbox.document });
+  const valid = renderer.sanitizeComposerValue('[[bizmind-sticker:❤️]]');
+  assert.equal(valid.value, '❤️');
+  assert.equal(valid.stickerEmoji, '❤️');
+  const legacy = renderer.sanitizeComposerValue('[[😎:bizmind-sticker]]');
+  assert.equal(legacy.value, '😎');
+  assert.equal(legacy.stickerEmoji, '😎');
+  const malformed = renderer.sanitizeComposerValue('قبل [:bizmind-sticker:]] بعد');
+  assert.equal(malformed.value, 'قبل  بعد');
+  assert.equal(malformed.stickerEmoji, null);
 });
