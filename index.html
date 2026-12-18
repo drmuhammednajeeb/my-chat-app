@@ -1239,7 +1239,7 @@ async function loadOlderMessages(){
  return window.BizmindOlderHistory.loadOlderMessages({
   state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,
   messageReactions,renderMessage,compareMessagesChronologically,
-  rollbackCancelledOlderHistory,reconcileMessageTimeline,toast,historyIndex
+  rollbackCancelledOlderHistory,reconcileMessageTimeline,toast
  });
 }
 function messagePollingDelay(){
