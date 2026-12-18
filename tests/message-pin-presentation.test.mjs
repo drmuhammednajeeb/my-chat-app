@@ -38,6 +38,7 @@ function harness(overrides={}){
   };
   const document={createElement:()=>new FakeElement()};
   const calls={jump:[],unpin:[]};
+  const document={querySelectorAll:()=>[]};
   const sandbox={window:{},document,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
   vm.runInNewContext(pinStoreSource,sandbox);
   vm.runInNewContext(source,sandbox);
