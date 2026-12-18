@@ -77,7 +77,7 @@ function harness() {
   };
   const sandbox = { window: {}, console, Promise, Map, Set, Number, String, Object };
   vm.runInNewContext(source, sandbox);
-  return { controller: sandbox.window.BizmindSessionIdentityController.create(controllerDeps), state, calls, elements, teamStateController, conversationReadStateController };
+  return { controller: sandbox.window.BizmindSessionIdentityController.create(controllerDeps), state, calls, elements, teamStateController, conversationReadStateController, renderIndex };
 }
 
 test('session reset invalidates and clears account-scoped state before returning', () => {
