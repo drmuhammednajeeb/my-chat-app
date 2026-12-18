@@ -4,11 +4,11 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-reply-parent-cache.js', import.meta.url), 'utf8');
-function create() {
+function create(options = {}) {
   const sandbox = { Map, Object, Array };
   sandbox.window = sandbox;
   vm.runInNewContext(source, sandbox);
-  return sandbox.BizmindMessageReplyParentCache.create();
+  return sandbox.BizmindMessageReplyParentCache.create(options);
 }
 
 test('reply-parent cache validates keys and returns defensive row copies', () => {
