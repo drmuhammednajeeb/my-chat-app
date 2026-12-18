@@ -8,6 +8,7 @@
       const message = input.message;
       const isCurrent = input.isCurrent;
       const isHardDeleted = typeof input.isHardDeletedMessage === "function" ? input.isHardDeletedMessage : () => false;
+      const replyCache = input.replyParentCache || input.replyMessages;
       if (!message || !message.id || typeof isCurrent !== "function" || !isCurrent() || isHardDeleted(message.id)) return null;
 
       const conversation = input.conversation || {};
@@ -34,9 +35,9 @@
         const hiddenParent = input.hiddenMessageIds && typeof input.hiddenMessageIds.has === "function"
           && input.hiddenMessageIds.has(message.reply_to);
         let parent = hiddenParent ? null : ((Array.isArray(input.messages) ? input.messages.find(item => item && item.id === message.reply_to) : null)
-          || (input.replyMessages && typeof input.replyMessages.get === "function" ? input.replyMessages.get(message.reply_to) : null));
+          || (replyCache && typeof replyCache.get === "function" ? replyCache.get(message.reply_to) : null));
         if (parent && isHardDeleted(parent.id)) {
-          input.replyMessages?.delete?.(parent.id);
+          replyCache?.delete?.(parent.id);
           parent = null;
         }
 
@@ -52,8 +53,8 @@
             if (!result.error && result.data && !isHardDeleted(result.data.id)
               && result.data.conversation_id === (input.conversationId || conversation.id)) {
               parent = result.data;
-              if (input.replyMessages && typeof input.replyMessages.set === "function") {
-                input.replyMessages.set(parent.id, parent);
+              if (replyCache && typeof replyCache.set === "function") {
+                replyCache.set(parent.id, parent);
               }
             } else if (result.error && typeof input.warn === "function") {
               input.warn("Reply parent could not be loaded:", result.error.message);
