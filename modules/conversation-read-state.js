@@ -2,6 +2,22 @@
 (function (root) {
   'use strict';
 
+  function latestReceiptTimestamp(current, incoming) {
+    const currentTime = Date.parse(current || '');
+    const incomingTime = Date.parse(incoming || '');
+    if (!Number.isFinite(incomingTime)) return Number.isFinite(currentTime) ? current : null;
+    return !Number.isFinite(currentTime) || incomingTime >= currentTime ? incoming : current;
+  }
+
+  function mergeConversationMemberReceipts(current, incoming) {
+    return {
+      ...(current || {}),
+      ...(incoming || {}),
+      last_delivered_at: latestReceiptTimestamp(current?.last_delivered_at, incoming?.last_delivered_at),
+      last_read_at: latestReceiptTimestamp(current?.last_read_at, incoming?.last_read_at)
+    };
+  }
+
   function create() {
     let reads = new Map();
 
@@ -46,5 +62,5 @@
     return Object.freeze({ setAll, set, get, snapshot, clear });
   }
 
-  root.BizmindConversationReadState = Object.freeze({ create });
+  root.BizmindConversationReadState = Object.freeze({ create, latestReceiptTimestamp, mergeConversationMemberReceipts });
 })(typeof window !== 'undefined' ? window : globalThis);
