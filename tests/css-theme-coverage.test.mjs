@@ -88,7 +88,8 @@ const expectedColorBaseline = {
   "modules/auth-light.css": 19,
   "modules/app-updater.css": 2,
   "modules/boot-screen.css": 6,
-  "modules/custom-list-editor.css": 11
+  "modules/custom-list-editor.css": 11,
+  "modules/conversation-menu-ux.css": 0
 };
 
 const expectedInlineStyleAttributes = [
