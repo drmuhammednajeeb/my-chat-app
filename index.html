@@ -1001,10 +1001,7 @@ function getConversationDraftController(){
 function activateConversationDraft(conversationId,userId){
  const drafts=getConversationDraftController();if(!drafts){$('messageInput').value='';return}
  const restored=drafts.activate({userId,conversationId,currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
- const sanitized=messageTextStickerRenderer.sanitizeComposerValue(restored);
- const input=$('messageInput');input.value=sanitized.value;
- if(sanitized.stickerEmoji)input.dataset.bizmindStickerEmoji=sanitized.stickerEmoji;
- else delete input.dataset.bizmindStickerEmoji;
+ messageTextStickerRenderer.restoreComposerValue($('messageInput'),restored);
 }
 window.addEventListener('pagehide',()=>getConversationDraftController()?.flush({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget}));
 let conversationComposerView=null;
@@ -1313,7 +1310,7 @@ async function pollMessagesFallback(conversationId,generation=state.messagePollG
   for(const message of fetched){
    if(generation!==state.messagePollGeneration||state.active?.id!==conversationId||messageRequestId!==state.messageLoadVersion)return;
    if(isHardDeletedMessage(conversationId,message.id))continue;
-   if(!message.deleted_at)conversationPreviewChanged=window.BizmindConversationNavigationController?.updateConversationPreviewFromMessage(message,false)||conversationPreviewChanged;
+   if(!message.deleted_at)conversationPreviewChanged=updateConversationPreviewFromMessage(message,false)||conversationPreviewChanged;
    const existing=current.get(message.id);
    if(existing){
     const changed=existing.content!==message.content||existing.edited_at!==message.edited_at||existing.deleted_at!==message.deleted_at||existing.attachment_path!==message.attachment_path||existing.attachment_type!==message.attachment_type;
@@ -1431,7 +1428,7 @@ function handleMessageUpdateRealtime(payload,conversationId){
   if(conversation?.last_message?.id===incoming.id)loadConversations().catch(error=>console.warn('Conversation preview refresh failed:',error));
   return;
  }
- window.BizmindConversationNavigationController?.updateConversationPreviewFromMessage(incoming);
+ updateConversationPreviewFromMessage(incoming);
  const row=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===incoming.id);
  if(row){
   const bubble=row.querySelector('.bubble');let content=bubble?.querySelector('.message-content');
@@ -1522,7 +1519,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
    configure:nextChannel=>{
     channel=nextChannel;state.channel=channel;
      return conversationRealtimeEvents.registerPostgresChanges(channel,[
-       {filter:{event:'INSERT',schema:'public',table:'chat_messages'},handler:guardConversationRealtimeHandler(p=>{diagnosticsController.recordRealtimeReceived(p.new?.conversation_id||null);if(p.new?.conversation_id!==id||state.active?.id!==id)return;diagnosticsController.recordRealtimeApplied(new Date().toLocaleTimeString('en-GB'),id,'INSERT');diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;window.BizmindConversationNavigationController?.updateConversationPreviewFromMessage(incoming);messageTimelineStore.upsert(incoming,{conversationId:id});const alreadyRendered=state.messageIds.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)},isCurrent)},
+       {filter:{event:'INSERT',schema:'public',table:'chat_messages'},handler:guardConversationRealtimeHandler(p=>{diagnosticsController.recordRealtimeReceived(p.new?.conversation_id||null);if(p.new?.conversation_id!==id||state.active?.id!==id)return;diagnosticsController.recordRealtimeApplied(new Date().toLocaleTimeString('en-GB'),id,'INSERT');diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;updateConversationPreviewFromMessage(incoming);messageTimelineStore.upsert(incoming,{conversationId:id});const alreadyRendered=state.messageIds.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)},isCurrent)},
        {filter:{event:'UPDATE',schema:'public',table:'chat_messages',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>handleMessageUpdateRealtime(p,id),isCurrent)},
        {filter:{event:'DELETE',schema:'public',table:'chat_messages'},handler:guardConversationRealtimeHandler(p=>handleMessageDeleteRealtime(p,id),isCurrent)},
        {filter:{event:'INSERT',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent)},
@@ -1799,7 +1796,7 @@ async function sendMessage(){
     assertCurrentMessageSend(sendContext);
     if(!rendered)toast('تم حفظ الرسالة، لكن تعذر عرضها فوراً. أعد فتح المحادثة لتحديث العرض.');
    }
-   window.BizmindConversationNavigationController?.updateConversationPreviewFromMessage(savedMessage);
+   updateConversationPreviewFromMessage(savedMessage);
   }
  }finally{releaseMessageSendOwnership(sendContext)}
 }
