@@ -13,7 +13,7 @@
     let dashboardLoading = false;
     let mutationGeneration = 0;
 
-    // Keep owner-held state private at both ingress and egress. RPC payloads are
+    // Keep Team payloads private at both ingress and egress. RPC payloads are
     // JSON-shaped data; recursively copy arrays and plain object fields so a
     // renderer or caller cannot mutate the controller's internal snapshot.
     function cloneSnapshot(value) {
