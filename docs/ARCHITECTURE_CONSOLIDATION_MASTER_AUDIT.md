@@ -87,7 +87,7 @@ Focused tests cover the visible-row fast path, fail-closed readiness, and reconc
 
 The clear-before and hide-for-me behavior was synchronized into the template rather than being left only in the generated HTML.
 
-The main inline application script is currently **214,245 characters**, below the existing **215,000-character** architecture ceiling. Jump-to-message window rebuilding was extracted to `modules/message-loader.js` to preserve this guardrail rather than raising the ceiling.
+The main inline application script is currently **214,343 characters**, below the existing **215,000-character** architecture ceiling. Jump-to-message window rebuilding was extracted to `modules/message-loader.js` to preserve this guardrail rather than raising the ceiling.
 
 Because the extracted module is precached, the service-worker shell cache was advanced to **v114**, and cache-version contract tests were updated accordingly.
 
