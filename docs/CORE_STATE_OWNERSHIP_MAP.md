@@ -26,7 +26,7 @@ A regression test now recomputes these static metrics from both HTML files and c
 
 ## Targeted semantic ownership spot-check — 2026-12-17
 
-The following source-level traces were inspected at the verified PR #334 source head. This is a bounded spot-check of high-risk ownership boundaries, not a complete AST-derived reader/writer matrix across all 59 modules.
+The following source-level traces were inspected at the verified PR #334 source head. This is a bounded spot-check of high-risk ownership boundaries, not a complete AST-derived reader/writer matrix across all 60 modules.
 
 | Boundary | Direct source evidence | Current assessment |
 |---|---|---|
