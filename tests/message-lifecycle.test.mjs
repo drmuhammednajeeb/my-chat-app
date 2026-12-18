@@ -83,7 +83,8 @@ test('message reactions are restored through an isolated realtime module and cac
   assert.match(reactionSource, /repository\.listReactions/);
   assert.match(reactionSource, /repository\.insertReaction/);
   assert.match(reactionSource, /repository\.deleteOwnReaction/);
-  assert.doesNotMatch(reactionSource, /\.upsert\(/);
+  assert.doesNotMatch(reactionSource, /state\.reactions/);
+  assert.match(reactionSource, /function getSnapshot\(\)/);
   assert.match(reactionSource, /readOwnReaction/);
   assert.match(reactionSource, /applyRealtimeEvent/);
   assert.match(reactionStyles, /\.message-reaction-picker/);
