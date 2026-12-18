@@ -18,7 +18,7 @@ test('exposes a frozen narrow API and immutable supported sticker catalog',()=>{
  const renderer=setup();
  assert.ok(Object.isFrozen(renderer));
  assert.ok(Object.isFrozen(renderer.stickers));
- assert.deepEqual(Object.keys(renderer),['stickers','encodeSticker','decodeSticker','renderContent','preview']);
+ assert.deepEqual(Object.keys(renderer),['stickers','encodeSticker','decodeSticker','sanitizeComposerValue','renderContent','preview']);
  assert.equal(renderer.stickers.length,24);
 });
 test('encodes and decodes only supported sticker tokens',()=>{
