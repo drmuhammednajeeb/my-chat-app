@@ -2636,8 +2636,9 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 <script>
 
-async function replyPrivatelyToGroupMessage(m){if(state.hiddenMessageIdsReady===false||state.hiddenMessageIds?.has(m?.id))return toast('هذه الرسالة مخفية لديك أو لم تكتمل تهيئة إعدادات الإخفاء');const c=state.active,profile=(c?.members||[]).find(x=>x.user_id===m.sender_id)?.profile;if(c?.type!=='group'||!profile?.id||m.sender_id===state.user.id)return toast('تعذر فتح الرد الخاص');state.privateReplyPending={sourceConversationId:c.id,sourceMessageId:m.id,quotedContent:messagePreview(m).slice(0,1200),quotedSenderId:m.sender_id};await openDirectConversation(profile);if(state.active?.type==='direct'){renderComposerContext();$('messageInput').focus();toast('هذا الرد خاص ولن يظهر في المجموعة')}else{state.privateReplyPending=null;renderComposerContext()}}
+async function replyPrivatelyToGroupMessage(m){if(state.hiddenMessageIdsReady!==true||state.hiddenMessageIds?.has(m?.id))return toast('هذه الرسالة مخفية لديك أو لم تكتمل تهيئة إعدادات الإخفاء');const c=state.active,profile=(c?.members||[]).find(x=>x.user_id===m.sender_id)?.profile;if(c?.type!=='group'||!profile?.id||m.sender_id===state.user.id)return toast('تعذر فتح الرد الخاص');state.privateReplyPending={sourceConversationId:c.id,sourceMessageId:m.id,quotedContent:messagePreview(m).slice(0,1200),quotedSenderId:m.sender_id};await openDirectConversation(profile);if(state.active?.type==='direct'){renderComposerContext();$('messageInput').focus();toast('هذا الرد خاص ولن يظهر في المجموعة')}else{state.privateReplyPending=null;renderComposerContext()}}
 async function loadPrivateReplyContexts(id,messages,requestId=null){
+ if(state.hiddenMessageIdsReady!==true){state.privateReplyContexts=new Map();return false;}
  const userId=state.user?.id;
  const isCurrent=()=>state.active?.id===id&&state.user?.id===userId&&(requestId===null||requestId===state.messageLoadVersion);
  if(!isCurrent())return false;
@@ -2666,6 +2667,7 @@ async function loadPrivateReplyContexts(id,messages,requestId=null){
  }
 }
 async function applyPrivateReplyContextRealtime(context,isCurrent){
+ if(state.hiddenMessageIdsReady!==true){if(context?.direct_message_id)state.privateReplyContexts.delete(context.direct_message_id);return false;}
  const userId=state.user?.id;
  if(!context?.direct_message_id||!context?.source_message_id||!context?.source_conversation_id||!userId||!isCurrent())return false;
  try{
