@@ -35,7 +35,8 @@
         "deps.supabaseClient",
         "deps.timelineStore",
         "deps.renderIndex",
-        "deps.replyParentCache"
+        "deps.replyParentCache",
+        "deps.pinStore"
       ],
       "dependencyMode": "injected"
     },
@@ -254,7 +255,8 @@
         "deps.getListPaneStateController",
         "deps.timelineStore",
         "deps.renderIndex",
-        "deps.replyParentCache"
+        "deps.replyParentCache",
+        "deps.pinStore"
       ],
       "dependencyMode": "injected"
     },
@@ -463,7 +465,8 @@
         "deps.messagePreview",
         "deps.jumpToMessage",
         "deps.toggleMessagePin",
-        "deps.replyParentCache"
+        "deps.replyParentCache",
+        "deps.pinStore"
       ],
       "dependencyMode": "injected"
     },
@@ -663,6 +666,12 @@
         "deps.getNavigationHistoryController",
         "deps.groupRole"
       ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-pin-store.js",
+      "loadOrder": 59,
+      "dependsOn": [],
       "dependencyMode": "injected"
     }
   ]
