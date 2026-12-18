@@ -120,7 +120,8 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     const $ = id => document.getElementById(id);
     $('messageInput').value = text;
     window.__runSend = new Function(
-      'state', ', 'renderComposerContext', 'resizeComposer', 'publishTyping',
+      'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage', 'stickerRenderer',
+      'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
       'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'attachmentDraft', 'composerSnapshotSource', 'authLifecycleVersion', 'conversationComposerView', 'messageTimelineStore',
       rowEquivalentSource + ';' + composerSnapshotSource + ';' + sendLifecycleSources.join(';') + '; return (' + source + ');'
     )(
