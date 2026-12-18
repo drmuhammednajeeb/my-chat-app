@@ -1812,6 +1812,7 @@ test("conversation preview follows the newest message and ignores stale arrivals
   const previewFunction = extractFunction('updateConversationPreviewFromMessage');
   let renders = 0;
   const state = {
+    hiddenMessageIds: new Set(['hidden']),
     conversations: [
       { id: 'a', created_at: '2026-12-01T00:00:00Z', last_message: { id: 'old', created_at: '2026-12-17T10:00:00Z' } },
       { id: 'b', created_at: '2026-12-01T00:00:00Z', last_message: { id: 'other', created_at: '2026-12-16T10:00:00Z' } }
@@ -1833,6 +1834,8 @@ test("conversation preview follows the newest message and ignores stale arrivals
   assert.equal(sandbox.updatePreview(stale), false);
   assert.equal(state.conversations[0].last_message.id, 'new');
   assert.equal(renders, 1);
+  assert.equal(sandbox.updatePreview({ id: 'hidden', conversation_id: 'a', created_at: '2026-12-19T12:00:00Z' }), false);
+  assert.equal(state.conversations[0].last_message.id, 'new');
   assert.ok(source.includes('updateConversationPreviewFromMessage(incoming)'));
   assert.ok(source.includes('updateConversationPreviewFromMessage(message,false)'));
   assert.ok(templateSource.includes('updateConversationPreviewFromMessage(incoming)'));
