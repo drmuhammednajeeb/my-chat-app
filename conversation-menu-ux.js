@@ -12,7 +12,6 @@
     { id: 'conversation-menu-app', label: 'التطبيق', items: ['installAppBtn', 'refreshBtn', 'debugBtn', 'shareChannelBtn'] }
   ];
   const REDUNDANT_GROUP_SHORTCUTS = ['disappearingBtn', 'groupThemeBtn'];
-  let observer = null;
   let applying = false;
 
   function ensureGroups(menu) {
@@ -100,19 +99,14 @@
       root.updateConversationMenu = wrapped;
     }
     const menu = root.document.getElementById('chatHeaderMenu');
-    if (menu && !observer) {
-      observer = new MutationObserver(() => {
-        if (!applying) apply();
-      });
-      // Observe visibility changes only. Watching childList here would observe the
-      // textContent writes performed by apply() and could create an observer loop.
-      observer.observe(menu, { subtree: true, attributes: true, attributeFilter: ['class'] });
-    }
     const trigger = root.document.getElementById('chatHeaderMenuBtn');
     if (trigger) {
       trigger.setAttribute('aria-controls', 'chatHeaderMenu');
       trigger.setAttribute('aria-expanded', 'false');
       trigger.addEventListener('click', () => {
+        // Reconcile the menu on demand instead of observing DOM mutations globally.
+        // This keeps auth/startup interactions independent from menu rendering.
+        apply();
         const expanded = !menu?.classList.contains('hidden');
         trigger.setAttribute('aria-expanded', String(expanded));
       });
