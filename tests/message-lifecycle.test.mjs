@@ -1807,36 +1807,11 @@ test("sticker composer sanitization converts valid internal tokens to emoji and 
   assert.equal(malformed.stickerEmoji, null);
 });
 
-
-test("conversation preview follows the newest message and ignores stale arrivals", () => {
-  const previewFunction = extractFunction('updateConversationPreviewFromMessage');
-  let renders = 0;
-  const state = {
-    hiddenMessageIds: new Set(['hidden']),
-    conversations: [
-      { id: 'a', created_at: '2026-12-01T00:00:00Z', last_message: { id: 'old', created_at: '2026-12-17T10:00:00Z' } },
-      { id: 'b', created_at: '2026-12-01T00:00:00Z', last_message: { id: 'other', created_at: '2026-12-16T10:00:00Z' } }
-    ]
-  };
-  const sandbox = {
-    state,
-    compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id)),
-    isMessageRevisionNewer: (incoming, existing) => Date.parse(incoming.updated_at || incoming.created_at) >= Date.parse(existing.updated_at || existing.created_at),
-    renderConversations: () => { renders++; }
-  };
-  vm.runInNewContext(previewFunction + '\nthis.updatePreview = updateConversationPreviewFromMessage;', sandbox);
-  const newest = { id: 'new', conversation_id: 'a', created_at: '2026-12-18T12:00:00Z', content: 'latest' };
-  assert.equal(sandbox.updatePreview(newest), true);
-  assert.equal(state.conversations[0].id, 'a');
-  assert.equal(state.conversations[0].last_message.id, 'new');
-  assert.equal(renders, 1);
-  const stale = { id: 'stale', conversation_id: 'a', created_at: '2026-12-15T12:00:00Z', content: 'old arrival' };
-  assert.equal(sandbox.updatePreview(stale), false);
-  assert.equal(state.conversations[0].last_message.id, 'new');
-  assert.equal(renders, 1);
-  assert.equal(sandbox.updatePreview({ id: 'hidden', conversation_id: 'a', created_at: '2026-12-19T12:00:00Z' }), false);
-  assert.equal(state.conversations[0].last_message.id, 'new');
-  assert.ok(source.includes('updateConversationPreviewFromMessage(incoming)'));
-  assert.ok(source.includes('updateConversationPreviewFromMessage(message,false)'));
-  assert.ok(templateSource.includes('updateConversationPreviewFromMessage(incoming)'));
+  
+test("conversation preview synchronization is delegated to the navigation owner", () => {
+  for (const entry of [source, templateSource]) {
+    assert.ok(entry.includes("BizmindConversationNavigationController?.updateConversationPreviewFromMessage(incoming)"));
+    assert.ok(entry.includes("BizmindConversationNavigationController?.updateConversationPreviewFromMessage(message,false)"));
+    assert.ok(entry.includes("BizmindConversationNavigationController?.updateConversationPreviewFromMessage(savedMessage)"));
+  }
 });
