@@ -2,11 +2,12 @@
 (function(root){
  'use strict';
  async function loadOlderMessages(deps){
- const {state,$,repository:injectedRepository,timelineStore,renderIndex,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
+ const {state,$,repository:injectedRepository,timelineStore,supabaseClient,document,loadMessagePins,loadPrivateReplyContexts,messageReactions,renderMessage,compareMessagesChronologically,rollbackCancelledOlderHistory,reconcileMessageTimeline,toast}=deps;
+ const renderIndex=deps.renderIndex||{has:id=>!!state.messageIds?.has?.(id),delete:id=>state.messageIds?.delete?.(id)};
  const conversationId=state.active?.id,area=$('messages');
  if(!conversationId||state.loadingOlderMessages||!state.hasMoreMessages||!state.messages?.length)return false;
  if(!timelineStore||typeof timelineStore.replace!=='function')throw new TypeError('OlderMessageLoader requires timelineStore');
- if(!renderIndex||typeof renderIndex.has!=='function')throw new TypeError('OlderMessageLoader requires renderIndex');
+
  const replaceMessages=rows=>timelineStore.replace(rows,{conversationId});
  const hardDeletedIds=()=>state.messageHardDeletedIds?.get(conversationId)||new Set();
  const filterDeleted=rows=>(rows||[]).filter(message=>message?.conversation_id===conversationId&&!hardDeletedIds().has(message.id));
