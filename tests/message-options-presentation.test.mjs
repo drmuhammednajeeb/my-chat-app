@@ -49,11 +49,11 @@ function load(){
 
 test("message options module is wired, contracted, inventoried and precached",function(){
   assert.match(html,/getMessageOptionsPresentation\(\)\.create/);
-  assert.ok(contracts.modules.some(item=>item.path==="modules/message-options-presentation.js"&&item.loadOrder===40&&item.dependencyMode==="injected"));
+  assert.ok(contracts.modules.some(item=>item.path==="modules/message-options-presentation.js"&&item.loadOrder===44&&item.dependencyMode==="injected"));
   assert.ok(contracts.modules.some(item=>item.path==="modules/message-options-presentation.js"&&item.dependsOn.includes("deps.document")&&item.dependsOn.includes("deps.window")));
   assert.ok(inventory.modules.includes("message-options-presentation.js"));
   assert.match(worker,/message-options-presentation\.js/);
-  assert.match(worker,/CACHE_VERSION = "v115"/);
+  assert.match(worker,/CACHE_VERSION = "v118"/);
 });
 
 test("menu builds accessible options with textContent and delegates callbacks",function(){

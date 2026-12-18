@@ -82,6 +82,19 @@
 
     return Array.from(merged.values()).sort(compare);
   }
+  function getRenderIndex(state, renderIndex) {
+    if (renderIndex && ['has', 'add', 'delete', 'clear', 'snapshot'].every(method => typeof renderIndex[method] === 'function')) {
+      return renderIndex;
+    }
+    return {
+      has: id => !!state?.messageIds?.has?.(id),
+      add: id => state?.messageIds?.add?.(id),
+      delete: id => state?.messageIds?.delete?.(id),
+      clear: () => state?.messageIds?.clear?.(),
+      snapshot: () => new Set(state?.messageIds || [])
+    };
+  }
+
   function loadMessages(deps) {
     const state = deps?.state;
     const requestedConversationId = state?.active?.id;
@@ -106,7 +119,7 @@
 
   async function runLoadMessages(deps, requestId, requestedConversationId) {
     const {
-      state, $, repository: injectedRepository, timelineStore, supabaseClient, document: documentRef,
+      state, $, repository: injectedRepository, timelineStore, renderIndex, replyParentCache: injectedReplyParentCache, historyIndex: injectedHistoryIndex, supabaseClient, document: documentRef,
       updateNewMessagesIndicator = () => {},
       diagLog = () => {},
       recordPerf = () => {},
@@ -126,15 +139,15 @@
 
     const conversationId = requestedConversationId;
     if (!timelineStore || typeof timelineStore.replace !== 'function') throw new TypeError('MessageLoader requires timelineStore');
+    const activeRenderIndex = getRenderIndex(state, renderIndex);
     const replaceMessages = rows => timelineStore.replace(rows, { conversationId });
     if (!conversationId || typeof renderMessage !== 'function' || typeof compare !== 'function') return false;
 
     const startedAt = performanceRef.now();
     const syncStartedAt = new Date(Date.now() - 60000).toISOString();
     state.diagnostics ||= {};
-    state.messageIds ||= new Set();
     state.messages ||= [];
-    state.replyMessages ||= new Map();
+    const replyCache = injectedReplyParentCache || (state.replyMessages ||= new Map());
 
     const area = $('messages');
     if (!area) return false;
@@ -143,8 +156,8 @@
     const isCurrent = () => state.messageLoadVersion === requestId && state.active?.id === conversationId;
     const originalNodes = Array.from(area.childNodes || area.children || []);
     const originalMessages = state.messages;
-    const originalIds = new Set(state.messageIds);
-    const originalReplyMessages = state.replyMessages;
+    const originalIds = activeRenderIndex.snapshot();
+    const originalReplyMessages = typeof replyCache.snapshot === 'function' ? replyCache.snapshot() : new Map(replyCache);
     const originalTimelineId = state.messageTimelineConversationId;
 
     const rollbackOwnedRender = () => {
@@ -159,10 +172,11 @@
         : originalMessages;
       if (typeof timelineStore.restore === 'function') timelineStore.restore(restoredMessages);
       else replaceMessages(restoredMessages);
-      state.messageIds.clear();
-      originalIds.forEach(id => { if (!hardDeletedIds.has(id)) state.messageIds.add(id); });
-      state.replyMessages = originalReplyMessages;
-      for (const id of hardDeletedIds) state.replyMessages.delete(id);
+      activeRenderIndex.clear();
+      originalIds.forEach(id => { if (!hardDeletedIds.has(id)) activeRenderIndex.add(id); });
+      if (typeof replyCache.restore === 'function') replyCache.restore(originalReplyMessages);
+      else { replyCache.clear(); for (const [id, row] of originalReplyMessages) replyCache.set(id, row); }
+      for (const id of hardDeletedIds) replyCache.delete(id);
       state.messageTimelineConversationId = originalTimelineId;
       state.messageTimelineRenderOwner = null;
       state.isLoadingMessages = false;
@@ -176,7 +190,7 @@
       if (!area.querySelector?.('[role="status"]')) {
         area.replaceChildren(makeStatus(documentRef, 'جارٍ تحميل الرسائل', 'يرجى الانتظار...', true));
       }
-      state.messageIds.clear();
+      activeRenderIndex.clear();
     }
     updateNewMessagesIndicator();
     diagLog('fetch-start', { conversationId, requestId });
@@ -206,7 +220,7 @@
         syncStartedAt,
         clearedBefore,
         compare,
-        state.loadedHistoryIds
+        injectedHistoryIndex
       ));
 
       // Reply parents and auxiliary metadata are enrichments, never prerequisites
@@ -254,7 +268,7 @@
         syncStartedAt,
         clearedBefore,
         compare,
-        state.loadedHistoryIds
+        injectedHistoryIndex
       ));
       for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id);
       if (!isCurrent()) return false;
@@ -268,9 +282,10 @@
       // Commit the new model and rebuild only after the authoritative fetch succeeded.
       state.messageTimelineRenderOwner = requestId;
       replaceMessages(messages);
-      state.replyMessages = nextReplyMessages;
+      if (typeof replyCache.replace === 'function') replyCache.replace(nextReplyMessages);
+      else { replyCache.clear(); for (const [id, row] of nextReplyMessages) replyCache.set(id, row); }
       area.replaceChildren();
-      state.messageIds.clear();
+      activeRenderIndex.clear();
 
       if (!messages.length) {
         area.replaceChildren(makeStatus(
@@ -287,19 +302,20 @@
           const rendered = await renderMessage(message, conversationId, requestId);
           if (state.messageHardDeletedIds?.get(conversationId)?.has(message.id)) {
             timelineStore.remove(message.id, { conversationId });
-            state.messageIds.delete(message.id);
+            activeRenderIndex.delete(message.id);
             nextReplyMessages.delete(message.id);
             const deletedNode = Array.from(area.querySelectorAll?.('.message') || []).find(node => node.dataset?.messageId === message.id);
             if (deletedNode) deletedNode.remove();
             continue;
           }
-          if (!rendered && !state.messageIds.has(message.id)) allMessagesRendered = false;
+          if (!rendered && !activeRenderIndex.has(message.id)) allMessagesRendered = false;
         }
         if (!isCurrent()) { rollbackOwnedRender(); return false; }
         messages = filterHardDeleted(state.messages || messages);
         replaceMessages(messages);
         for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id);
-        state.replyMessages = nextReplyMessages;
+        if (typeof replyCache.replace === 'function') replyCache.replace(nextReplyMessages);
+      else { replyCache.clear(); for (const [id, row] of nextReplyMessages) replyCache.set(id, row); }
 
         if (allMessagesRendered) {
           if (wasNearBottom || !sameConversationTimeline) {
@@ -403,16 +419,18 @@
 
   async function jumpToMessage(deps, messageId) {
     const {
-      state, $, document: documentRef, supabaseClient, timelineStore,
+      state, $, document: documentRef, supabaseClient, timelineStore, replyParentCache: injectedReplyParentCache,
       toast = () => {}, isHardDeletedMessage, pruneHardDeletedPollRows,
       isMessageRevisionNewer, compareMessagesChronologically,
       loadMessagePins = async () => true,
       loadPrivateReplyContexts = async () => true,
-      messageReactions, renderMessage
+      messageReactions, renderMessage, renderIndex
     } = deps || {};
     if (!state || !messageId || !documentRef || !supabaseClient || !timelineStore) {
       throw new TypeError('MessageLoader.jumpToMessage requires state, document, Supabase and timelineStore');
     }
+    const activeRenderIndex = getRenderIndex(state, renderIndex);
+    const replyCache = injectedReplyParentCache || (state.replyMessages ||= new Map());
     if (state.hiddenMessageIdsReady !== true) {
       toast('تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة.');
       return false;
@@ -543,7 +561,8 @@
       // Commit the authoritative timeline and its optional parent cache together,
       // only after the parent lookup has settled and visibility has been rechecked.
       timelineStore.replace(timelineRows, { conversationId });
-      state.replyMessages = nextReplyMessages;
+      if (typeof replyCache.replace === 'function') replyCache.replace(nextReplyMessages);
+      else { replyCache.clear(); for (const [id, row] of nextReplyMessages) replyCache.set(id, row); }
 
       const metadataResults = await Promise.allSettled([
         loadMessagePins(conversationId, requestId),
@@ -564,11 +583,11 @@
         toast('تعذر العثور على الرسالة المطلوبة');
         return false;
       }
-      for (const deletedId of hardDeletedIds()) state.replyMessages.delete(deletedId);
+      for (const deletedId of hardDeletedIds()) replyCache.delete(deletedId);
       timelineStore.replace(timelineRows, { conversationId });
       const area = $('messages');
       area.replaceChildren();
-      state.messageIds.clear();
+      activeRenderIndex.clear();
       state.renderingMessageIds.clear();
       for (const message of timelineRows) {
         if (!isCurrent()) {
@@ -579,8 +598,8 @@
         await renderMessage(message, conversationId, requestId);
         if (isHardDeletedMessage(conversationId, message.id) || hiddenIds().has(message.id)) {
           timelineStore.remove(message.id, { conversationId });
-          state.messageIds.delete(message.id);
-          state.replyMessages.delete(message.id);
+          activeRenderIndex.delete(message.id);
+          replyCache.delete(message.id);
           const deletedRow = Array.from(area.querySelectorAll('.message'))
             .find(node => node.dataset.messageId === message.id);
           if (deletedRow) deletedRow.remove();
@@ -609,7 +628,7 @@
     }
   }
 
-  function invalidateVisibilityBoundary(state, conversationId, timelineStore) {
+  function invalidateVisibilityBoundary(state, conversationId, timelineStore, renderIndex, replyParentCache, pinStore, historyIndex) {
     if (!state || !conversationId || state.active?.id !== conversationId
       || typeof timelineStore?.clear !== 'function') return false;
     state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
@@ -628,12 +647,12 @@
     state.loadingOlderRequestId = null;
     state.batchRenderingMessages = false;
     state.batchRenderingConversationId = null;
-    state.loadedHistoryIds?.clear?.();
-    state.messageIds?.clear?.();
+    if (historyIndex?.clear) historyIndex.clear(); else state.loadedHistoryIds?.clear?.();
+    if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.();
     state.renderingMessageIds?.clear?.();
-    state.replyMessages?.clear?.();
+    if (replyParentCache?.clear) replyParentCache.clear(); else state.replyMessages?.clear?.();
     state.privateReplyContexts?.clear?.();
-    state.pinnedMessages?.clear?.();
+    if (pinStore?.clear) pinStore.clear(); else state.pinnedMessages?.clear?.();
     timelineStore.clear();
     state.messageTimelineConversationId = null;
     return true;

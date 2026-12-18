@@ -3,22 +3,23 @@
   'use strict';
 
   function create(deps){
-    const required=['state','document','$','messagePreview','jumpToMessage','toggleMessagePin'];
+    const required=["state","pinStore","document","$","messagePreview","jumpToMessage","toggleMessagePin"];
     for(const key of required){
       if(!deps||deps[key]===undefined||deps[key]===null)throw new Error('Message pin presentation requires '+key);
     }
-    const {state,document,$,messagePreview,jumpToMessage,toggleMessagePin}=deps;
+    const {state,pinStore,document,$,messagePreview,jumpToMessage,toggleMessagePin}=deps;
+    const replyParentCache=deps.replyParentCache;
 
     function findMessage(messageId){
       if(state.messageHardDeletedIds?.get(state.active?.id)?.has(messageId))return null;
-      return state.messages.find(message=>message.id===messageId)||state.replyMessages.get(messageId);
+      return state.messages.find(message=>message.id===messageId)||replyParentCache?.get?.(messageId)||state.replyMessages?.get?.(messageId);
     }
 
     function renderBanner(){
       const box=$('pinnedBanner');
       if(!box)return;
       const cutoff=state.activeChatPreference?.cleared_before;
-      const pins=[...state.pinnedMessages.values()].filter(pin=>{
+      const pins=pinStore.values().filter(pin=>{
         if(state.hiddenMessageIds?.has(pin.message_id))return false;
         const message=findMessage(pin.message_id);
         return !cutoff||(message?.created_at&&new Date(message.created_at)>new Date(cutoff));
@@ -36,7 +37,7 @@
 
     function renderMessageMark(row,message){
       row.querySelector('.message-pinned-mark')?.remove();
-      if(!state.pinnedMessages.has(message.id)||message.deleted_at||state.hiddenMessageIds?.has(message.id))return;
+      if(!pinStore.has(message.id)||message.deleted_at||state.hiddenMessageIds?.has(message.id))return;
       const mark=document.createElement('div');
       mark.className='message-pinned-mark';
       mark.textContent='📌 رسالة مثبتة';

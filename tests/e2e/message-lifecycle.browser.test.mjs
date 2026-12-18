@@ -7,6 +7,7 @@ const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8'
 const voiceModuleSource = await readFile(new URL('../../modules/voice-recorder.js', import.meta.url), 'utf8');
 const attachmentStateSource = await readFile(new URL('../../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 const timelineStoreSource = await readFile(new URL('../../modules/message-timeline-store.js', import.meta.url), 'utf8');
+const messageHistoryIndexSource = await readFile(new URL('../../modules/message-history-index.js', import.meta.url), 'utf8');
 const stickerRendererSource = await readFile(new URL('../../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
 
 function extractFunction(name) {
@@ -30,7 +31,7 @@ function extractFunction(name) {
     if (char === '/' && next === '*') { blockComment = true; i += 1; continue; }
     if (char === "'" || char === '"' || char === '\x60') { quote = char; continue; }
     if (char === '{') depth += 1;
-    if (char === '}') { depth -= 1; if (depth === 0) return html.slice(start, i + 1); }
+    if (char === '}') { depth -= 1; if (depth === 0) return html.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds'); }
   }
   throw new Error('Unbalanced function body: ' + name);
 }
@@ -386,19 +387,20 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
   const page = await newPage();
   try {
     await page.setContent('<!doctype html><html><body><div id="messages"><div class="message" data-message-id="old-1"></div><div class="message" data-message-id="recent-1"></div></div></body></html>');
-    const result = await page.evaluate(({ source, timelineStoreSource }) => {
+    const result = await page.evaluate(({ source, timelineStoreSource, messageHistoryIndexSource }) => {
       new Function(timelineStoreSource)();
+      new Function(messageHistoryIndexSource)();
       const area = document.getElementById('messages');
       const state = {
         active: { id: 'c1' },
         messages: [{ id: 'old-1', conversation_id: 'c1' }, { id: 'recent-1', conversation_id: 'c1' }],
         messageIds: new Set(['old-1', 'recent-1']),
-        loadedHistoryIds: new Set(['old-1']),
         messageTimelineRenderOwner: 8,
         messageTimelineCommitVersion: 0
       };
       const messageTimelineStore = window.BizmindMessageTimelineStore.create({ state });
-      const rollback = new Function('messageTimelineStore', 'return (' + source + ');')(messageTimelineStore);
+      const historyIndex = window.BizmindMessageHistoryIndex.create({ initialIds: ['old-1'] });
+      const rollback = new Function('messageTimelineStore', 'historyIndex', 'return (' + source + ');')(messageTimelineStore, historyIndex);
       rollback(state, 'c1', new Set(['old-1']), new Set(['old-1']), area, 7,
         new Set(), new Map([['old-1', state.messages[0]]]), new Set());
       const protectedState = {
@@ -412,9 +414,10 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
       return {
         protectedState,
         rolledBack: state.messages.map(message => message.id),
-        remainingDom: [...area.querySelectorAll('.message')].map(node => node.dataset.messageId)
+        remainingDom: [...area.querySelectorAll('.message')].map(node => node.dataset.messageId),
+        historyIds: historyIndex.values()
       };
-    }, { source: rollbackSource, timelineStoreSource });
+    }, { source: rollbackSource, timelineStoreSource, messageHistoryIndexSource });
     assert.deepEqual(result.protectedState, {
       model: ['old-1', 'recent-1'],
       dom: ['old-1', 'recent-1'],
@@ -422,6 +425,7 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
     });
     assert.deepEqual(result.rolledBack, ['recent-1']);
     assert.deepEqual(result.remainingDom, ['recent-1']);
+    assert.deepEqual(result.historyIds, []);
   } finally { await page.close(); }
 });
 

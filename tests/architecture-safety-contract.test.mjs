@@ -66,7 +66,7 @@ test("extracted module inventory is explicitly classified before expanding modul
   const inventory = JSON.parse(read("../docs/architecture-safety-module-inventory.json"));
   const expected = [
     "app-updater.js","audio-player.js","auth-error-messages.js","auth-light.js","backup-restore.js","composer-attachment-state.js","conversation-workspace.js","custom-lists-controller.js","custom-lists-view.js","conversation-composer-view.js","conversation-drafts.js","conversation-image-policy.js","conversation-navigation-controller.js","conversation-organization-controller.js","conversation-lifecycle-controller.js","conversation-read-state.js","conversation-realtime-controller.js","conversation-realtime-events.js","personal-chat-realtime-events.js",
-    "message-loader.js","message-timeline-store.js","message-timeline-renderer.js","message-reactions.js","profile-status-and-conversation-images.js",
+    "message-loader.js","message-timeline-store.js","message-timeline-renderer.js","message-reactions.js","message-history-index.js","message-pin-store.js","message-render-index.js","message-reply-parent-cache.js","profile-status-and-conversation-images.js",
     "runtime-config.js","password-strength.js","signup-name-validation.js","conversation-search.js","status-workspace.js","voice-recorder.js","performance-analytics.js","diagnostics-controller.js","notifications-controller.js","message-bubble-structure.js","message-media-presentation.js","message-options-presentation.js","message-gesture-presentation.js","message-status-presentation.js","message-text-sticker-renderer.js","message-pin-presentation.js","older-message-loader.js","list-pane-state-controller.js","workspace-host-controller.js","message-render-preparation.js","user-directory-data-controller.js","user-directory-view-controller.js","user-directory-query-policy.js","message-lifecycle.js","user-settings-theme-controller.js","navigation-history-controller.js","session-identity-controller.js","team-state-controller.js","group-membership-history-controller.js","team-search-state.js","group-settings-state.js","conversation-actions-controller.js"
   ].sort();
   assert.deepEqual(inventory.modules.sort(), expected, "module inventory must be reviewed and updated intentionally");
@@ -101,10 +101,10 @@ test("initial Supabase session restoration starts immediately after client creat
 test("diagnostics domain state is created by its owning controller and injected explicitly",()=>{
  const source=read("../modules/diagnostics-controller.js");
  assert.match(source,/function createState\(\)/);
- assert.match(source,/create\(\{state,diagnosticsState,document,window,\$,performanceSummary\}\)/);
+ assert.match(source,/create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex\}\)/);
  assert.doesNotMatch(source,/state\.diagnostics/);
  assert.match(html,/diagnostics:window\.BizmindDiagnosticsController\.createState\(\)/);
- assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary\}\)/);
+ assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex:messageRenderIndex\}\)/);
 });
 
 test("active message collection mutations are owned by the timeline store", () => {
@@ -121,9 +121,9 @@ test("active message collection mutations are owned by the timeline store", () =
   assert.ok(html.includes("BizmindMessageTimelineStore.create"));
   assert.ok(html.includes("timelineStore:messageTimelineStore"));
   assert.ok(template.includes("BizmindMessageTimelineStore.create"));
-  assert.ok(template.includes("timelineStore:messageTimelineStore,attachmentDraft"));
+  assert.ok(template.includes("timelineStore:messageTimelineStore,renderIndex:messageRenderIndex"));
   assert.ok(loader.includes("timelineStore.replace"));
   assert.ok(olderLoader.includes("timelineStore.replace"));
   assert.ok(sessionIdentity.includes("timelineStore.clear"));
-  assert.ok(html.includes("timelineStore:messageTimelineStore,attachmentDraft"));
+  assert.ok(html.includes("timelineStore:messageTimelineStore,renderIndex:messageRenderIndex"));
 });
