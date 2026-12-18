@@ -930,9 +930,17 @@ async function performOpenConversation(c,lifecycle){
   if(!loaded){if(isCurrentOpen()){renderConversationStatus('تعذر تحميل المحادثة','تعذر تحميل إعدادات الخصوصية. أعد فتح المحادثة للمحاولة.');toast('تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة للمحاولة مجدداً.')}return false;}
   hiddenStateReady=true;
   if(!isCurrentOpen())return false;
-  await subscribeConversation(openToken,userId);
+  // The visibility gate above is mandatory. Once it succeeds, the initial
+  // message query and Realtime handshake can proceed concurrently: the channel
+  // handlers are now protected by the verified per-user hidden-message state.
+  const realtimeSubscriptionPromise=subscribeConversation(openToken,userId).catch(error=>{
+   console.warn('Conversation Realtime subscription failed:',error);
+   return false;
+  });
+  const initialMessagesPromise=loadMessages();
+  const [,messagesLoaded]=await Promise.all([realtimeSubscriptionPromise,initialMessagesPromise]);
   if(!isCurrentOpen())return false;
-  return loadMessages();
+  return messagesLoaded;
  }).finally(()=>{if(hiddenStateReady&&isCurrentOpen())startMessagePolling(c.id)});
  const starredLoadPromise=loadStarredMessageIds(c.id,openToken,userId);
  const settingsLoadPromise=(async()=>{
