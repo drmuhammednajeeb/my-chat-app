@@ -3,7 +3,7 @@
   function cloneSnapshot(value) {
     if (Array.isArray(value)) return Object.freeze(value.map(cloneSnapshot));
     if (!value || typeof value !== 'object') return value;
-    const snapshot = {};
+    const snapshot = Object.create(Object.getPrototypeOf(value));
     for (const [key, entry] of Object.entries(value)) snapshot[key] = cloneSnapshot(entry);
     return Object.freeze(snapshot);
   }
