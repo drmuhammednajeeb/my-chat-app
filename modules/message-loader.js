@@ -119,7 +119,7 @@
 
   async function runLoadMessages(deps, requestId, requestedConversationId) {
     const {
-      state, $, repository: injectedRepository, timelineStore, renderIndex, replyParentCache: injectedReplyParentCache, supabaseClient, document: documentRef,
+      state, $, repository: injectedRepository, timelineStore, renderIndex, replyParentCache: injectedReplyParentCache, historyIndex: injectedHistoryIndex, supabaseClient, document: documentRef,
       updateNewMessagesIndicator = () => {},
       diagLog = () => {},
       recordPerf = () => {},
@@ -216,7 +216,7 @@
         syncStartedAt,
         clearedBefore,
         compare,
-        state.loadedHistoryIds
+        injectedHistoryIndex
       ));
 
       // Reply parents and auxiliary metadata are enrichments, never prerequisites
@@ -264,7 +264,7 @@
         syncStartedAt,
         clearedBefore,
         compare,
-        state.loadedHistoryIds
+        injectedHistoryIndex
       ));
       for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id);
       if (!isCurrent()) return false;
@@ -624,7 +624,7 @@
     }
   }
 
-  function invalidateVisibilityBoundary(state, conversationId, timelineStore, renderIndex, replyParentCache, pinStore) {
+  function invalidateVisibilityBoundary(state, conversationId, timelineStore, renderIndex, replyParentCache, pinStore, historyIndex) {
     if (!state || !conversationId || state.active?.id !== conversationId
       || typeof timelineStore?.clear !== 'function') return false;
     state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
@@ -643,7 +643,7 @@
     state.loadingOlderRequestId = null;
     state.batchRenderingMessages = false;
     state.batchRenderingConversationId = null;
-    state.loadedHistoryIds?.clear?.();
+    if (historyIndex?.clear) historyIndex.clear(); else state.loadedHistoryIds?.clear?.();
     if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.();
     state.renderingMessageIds?.clear?.();
     if (replyParentCache?.clear) replyParentCache.clear(); else state.replyMessages?.clear?.();
