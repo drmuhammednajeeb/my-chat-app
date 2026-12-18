@@ -3,7 +3,7 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-/* v118 includes Wave 14 message timeline state and conversation menu UX assets. */
+/* v119 refreshes the shell after the conversation workspace classification UI update. */
 const CACHE_VERSION = "v119";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
