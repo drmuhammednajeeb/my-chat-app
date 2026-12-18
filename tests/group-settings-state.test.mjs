@@ -88,6 +88,7 @@ test('group settings snapshots isolate caller-owned objects and freeze nested va
     policy: { allowed_roles: ['owner', 'admin'] }
   };
   owner.set(input);
+  assert.equal(Object.getPrototypeOf(owner.get()), Object.getPrototypeOf(input));
   input.theme_color = 'red';
   input.policy.allowed_roles.push('member');
 
