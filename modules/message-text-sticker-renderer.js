@@ -66,6 +66,14 @@
       return result;
     }
 
+    function setComposerSticker(input, emoji) {
+      if (!STICKERS.includes(emoji)) return false;
+      input.value = emoji;
+      input.dataset.bizmindStickerEmoji = emoji;
+      input.dispatchEvent(new root.Event('input', { bubbles: true }));
+      return true;
+    }
+
     function getComposerContent(input) {
       const value = String(input?.value ?? '').trim();
       return input?.dataset?.bizmindStickerEmoji === value ? encodeSticker(value) || value : value;
@@ -104,6 +112,7 @@
       sanitizeComposerValue,
       restoreComposerValue,
       sanitizeComposerInput,
+      setComposerSticker,
       getComposerContent,
       clearComposerSticker,
       renderContent,
