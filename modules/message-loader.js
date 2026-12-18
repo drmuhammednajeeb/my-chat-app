@@ -505,36 +505,52 @@
         return false;
       }
       let timelineRows = rows;
-      timelineStore.replace(timelineRows, { conversationId });
-      state.replyMessages = new Map();
+      const nextReplyMessages = new Map();
       const replyIds = [...new Set(rows.map(message => message.reply_to)
         .filter(id => id && !rows.some(message => message.id === id)))];
       if (replyIds.length) {
-        const { data: parents, error: parentError } = await supabaseClient.from('chat_messages')
-          .select('id,conversation_id,sender_id,content,deleted_at,created_at')
-          .eq('conversation_id', conversationId).in('id', replyIds);
-        if (!isCurrent()) return false;
-        if (rejectHiddenTarget()) return false;
-        if (parentError) throw parentError;
-        timelineRows = pruneHardDeletedPollRows(timelineRows, conversationId)
-          .filter(message => !hiddenIds().has(message.id));
-        if (!timelineRows.some(message => message.id === messageId)) {
-          state.isLoadingMessages = false;
-          toast('تعذر العثور على الرسالة المطلوبة');
-          return false;
+        try {
+          const { data: parents, error: parentError } = await supabaseClient.from('chat_messages')
+            .select('id,conversation_id,sender_id,content,deleted_at,created_at')
+            .eq('conversation_id', conversationId).in('id', replyIds);
+          if (!isCurrent()) return false;
+          if (rejectHiddenTarget()) return false;
+          if (parentError) throw parentError;
+          (parents || [])
+            .filter(parent => parent.conversation_id === conversationId
+              && !isHardDeletedMessage(conversationId, parent.id) && !hiddenIds().has(parent.id))
+            .forEach(parent => nextReplyMessages.set(parent.id, parent));
+        } catch (error) {
+          // Reply-parent rows are presentation metadata. A failed lookup must
+          // not abort the authoritative jump or leave the timeline half-committed.
+          logger.warn('Optional jump-to-message reply-parent lookup failed:', error?.message || error);
         }
-        timelineStore.replace(timelineRows, { conversationId });
-        (parents || [])
-          .filter(parent => parent.conversation_id === conversationId
-            && !isHardDeletedMessage(conversationId, parent.id) && !hiddenIds().has(parent.id))
-          .forEach(parent => state.replyMessages.set(parent.id, parent));
+      }
+      if (!isCurrent()) return false;
+      if (rejectHiddenTarget()) return false;
+      timelineRows = pruneHardDeletedPollRows(timelineRows, conversationId)
+        .filter(message => !hiddenIds().has(message.id));
+      if (!timelineRows.some(message => message.id === messageId)) {
+        state.isLoadingMessages = false;
+        toast('تعذر العثور على الرسالة المطلوبة');
+        return false;
       }
 
-      await Promise.all([
+      // Commit the authoritative timeline and its optional parent cache together,
+      // only after the parent lookup has settled and visibility has been rechecked.
+      timelineStore.replace(timelineRows, { conversationId });
+      state.replyMessages = nextReplyMessages;
+
+      const metadataResults = await Promise.allSettled([
         loadMessagePins(conversationId, requestId),
         loadPrivateReplyContexts(conversationId, rows, requestId),
         messageReactions?.load?.(conversationId, rows, requestId)
       ]);
+      metadataResults.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          logger.warn('Optional jump-to-message metadata failed:', index, result.reason?.message || result.reason);
+        }
+      });
       if (!isCurrent()) return false;
       if (rejectHiddenTarget()) return false;
       timelineRows = pruneHardDeletedPollRows(timelineRows, conversationId)
