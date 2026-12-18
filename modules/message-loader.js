@@ -378,6 +378,215 @@
     }
   }
 
+  function reconcileJumpToMessageWindow(fetchedRows, currentRows, conversationId, initialMessageIds, hardDeletedIds, hiddenMessageIds, isRevisionNewer, compare) {
+    const merged = new Map((fetchedRows || [])
+      .filter(message => message?.id && message.conversation_id === conversationId
+        && !hardDeletedIds.has(message.id) && !hiddenMessageIds.has(message.id))
+      .map(message => [message.id, message]));
+    (currentRows || [])
+      .filter(message => message?.id && message.conversation_id === conversationId
+        && !hardDeletedIds.has(message.id) && !hiddenMessageIds.has(message.id))
+      .forEach(message => {
+        const existing = merged.get(message.id);
+        if (!initialMessageIds.has(message.id) || (existing && isRevisionNewer(message, existing))) {
+          merged.set(message.id, message);
+        }
+      });
+    return Array.from(merged.values()).sort(compare);
+  }
+
+  async function jumpToMessage(deps, messageId) {
+    const {
+      state, $, document: documentRef, supabaseClient, timelineStore,
+      toast = () => {}, isHardDeletedMessage, pruneHardDeletedPollRows,
+      isMessageRevisionNewer, compareMessagesChronologically,
+      loadMessagePins = async () => true,
+      loadPrivateReplyContexts = async () => true,
+      messageReactions, renderMessage
+    } = deps || {};
+    if (!state || !messageId || !documentRef || !supabaseClient || !timelineStore) {
+      throw new TypeError('MessageLoader.jumpToMessage requires state, document, Supabase and timelineStore');
+    }
+    if (state.hiddenMessageIdsReady !== true) {
+      toast('تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة.');
+      return false;
+    }
+    if (state.hiddenMessageIds?.has(messageId)) {
+      toast('هذه الرسالة مخفية لديك');
+      return false;
+    }
+    let row = Array.from(documentRef.querySelectorAll('.message'))
+      .find(node => node.dataset.messageId === messageId);
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.add('flash');
+      root.setTimeout?.(() => row.classList.remove('flash'), 1500);
+      return true;
+    }
+
+    const conversationId = state.active?.id;
+    if (!conversationId) return false;
+    if (typeof isHardDeletedMessage !== 'function' || typeof pruneHardDeletedPollRows !== 'function'
+      || typeof isMessageRevisionNewer !== 'function' || typeof compareMessagesChronologically !== 'function'
+      || typeof renderMessage !== 'function') {
+      throw new TypeError('MessageLoader.jumpToMessage requires timeline and renderer contracts');
+    }
+    const userId = state.user?.id || null;
+    const requestId = (Number(state.messageLoadVersion) || 0) + 1;
+    state.messageLoadVersion = requestId;
+    const initialMessageIds = new Set((state.messages || [])
+      .filter(message => message.conversation_id === conversationId).map(message => message.id));
+    const isCurrent = () => requestId === state.messageLoadVersion
+      && state.active?.id === conversationId && (state.user?.id || null) === userId
+      && state.hiddenMessageIdsReady === true;
+    const hiddenIds = () => state.hiddenMessageIds instanceof Set ? state.hiddenMessageIds : new Set();
+    const hardDeletedIds = () => state.messageHardDeletedIds?.get(conversationId) || new Set();
+    const rejectHiddenTarget = () => {
+      if (!state.hiddenMessageIdsReady || hiddenIds().has(messageId)) {
+        state.isLoadingMessages = false;
+        toast('هذه الرسالة مخفية لديك أو لم تكتمل تهيئة إعدادات الإخفاء');
+        return true;
+      }
+      return false;
+    };
+    state.isLoadingMessages = true;
+
+    try {
+      let targetQuery = supabaseClient.from('chat_messages').select('*')
+        .eq('conversation_id', conversationId).eq('id', messageId);
+      if (state.activeChatPreference?.cleared_before) {
+        targetQuery = targetQuery.gt('created_at', state.activeChatPreference.cleared_before);
+      }
+      const { data: target, error } = await targetQuery.maybeSingle();
+      if (!isCurrent()) return false;
+      if (rejectHiddenTarget()) return false;
+      if (error || !target || isHardDeletedMessage(conversationId, messageId)) {
+        state.isLoadingMessages = false;
+        toast('تعذر العثور على الرسالة المطلوبة');
+        return false;
+      }
+      if (!target.created_at || !target.id) {
+        throw new Error('Target message is missing its chronological cursor');
+      }
+
+      const beforeFilter = 'created_at.lt.' + target.created_at
+        + ',and(created_at.eq.' + target.created_at + ',id.lt.' + target.id + ')';
+      const afterFilter = 'created_at.gt.' + target.created_at
+        + ',and(created_at.eq.' + target.created_at + ',id.gt.' + target.id + ')';
+      let beforeQuery = supabaseClient.from('chat_messages').select('*')
+        .eq('conversation_id', conversationId).or(beforeFilter)
+        .order('created_at', { ascending: false }).order('id', { ascending: false }).limit(40);
+      const afterQuery = supabaseClient.from('chat_messages').select('*')
+        .eq('conversation_id', conversationId).or(afterFilter)
+        .order('created_at', { ascending: true }).order('id', { ascending: true }).limit(40);
+      if (state.activeChatPreference?.cleared_before) {
+        beforeQuery = beforeQuery.gt('created_at', state.activeChatPreference.cleared_before);
+      }
+      const [beforeResult, afterResult] = await Promise.all([beforeQuery, afterQuery]);
+      if (!isCurrent()) return false;
+      if (rejectHiddenTarget()) return false;
+      if (beforeResult.error || afterResult.error) throw beforeResult.error || afterResult.error;
+      if (isHardDeletedMessage(conversationId, messageId)) {
+        state.isLoadingMessages = false;
+        toast('تعذر العثور على الرسالة المطلوبة');
+        return false;
+      }
+
+      const rows = reconcileJumpToMessageWindow(
+        [...(beforeResult.data || []), target, ...(afterResult.data || [])],
+        state.messages || [], conversationId, initialMessageIds,
+        hardDeletedIds(), hiddenIds(), isMessageRevisionNewer, compareMessagesChronologically
+      );
+      if (!rows.some(message => message.id === messageId)) {
+        state.isLoadingMessages = false;
+        toast('تعذر العثور على الرسالة المطلوبة');
+        return false;
+      }
+      let timelineRows = rows;
+      timelineStore.replace(timelineRows, { conversationId });
+      state.replyMessages = new Map();
+      const replyIds = [...new Set(rows.map(message => message.reply_to)
+        .filter(id => id && !rows.some(message => message.id === id)))];
+      if (replyIds.length) {
+        const { data: parents, error: parentError } = await supabaseClient.from('chat_messages')
+          .select('id,conversation_id,sender_id,content,deleted_at,created_at')
+          .eq('conversation_id', conversationId).in('id', replyIds);
+        if (!isCurrent()) return false;
+        if (rejectHiddenTarget()) return false;
+        if (parentError) throw parentError;
+        timelineRows = pruneHardDeletedPollRows(timelineRows, conversationId)
+          .filter(message => !hiddenIds().has(message.id));
+        if (!timelineRows.some(message => message.id === messageId)) {
+          state.isLoadingMessages = false;
+          toast('تعذر العثور على الرسالة المطلوبة');
+          return false;
+        }
+        timelineStore.replace(timelineRows, { conversationId });
+        (parents || [])
+          .filter(parent => parent.conversation_id === conversationId
+            && !isHardDeletedMessage(conversationId, parent.id) && !hiddenIds().has(parent.id))
+          .forEach(parent => state.replyMessages.set(parent.id, parent));
+      }
+
+      await Promise.all([
+        loadMessagePins(conversationId, requestId),
+        loadPrivateReplyContexts(conversationId, rows, requestId),
+        messageReactions?.load?.(conversationId, rows, requestId)
+      ]);
+      if (!isCurrent()) return false;
+      if (rejectHiddenTarget()) return false;
+      timelineRows = pruneHardDeletedPollRows(timelineRows, conversationId)
+        .filter(message => !hiddenIds().has(message.id));
+      if (!timelineRows.some(message => message.id === messageId)) {
+        state.isLoadingMessages = false;
+        toast('تعذر العثور على الرسالة المطلوبة');
+        return false;
+      }
+      for (const deletedId of hardDeletedIds()) state.replyMessages.delete(deletedId);
+      timelineStore.replace(timelineRows, { conversationId });
+      const area = $('messages');
+      area.replaceChildren();
+      state.messageIds.clear();
+      state.renderingMessageIds.clear();
+      for (const message of timelineRows) {
+        if (!isCurrent()) {
+          state.isLoadingMessages = false;
+          return false;
+        }
+        if (isHardDeletedMessage(conversationId, message.id) || hiddenIds().has(message.id)) continue;
+        await renderMessage(message, conversationId, requestId);
+        if (isHardDeletedMessage(conversationId, message.id) || hiddenIds().has(message.id)) {
+          timelineStore.remove(message.id, { conversationId });
+          state.messageIds.delete(message.id);
+          state.replyMessages.delete(message.id);
+          const deletedRow = Array.from(area.querySelectorAll('.message'))
+            .find(node => node.dataset.messageId === message.id);
+          if (deletedRow) deletedRow.remove();
+        }
+      }
+      if (!isCurrent()) return false;
+      timelineStore.replace(
+        pruneHardDeletedPollRows(state.messages || [], conversationId)
+          .filter(message => !hiddenIds().has(message.id)),
+        { conversationId }
+      );
+      state.isLoadingMessages = false;
+      row = Array.from(documentRef.querySelectorAll('.message'))
+        .find(node => node.dataset.messageId === messageId);
+      if (row) {
+        row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        row.classList.add('flash');
+        root.setTimeout?.(() => row.classList.remove('flash'), 1500);
+      }
+      return true;
+    } catch (error) {
+      if (isCurrent()) state.isLoadingMessages = false;
+      logger.error('Jump to message failed:', error);
+      if (isCurrent()) toast('تعذر تحميل الرسائل المحيطة بالرسالة المطلوبة');
+      return false;
+    }
+  }
+
   function invalidateVisibilityBoundary(state, conversationId) {
     if (!state || !conversationId || state.active?.id !== conversationId) return false;
     state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
@@ -406,5 +615,5 @@
     return true;
   }
 
-  root.BizmindMessageLoader = Object.freeze({ loadMessages, mergeWindow, invalidateVisibilityBoundary });
+  root.BizmindMessageLoader = Object.freeze({ loadMessages, mergeWindow, jumpToMessage, invalidateVisibilityBoundary });
 })(typeof window !== 'undefined' ? window : globalThis);
