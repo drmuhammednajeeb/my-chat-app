@@ -171,7 +171,11 @@
 
     state.isLoadingMessages = true;
     if (!sameConversationTimeline) {
-      area.replaceChildren(makeStatus(documentRef, 'جارٍ تحميل الرسائل', 'يرجى الانتظار...', true));
+      // performOpenConversation already owns the conversation-level loading state.
+      // Do not replace it with a second, competing loading screen.
+      if (!area.querySelector?.('[role="status"]')) {
+        area.replaceChildren(makeStatus(documentRef, 'جارٍ تحميل الرسائل', 'يرجى الانتظار...', true));
+      }
       state.messageIds.clear();
     }
     updateNewMessagesIndicator();
