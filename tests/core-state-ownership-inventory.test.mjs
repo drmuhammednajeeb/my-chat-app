@@ -105,7 +105,7 @@ test("ownership map labels the refreshed snapshot and its semantic-audit boundar
   const map = read("docs/CORE_STATE_OWNERSHIP_MAP.md");
   assert.ok(map.includes("Latest static snapshot verification — 2026-12-17"));
   assert.ok(map.includes("c263bd6cd73e43df7fb83acacf206487f24780e9"));
-  assert.match(map, /58 JavaScript files under `modules\//);
+  assert.match(map, /59 JavaScript files under `modules\//);
   assert.match(map, /does \*\*not\*\* re-run the historical reader\/writer/);
 });
 
