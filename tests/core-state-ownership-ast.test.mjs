@@ -13,7 +13,7 @@ test("AST ownership audit parses every extracted module and both application HTM
   const report = JSON.parse(result.stdout);
   assert.equal(report.parser, "acorn");
   assert.equal(report.parserVersion, "8.15.0");
-  assert.equal(report.analyzedModuleCount, 56);
+  assert.equal(report.analyzedModuleCount, 57);
   assert.equal(report.analyzedHtmlCount, 2);
   assert.ok(report.analyzedInlineScriptCount > 0);
   assert.equal(report.parseErrorCount, 0, JSON.stringify(report.parseErrors));
