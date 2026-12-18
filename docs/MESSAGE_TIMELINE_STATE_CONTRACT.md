@@ -95,3 +95,8 @@ All 56 extracted JavaScript modules were scanned for direct references to the ti
 
 This remains a targeted semantic audit and race-hardening change, not proof that timeline state is fully encapsulated or that all message races are closed.
 
+
+
+## Render-index ownership update — 2026-12-18
+
+The rendered-message membership index is now owned by `MessageRenderIndex`, not `state.messageIds`. It is intentionally distinct from the timeline row store and from `state.renderingMessageIds`, which continues to represent in-flight rendering work. Session reset and conversation-scoped loaders receive the owner explicitly. The compatibility facade no longer exposes a mutable Set on the shared application state.
