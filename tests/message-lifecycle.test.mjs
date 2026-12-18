@@ -288,7 +288,8 @@ test('duplicate soft-delete events do not repeatedly replace the tombstone row',
   const state = {
     active: { id: 'c1' },
     messages: [{ id: 'm1', conversation_id: 'c1', deleted_at: deletedAt }],
-    messageIds: new Set(['m1'])
+    messageIds: new Set(['m1']),
+    replyMessages: new Map()
   };
   let renders = 0;
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageUpdateRealtime') + ')', {
@@ -1757,7 +1758,7 @@ test('hide-for-me removes the message from active timeline indexes without erasi
   const hideEnd = source.indexOf('async function deleteMessageForEveryone', hideStart);
   const hide = source.slice(hideStart, hideEnd);
   assert.match(hide, /messageTimelineStore\.remove\(message\.id/);
-  assert.match(hide, /state\.replyMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /replyParentCache\.delete\(message\.id\)/);
   assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
   assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
   assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
