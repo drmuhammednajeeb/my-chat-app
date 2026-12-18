@@ -37,7 +37,7 @@ test("view module is injected, ordered after data controller and registered in a
   assert.match(html,/function renderDirectory\(\)\{return window\.BizmindUserDirectoryViewController\?\.renderDirectory\(\)\}/);
   assert.match(html,/function startPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.startPresence\(\)\}/);
   assert.match(html,/function stopPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.stopPresence\(\)\}/);
-  assert.equal(contracts.modules.find(x=>x.path==="modules/user-directory-view-controller.js")?.loadOrder,51);
+  assert.equal(contracts.modules.find(x=>x.path==="modules/user-directory-view-controller.js")?.loadOrder,52);
   assert.match(worker,/new URL\("\.\/modules\/user-directory-view-controller\.js", base\)\.href/);
   assert.match(worker,/CACHE_VERSION = "v117"/);
 });
