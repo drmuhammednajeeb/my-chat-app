@@ -5,10 +5,10 @@
   'use strict';
   const GROUPS = [
     { id: 'conversation-menu-context', label: 'المحادثة', items: ['conversationWorkspaceBtn', 'groupInfoBtn'] },
-    { id: 'conversation-menu-organize', label: 'الوصول والتنظيم', items: ['directShortcutBtn', 'favoriteConversationBtn', 'starredMessagesBtn', 'addToCustomListBtn'] },
+    { id: 'conversation-menu-organize', label: 'الوصول والتنظيم', items: ['directShortcutBtn', 'archiveConversationBtn', 'favoriteConversationBtn', 'starredMessagesBtn', 'addToCustomListBtn'] },
     { id: 'conversation-menu-notifications', label: 'الإشعارات', items: ['muteNotificationsBtn', 'notificationSettingsBtn'] },
     { id: 'conversation-menu-actions', label: 'أدوات المحادثة', items: ['selectMessagesBtn', 'chatSearchBtn'] },
-    { id: 'conversation-menu-session', label: 'إجراءات المحادثة', items: ['closeConversationBtn', 'clearConversationBtn', 'leaveGroupBtn'] },
+    { id: 'conversation-menu-session', label: 'إجراءات المحادثة', items: ['closeConversationBtn', 'directClearBtn', 'clearConversationBtn', 'leaveGroupBtn'] },
     { id: 'conversation-menu-app', label: 'التطبيق', items: ['installAppBtn', 'refreshBtn', 'debugBtn', 'shareChannelBtn'] }
   ];
   const REDUNDANT_GROUP_SHORTCUTS = ['disappearingBtn', 'groupThemeBtn'];
