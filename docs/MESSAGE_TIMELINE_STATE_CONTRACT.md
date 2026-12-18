@@ -12,7 +12,7 @@
 3. **Ordering and identity:** rows are unique by message ID and ordered by `created_at`, then stable message ID.
 4. **Revision precedence:** an older server snapshot must not overwrite a newer Realtime edit or soft-delete revision.
 5. **Mutation boundary:** collection writes should pass through `MessageTimelineStore` (`replace`, `merge`, `upsert`, `remove`, `restore`, `clear`). The store is a mutation facade over `state.messages`, not yet private storage.
-6. **Auxiliary indexes:** `messageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, and DOM nodes must be reconciled/rolled back only by the request that owns the relevant conversation and render generation.
+6. **Auxiliary indexes:** `MessageRenderIndex`, `MessageReplyParentCache`, `loadedHistoryIds`, paging flags, and DOM nodes must be reconciled/rolled back only by the request that owns the relevant conversation and render generation.
 7. **Session reset:** sign-out/account replacement invalidates message-load generations and clears timeline/index state; stale continuations must not restore prior-account data.
 8. **No premature extraction:** do not move `state.messages` into private module storage until all readers/writers, rollback paths, and realtime reconciliation are mapped and covered.
 
@@ -43,7 +43,7 @@ A second race closure records hard-delete IDs per conversation before local remo
 
 ## Reply-parent cache ownership and invalidation
 
-`state.replyMessages` is a conversation-scoped compatibility cache keyed by parent message ID; it is not an independent source of truth. Current writers:
+`MessageReplyParentCache` is a separately owned, conversation-scoped enrichment cache keyed by parent message ID; it is not an independent source of truth. Production entrypoints inject the owner explicitly. A state-backed fallback remains only for isolated legacy callers that omit the dependency. Current writers:
 - `modules/message-loader.js`: replaces the cache from the active load's reply-parent query.
 - `modules/older-message-loader.js`: adds parent rows returned for an older page.
 - `index.html` / `index.template.html` — `jumpToMessage`: resets and repopulates the cache for a rebuilt window.
@@ -52,7 +52,7 @@ A second race closure records hard-delete IDs per conversation before local remo
 - Realtime UPDATE refreshes an existing cached parent; hard DELETE removes its key.
 - Session identity reset clears the entire cache.
 
-Readers include `message-render-preparation.js` (message quote rendering) and `message-pin-presentation.js` (pinned banner lookup). The cache must reject parents outside the captured conversation and IDs in that conversation's hard-delete tombstone set. An edit refreshes a cached parent only if already present; a hard delete invalidates its key. This is a transitional compatibility cache, not an exclusive owner. The private-reply context map is separate state with its own hydration/invalidation contract.
+Readers include `message-render-preparation.js` (message quote rendering) and `message-pin-presentation.js` (pinned banner lookup). The cache must reject parents outside the captured conversation and IDs in that conversation's hard-delete tombstone set. An edit refreshes a cached parent only if already present; a hard delete invalidates its key. The owner keeps the backing Map private and returns defensive rows/snapshots. The private-reply context map is separate state with its own hydration/invalidation contract.
 
 ## Additional race closures in this follow-up
 
@@ -88,7 +88,7 @@ All 58 extracted JavaScript modules were scanned for direct references to the ti
 ## Remaining audit gaps — do not infer coverage
 
 - A complete AST-derived reader/writer matrix across every application entry point, including aliases, destructuring, Map/Set mutations, and DOM side effects.
-- Full reply-parent cache invalidation semantics for hide-for-me, clear-before, and parent visibility changes.
+- Additional reply-parent cache invalidation tests for hide-for-me and parent visibility changes; clear-before currently clears the cache through the explicit owner.
 - Race tests for a hard delete interleaving with edit persistence/rollback and private reply-context hydration.
 - Lifecycle-based tombstone-map retention/eviction while a user remains signed in across many conversations.
 - A complete AST-derived ownership matrix across all application entry points.
