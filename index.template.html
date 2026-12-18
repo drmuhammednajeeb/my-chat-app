@@ -1072,7 +1072,7 @@ async function loadMessagePins(id,requestId=null){
   if(!isCurrent())return false;
   if(error)throw error;
   const nextPins=new Map((data||[]).filter(pin=>!hardDeletedIds().has(pin.message_id)&&!state.hiddenMessageIds?.has(pin.message_id)).map(x=>[x.message_id,x]));
-  const missing=[...nextPins.keys()].filter(mid=>!hardDeletedIds().has(mid)&&!state.hiddenMessageIds?.has(mid)&&!state.messages.some(m=>m.id===mid)&&!state.replyMessages.has(mid));
+  const missing=[...nextPins.keys()].filter(mid=>!hardDeletedIds().has(mid)&&!state.messages.some(m=>m.id===mid)&&!state.replyMessages.has(mid));
   if(missing.length){
    const {data:rows,error:messageError}=await supabaseClient.from('chat_messages').select('id,conversation_id,sender_id,content,deleted_at,created_at,attachment_path').eq('conversation_id',id).in('id',missing);
    if(!isCurrent())return false;
