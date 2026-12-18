@@ -538,3 +538,11 @@ Validation must be performed on the resulting commit before considering this fol
 - Team-section authorization now reads `BizmindTeamStateController.isAdmin()` instead of the removed Core `state.isTeamAdmin` mirror. Navigation rejects unknown sections before closing the active conversation or mutating workspace state.
 - Focused tests cover private navigation ownership, compatibility accessors, unified reset, List Pane/navigation reset separation, and Team-owner authorization.
 - This remains a client-side presentation/navigation change. No database schema, RLS, RPC, production data, or deployment behavior changed.
+
+
+## Latest static snapshot verification — 2026-12-18 (Wave 14 message-state owners)
+
+- **Current extracted-module inventory:** 60 JavaScript files under `modules/`; `docs/module-dependency-contracts.json` declares the same 60 unique module paths.
+- **Static Core inventory, recalculated independently from both HTML sources:** 62 unique top-level initializer keys (48 in the initial `const state` object plus 14 top-level `Object.assign(state, { ... })` additions), 64 distinct lexical `state.<field>` references, 51 overlaps, 13 referenced-only names, and 11 initializer-only names.
+- **Parity:** `index.html` and `index.template.html` produce identical key sets and counts.
+- **Interpretation limit:** these are lexical inventory metrics, not a semantic proof of exclusive ownership or lifecycle correctness. The history-ID field was removed from the shared Core state and moved to `MessageHistoryIndex`; the auxiliary render, reply-parent, pin, and reaction owners remain separately scoped.
