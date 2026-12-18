@@ -89,7 +89,7 @@ The clear-before and hide-for-me behavior was synchronized into the template rat
 
 The main inline application script is currently **214,245 characters**, below the existing **215,000-character** architecture ceiling. Jump-to-message window rebuilding was extracted to `modules/message-loader.js` to preserve this guardrail rather than raising the ceiling.
 
-Because the extracted module is precached, the service-worker shell cache was advanced to **v113**, and cache-version contract tests were updated accordingly.
+Because the extracted module is precached, the service-worker shell cache was advanced to **v114**, and cache-version contract tests were updated accordingly.
 
 ## 7. Verification and acceptance gate
 
@@ -107,12 +107,16 @@ The candidate was corrected by:
 - Moving jump-to-message implementation into `MessageLoader` and updating tests to exercise the module contract.
 - Updating all discovered service-worker version assertions to v113.
 
-**Exact-head verification — 2026-12-18:** GitHub Actions returned 14/14 applicable workflows completed with `success` on PR #340 head `4b975c8acce810ed5edce330f32b31433c621e86`. This includes Message lifecycle regression, browser/E2E readiness, architecture audit, architecture safety, module dependency contracts, PWA cache lifecycle, Chat regression, chaos resilience, runtime configuration, SQL manifest audit, backup/restore validation, membership format, Pages artifact preparation, and disposable local Supabase runtime verification.
+**Previous exact-head verification — 2026-12-18:** GitHub Actions returned 14/14 applicable workflows with `success` on `4b975c8acce810ed5edce330f32b31433c621e86`, including disposable local Supabase replay and successful teardown. This evidence applied only to that exact head and is superseded by the follow-up hardening below.
 
-The disposable Supabase job `50234864441` completed successfully. Its `local-supabase-runtime` job passed both `Start disposable Supabase and execute the reviewed replay` and the mandatory `Stop and destroy the disposable Supabase stack` steps. No production database was used.
+## 8. Follow-up hardening — jump-to-message optional metadata
 
-The candidate is technically CI-green at this exact head. A subsequent source/workflow commit invalidates this evidence and must trigger a new exact-head run. Post-merge verification remains pending because no merge has been authorized or performed.
-
+- Source review found that `jumpToMessage` committed the new timeline and cleared the reply-parent cache before awaiting the optional parent-row lookup. A failed lookup could therefore return failure with the in-memory timeline changed while the old DOM remained visible.
+- Moved the timeline/cache commit until after the parent lookup settles and the user/conversation/hidden-message guards are rechecked.
+- Parent lookup and pin/private-reply/reaction hydration are treated as optional metadata, consistent with the initial message loader: failures are logged and do not block rendering authoritative message rows.
+- Added a regression test that forces the reply-parent query to fail and asserts that the operation completes with matching timeline/DOM state, no stale parent cache, and no error toast.
+- Updated the precached shell version to **v114** and its lifecycle contract assertion.
+- The previous green CI evidence is not carried forward to this new head; exact-head CI must rerun.
 ## 8. Merge and release controls
 
 1. Do not merge PRs #326 or #331–#339 individually.
@@ -122,4 +126,4 @@ The candidate is technically CI-green at this exact head. A subsequent source/wo
 5. Squash-merge #340 to `main` only after explicit approval of the Vercel production release side effect. The production project currently has `BIZMIND_VERCEL_STANDBY_APPROVED=true`.
 6. Verify the resulting `main` commit and post-merge checks if release is authorized. Do not manually initiate a deployment or production database action.
 
-**Acceptance status:** Exact-head CI passed (14/14) on `4b975c8acce810ed5edce330f32b31433c621e86`; merge remains blocked pending explicit release authorization. Post-merge verification is not applicable until an authorized merge occurs.
+**Acceptance status:** Previous head passed 14/14. Follow-up jump-to-message hardening and cache-version update are now committed; exact-head CI must pass again before technical acceptance. Merge remains blocked pending explicit release authorization.
