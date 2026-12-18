@@ -815,7 +815,11 @@ async function clearDirectChatForMe(){
  if(!confirm('سيتم إخفاء الرسائل السابقة من حسابك فقط. لن تُحذف الرسائل من قاعدة البيانات ولن تتأثر لدى الطرف الآخر. هل تريد المتابعة؟'))return;
  const cutoff=new Date().toISOString();
  if(!await saveDirectChatPreference({cleared_before:cutoff}))return;
- messageTimelineStore.clear();state.hasMoreMessages=false;state.messageIds.clear();state.renderingMessageIds.clear();state.replyMessages=new Map();state.pinnedMessages=new Map();state.newMessageCount=0;updateNewMessagesIndicator();renderPinnedBanner();$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-chat-teardrop-text"></i></div><h2>تم مسح سجل الدردشة من طرفك</h2><p>ستظهر هنا الرسائل الجديدة فقط. لا يزال السجل السابق متاحاً للطرف الآخر.</p></div>';
+ state.activeChatPreference={...(state.activeChatPreference||{}),cleared_before:cutoff};
+ window.BizmindMessageLoader.invalidateVisibilityBoundary(state,state.active.id);
+ messageTimelineStore.clear();state.messageIds.clear();state.renderingMessageIds.clear();
+ state.replyTarget=null;state.editTarget=null;renderComposerContext();resizeComposer();
+ state.newMessageCount=0;updateNewMessagesIndicator();renderPinnedBanner();$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-chat-teardrop-text"></i></div><h2>تم مسح سجل الدردشة من طرفك</h2><p>ستظهر هنا الرسائل الجديدة فقط. لا يزال السجل السابق متاحاً للطرف الآخر.</p></div>';
  toast('تم إخفاء الرسائل السابقة من حسابك فقط');
 }
 
@@ -1067,13 +1071,13 @@ async function loadMessagePins(id,requestId=null){
   const {data,error}=await supabaseClient.from('message_pins').select('id,conversation_id,message_id,pinned_by,pinned_at').eq('conversation_id',id).order('pinned_at',{ascending:false});
   if(!isCurrent())return false;
   if(error)throw error;
-  const nextPins=new Map((data||[]).filter(pin=>!hardDeletedIds().has(pin.message_id)).map(x=>[x.message_id,x]));
-  const missing=[...nextPins.keys()].filter(mid=>!hardDeletedIds().has(mid)&&!state.messages.some(m=>m.id===mid)&&!state.replyMessages.has(mid));
+  const nextPins=new Map((data||[]).filter(pin=>!hardDeletedIds().has(pin.message_id)&&!state.hiddenMessageIds?.has(pin.message_id)).map(x=>[x.message_id,x]));
+  const missing=[...nextPins.keys()].filter(mid=>!hardDeletedIds().has(mid)&&!state.hiddenMessageIds?.has(mid)&&!state.messages.some(m=>m.id===mid)&&!state.replyMessages.has(mid));
   if(missing.length){
    const {data:rows,error:messageError}=await supabaseClient.from('chat_messages').select('id,conversation_id,sender_id,content,deleted_at,created_at,attachment_path').eq('conversation_id',id).in('id',missing);
    if(!isCurrent())return false;
    if(messageError)console.warn('Pinned message details could not be loaded:',messageError.message);
-   else (rows||[]).filter(m=>m.conversation_id===id&&!hardDeletedIds().has(m.id)).forEach(m=>state.replyMessages.set(m.id,m));
+   else (rows||[]).filter(m=>m.conversation_id===id&&!hardDeletedIds().has(m.id)&&!state.hiddenMessageIds?.has(m.id)).forEach(m=>state.replyMessages.set(m.id,m));
   }
   if(!isCurrent())return false;
   for(const deletedId of hardDeletedIds()){nextPins.delete(deletedId);state.replyMessages.delete(deletedId)}
@@ -1084,7 +1088,7 @@ async function loadMessagePins(id,requestId=null){
   state.pinnedMessages=new Map();renderPinnedBanner();return false;
  }
 }
-async function toggleMessagePin(m){if(!m?.id||!state.active?.id)return;const id=state.active.id,userId=state.user?.id,openVersion=state.conversationOpenVersion,existing=state.pinnedMessages.get(m.id),isCurrent=()=>state.active?.id===id&&state.user?.id===userId&&state.conversationOpenVersion===openVersion;try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;if(!isCurrent())return false;state.pinnedMessages.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:userId}).select().single();if(error)throw error;if(!isCurrent()||isHardDeletedMessage(id,m.id))return false;state.pinnedMessages.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m);return true}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك');return false}}
+async function toggleMessagePin(m){if(!m?.id||!state.active?.id||state.hiddenMessageIds?.has(m.id))return false;const id=state.active.id,userId=state.user?.id,openVersion=state.conversationOpenVersion,existing=state.pinnedMessages.get(m.id),isCurrent=()=>state.active?.id===id&&state.user?.id===userId&&state.conversationOpenVersion===openVersion;try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;if(!isCurrent())return false;state.pinnedMessages.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:userId}).select().single();if(error)throw error;if(!isCurrent()||isHardDeletedMessage(id,m.id))return false;state.pinnedMessages.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m);return true}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك');return false}}
 function renderMessagePinMark(row,m){return getMessagePinPresentation().renderMessageMark(row,m)}
 function latestReceiptTimestamp(current,incoming){
  const currentTime=Date.parse(current||''),incomingTime=Date.parse(incoming||'');
@@ -1159,8 +1163,8 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
   const activeConversation=state.active;
   const prepared=await messageRenderPreparation.prepare({
    message:m,conversation:activeConversation,conversationId,currentUserId:state.user?.id,
-   messages:state.messages,replyMessages:state.replyMessages,privateReplyContexts:state.privateReplyContexts,
-   supabaseClient,messagePreview,isCurrent,isHardDeletedMessage:id=>isHardDeletedMessage(conversationId,id),warn:(message,error)=>console.warn(message,error)
+   messages:state.messages,replyMessages:state.replyMessages,privateReplyContexts:state.privateReplyContexts,hiddenMessageIds:state.hiddenMessageIds,
+   supabaseClient,messagePreview,isCurrent:()=>isCurrent()&&!state.hiddenMessageIds?.has(m.id),isHardDeletedMessage:id=>isHardDeletedMessage(conversationId,id),warn:(message,error)=>console.warn(message,error)
   });
   if(!prepared)return false;
   const {day,senderName}=prepared;
@@ -1624,9 +1628,16 @@ async function hideMessageForMe(message){
  try{
   const hidden=await messageLifecycle.hideForMe(message);
   if(!hidden)return false;
-  state.messageIds.add(message.id);
+  // Remove the hidden row from every active-conversation index and cache.
+  messageTimelineStore.remove(message.id,{conversationId:message.conversation_id});
+  state.messageIds.delete(message.id);state.renderingMessageIds?.delete(message.id);state.loadedHistoryIds?.delete(message.id);
+  state.replyMessages?.delete(message.id);state.privateReplyContexts?.delete(message.id);
+  state.pinnedMessages?.delete(message.id);state.selectedMessageIds?.delete(message.id);state.starredMessageIds?.delete(message.id);
+  if(state.replyTarget?.id===message.id)state.replyTarget=null;
+  if(state.editTarget?.id===message.id)state.editTarget=null;
+  if(state.privateReplyPending?.sourceMessageId===message.id)state.privateReplyPending=null;
   const row=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===message.id);row?.remove();
-  reconcileMessageTimeline($('messages'));renderPinnedBanner();
+  renderComposerContext();resizeComposer();reconcileMessageTimeline($('messages'));renderPinnedBanner();
   toast('أُخفيت الرسالة من حسابك فقط');return true;
  }catch(error){console.error('Hide message for me failed:',error);toast('تعذر إخفاء الرسالة. قد تحتاج إلى تحديث قاعدة البيانات');return false}
 }
