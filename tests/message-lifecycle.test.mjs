@@ -68,7 +68,7 @@ function extractFunction(name, input = source) {
     if (char === '{') depth += 1;
     if (char === '}') {
       depth -= 1;
-      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds');
+      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages');
     }
   }
   throw new Error('Unbalanced function body: ' + name);
@@ -1259,7 +1259,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v115"/);
+  assert.match(worker, /CACHE_VERSION = "v116"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
@@ -1705,7 +1705,7 @@ test('message loader and jump-to-message keep reply-parent cache tombstone-aware
   assert.ok(loaderSource.includes('for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id)'));
   for (const entry of [source, templateSource]) {
     assert.ok(entry.includes('window.BizmindMessageLoader.jumpToMessage'));
-    assert.ok(entry.includes('if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming)'));
+    assert.ok(entry.includes('if(replyParentCache.has(incoming.id))replyParentCache.set(incoming.id,incoming)'));
   }
 });
 
