@@ -129,6 +129,27 @@ function renderConversations(section=navigationState.sidebarView==='groups'?'gro
  });
 }
 
+
+function updateConversationPreviewFromMessage(message,render=true){
+ if(!message?.id||!message.conversation_id||!message.created_at||message.deleted_at||state.hiddenMessageIds?.has(message.id))return false;
+ const conversation=state.conversations.find(item=>item.id===message.conversation_id);
+ if(!conversation)return false;
+ const previous=conversation.last_message,incomingTime=Date.parse(message.created_at);
+ const previousTime=Date.parse(previous?.created_at||conversation.last_message_at||conversation.created_at||'');
+ if(!Number.isFinite(incomingTime))return false;
+ if(previous?.id===message.id){
+  const incomingRevision=Date.parse(message.updated_at||message.created_at),previousRevision=Date.parse(previous.updated_at||previous.created_at);
+  if(Number.isFinite(previousRevision)&&incomingRevision<=previousRevision)return false;
+ }
+ if(previous&&previous.id!==message.id&&(incomingTime<previousTime||(incomingTime===previousTime&&String(message.id)<=String(previous.id))))return false;
+ if(!previous&&Number.isFinite(previousTime)&&incomingTime<previousTime)return false;
+ conversation.last_message=message;conversation.last_message_at=message.created_at;
+ const activity=item=>Date.parse(item.last_message?.created_at||item.last_message_at||item.created_at||'')||0;
+ state.conversations.sort((a,b)=>activity(b)-activity(a)||String(a.id||'').localeCompare(String(b.id||'')));
+ if(render)renderConversations();
+ return true;
+}
+
 function bindConversationSwipe(shell,row,action,conversation,archived,list){
  let startX=0,startY=0,tracking=false,suppressClick=false;
  const direction=archived?1:-1;
@@ -209,7 +230,7 @@ function setSidebarView(view){
     }
 
     return Object.freeze({
-      renderConversations, setSidebarView, consumeSidebarReturnView,
+      renderConversations, setSidebarView, consumeSidebarReturnView, updateConversationPreviewFromMessage,
       getSidebarView: () => navigationState.sidebarView,
       reset
     });
