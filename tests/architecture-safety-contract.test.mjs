@@ -104,7 +104,7 @@ test("diagnostics domain state is created by its owning controller and injected 
  assert.match(source,/create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex\}\)/);
  assert.doesNotMatch(source,/state\.diagnostics/);
  assert.match(html,/diagnostics:window\.BizmindDiagnosticsController\.createState\(\)/);
- assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex\}\)/);
+ assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex:messageRenderIndex\}\)/);
 });
 
 test("active message collection mutations are owned by the timeline store", () => {
