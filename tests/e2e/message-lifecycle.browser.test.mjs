@@ -56,7 +56,7 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
+  await page.evaluate(({ source, text, attachment, attachmentStateSource, timelineStoreSource, stickerRendererSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
