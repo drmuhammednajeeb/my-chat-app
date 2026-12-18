@@ -462,3 +462,74 @@ test('jump-to-message reconciles realtime inserts and excludes hidden and hard-d
   assert.equal(state.messageIds.has('hidden'), false);
   assert.equal(state.isLoadingMessages, false);
 });
+
+
+test('jump-to-message keeps the authoritative timeline coherent when optional reply-parent lookup fails', async () => {
+  const conversationId = 'conversation-parent-failure';
+  const target = { id: 'target', conversation_id: conversationId, reply_to: 'missing-parent', created_at: '2026-01-02T00:00:00Z' };
+  const state = {
+    active: { id: conversationId }, user: { id: 'user-1' },
+    hiddenMessageIdsReady: true, hiddenMessageIds: new Set(),
+    messageLoadVersion: 0, messages: [{ id: 'old', conversation_id: conversationId, created_at: '2026-01-01T00:00:00Z' }],
+    messageHardDeletedIds: new Map([[conversationId, new Set()]]),
+    messageIds: new Set(['old']), renderingMessageIds: new Set(),
+    replyMessages: new Map([['old-parent', { id: 'old-parent', conversation_id: conversationId }]]),
+    activeChatPreference: null
+  };
+  const oldNode = { className: 'message', dataset: { messageId: 'old' } };
+  const area = {
+    children: [oldNode],
+    replaceChildren(...nodes) { this.children = nodes; },
+    querySelectorAll(selector) { return selector === '.message' ? this.children.filter(node => node.className === 'message') : []; }
+  };
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  let parentLookups = 0;
+  const supabaseClient = {
+    from(table) {
+      assert.equal(table, 'chat_messages');
+      let isParentLookup = false;
+      return {
+        select() { return this; }, eq() { return this; }, gt() { return this; },
+        or() { return this; }, order() { return this; }, limit() { return this; },
+        in() { isParentLookup = true; parentLookups += 1; return this; },
+        maybeSingle() { return Promise.resolve({ data: target, error: null }); },
+        then(resolve, reject) {
+          const result = isParentLookup
+            ? { data: null, error: new Error('reply-parent service unavailable') }
+            : { data: [], error: null };
+          return Promise.resolve(result).then(resolve, reject);
+        }
+      };
+    }
+  };
+  const timelineStore = {
+    replace(rows) { state.messages = rows.slice(); },
+    remove(id) { state.messages = state.messages.filter(message => message.id !== id); }
+  };
+  const rendered = [], notices = [];
+  const result = await sandbox.BizmindMessageLoader.jumpToMessage({
+    state, $: () => area, document: { querySelectorAll: () => area.querySelectorAll('.message') },
+    supabaseClient, timelineStore, toast: message => notices.push(message),
+    isHardDeletedMessage: (id, messageId) => state.messageHardDeletedIds.get(id)?.has(messageId) === true,
+    pruneHardDeletedPollRows: (rows, id) => rows.filter(message => message.conversation_id !== id || !state.messageHardDeletedIds.get(id)?.has(message.id)),
+    isMessageRevisionNewer: (incoming, current) => Date.parse(incoming.updated_at || incoming.created_at) > Date.parse(current.updated_at || current.created_at),
+    compareMessagesChronologically: compare,
+    loadMessagePins: async () => true, loadPrivateReplyContexts: async () => true,
+    messageReactions: { load: async () => true },
+    renderMessage: async message => {
+      rendered.push(message.id);
+      area.children.push({ className: 'message', dataset: { messageId: message.id }, scrollIntoView() {}, classList: { add() {}, remove() {} } });
+      state.messageIds.add(message.id);
+      return true;
+    }
+  }, 'target');
+  assert.equal(parentLookups, 1);
+  assert.equal(result, true);
+  assert.deepEqual(rendered, ['target']);
+  assert.deepEqual(state.messages.map(message => message.id), ['target']);
+  assert.deepEqual(area.querySelectorAll('.message').map(node => node.dataset.messageId), ['target']);
+  assert.equal(state.replyMessages.has('old-parent'), false);
+  assert.equal(state.replyMessages.has('missing-parent'), false);
+  assert.equal(state.isLoadingMessages, false);
+  assert.deepEqual(notices, []);
+});
