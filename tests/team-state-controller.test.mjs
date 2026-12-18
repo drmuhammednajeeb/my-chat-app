@@ -45,6 +45,37 @@ test("team state owner selects, reads, clears and reconciles group identity", ()
   assert.equal(owner.getMembers().length, 0);
 });
 
+test("team dashboard and member snapshots cannot mutate owner-held state", () => {
+  const owner = create("group-A");
+  const inputDashboard = {
+    groups: [{ id: "group-A", title: "Original group" }],
+    users: [{ id: "user-A", display_name: "Original user" }]
+  };
+  owner.setDashboard(inputDashboard);
+  inputDashboard.groups[0].title = "Mutated after set";
+  assert.equal(owner.getDashboard().groups[0].title, "Original group");
+
+  const dashboardSnapshot = owner.getDashboard();
+  dashboardSnapshot.groups[0].title = "Mutated snapshot";
+  dashboardSnapshot.users[0].display_name = "Mutated snapshot";
+  assert.equal(owner.getDashboard().groups[0].title, "Original group");
+  assert.equal(owner.getDashboard().users[0].display_name, "Original user");
+
+  const token = owner.beginMembersLoad("account-A", "group-A");
+  const inputMembers = [{ user_id: "member-A", role: "member", profile: { display_name: "Original member" } }];
+  assert.equal(owner.setMembers(token, "account-A", "group-A", inputMembers), true);
+  inputMembers[0].profile.display_name = "Mutated after set";
+  assert.equal(owner.getMembers()[0].profile.display_name, "Original member");
+
+  const memberSnapshot = owner.getMembers();
+  memberSnapshot[0].role = "owner";
+  memberSnapshot[0].profile.display_name = "Mutated snapshot";
+  memberSnapshot.push({ user_id: "injected-member" });
+  assert.equal(owner.getMembers().length, 1);
+  assert.equal(owner.getMembers()[0].role, "member");
+  assert.equal(owner.getMembers()[0].profile.display_name, "Original member");
+});
+
 test("session reset clears the team selection owner", () => {
   const owner = create("group-A");
   assert.ok(session.includes("deps.getTeamStateController?.()?.reset?.()"));
