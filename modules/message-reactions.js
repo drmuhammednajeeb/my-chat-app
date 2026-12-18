@@ -54,7 +54,7 @@
     if (false) {
     }
 
-    state.reactions ||= new Map();
+    let reactionsByMessage = new Map();
     const pending = new Map();
     const revisionByConversation = new Map();
     const realtimeChanges = new Map();
@@ -68,7 +68,7 @@
     }
 
     function rowsFor(messageId) {
-      return state.reactions.get(messageId) || [];
+      return reactionsByMessage.get(messageId) || [];
     }
 
     function findMessageRow(messageId) {
@@ -239,8 +239,8 @@
         user_id: userId,
         reaction_type: reactionType
       });
-      if (optimistic.length) state.reactions.set(message.id, optimistic);
-      else state.reactions.delete(message.id);
+      if (optimistic.length) reactionsByMessage.set(message.id, optimistic);
+      else reactionsByMessage.delete(message.id);
       const row = findMessageRow(message.id);
       if (row) render(row, message);
 
@@ -286,8 +286,8 @@
           if (isCurrent(conversationId, requestId)) {
             const latest = rowsFor(message.id).filter(item => item.user_id !== userId);
             if (persisted) latest.push(persisted);
-            if (latest.length) state.reactions.set(message.id, latest);
-            else state.reactions.delete(message.id);
+            if (latest.length) reactionsByMessage.set(message.id, latest);
+            else reactionsByMessage.delete(message.id);
             const activeRow = findMessageRow(message.id);
             if (activeRow) render(activeRow, message);
           }
@@ -310,8 +310,8 @@
           const latest = rowsFor(message.id).filter(item => item.user_id !== userId);
           if (persisted) latest.push(persisted);
           else if (verificationError && ownBefore) latest.push(ownBefore);
-          if (latest.length) state.reactions.set(message.id, latest);
-          else state.reactions.delete(message.id);
+          if (latest.length) reactionsByMessage.set(message.id, latest);
+          else reactionsByMessage.delete(message.id);
           const activeRow = findMessageRow(message.id);
           if (activeRow) render(activeRow, message);
         }
@@ -338,8 +338,8 @@
       realtimeChanges.set(conversationId, changes);
 
       const next = applyRealtimeEvent(rowsFor(row.message_id), payload, conversationId);
-      if (next.length) state.reactions.set(row.message_id, next);
-      else state.reactions.delete(row.message_id);
+      if (next.length) reactionsByMessage.set(row.message_id, next);
+      else reactionsByMessage.delete(row.message_id);
       const message = (state.messages || []).find(item => item.id === row.message_id);
       const messageRow = findMessageRow(row.message_id);
       if (message && messageRow) render(messageRow, message);
@@ -350,7 +350,7 @@
       const ids = [...new Set((messages || []).filter(message => message?.id && !message.deleted_at).map(message => message.id))];
       if (!conversationId) return true;
       if (!ids.length) {
-        if (isCurrent(conversationId, requestId)) state.reactions = new Map();
+        if (isCurrent(conversationId, requestId)) reactionsByMessage = new Map();
         return true;
       }
       const startRevision = revisionByConversation.get(conversationId) || 0;
@@ -359,7 +359,7 @@
         if (error) throw error;
         if (!isCurrent(conversationId, requestId)) return false;
 
-        const next = new Map(state.reactions || []);
+        const next = new Map(reactionsByMessage || []);
         ids.forEach(id => next.delete(id));
         const fetched = normalizeRows(data, ids);
         fetched.forEach((rows, id) => next.set(id, rows));
@@ -377,7 +377,7 @@
             else next.delete(messageId);
           });
         }
-        state.reactions = next;
+        reactionsByMessage = next;
         messages.forEach(message => {
           const existingRow = findMessageRow(message.id);
           if (existingRow) render(existingRow, message);
@@ -391,9 +391,19 @@
       }
     }
 
+    function getRows(messageId) {
+      return (reactionsByMessage.get(messageId) || []).map(row => ({ ...row }));
+    }
+
+    function getSnapshot() {
+      return new Map(Array.from(reactionsByMessage, ([messageId, rows]) => [
+        messageId, rows.map(row => ({ ...row }))
+      ]));
+    }
+
     function removeMessage(messageId) {
       if (!messageId) return false;
-      state.reactions.delete(messageId);
+      reactionsByMessage.delete(messageId);
       if (activePicker?.messageId === messageId) closePicker();
       findMessageRow(messageId)?.querySelector?.(".message-reactions")?.remove();
       return true;
@@ -403,7 +413,7 @@
       closePicker();
       // Release per-message guards owned by the previous authenticated session.
       pending.clear();
-      state.reactions = new Map();
+      reactionsByMessage = new Map();
       revisionByConversation.clear();
       realtimeChanges.clear();
     }
@@ -421,7 +431,7 @@
     viewport?.addEventListener?.("resize", closePicker);
     viewport?.addEventListener?.("scroll", closePicker, true);
 
-    return Object.freeze({ load, render, attach, toggle, handleRealtime, removeMessage, reset, closePicker });
+    return Object.freeze({ load, render, attach, toggle, handleRealtime, removeMessage, reset, closePicker, getRows, getSnapshot });
   }
 
   return Object.freeze({ create, REACTION_OPTIONS, normalizeRows, applyRealtimeEvent });
