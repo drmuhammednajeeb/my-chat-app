@@ -446,7 +446,11 @@ test('jump-to-message reconciles realtime inserts and excludes hidden and hard-d
     messageReactions: { load: async () => true },
     renderMessage: async message => {
       rendered.push(message.id);
-      const node = { className: 'message', dataset: { messageId: message.id } };
+      const node = {
+        className: 'message', dataset: { messageId: message.id },
+        scrollIntoView() {},
+        classList: { add() {}, remove() {} }
+      };
       area.children.push(node); state.messageIds.add(message.id); return true;
     }
   }, 'target');
