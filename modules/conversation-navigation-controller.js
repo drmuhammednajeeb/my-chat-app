@@ -273,6 +273,7 @@ function setSidebarView(view){
     });
     root.BizmindConversationNavigationController = controller;
     root.updateConversationPreviewFromMessage = controller.updateConversationPreviewFromMessage;
+    root.syncConversationPreview = controller.updateConversationPreviewFromMessage;
     root.renderConversations = controller.renderConversations;
     root.setSidebarView = controller.setSidebarView;
   }
