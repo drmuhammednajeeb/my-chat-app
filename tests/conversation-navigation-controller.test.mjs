@@ -439,3 +439,31 @@ test("team navigation does not start a duplicate dashboard request while the own
   controller.setSidebarView("team");
   assert.deepEqual(calls, { render: 0, skeleton: 1, load: 0 });
 });
+
+
+test("conversation list orders by latest message time while keeping pinned conversations first", () => {
+  const api = loadApi();
+  const list = element();
+  const search = element();
+  const state = {
+    conversations: [
+      { id: "older", type: "direct", created_at: "2026-12-01T00:00:00Z", last_message: { id: "m1", created_at: "2026-12-16T10:00:00Z", content: "old" } },
+      { id: "newer", type: "direct", created_at: "2026-12-01T00:00:00Z", last_message: { id: "m2", created_at: "2026-12-18T11:00:00Z", content: "new" } },
+      { id: "pinned", type: "direct", created_at: "2026-12-01T00:00:00Z", last_message: { id: "m3", created_at: "2026-12-10T10:00:00Z", content: "pinned" } }
+    ],
+    conversationsLoading: false, sidebarView: "chats", active: null,
+    user: { id: "user-1" }, profile: null,
+    chatPrefs: new Map(), userConversationSettings: new Map(), chatListItems: new Map(),
+    pinnedConversationIds: new Set(["pinned"]), workspaceClassifications: new Map(), workspaceLabelItems: new Map()
+  };
+  const controller = api.create({
+    state,
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
+    document: { createElement: () => element() },
+    window: { innerWidth: 1024 },
+    $: id => id === "search" ? search : id === "conversationList" ? list : element()
+  });
+  controller.renderConversations("direct");
+  const ids = list.children.map(shell => shell.children[1].dataset.conversationId);
+  assert.deepEqual(ids, ["pinned", "newer", "older"]);
+});
