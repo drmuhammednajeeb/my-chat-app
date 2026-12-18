@@ -96,7 +96,7 @@ test("Core ownership snapshot module count matches the real directory and depend
     .filter(name => name.endsWith(".js")).map(name => "modules/" + name).sort();
   const contracts = JSON.parse(read("docs/module-dependency-contracts.json"));
   const declared = contracts.modules.map(item => item.path).sort();
-  assert.equal(actual.length, 57);
+  assert.equal(actual.length, 58);
   assert.deepEqual(declared, actual, "dependency registry must match the actual module directory");
   assert.equal(new Set(declared).size, declared.length, "module paths must be unique");
 });
@@ -105,7 +105,7 @@ test("ownership map labels the refreshed snapshot and its semantic-audit boundar
   const map = read("docs/CORE_STATE_OWNERSHIP_MAP.md");
   assert.ok(map.includes("Latest static snapshot verification — 2026-12-17"));
   assert.ok(map.includes("c263bd6cd73e43df7fb83acacf206487f24780e9"));
-  assert.match(map, /57 JavaScript files under `modules\//);
+  assert.match(map, /58 JavaScript files under `modules\//);
   assert.match(map, /does \*\*not\*\* re-run the historical reader\/writer/);
 });
 
