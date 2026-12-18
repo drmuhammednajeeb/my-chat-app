@@ -92,6 +92,15 @@
       return String(message.content || (message.attachment_path ? 'مرفق' : 'رسالة')).slice(0, 180);
     }
 
+    function previewMessage(message, hiddenMessageIds) {
+      if (!message) return 'رسالة غير متاحة';
+      if (hiddenMessageIds?.has?.(message.id)) return 'رسالة مخفية لديك';
+      if (message.deleted_at) return 'تم حذف هذه الرسالة';
+      const stickerPreview = preview(message.content);
+      if (stickerPreview) return stickerPreview;
+      return String(message.content || (message.attachment_path ? 'مرفق' : 'رسالة')).slice(0, 180);
+    }
+
     function renderContent(content) {
       if (!content) return null;
       const sticker = decodeSticker(content);
@@ -124,6 +133,7 @@
       setComposerSticker,
       getComposerContent,
       clearComposerSticker,
+      previewMessage,
       renderContent,
       preview
     });
