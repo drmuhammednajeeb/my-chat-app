@@ -235,7 +235,7 @@ const conversationRealtimeEvents=window.BizmindConversationRealtimeEvents.create
 const personalChatRealtimeEvents=window.BizmindPersonalChatRealtimeEvents.create();
 const chatMessageRepository=window.BizmindChatMessageRepository.create({supabaseClient});
 const authService=window.BizmindAuthService.create({supabaseClient});
-// Start restoring the official Supabase-persisted session immediately; this overlaps auth I/O with UI/controller setup.
+// Restore the persisted session wh …
 const __initialSessionStarted=performance.now();
 const __initialSessionPromise=authService.getSession();
 const __supabaseResource=performance.getEntriesByType('resource').find(entry=>entry.name.includes('supabase.min.js'));
@@ -479,7 +479,7 @@ async function sendPasswordReset(){
 function withAuthTimeout(promise,label,ms=20000){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms)})]).finally(()=>clearTimeout(timer))}
 function slug(s){return String(s||'').toLowerCase().trim().replace(/[^a-z0-9_]/g,'').slice(0,24)}
 async function ensureProfile(user){
- // Read first: existing profiles must never be overwritten by auth metadata on login.
+ // Read first: existing profiles m …
  const {data:existing,error:readError}=await supabaseClient.from('profiles').select('*').eq('id',user.id).maybeSingle();
  if(readError)throw readError;
  if(existing)return existing;
@@ -489,7 +489,7 @@ async function ensureProfile(user){
  const display=(meta.display_name||user.email?.split('@')[0]||'مستخدم').slice(0,48);
  const {data:created,error:createError}=await supabaseClient.from('profiles').insert({id:user.id,username,display_name:display}).select('*').single();
  if(!createError&&created)return created;
- // A concurrent sign-in may have created the row after the initial read.
+ // A concurrent sign-in may have c …
  const {data:retry,error:retryError}=await supabaseClient.from('profiles').select('*').eq('id',user.id).maybeSingle();
  if(retry)return retry;
  throw createError||retryError||new Error('تعذر إنشاء الملف الشخصي');
@@ -550,14 +550,14 @@ async function enterAppInternal(user,lifecycleVersion){
  let invitedChannelId=null;const inviteToken=new URLSearchParams(location.search).get('invite');
  if(inviteToken){try{const {data,error}=await supabaseClient.rpc('join_channel_by_invite',{p_token:inviteToken});if(error)throw error;invitedChannelId=data;await loadConversations();toast('تم الانضمام إلى القناة بنجاح');}catch(error){console.error('Channel invite join failed:',error);toast(error.message||'رابط الدعوة غير صالح أو منتهي الصلاحية')}finally{const cleanUrl=new URL(location.href);cleanUrl.searchParams.delete('invite');history.replaceState({},'',cleanUrl.pathname+cleanUrl.search+cleanUrl.hash)}}
  if(lifecycleVersion!==authLifecycleVersion)return false;
- // Non-critical profile, notification, and admin data load in parallel after the chat shell is ready.
+ // Load optional profile, notifica …
  void Promise.allSettled([
   (async()=>{try{await ensureSelfConversation();if(lifecycleVersion===authLifecycleVersion)renderConversations()}catch(error){console.error('Self chat initialization failed:',error);toast('تعذر تجهيز مساحة مراسلة نفسك. يمكنك إعادة تحميل قائمة المحادثات لاحقاً')}})(),
   (async()=>{try{await subscribeNotifications()}catch(error){console.warn('Notification realtime subscription failed:',error?.message||error)}await loadNotifications()})(),
   loadTeamDashboard(true)
  ]);
- // Startup settles on Home; conversation-list hydration never opens a chat.
- // never auto-select or open a conversation for the user.
+ // Startup settles on Home; conver …
+ // never auto-select or open a con …
  stopMessagePolling();
  getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  void releaseConversationRealtimeChannels();if(window.BizmindConversationLifecycleController?.resetActiveConversation)window.BizmindConversationLifecycleController.resetActiveConversation();else{state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;state.messageLoadVersion++;state.active=null;state.activeChatPreference=null;}
@@ -697,7 +697,7 @@ async function uploadProfileAvatar(file){
 }
 $('myAvatar').onclick=()=>openProfileModal(state.profile,true);
 $('myAvatar').addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();openProfileModal(state.profile,true)}});
-// Photo selection previews only; approval triggers upload.
+// Photo selection previews only; a …
 
 function setSidebarView(view){return window.BizmindConversationNavigationController?.setSidebarView(view)}
 function normalizeDirectoryDigits(value){return window.BizmindUserDirectoryData?.normalizeDirectoryDigits(value)??String(value??'')}
@@ -853,7 +853,7 @@ async function performOpenConversation(c,lifecycle){
  diagLog('conversation-open',{id:c.id,openToken});renderConversations();$('chatTitle').textContent=convName(c);renderChatAvatar(c);
  $('messages').scrollTop=$('messages').scrollHeight;
  if(innerWidth<=760)$('sidebar').classList.add('closed');
- // Load per-user visibility before opening the realtime channel or rendering messages.
+ // Load per-user visibility before …
  void subscribeProfileUpdates(c).catch(error=>console.warn("Profile realtime subscription failed:",error));
  let hiddenStateReady=false;
  const messageLoadPromise=loadHiddenMessageIds(c.id).then(async loaded=>{
@@ -932,14 +932,7 @@ async function openMessageEditHistory(message){
   showMessageDetailModal('سجل تعديلات الرسالة',list);
  }catch(error){console.error('Message edit history load failed:',error);toast('تعذر تحميل سجل التعديلات أو لا تملك صلاحية الاطلاع عليه')}
 }
-function messagePreview(m){if(!m)return 'رسالة غير متاحة';if(state.hiddenMessageIds?.has(m.id))return 'رسالة مخفية لديك';if(m.deleted_at)return 'تم حذف هذه الرسالة';const stickerPreview=stickerRenderer.preview(m.content);if(stickerPreview)return stickerPreview;return String(m.content||(m.attachment_path?'مرفق':'رسالة')).slice(0,180)}
-let conversationDraftController=null;
-function getConversationDraftController(){
- if(conversationDraftController)return conversationDraftController;
- const factory=window.BizmindConversationDrafts;if(!factory?.create)return null;
- let storage=null;try{storage=window.localStorage}catch(_error){}
- conversationDraftController=factory.create({storage});return conversationDraftController;
-}
+function messagePreview(m){return messageTextStickerRenderer.previewMessage(m,state.hiddenMessageIds)}
 function activateConversationDraft(conversationId,userId){
  const drafts=getConversationDraftController();if(!drafts){$('messageInput').value='';return}
  const restored=drafts.activate({userId,conversationId,currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
@@ -975,8 +968,8 @@ async function searchActiveConversation(term){
   visibleData.forEach(message=>{const button=document.createElement('button');button.type='button';button.className='chat-search-result';const member=(state.active?.members||[]).find(m=>m.user_id===message.sender_id);const name=document.createElement('strong');name.textContent=member?.profile?.display_name||(message.sender_id===state.user?.id?'أنت':'عضو');const body=document.createElement('span');body.textContent=message.deleted_at?'تم حذف هذه الرسالة':message.content||'مرفق';const date=document.createElement('small');date.textContent=new Date(message.created_at).toLocaleString('ar-SA');button.append(name,body,date);button.onclick=()=>{$('chatSearchPanel').classList.add('hidden');jumpToMessage(message.id)};panel.append(button)});
  }catch(error){console.error('Conversation search failed:',error);panel.replaceChildren();const p=document.createElement('p');p.textContent='تعذر البحث. حاول مرة أخرى.';panel.append(p)}
 }
-// The message loader owns history-window reconstruction; keep this Core entry point as a facade.
-// Audit anchor: this consolidated source is governed by ARCHITECTURE_CONSOLIDATION_MASTER_AUDIT.
+// The message loader owns history- …
+// Audit anchor: this consolidated …
 async function jumpToMessage(id){
  return window.BizmindMessageLoader.jumpToMessage({
   state,$,document,supabaseClient,timelineStore:messageTimelineStore,toast,
@@ -1011,18 +1004,7 @@ async function loadMessagePins(id,requestId=null){
 }
 async function toggleMessagePin(m){if(!m?.id||!state.active?.id||state.hiddenMessageIds?.has(m.id))return false;const id=state.active.id,userId=state.user?.id,openVersion=state.conversationOpenVersion,existing=state.pinnedMessages.get(m.id),isCurrent=()=>state.active?.id===id&&state.user?.id===userId&&state.conversationOpenVersion===openVersion;try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;if(!isCurrent())return false;state.pinnedMessages.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:userId}).select().single();if(error)throw error;if(!isCurrent()||isHardDeletedMessage(id,m.id))return false;state.pinnedMessages.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m);return true}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك');return false}}
 function renderMessagePinMark(row,m){return getMessagePinPresentation().renderMessageMark(row,m)}
-function latestReceiptTimestamp(current,incoming){
- const currentTime=Date.parse(current||''),incomingTime=Date.parse(incoming||'');
- if(!Number.isFinite(incomingTime))return Number.isFinite(currentTime)?current:null;
- if(!Number.isFinite(currentTime)||incomingTime>=currentTime)return incoming;
- return current;
-}
-function mergeConversationMemberReceipts(current,incoming){
- const merged={...(current||{}),...(incoming||{})};
- merged.last_delivered_at=latestReceiptTimestamp(current?.last_delivered_at,incoming?.last_delivered_at);
- merged.last_read_at=latestReceiptTimestamp(current?.last_read_at,incoming?.last_read_at);
- return merged;
-}
+function mergeConversationMemberReceipts(current,incoming){return window.BizmindMessageStatusPresentation.mergeConversationMemberReceipts(current,incoming)}
 function renderMessageStatus(m,bubble){return getMessageStatusPresentation().render({message:m,bubble,currentUserId:state.user?.id,members:state.active?.members||[]})}
 function handlePinRealtime(p,id){const r=p.eventType==='DELETE'?p.old:p.new;if(r?.conversation_id!==id||state.active?.id!==id)return;if(isHardDeletedMessage(id,r.message_id)){state.pinnedMessages.delete(r.message_id);return}if(p.eventType==='DELETE')state.pinnedMessages.delete(r.message_id);else state.pinnedMessages.set(r.message_id,r);renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===r.message_id),m=state.messages.find(x=>x.id===r.message_id);if(row&&m)renderMessagePinMark(row,m)}
 function handleMembershipRealtime(p,id){const m=p.new;if(m?.conversation_id!==id||state.active?.id!==id)return;const members=state.active.members||(state.active.members=[]),index=members.findIndex(x=>x.user_id===m.user_id);if(index>=0)members[index]=mergeConversationMemberReceipts(members[index],m);else members.push(m);document.querySelectorAll('.message.mine').forEach(row=>{const msg=state.messages.find(x=>x.id===row.dataset.messageId),bubble=row.querySelector('.bubble');if(msg&&bubble){bubble.querySelector('.message-status')?.remove();renderMessageStatus(msg,bubble)}})}
@@ -1151,13 +1133,13 @@ function rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHis
  if(state.active?.id!==conversationId)return false;
  const newerTimelineAlreadyCommitted=Number(state.messageTimelineCommitVersion)>requestId;
  const newerRenderOwnsTimeline=!!state.messageTimelineRenderOwner&&state.messageTimelineRenderOwner!==requestId;
- // A newer owner controls both model and DOM. Never roll back only one layer.
+ // A newer owner controls both mod …
  if(newerTimelineAlreadyCommitted||newerRenderOwnsTimeline)return false;
  const before=state.messages||[];
  const removedIds=new Set();
  messageTimelineStore.replace(before.filter(message=>{
   if(!olderIds.has(message.id)||originalMessageIdSet?.has(message.id))return true;
-  // A newer realtime row is not owned by this request.
+  // A newer realtime row is not ow …
   if(requestRowsById?.get(message.id)!==message)return true;
   removedIds.add(message.id);
   return false;
@@ -1177,11 +1159,11 @@ async function loadOlderMessages(){
  });
 }
 function messagePollingDelay(){
- // Avoid Supabase retries while offline.
- // Reconcile immediately when connectivity returns.
+ // Avoid Supabase retries while of …
+ // Reconcile immediately when conn …
  if(typeof navigator!=='undefined'&&navigator.onLine===false)return 60000;
  if(document.visibilityState!=='visible')return 60000;
- // Realtime is primary; poll slowly when unsubscribed.
+ // Realtime is primary; poll slowl …
  
  return state.realtimeStatus==='SUBSCRIBED'?15000:1200;
 }
@@ -1222,7 +1204,7 @@ function stopMessagePolling(){
  if(state.messagePollTimer){clearTimeout(state.messagePollTimer);state.messagePollTimer=null}
  state.messagePollBusy=false;state.isLoadingMessages=false;state.loadingOlderMessages=false;
  state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;
- // Stop polling without resetting the loaded timeline.
+ // Stop polling without resetting …
  diagLog('poll-stopped',{generation:state.messagePollGeneration});
 }
 function startMessagePolling(conversationId){
@@ -1480,7 +1462,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
      ]);
    },
    onStatus:s=>{
-   // Removed subscriptions may still emit a final status.
+   // Removed subscriptions may sti …
    if(!isCurrent())return;
    const reconnected=channelHasSubscribed&&s==='SUBSCRIBED';
    if(s==='SUBSCRIBED'){
@@ -1493,7 +1475,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
    if(state.active?.id===id&&(s==='SUBSCRIBED'||s==='CHANNEL_ERROR'||s==='TIMED_OUT')){
     requestImmediateMessageReconciliation(s==='SUBSCRIBED'?'realtime-subscribed':'realtime-unavailable');
    }else if(state.messagePollTimer)scheduleMessagePolling(id,state.messagePollGeneration);
-   // The immediate reconciliation above is sufficient; avoid a competing full timeline reload.
+   // The immediate reconciliation …
    $('connectionState').textContent=s==='SUBSCRIBED'?'متصل':s==='CHANNEL_ERROR'?'مشكلة اتصال — إعادة المحاولة':'إعادة الاتصال…';
    }
   });
@@ -1552,7 +1534,7 @@ async function hideMessageForMe(message){
  try{
   const hidden=await messageLifecycle.hideForMe(message);
   if(!hidden)return false;
-  // Remove the hidden row from every active-conversation index and cache.
+  // Remove the hidden row from eve …
   messageTimelineStore.remove(message.id,{conversationId:message.conversation_id});
   state.messageIds.delete(message.id);state.renderingMessageIds?.delete(message.id);state.loadedHistoryIds?.delete(message.id);
   state.replyMessages?.delete(message.id);state.privateReplyContexts?.delete(message.id);
@@ -1722,7 +1704,7 @@ async function sendMessage(){
    toast('حُذفت الرسالة أثناء الحفظ؛ لم نُعد إدراجها في المحادثة.');
    return;
   }
-  // Clear the submitted draft only while its snapshot is current.
+  // Clear the submitted draft only …
   if(isMessageComposerSnapshotCurrent(composerSnapshot)){
    $('messageInput').value='';stickerRenderer.clearComposerSticker($('messageInput'));attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');conversationComposerView.clear();resizeComposer();publishTyping(false);
   }
@@ -1771,7 +1753,7 @@ $('refreshBtn').onclick=async()=>{
  try{
   const ok=await loadConversations();
   if(!ok)return;
-  // Refresh list data only; never auto-select or open a chat.
+  // Refresh list data only; never …
   const activeId=state.active?.id;
   if(activeId&&!state.conversations.some(conversation=>conversation.id===activeId)){
    closeActiveConversation();
@@ -2134,8 +2116,8 @@ const voiceRecorder=window.BizmindVoiceRecorder.create({
  onStateChange:phase=>{if(phase==='idle')resizeComposer()},
  onRecordingReady:({file,duration})=>{
   attachmentDraft.set(file,duration);
-  // Voice recordings are sent immediately after this callback; avoid showing
-  // a transient composer attachment card while the upload is in progress.
+  // Voice recordings are sent imme …
+  // a transient composer attachmen …
   $('attachmentPreview').replaceChildren();
   $('attachmentPreview').classList.add('hidden');
   resizeComposer();
@@ -2212,7 +2194,7 @@ authService.onAuthStateChange((event,session)=>handleAuthStateChange(event,sessi
  }
 })();
 
-// Profile Center: resilient editing, explicit photo approval and recoverable close controls
+// Profile Center: resilient editin …
 let profileModalEditable=false,profilePendingPhoto=null,profilePhotoPreviewUrl=null,profilePhotoBusy=false,profileSaveBusy=false;
 function resetProfilePhotoSelection(){
  if(profilePhotoPreviewUrl){URL.revokeObjectURL(profilePhotoPreviewUrl);profilePhotoPreviewUrl=null}
@@ -2280,7 +2262,7 @@ $('profileSaveBtn').onclick=async()=>{
 };
 });
 
-// Group tools, disappearing messages, stars, notifications and custom lists.
+// Group tools, disappearing messag …
 Object.assign(state,{
  customLists:[],chatListItems:new Map(),
  userConversationSettings:new Map(),starredMessageIds:new Set(),
@@ -2543,7 +2525,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  $('createCustomListBtn').onclick=createCustomList;
  conversationActionsController.bindMenuActions();
  const originalRenderMessage=renderMessage;
- // The renderer decorates each new message with a selection checkbox only while selection mode is active.
+ // The renderer decorates each new …
  const observer=new MutationObserver(records=>{if(!state.selectionMode)return;records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1&&node.classList.contains('message'))decorateMessageSelection(node,state.messages.find(m=>m.id===node.dataset.messageId))}))});
  observer.observe($('messages'),{childList:true});
  const originalSetSidebarView=setSidebarView;
@@ -2560,10 +2542,10 @@ document.addEventListener('DOMContentLoaded',()=>{
  renderMessage=async function(m,...args){const result=await originalRenderMessageFn(m,...args);if(result&&state.selectionMode){const row=document.querySelector('.message[data-message-id="'+m.id+'"]');decorateMessageSelection(row,m)}return result};
  const oldUpdateConversationMenu=updateConversationMenu;
  updateConversationMenu=function(){oldUpdateConversationMenu();if(state.active){const setting=state.userConversationSettings.get(state.active.id)||{};$('muteNotificationsBtn').innerHTML=setting.is_muted?'<i class="ph ph-bell"></i><span>إلغاء كتم الإشعارات</span>':'<i class="ph ph-bell-slash"></i><span>كتم الإشعارات</span>'}};
- // Add star actions without changing existing reply/edit/delete controls.
+ // Add star actions without changi …
  const messageArea=$('messages');
  messageArea.addEventListener('contextmenu',event=>{if(!state.selectionMode)return;const row=event.target.closest('.message');if(!row)return;event.preventDefault();const check=row.querySelector('.message-select-check');if(check){check.checked=!check.checked;check.dispatchEvent(new Event('change'))}});
- // Show group/direct menu items only for an active conversation.
+ // Show group/direct menu items on …
  updateConversationMenu();
 });
 
