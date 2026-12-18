@@ -5,6 +5,7 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const viewSource = await readFile(new URL('../modules/user-directory-view-controller.js', import.meta.url), 'utf8');
+const receiptStateSource = await readFile(new URL('../modules/conversation-read-state.js', import.meta.url), 'utf8');
 
 function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -28,7 +29,7 @@ function extractFunction(name, input = source) {
 }
 
 test('receipt timestamps are monotonic under out-of-order realtime and async responses', () => {
-  const latest = vm.runInNewContext('(' + extractFunction('latestReceiptTimestamp') + ')', { Date });
+  const latest = vm.runInNewContext('(' + extractFunction('latestReceiptTimestamp', receiptStateSource) + ')', { Date });
   assert.equal(latest('2026-12-01T10:00:02.000Z', '2026-12-01T10:00:01.000Z'), '2026-12-01T10:00:02.000Z');
   assert.equal(latest('2026-12-01T10:00:01.000Z', '2026-12-01T10:00:02.000Z'), '2026-12-01T10:00:02.000Z');
   assert.equal(latest(null, 'invalid'), null);
@@ -37,8 +38,8 @@ test('receipt timestamps are monotonic under out-of-order realtime and async res
 
 test('membership realtime merges receipt columns without regressing either cursor', () => {
   const context = vm.createContext({ Date });
-  context.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', context);
-  const merge = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', context);
+  context.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp', receiptStateSource) + ')', context);
+  const merge = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts', receiptStateSource) + ')', context);
   const merged = merge(
     { user_id: 'u1', role: 'member', last_delivered_at: '2026-12-01T10:00:04Z', last_read_at: '2026-12-01T10:00:03Z' },
     { user_id: 'u1', role: 'admin', last_delivered_at: '2026-12-01T10:00:02Z', last_read_at: '2026-12-01T10:00:05Z' }
