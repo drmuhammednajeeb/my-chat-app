@@ -1070,7 +1070,7 @@ async function loadMessagePins(id,requestId=null){
  }catch(error){
   if(!isCurrent())return false;
   console.warn('Pinned messages load failed:',error?.message||error);
-  state.pinnedMessages=new Map();renderPinnedBanner();return false;
+  pinStore.clear();renderPinnedBanner();return false;
  }
 }
 async function toggleMessagePin(m){if(!m?.id||!state.active?.id||state.hiddenMessageIds?.has(m.id))return false;const id=state.active.id,userId=state.user?.id,openVersion=state.conversationOpenVersion,existing=pinStore.get(m.id),isCurrent=()=>state.active?.id===id&&state.user?.id===userId&&state.conversationOpenVersion===openVersion;try{if(existing){const {error}=await supabaseClient.from('message_pins').delete().eq('conversation_id',id).eq('message_id',m.id);if(error)throw error;if(!isCurrent())return false;pinStore.delete(m.id);toast('تم إلغاء تثبيت الرسالة')}else{const {data,error}=await supabaseClient.from('message_pins').insert({conversation_id:id,message_id:m.id,pinned_by:userId}).select().single();if(error)throw error;if(!isCurrent()||isHardDeletedMessage(id,m.id))return false;pinStore.set(m.id,data);toast('تم تثبيت الرسالة')}renderPinnedBanner();const row=Array.from(document.querySelectorAll('.message')).find(x=>x.dataset.messageId===m.id);if(row)renderMessagePinMark(row,m);return true}catch(error){console.error('Pin action failed',error);toast('تعذر تغيير تثبيت الرسالة. تحقق من صلاحياتك');return false}}
