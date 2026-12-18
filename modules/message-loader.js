@@ -302,7 +302,8 @@
         messages = filterHardDeleted(state.messages || messages);
         replaceMessages(messages);
         for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id);
-        state.replyMessages = nextReplyMessages;
+        if (typeof replyCache.replace === "function") replyCache.replace(nextReplyMessages);
+        else { replyCache.clear(); for (const [id, row] of nextReplyMessages) replyCache.set(id, row); }
 
         if (allMessagesRendered) {
           if (wasNearBottom || !sameConversationTimeline) {
