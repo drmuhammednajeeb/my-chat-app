@@ -1330,8 +1330,8 @@ async function pollMessagesFallback(conversationId,generation=state.messagePollG
   const fetched=(data||[]).slice().sort((a,b)=>compareMessagesChronologically(a,b));
   for(const message of fetched){
    if(generation!==state.messagePollGeneration||state.active?.id!==conversationId||messageRequestId!==state.messageLoadVersion)return;
-   if(!message.deleted_at)conversationPreviewChanged=updateConversationPreviewFromMessage(message,false)||conversationPreviewChanged;
    if(isHardDeletedMessage(conversationId,message.id))continue;
+   if(!message.deleted_at)conversationPreviewChanged=updateConversationPreviewFromMessage(message,false)||conversationPreviewChanged;
    const existing=current.get(message.id);
    if(existing){
     const changed=existing.content!==message.content||existing.edited_at!==message.edited_at||existing.deleted_at!==message.deleted_at||existing.attachment_path!==message.attachment_path||existing.attachment_type!==message.attachment_type;
