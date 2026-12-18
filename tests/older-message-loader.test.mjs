@@ -35,6 +35,7 @@ test('older history request uses a stable cursor and commits only in the current
     insertBefore(fragment, target) { const at = this.children.indexOf(target); this.children.splice(at < 0 ? this.children.length : at, 0, ...fragment.childNodes); this.childNodes = this.children; },
   };
   const original = { id: 'm3', conversation_id: 'c', created_at: '2026-01-03T00:00:00Z' };
+  const renderIndex = window.BizmindMessageRenderIndex.create({ initialIds: ['m3'] });
   const oldNode = { className: 'message', dataset: { messageId: 'm3' }, getBoundingClientRect() { return { top: 300, bottom: 340 }; } };
   area.children.push(oldNode); area.childNodes = area.children;
   const state = { active: { id: 'c' }, loadingOlderMessages: false, hasMoreMessages: true,
