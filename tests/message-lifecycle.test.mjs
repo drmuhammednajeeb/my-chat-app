@@ -105,9 +105,9 @@ test('stickers are sent through the existing message pipeline and rendered as va
   assert.ok(source.includes("input.value=emoji;input.dataset.bizmindStickerEmoji=emoji;input.dispatchEvent(new Event('input',{bubbles:true}));sendMessage()"));
   assert.ok(source.includes('sanitizeComposerInput') && source.includes('restoreComposerValue'));
   assert.ok(!source.includes("$('messageInput').value=encodeChatSticker(emoji)"));
-  assert.match(source, /messageTextStickerRenderer\.encodeSticker\(emoji\)/);
-  assert.match(source, /messageTextStickerRenderer\.decodeSticker\(content\)/);
-  assert.match(source, /messageTextStickerRenderer\.renderContent\(m\.content\)/);
+  assert.match(source, /stickerRenderer\.encodeSticker\(emoji\)/);
+  assert.match(source, /stickerRenderer\.decodeSticker\(content\)/);
+  assert.match(source, /stickerRenderer\.renderContent\(m\.content\)/);
   assert.doesNotMatch(source, /CHAT_STICKERS\.includes\(emoji\)/);
   assert.match(source, /sanitizeComposerValue/);
 });
@@ -1810,8 +1810,8 @@ test("sticker composer sanitization converts valid internal tokens to emoji and 
   
 test("conversation preview synchronization is delegated to the navigation owner", () => {
   for (const entry of [source, templateSource]) {
-    assert.ok(entry.includes("BizmindConversationNavigationController?.updateConversationPreviewFromMessage(incoming)"));
-    assert.ok(entry.includes("BizmindConversationNavigationController?.updateConversationPreviewFromMessage(message,false)"));
-    assert.ok(entry.includes("BizmindConversationNavigationController?.updateConversationPreviewFromMessage(savedMessage)"));
+    assert.ok(entry.includes("syncConversationPreview(incoming)"));
+    assert.ok(entry.includes("syncConversationPreview(message,false)"));
+    assert.ok(entry.includes("syncConversationPreview(savedMessage)"));
   }
 });
