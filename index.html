@@ -265,6 +265,7 @@
 <script src="./modules/message-render-index.js"></script>
 <script src="./modules/message-reply-parent-cache.js"></script>
 <script src="./modules/message-pin-store.js"></script>
+<script src="./modules/message-history-index.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -439,6 +440,7 @@ const messageTimelineStore=window.BizmindMessageTimelineStore.create({state,comp
 const messageRenderIndex=window.BizmindMessageRenderIndex.create();
 const replyParentCache=window.BizmindMessageReplyParentCache.create();
 const pinStore=window.BizmindMessagePinStore.create();
+const historyIndex=window.BizmindMessageHistoryIndex.create();
 const messageTextStickerRenderer=window.BizmindMessageTextStickerRenderer.create({document});
 let messageMediaPresentation=null;
 function getMessageMediaPresentation(){if(!messageMediaPresentation)messageMediaPresentation=window.BizmindMessageMediaPresentation.create({document});return messageMediaPresentation}
@@ -880,7 +882,7 @@ async function clearDirectChatForMe(){
  const cutoff=new Date().toISOString();
  if(!await saveDirectChatPreference({cleared_before:cutoff}))return;
  state.activeChatPreference={...(state.activeChatPreference||{}),cleared_before:cutoff};
- window.BizmindMessageLoader.invalidateVisibilityBoundary(state,state.active.id,messageTimelineStore,messageRenderIndex,replyParentCache,pinStore);
+ window.BizmindMessageLoader.invalidateVisibilityBoundary(state,state.active.id,messageTimelineStore,messageRenderIndex,replyParentCache,pinStore,historyIndex);
  messageRenderIndex.clear();state.renderingMessageIds.clear();
  state.replyTarget=null;state.editTarget=null;renderComposerContext();resizeComposer();
  state.newMessageCount=0;updateNewMessagesIndicator();renderPinnedBanner();$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-chat-teardrop-text"></i></div><h2>تم مسح سجل الدردشة من طرفك</h2><p>ستظهر هنا الرسائل الجديدة فقط. لا يزال السجل السابق متاحاً للطرف الآخر.</p></div>';
@@ -907,7 +909,7 @@ async function performOpenConversation(c,lifecycle){
  if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
  if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
  activateConversationDraft(c.id,userId);
- state.active=c;state.groupSettings=null;$('messageInput').disabled=true;$('messageInput').placeholder='جارٍ تحميل المحادثة…';renderConversationStatus('جارٍ تحميل المحادثة','يرجى الانتظار حتى تكتمل تهيئة المحادثة.',true);state.hiddenMessageIds=new Set();state.hiddenMessageIdsReady=false;state.loadedHistoryIds=new Set();messageReactions.reset();state.activeChatPreference=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
+ state.active=c;state.groupSettings=null;$('messageInput').disabled=true;$('messageInput').placeholder='جارٍ تحميل المحادثة…';renderConversationStatus('جارٍ تحميل المحادثة','يرجى الانتظار حتى تكتمل تهيئة المحادثة.',true);state.hiddenMessageIds=new Set();state.hiddenMessageIdsReady=false;historyIndex.clear();messageReactions.reset();state.activeChatPreference=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
  applyDirectChatTheme();messageTimelineStore.clear();state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;$('messages').style.overflowAnchor='';
  state.messagePollCursor=null;state.messagePollLastCheckedAt=null;state.messagePollOffset=0;state.messagePollOffsetConversationId=c.id;state.newMessageCount=0;updateNewMessagesIndicator();
  $('chatSearchPanel').classList.add('hidden');$('chatSearchInput').value='';
@@ -1202,7 +1204,7 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
 }
 async function loadMessages(){
  return window.BizmindMessageLoader.loadMessages({
-  state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,supabaseClient,document,performance,
+  state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,historyIndex,supabaseClient,document,performance,
   updateNewMessagesIndicator,diagLog,recordPerf,
   compareMessagesChronologically,
   loadMessageReactions:(id,messages,requestId)=>messageReactions.load(id,messages,requestId),
@@ -1229,7 +1231,7 @@ function rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHis
  removedIds.forEach(id=>{
   Array.from(area.querySelectorAll('.message')).filter(node=>node.dataset.messageId===id).forEach(node=>node.remove());
   messageRenderIndex.delete(id);
-  if(!originalLoadedHistoryIds?.has(id))state.loadedHistoryIds?.delete(id);
+  if(!originalLoadedHistoryIds?.has(id))historyIndex.delete(id);
  });
  return true;
 }
@@ -1473,7 +1475,7 @@ function handleMessageDeleteRealtime(payload,conversationId){
  state.selectedMessageIds?.delete(deletedId);
  state.starredMessageIds?.delete(deletedId);
  state.renderingMessageIds?.delete(deletedId);
- state.loadedHistoryIds?.delete(deletedId);
+ historyIndex.delete(deletedId);
  let composerContextChanged=false;
  if(state.editTarget?.id===deletedId){state.editTarget=null;composerContextChanged=true}
  if(state.replyTarget?.id===deletedId){state.replyTarget=null;composerContextChanged=true}
@@ -1615,7 +1617,7 @@ async function hideMessageForMe(message){
   if(!hidden)return false;
   // Remove the hidden row from every active-conversation index and cache.
   messageTimelineStore.remove(message.id,{conversationId:message.conversation_id});
-  messageRenderIndex.delete(message.id);state.renderingMessageIds?.delete(message.id);state.loadedHistoryIds?.delete(message.id);
+  messageRenderIndex.delete(message.id);state.renderingMessageIds?.delete(message.id);historyIndex.delete(message.id);
   replyParentCache.delete(message.id);state.privateReplyContexts?.delete(message.id);
   pinStore.delete(message.id);state.selectedMessageIds?.delete(message.id);state.starredMessageIds?.delete(message.id);
   if(state.replyTarget?.id===message.id)state.replyTarget=null;
@@ -2218,7 +2220,7 @@ $('workspaceInboxTabs').addEventListener('click',e=>{const criteria=window.Bizmi
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('conversationWorkspaceModal')?.classList.contains('open'))closeConversationWorkspace()});
 const groupSettingsState=window.BizmindGroupSettingsState.create();
 Object.defineProperty(state,"groupSettings",{configurable:true,enumerable:true,get:()=>groupSettingsState.get(),set:value=>{if(value==null)groupSettingsState.clear();else groupSettingsState.set(value)}});
-const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,pinStore,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState,getGroupSettingsStateController:()=>groupSettingsState,getConversationRealtimeController:()=>conversationRealtimeController});
+const sessionIdentityController=window.BizmindSessionIdentityController.create({state,$,clearTimeout,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,pinStore,historyIndex,attachmentDraft,userSettingsThemeController,voiceMessagePlayer,realtimeService,console,getVoiceRecorder:()=>voiceRecorder,getMessageReactions:()=>messageReactions,getConversationDraftController,stopMessagePolling,getUserDirectoryDataController:()=>window.BizmindUserDirectoryDataController,getCustomListsController:()=>customListsController,getNotificationsController:()=>notificationsController,getStatusWorkspace:()=>window.BizmindStatusWorkspace,stopPresence,renderNotificationBadge,getNavigationHistoryController:()=>navigationHistoryController,getConversationNavigationController:()=>window.BizmindConversationNavigationController,getListPaneStateController:()=>window.BizmindListPaneStateController,getTeamStateController:()=>teamStateController,getGroupMembershipHistoryController:()=>membershipHistoryController,getConversationReadStateController:()=>conversationReadState,getGroupSettingsStateController:()=>groupSettingsState,getConversationRealtimeController:()=>conversationRealtimeController});
 function handleAuthStateChange(event,session){
  if(session?.user&&state.user?.id&&state.user.id!==session.user.id){
   authLifecycleVersion++;
