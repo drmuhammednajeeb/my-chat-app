@@ -95,3 +95,10 @@ All 56 extracted JavaScript modules were scanned for direct references to the ti
 
 This remains a targeted semantic audit and race-hardening change, not proof that timeline state is fully encapsulated or that all message races are closed.
 
+
+
+## Jump-to-message ownership
+
+`BizmindMessageLoader.jumpToMessage()` now owns the asynchronous history-window rebuild used when a requested message is not already rendered. Core supplies the active state, repository client, timeline store, renderer, metadata loaders, and visibility/tombstone predicates through an explicit dependency object. The loader rejects unknown hidden-message readiness, rechecks the current account and conversation after asynchronous boundaries, and excludes hidden or hard-deleted rows while reconciling realtime inserts into the requested window. The HTML entry points retain only a compatibility facade; the implementation is in `modules/message-loader.js`.
+
+The loader's browser-independent tests cover fail-closed readiness, the already-rendered fast path, and reconciliation of realtime, hidden, and hard-deleted rows. This is a bounded extraction; it does not complete the full AST-derived reader/writer/lifecycle audit.
