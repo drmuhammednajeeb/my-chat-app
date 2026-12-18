@@ -8,7 +8,7 @@
 ## Latest static snapshot verification — 2026-12-17
 
 - **Verified source head:** `c263bd6cd73e43df7fb83acacf206487f24780e9` (PR #334 head; branch `engineering/personal-chat-realtime-events-port-on-333-20261217`).
-- **Current extracted-module inventory:** 57 JavaScript files under `modules/`; the checked-in `docs/module-dependency-contracts.json` also declares 56 unique module paths. The registry was checked against the repository tree at this source head.
+- **Current extracted-module inventory:** 58 JavaScript files under `modules/`; the checked-in `docs/module-dependency-contracts.json` also declares 56 unique module paths. The registry was checked against the repository tree at this source head.
 - **Static Core inventory, recalculated independently from both HTML files:** 65 unique top-level initializer keys (51 in the `const state` object plus 14 top-level `Object.assign(state, { ... })` additions), 67 distinct lexical `state.<field>` references, 54 overlaps, 13 referenced-only names, and 11 initializer-only names.
 - **Parity:** `index.html` and `index.template.html` produce identical key sets and identical counts under the documented lexical method.
 - **Interpretation limit:** this refresh revalidates the static initializer/reference inventory and module count only. It does **not** re-run the historical reader/writer/alias/Map/Set/cleanup/session-lifecycle semantic audit described below. The detailed ownership matrix and implementation narratives remain provenance-bound to the historical audit and intervening dated notes; they must not be treated as a fully re-certified semantic ownership map for this source head.
@@ -26,7 +26,7 @@ A regression test now recomputes these static metrics from both HTML files and c
 
 ## Targeted semantic ownership spot-check — 2026-12-17
 
-The following source-level traces were inspected at the verified PR #334 source head. This is a bounded spot-check of high-risk ownership boundaries, not a complete AST-derived reader/writer matrix across all 57 modules.
+The following source-level traces were inspected at the verified PR #334 source head. This is a bounded spot-check of high-risk ownership boundaries, not a complete AST-derived reader/writer matrix across all 58 modules.
 
 | Boundary | Direct source evidence | Current assessment |
 |---|---|---|
@@ -548,3 +548,12 @@ Validation must be performed on the resulting commit before considering this fol
 - This index is deliberately separate from `MessageTimelineStore`: it tracks rendered DOM presence, not persisted or cached timeline rows.
 - `renderingMessageIds` remains a separate in-flight guard and is not moved by this change.
 - This extraction does not privatize `state.messages`, paging state, reply caches, or hard-delete tombstones.
+
+
+## Reply-parent cache ownership extraction — 2026-12-18
+
+- New owner: `modules/message-reply-parent-cache.js`.
+- `MessageReplyParentCache` privately owns the active-conversation, non-authoritative reply-parent Map. It exposes `get/has/set/delete/clear`, defensive `snapshot/restore`, and bulk `replace` without returning the backing Map.
+- The shared `state.replyMessages` initializer and all active application call sites were replaced with the injected owner. Loader, older-page loader, render preparation, pin presentation and session reset now use the owner.
+- The cache is deliberately separate from `MessageTimelineStore`: it contains fetched parent rows used for quote previews and pin presentation, not the authoritative message timeline.
+- Legacy `state.replyMessages` fallbacks remain only for isolated compatibility fixtures that instantiate modules without the new injected dependency; the production entrypoints inject the owner.
