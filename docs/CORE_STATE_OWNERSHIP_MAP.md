@@ -557,3 +557,8 @@ Validation must be performed on the resulting commit before considering this fol
 - The shared `state.replyMessages` initializer and all active application call sites were replaced with the injected owner. Loader, older-page loader, render preparation, pin presentation and session reset now use the owner.
 - The cache is deliberately separate from `MessageTimelineStore`: it contains fetched parent rows used for quote previews and pin presentation, not the authoritative message timeline.
 - Legacy `state.replyMessages` fallbacks remain only for isolated compatibility fixtures that instantiate modules without the new injected dependency; the production entrypoints inject the owner.
+
+
+## Wave 14 consolidation verification — 2026-12-18
+
+The rendered-message membership index, reply-parent enrichment cache, reaction rows, and pinned-message rows now have dedicated owners. `state.messages` remains the authoritative conversation timeline; the next ownership phase must focus on its collection/paging lifecycle and the remaining Custom Lists and Composer compatibility mirrors, rather than reintroducing these extracted maps into Core.
