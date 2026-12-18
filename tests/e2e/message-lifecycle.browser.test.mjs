@@ -7,6 +7,7 @@ const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8'
 const voiceModuleSource = await readFile(new URL('../../modules/voice-recorder.js', import.meta.url), 'utf8');
 const attachmentStateSource = await readFile(new URL('../../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 const timelineStoreSource = await readFile(new URL('../../modules/message-timeline-store.js', import.meta.url), 'utf8');
+const messageHistoryIndexSource = await readFile(new URL('../../modules/message-history-index.js', import.meta.url), 'utf8');
 const stickerRendererSource = await readFile(new URL('../../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
 
 function extractFunction(name) {
