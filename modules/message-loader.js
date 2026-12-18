@@ -404,7 +404,7 @@
     state.batchRenderingMessages = false;
     state.batchRenderingConversationId = null;
     state.loadedHistoryIds?.clear?.();
-    activeRenderIndex.clear?.();
+    if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.();
     state.renderingMessageIds?.clear?.();
     state.replyMessages?.clear?.();
     state.privateReplyContexts?.clear?.();
