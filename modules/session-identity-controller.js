@@ -26,7 +26,7 @@
       'getNotificationsController', 'getStatusWorkspace', 'stopPresence', 'renderNotificationBadge',
       'getNavigationHistoryController', 'getConversationNavigationController', 'getListPaneStateController'
     ];
-    if (!state || !timelineStore?.clear || !renderIndex?.clear || typeof $ !== 'function' || !attachmentDraft?.clear
+    if (!state || !timelineStore?.clear || typeof $ !== 'function' || !attachmentDraft?.clear
       || !userSettingsThemeController?.resetUserSettings || !voiceMessagePlayer?.stopAll
       || !realtimeService?.releaseUser || typeof clearTimeoutFn !== 'function'
       || requiredFunctions.some(name => typeof deps[name] !== 'function')) {
@@ -97,7 +97,7 @@
       state.activeChatPreference = null;
       state.active = null;
       safely('message timeline', () => timelineStore.clear());
-      safely('message render index', () => renderIndex.clear());
+      safely('message render index', () => { if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.(); });
       state.renderingMessageIds?.clear?.();
       state.pinnedMessages?.clear?.();
       state.replyMessages?.clear?.();
