@@ -36,6 +36,10 @@
     menu.dataset.organized = 'true';
   }
 
+  function setTextIfChanged(element, value) {
+    if (element && element.textContent !== value) element.textContent = value;
+  }
+
   function apply() {
     if (applying) return;
     const menu = root.document.getElementById('chatHeaderMenu');
@@ -54,18 +58,18 @@
       const groupInfo = root.document.getElementById('groupInfoBtn');
       if (groupInfo) {
         const label = groupInfo.querySelector('span');
-        if (label) label.textContent = 'معلومات وإعدادات المجموعة';
+        setTextIfChanged(label, 'معلومات وإعدادات المجموعة');
       }
       const clear = root.document.getElementById('clearConversationBtn');
       if (clear) {
         const label = clear.querySelector('span');
-        if (label) label.textContent = 'مسح سجل المحادثة من طرفي';
+        setTextIfChanged(label, 'مسح سجل المحادثة من طرفي');
         clear.title = 'يمسح السجل من حسابك فقط ولا يحذف رسائل بقية المشاركين';
       }
       const close = root.document.getElementById('closeConversationBtn');
       if (close) {
         const label = close.querySelector('span');
-        if (label) label.textContent = 'إغلاق المحادثة';
+        setTextIfChanged(label, 'إغلاق المحادثة');
         close.title = 'إغلاق العرض الحالي والعودة إلى قائمة المحادثات، دون حذفها';
       }
       const leave = root.document.getElementById('leaveGroupBtn');
@@ -100,7 +104,9 @@
       observer = new MutationObserver(() => {
         if (!applying) apply();
       });
-      observer.observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+      // Observe visibility changes only. Watching childList here would observe the
+      // textContent writes performed by apply() and could create an observer loop.
+      observer.observe(menu, { subtree: true, attributes: true, attributeFilter: ['class'] });
     }
     const trigger = root.document.getElementById('chatHeaderMenuBtn');
     if (trigger) {
