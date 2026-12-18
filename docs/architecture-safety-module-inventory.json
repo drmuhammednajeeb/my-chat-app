@@ -14,6 +14,8 @@
     "conversation-navigation-controller.js",
     "conversation-organization-controller.js",
     "conversation-read-state.js",
+    "conversation-realtime-controller.js",
+    "conversation-realtime-events.js",
     "conversation-search.js",
     "conversation-workspace.js",
     "custom-lists-controller.js",
@@ -29,6 +31,7 @@
     "message-media-presentation.js",
     "message-options-presentation.js",
     "message-pin-presentation.js",
+    "message-pin-store.js",
     "message-reactions.js",
     "message-render-preparation.js",
     "message-status-presentation.js",
@@ -40,6 +43,7 @@
     "older-message-loader.js",
     "password-strength.js",
     "performance-analytics.js",
+    "personal-chat-realtime-events.js",
     "profile-status-and-conversation-images.js",
     "runtime-config.js",
     "session-identity-controller.js",
@@ -52,10 +56,7 @@
     "user-directory-view-controller.js",
     "user-settings-theme-controller.js",
     "voice-recorder.js",
-    "workspace-host-controller.js",
-    "conversation-realtime-controller.js",
-    "conversation-realtime-events.js",
-    "personal-chat-realtime-events.js"
+    "workspace-host-controller.js"
   ],
   "implicitGlobals": [
     {
