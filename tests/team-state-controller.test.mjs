@@ -56,8 +56,8 @@ test("team dashboard and member snapshots cannot mutate owner-held state", () =>
   assert.equal(owner.getDashboard().groups[0].title, "Original group");
 
   const dashboardSnapshot = owner.getDashboard();
-  dashboardSnapshot.groups[0].title = "Mutated snapshot";
-  dashboardSnapshot.users[0].display_name = "Mutated snapshot";
+  assert.throws(() => { dashboardSnapshot.groups[0].title = "Mutated snapshot"; }, TypeError);
+  assert.throws(() => { dashboardSnapshot.users[0].display_name = "Mutated snapshot"; }, TypeError);
   assert.equal(owner.getDashboard().groups[0].title, "Original group");
   assert.equal(owner.getDashboard().users[0].display_name, "Original user");
 
@@ -68,9 +68,9 @@ test("team dashboard and member snapshots cannot mutate owner-held state", () =>
   assert.equal(owner.getMembers()[0].profile.display_name, "Original member");
 
   const memberSnapshot = owner.getMembers();
-  memberSnapshot[0].role = "owner";
-  memberSnapshot[0].profile.display_name = "Mutated snapshot";
-  memberSnapshot.push({ user_id: "injected-member" });
+  assert.throws(() => { memberSnapshot[0].role = "owner"; }, TypeError);
+  assert.throws(() => { memberSnapshot[0].profile.display_name = "Mutated snapshot"; }, TypeError);
+  assert.throws(() => { memberSnapshot.push({ user_id: "injected-member" }); }, TypeError);
   assert.equal(owner.getMembers().length, 1);
   assert.equal(owner.getMembers()[0].role, "member");
   assert.equal(owner.getMembers()[0].profile.display_name, "Original member");
