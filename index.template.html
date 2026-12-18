@@ -939,7 +939,7 @@ function getConversationDraftController(){
  let storage=null;try{storage=window.localStorage}catch(_error){}
  conversationDraftController=factory.create({storage});return conversationDraftController;
 }
-function messagePreview(m){return messageTextStickerRenderer.previewMessage(m,state.hiddenMessageIds)}
+function messagePreview(m){return stickerRenderer.previewMessage(m,state.hiddenMessageIds)}
 function activateConversationDraft(conversationId,userId){
  const drafts=getConversationDraftController();if(!drafts){$('messageInput').value='';return}
  const restored=drafts.activate({userId,conversationId,currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
