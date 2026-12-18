@@ -4,7 +4,7 @@
 **Repository:** `drmuhammednajeeb/my-chat-app`  
 **Scope:** PRs #326–#340  
 **Integration candidate:** PR #340 — Architecture consolidation: isolate state, Realtime and message lifecycle  
-**Status:** Consolidated candidate; PR #340 is the sole integration candidate targeting `main`. Superseded predecessor PRs are closed without merge. Exact-head CI passed on `4b975c8acce810ed5edce330f32b31433c621e86` on 2026-12-18; any subsequent code or workflow change requires a fresh exact-head run.
+**Status:** Consolidated candidate; PR #340 is the sole integration candidate targeting `main`. Superseded predecessor PRs are closed without merge. Latest exact-head CI passed 14/14 on `df4a8e6a1815bca83d6e02b8d775620abe402ef0` on 2026-12-18, including disposable Supabase replay and successful teardown. This evidence applies only to that exact SHA.
 
 ## 1. Executive decision
 
@@ -105,7 +105,7 @@ The candidate was corrected by:
 - Routing clear-before through `MessageTimelineStore.clear()`.
 - Preserving the original message-array identity when rollback has no tombstones to filter.
 - Moving jump-to-message implementation into `MessageLoader` and updating tests to exercise the module contract.
-- Updating all discovered service-worker version assertions to v113.
+- Updating all discovered service-worker version assertions to v114.
 
 **Previous exact-head verification — 2026-12-18:** GitHub Actions returned 14/14 applicable workflows with `success` on `4b975c8acce810ed5edce330f32b31433c621e86`, including disposable local Supabase replay and successful teardown. This evidence applied only to that exact head and is superseded by the follow-up hardening below.
 
@@ -116,8 +116,9 @@ The candidate was corrected by:
 - Parent lookup and pin/private-reply/reaction hydration are treated as optional metadata, consistent with the initial message loader: failures are logged and do not block rendering authoritative message rows.
 - Added a regression test that forces the reply-parent query to fail and asserts that the operation completes with matching timeline/DOM state, no stale parent cache, and no error toast.
 - Updated the precached shell version to **v114** and its lifecycle contract assertion.
-- The previous green CI evidence is not carried forward to this new head; exact-head CI must rerun.
-## 8. Merge and release controls
+- Exact-head CI was rerun on `df4a8e6a1815bca83d6e02b8d775620abe402ef0`: all 14/14 applicable workflows completed successfully.
+- The disposable local Supabase workflow completed both replay and mandatory stack teardown; all job post-steps also completed successfully.
+## 9. Merge and release controls
 
 1. Do not merge PRs #326 or #331–#339 individually.
 2. Do not merge #340 while any applicable exact-head check is queued, running, skipped unexpectedly, or failing.
@@ -126,4 +127,4 @@ The candidate was corrected by:
 5. Squash-merge #340 to `main` only after explicit approval of the Vercel production release side effect. The production project currently has `BIZMIND_VERCEL_STANDBY_APPROVED=true`.
 6. Verify the resulting `main` commit and post-merge checks if release is authorized. Do not manually initiate a deployment or production database action.
 
-**Acceptance status:** Previous head passed 14/14. Follow-up jump-to-message hardening and cache-version update are now committed; exact-head CI must pass again before technical acceptance. Merge remains blocked pending explicit release authorization.
+**Acceptance status:** Technical CI acceptance passed 14/14 on exact HEAD `df4a8e6a1815bca83d6e02b8d775620abe402ef0`. The current PR is mergeable and open. Human review and explicit release authorization remain required before merge.
