@@ -4,13 +4,13 @@
 **Repository:** `drmuhammednajeeb/my-chat-app`  
 **Scope:** PRs #326–#340  
 **Integration candidate:** PR #340 — Architecture consolidation: isolate state, Realtime and message lifecycle  
-**Status:** Consolidated candidate under full CI verification; not yet accepted for merge.
+**Status:** Consolidated candidate; PR #340 is the sole open integration candidate. The superseded PRs are closed without merge. Final exact-head verification is required after the last audit-document update.
 
 ## 1. Executive decision
 
 The PR chain is being consolidated into one integration candidate instead of merging dependent PRs into `main` one at a time. This avoids exposing intermediate states in which later PRs are required to restore source/template consistency or privacy fences.
 
-Only PR #340 is intended to merge to `main`, using squash merge after all applicable checks pass on its exact head SHA. PR #326 and PRs #331–#339 are superseded by the consolidated candidate and should be closed after successful integration. PRs #327–#330 were already closed without merge.
+Only PR #340 is intended to merge to `main`, using squash merge after all applicable checks pass on its exact head SHA and the release side effect is explicitly authorized. PR #326 and PRs #331–#339 have been closed as superseded; none of them was merged. PRs #327–#330 were already closed without merge.
 
 No deployment, production database operation, schema migration, RLS change, RPC change, or Storage change is part of this audit or integration.
 
@@ -18,11 +18,11 @@ No deployment, production database operation, schema migration, RLS change, RPC 
 
 | PR range | Disposition | Reason |
 |---|---|---|
-| #326 | Superseded by #340 | Older, high-commit-count branch; its four later state-snapshot improvements were ported into the clean baseline and consolidated candidate. |
+| #326 | Closed, not merged | Older, high-commit-count branch; its four later state-snapshot improvements were ported into the clean baseline and consolidated candidate. |
 | #327–#330 | Already closed, not merged | Earlier draft chain replaced by the clean baseline. |
-| #331–#334 | Included in #340 | Architecture baseline and Realtime extraction chain. |
-| #335–#337 | Included in #340 | State ownership inventory and message lifecycle/race hardening. |
-| #338–#339 | Included in #340 | Clear-before visibility boundary and hide-for-me timeline/pin filtering. |
+| #331–#334 | Closed, not merged; included in #340 | Architecture baseline and Realtime extraction chain. |
+| #335–#337 | Closed, not merged; included in #340 | State ownership inventory and message lifecycle/race hardening. |
+| #338–#339 | Closed, not merged; included in #340 | Clear-before visibility boundary and hide-for-me timeline/pin filtering. |
 | #340 | Sole integration candidate | Includes the complete chain plus consolidation fixes and exact-head validation. |
 
 The four files where the current #326 tree had improvements not present in the original #331 snapshot were reconciled into the consolidated baseline:
@@ -87,7 +87,7 @@ Focused tests cover the visible-row fast path, fail-closed readiness, and reconc
 
 The clear-before and hide-for-me behavior was synchronized into the template rather than being left only in the generated HTML.
 
-The main inline application script is currently **214,147 characters**, below the existing **215,000-character** architecture ceiling. Jump-to-message window rebuilding was extracted to `modules/message-loader.js` to preserve this guardrail rather than raising the ceiling.
+The main inline application script is currently **214,245 characters**, below the existing **215,000-character** architecture ceiling. Jump-to-message window rebuilding was extracted to `modules/message-loader.js` to preserve this guardrail rather than raising the ceiling.
 
 Because the extracted module is precached, the service-worker shell cache was advanced to **v113**, and cache-version contract tests were updated accordingly.
 
@@ -107,7 +107,7 @@ The candidate was corrected by:
 - Moving jump-to-message implementation into `MessageLoader` and updating tests to exercise the module contract.
 - Updating all discovered service-worker version assertions to v113.
 
-**Final acceptance remains pending until all applicable workflows pass on the exact current PR #340 head.** Required checks include message lifecycle/browser regression, architecture audit, architecture safety, module dependency contracts, PWA cache lifecycle, chat regression, chaos resilience, runtime configuration, backup/restore validation, and disposable local Supabase replay/teardown.
+The preceding candidate head passed all 14 applicable workflows. Because this audit document and the synchronized HTML source were updated afterward, **final acceptance remains pending until all applicable workflows pass again on the exact current PR #340 head.** Required checks include message lifecycle/browser regression, architecture audit, architecture safety, module dependency contracts, PWA cache lifecycle, chat regression, chaos resilience, runtime configuration, backup/restore validation, and disposable local Supabase replay/teardown.
 
 A green historical run on an earlier head is not accepted as proof for the current head.
 
@@ -115,9 +115,9 @@ A green historical run on an earlier head is not accepted as proof for the curre
 
 1. Do not merge PRs #326 or #331–#339 individually.
 2. Do not merge #340 while any applicable exact-head check is queued, running, skipped unexpectedly, or failing.
-3. Once all required checks pass and mergeability is confirmed, squash-merge #340 only.
-4. Verify the resulting `main` commit and post-merge checks.
-5. Close the superseded PRs #326 and #331–#339 after confirming the squash merge contains their intended changes.
-6. Do not initiate a deployment or production database action as part of this merge procedure.
+3. Once all required checks pass and mergeability is confirmed, mark #340 ready for review. This has been done.
+4. PRs #326 and #331–#339 have already been closed as superseded; they remain unmerged.
+5. Squash-merge #340 to `main` only after explicit approval of the Vercel production release side effect. The production project currently has `BIZMIND_VERCEL_STANDBY_APPROVED=true`.
+6. Verify the resulting `main` commit and post-merge checks if release is authorized. Do not manually initiate a deployment or production database action.
 
 **Acceptance status:** Pending exact-head CI and post-merge verification.

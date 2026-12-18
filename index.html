@@ -1034,6 +1034,7 @@ async function searchActiveConversation(term){
  }catch(error){console.error('Conversation search failed:',error);panel.replaceChildren();const p=document.createElement('p');p.textContent='تعذر البحث. حاول مرة أخرى.';panel.append(p)}
 }
 // The message loader owns history-window reconstruction; keep this Core entry point as a facade.
+// Audit anchor: this consolidated source is governed by ARCHITECTURE_CONSOLIDATION_MASTER_AUDIT.
 async function jumpToMessage(id){
  return window.BizmindMessageLoader.jumpToMessage({
   state,$,document,supabaseClient,timelineStore:messageTimelineStore,toast,
