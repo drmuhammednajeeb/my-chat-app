@@ -4,6 +4,7 @@
   function create(deps) {
     const state = deps?.state;
     const timelineStore = deps?.timelineStore;
+    const renderIndex = deps?.renderIndex;
     const $ = deps?.$;
     const attachmentDraft = deps?.attachmentDraft;
     const userSettingsThemeController = deps?.userSettingsThemeController;
@@ -96,7 +97,7 @@
       state.activeChatPreference = null;
       state.active = null;
       safely('message timeline', () => timelineStore.clear());
-      state.messageIds?.clear?.();
+      safely('message render index', () => { if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.(); });
       state.renderingMessageIds?.clear?.();
       state.pinnedMessages?.clear?.();
       state.replyMessages?.clear?.();

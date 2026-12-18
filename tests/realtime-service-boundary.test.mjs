@@ -87,7 +87,7 @@ test("every application Realtime domain uses a stable account-scoped service key
 });
 
 test("Realtime service is precached under a new shell cache revision", () => {
-  assert.match(worker, /CACHE_VERSION = "v112"/);
+  assert.match(worker, /CACHE_VERSION = "v113"/);
   assert.ok(worker.includes("./modules/conversation-realtime-controller.js"));
   assert.ok(worker.includes("./modules/conversation-realtime-events.js"));
   for (const entry of [html, template]) {

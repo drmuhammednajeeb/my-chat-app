@@ -5,11 +5,13 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
+const renderIndexSource = await readFile(new URL('../modules/message-render-index.js', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const sandbox = { console, Date, Set, Map, Array, Number, String, Promise, Object, setTimeout, clearTimeout };
 sandbox.window = sandbox;
 vm.runInNewContext(repositorySource, sandbox, { filename: 'chat-message-repository.js' });
 vm.runInNewContext(timelineStoreSource, sandbox, { filename: 'message-timeline-store.js' });
+vm.runInNewContext(renderIndexSource, sandbox, { filename: 'message-render-index.js' });
 vm.runInNewContext(source, sandbox, { filename: 'message-loader.js' });
 const { loadMessages } = sandbox.BizmindMessageLoader;
 
@@ -45,12 +47,12 @@ function queryResult(result, hooks = {}) {
 }
 function harness({ rows = [], error = null, render = null, metadata = {}, beforeResolve = null } = {}) {
   const area = new Element('section');
+  const renderIndex = sandbox.BizmindMessageRenderIndex.create({ initialIds: ['old'] });
   const state = {
     active: { id: 'conversation-1' },
     messageLoadVersion: 0,
     messageTimelineConversationId: 'conversation-1',
     messages: [{ id: 'old', conversation_id: 'conversation-1', created_at: '2025-12-31T00:00:00Z' }],
-    messageIds: new Set(['old']),
     replyMessages: new Map(),
     diagnostics: {},
     activeChatPreference: null
@@ -71,7 +73,7 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
   };
   const repository = sandbox.window.BizmindChatMessageRepository.create({ supabaseClient });
   const deps = {
-    state, $: () => area, supabaseClient, repository, timelineStore,
+    state, $: () => area, supabaseClient, repository, timelineStore, renderIndex,
     document: { visibilityState: 'visible', createElement: tag => new Element(tag) },
     updateNewMessagesIndicator() {},
     diagLog: (...args) => calls.logs.push(args),
@@ -83,13 +85,13 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
       calls.render.push(message.id);
       if (render) return render(message, area, state);
       const node = new Element('article'); node.className = 'message'; node.dataset.messageId = message.id;
-      area.append(node); state.messageIds.add(message.id); return true;
+      area.append(node); renderIndex.add(message.id); return true;
     },
     markConversationReceipt: async () => { calls.receipt += 1; },
     toast: message => calls.toast.push(message),
     performance: { now: () => 10 }
   };
-  return { area, state, calls, deps, oldNode };
+  return { area, state, calls, deps, oldNode, renderIndex };
 }
 
 test('empty conversation completes without scope errors and renders a deliberate empty state', async () => {
@@ -141,7 +143,7 @@ test('same-conversation fetch failure preserves the rendered timeline and messag
   assert.equal(await loadMessages(h.deps), false);
   assert.equal(h.area.children[0], h.oldNode);
   assert.equal(h.state.messages, beforeMessages);
-  assert.equal(h.state.messageIds.has('old'), true);
+  assert.equal(h.renderIndex.has('old'), true);
   assert.equal(h.state.isLoadingMessages, false);
   assert.ok(h.state.diagnostics.lastFetchError);
 });
@@ -168,7 +170,7 @@ test('failed render rolls back the entire timeline instead of leaving a partial 
   assert.equal(await loadMessages(h.deps), false);
   assert.equal(h.area.children[0], h.oldNode);
   assert.deepEqual(h.state.messages.map(message => message.id), ['old']);
-  assert.equal(h.state.messageIds.has('old'), true);
+  assert.equal(h.renderIndex.has('old'), true);
   assert.equal(h.state.isLoadingMessages, false);
 });
 
@@ -193,13 +195,13 @@ test('overlapping loads serialize and roll back a superseded partial render befo
     renderCalls += 1;
     if (renderCalls === 1) {
       const partial = new Element('article'); partial.className = 'message'; partial.dataset.messageId = message.id;
-      h.area.append(partial); h.state.messageIds.add(message.id);
+      h.area.append(partial); h.renderIndex.add(message.id);
       startedFirst();
       await gate;
       return true;
     }
     const node = new Element('article'); node.className = 'message'; node.dataset.messageId = message.id;
-    h.area.append(node); h.state.messageIds.add(message.id);
+    h.area.append(node); h.renderIndex.add(message.id);
     return true;
   };
   const first = loadMessages(h.deps);
@@ -209,7 +211,7 @@ test('overlapping loads serialize and roll back a superseded partial render befo
   assert.equal(await first, false);
   assert.equal(await second, true);
   assert.deepEqual(h.area.children.filter(node => node.className === 'message').map(node => node.dataset.messageId), ['m1', 'm2']);
-  assert.equal(h.state.messageIds.size, 2);
+  assert.equal(h.renderIndex.size, 2);
   assert.equal(h.state.isLoadingMessages, false);
 });
 
@@ -293,16 +295,16 @@ test('render rollback cannot restore a hard-deleted row from its pre-render snap
     if (count === 1) {
       h.state.messageHardDeletedIds.get('conversation-1').add('old');
       h.deps.timelineStore.remove('old', { conversationId: 'conversation-1' });
-      h.state.messageIds.delete('old');
+      h.renderIndex.delete('old');
       h.area.children = h.area.children.filter(node => node.dataset?.messageId !== 'old');
       const node = new Element('article'); node.className = 'message'; node.dataset.messageId = message.id;
-      h.area.append(node); h.state.messageIds.add(message.id); return true;
+      h.area.append(node); h.renderIndex.add(message.id); return true;
     }
     return false;
   };
   assert.equal(await loadMessages(h.deps), false);
   assert.deepEqual(Array.from(h.state.messages, message => message.id), []);
-  assert.equal(h.state.messageIds.has('old'), false);
+  assert.equal(h.renderIndex.has('old'), false);
   assert.equal(h.state.replyMessages.has('old'), false);
   assert.equal(h.area.querySelectorAll('.message').some(node => node.dataset.messageId === 'old'), false);
   assert.equal(h.area.querySelectorAll('.message').length, 0);
@@ -325,7 +327,7 @@ test('clear-before invalidation fences pending loads and clears pre-boundary tim
   h.state.editTarget = { id: 'old' };
   const oldLoadVersion = h.state.messageLoadVersion;
   const oldPollGeneration = h.state.messagePollGeneration;
-  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'conversation-1'), true);
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'conversation-1', h.renderIndex), true);
   assert.equal(h.state.messageLoadVersion, oldLoadVersion + 1);
   assert.equal(h.state.messagePollGeneration, oldPollGeneration + 1);
   assert.equal(h.state.messagePollBusy, false);
@@ -339,12 +341,12 @@ test('clear-before invalidation fences pending loads and clears pre-boundary tim
   assert.equal(h.state.loadingOlderRequestId, null);
   assert.equal(h.state.batchRenderingMessages, false);
   assert.equal(h.state.messages.length, 0);
-  assert.equal(h.state.messageIds.size, 0);
+  assert.equal(h.renderIndex.size, 0);
   assert.equal(h.state.renderingMessageIds.size, 0);
   assert.equal(h.state.loadedHistoryIds.size, 0);
   assert.equal(h.state.replyMessages.size, 0);
   assert.equal(h.state.privateReplyContexts.size, 0);
   assert.equal(h.state.pinnedMessages.size, 0);
   assert.equal(h.state.messageHardDeletedIds.get('conversation-1').has('hard-deleted'), true);
-  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'other-conversation'), false);
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'other-conversation', h.renderIndex), false);
 });
