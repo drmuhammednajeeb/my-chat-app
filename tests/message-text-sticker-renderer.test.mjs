@@ -101,3 +101,7 @@ test('composer sticker selection sets only the emoji and dispatches input', () =
  assert.equal(renderer.getComposerContent(input),'[[bizmind-sticker:❤️]]');
  assert.equal(renderer.setComposerSticker(input,'not-supported'),false);
 });
+
+test('defines the message preview helper exactly once', () => {
+ assert.equal((source.match(/function previewMessage\\s*\\(/g) || []).length, 1);
+});
