@@ -816,8 +816,8 @@ async function clearDirectChatForMe(){
  const cutoff=new Date().toISOString();
  if(!await saveDirectChatPreference({cleared_before:cutoff}))return;
  state.activeChatPreference={...(state.activeChatPreference||{}),cleared_before:cutoff};
- window.BizmindMessageLoader.invalidateVisibilityBoundary(state,state.active.id);
- messageTimelineStore.clear();state.messageIds.clear();state.renderingMessageIds.clear();
+ window.BizmindMessageLoader.invalidateVisibilityBoundary(state,state.active.id,messageTimelineStore);
+ state.messageIds.clear();state.renderingMessageIds.clear();
  state.replyTarget=null;state.editTarget=null;renderComposerContext();resizeComposer();
  state.newMessageCount=0;updateNewMessagesIndicator();renderPinnedBanner();$('messages').innerHTML='<div class="welcome"><div class="welcome-icon"><i class="ph ph-chat-teardrop-text"></i></div><h2>تم مسح سجل الدردشة من طرفك</h2><p>ستظهر هنا الرسائل الجديدة فقط. لا يزال السجل السابق متاحاً للطرف الآخر.</p></div>';
  toast('تم إخفاء الرسائل السابقة من حسابك فقط');
