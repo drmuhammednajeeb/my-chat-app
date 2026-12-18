@@ -1,5 +1,12 @@
 (function (root) {
   'use strict';
+  function cloneSnapshot(value) {
+    if (Array.isArray(value)) return Object.freeze(value.map(cloneSnapshot));
+    if (!value || typeof value !== 'object') return value;
+    const snapshot = {};
+    for (const [key, entry] of Object.entries(value)) snapshot[key] = cloneSnapshot(entry);
+    return Object.freeze(snapshot);
+  }
   function create() {
     let settings = null, revision = 0, loadRequestId = 0, lifecycleGeneration = 0;
     const saveQueues = new Map();
@@ -9,7 +16,7 @@
       return settings;
     }
     function set(value) {
-      settings = value && typeof value === 'object' ? value : null;
+      settings = value && typeof value === 'object' ? cloneSnapshot(value) : null;
       revision += 1; loadRequestId += 1; return settings;
     }
     function clear() { return set(null); }
