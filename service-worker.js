@@ -4,7 +4,7 @@
  */
 const CACHE_PREFIX = "ultra-chat-pro";
 /* v117 includes the private render-index, reply-parent cache, and pin-store modules. */
-const CACHE_VERSION = "v117";
+const CACHE_VERSION = "v118";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([
@@ -87,6 +87,7 @@ self.addEventListener("install", event => {
       new URL("./modules/message-render-index.js", base).href,
       new URL("./modules/message-reply-parent-cache.js", base).href,
       new URL("./modules/message-pin-store.js", base).href,
+      new URL("./modules/message-history-index.js", base).href,
       new URL("./modules/message-loader.js", base).href,
       new URL("./modules/older-message-loader.js", base).href,
       new URL("./modules/message-render-preparation.js", base).href,
