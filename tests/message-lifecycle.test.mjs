@@ -103,7 +103,7 @@ test('stickers are sent through the existing message pipeline and rendered as va
   assert.match(source, /id="stickerBtn"/);
   assert.match(source, /\$\('stickerBtn'\)\.onclick=openChatStickerPicker/);
   assert.ok(source.includes("input.value=emoji;input.dataset.bizmindStickerEmoji=emoji;input.dispatchEvent(new Event('input',{bubbles:true}));sendMessage()"));
-  assert.ok(source.includes('sanitizeComposerValue'));
+  assert.ok(source.includes('sanitizeComposerInput') && source.includes('restoreComposerValue'));
   assert.ok(!source.includes("$('messageInput').value=encodeChatSticker(emoji)"));
   assert.match(source, /messageTextStickerRenderer\.encodeSticker\(emoji\)/);
   assert.match(source, /messageTextStickerRenderer\.decodeSticker\(content\)/);
