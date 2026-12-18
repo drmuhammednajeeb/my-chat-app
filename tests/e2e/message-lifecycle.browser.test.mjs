@@ -118,16 +118,23 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       }
     };
     const $ = id => document.getElementById(id);
+    const syncConversationPreview = message => {
+      const conversation = state.conversations.find(item => item.id === message.conversation_id);
+      if (!conversation) return false;
+      conversation.last_message = message;
+      conversation.last_message_at = message.created_at;
+      return true;
+    };
     $('messageInput').value = text;
     window.__runSend = new Function(
-      'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage', 'stickerRenderer',
+      'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage', 'stickerRenderer', 'syncConversationPreview',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
       'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'attachmentDraft', 'composerSnapshotSource', 'authLifecycleVersion', 'conversationComposerView', 'messageTimelineStore',
       rowEquivalentSource + ';' + composerSnapshotSource + ';' + sendLifecycleSources.join(';') + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
       { getSession: (...args) => supabaseClient.auth.getSession(...args) },
-      promise => promise, () => true, stickerRenderer,
+      promise => promise, () => true, stickerRenderer, syncConversationPreview,
       async file => { backend.uploadCalls += 1; if (backend.delayUpload) await new Promise(resolve => { backend.releaseUpload = resolve; }); return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
       async message => { state.messageIds.add(message.id); return true; },
