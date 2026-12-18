@@ -106,7 +106,7 @@
 
   async function runLoadMessages(deps, requestId, requestedConversationId) {
     const {
-      state, $, repository: injectedRepository, timelineStore, supabaseClient, document: documentRef,
+      state, $, repository: injectedRepository, timelineStore, renderIndex, supabaseClient, document: documentRef,
       updateNewMessagesIndicator = () => {},
       diagLog = () => {},
       recordPerf = () => {},
@@ -126,13 +126,13 @@
 
     const conversationId = requestedConversationId;
     if (!timelineStore || typeof timelineStore.replace !== 'function') throw new TypeError('MessageLoader requires timelineStore');
+    if (!renderIndex || typeof renderIndex.has !== 'function' || typeof renderIndex.clear !== 'function') throw new TypeError('MessageLoader requires renderIndex');
     const replaceMessages = rows => timelineStore.replace(rows, { conversationId });
     if (!conversationId || typeof renderMessage !== 'function' || typeof compare !== 'function') return false;
 
     const startedAt = performanceRef.now();
     const syncStartedAt = new Date(Date.now() - 60000).toISOString();
     state.diagnostics ||= {};
-    state.messageIds ||= new Set();
     state.messages ||= [];
     state.replyMessages ||= new Map();
 
@@ -143,7 +143,7 @@
     const isCurrent = () => state.messageLoadVersion === requestId && state.active?.id === conversationId;
     const originalNodes = Array.from(area.childNodes || area.children || []);
     const originalMessages = state.messages;
-    const originalIds = new Set(state.messageIds);
+    const originalIds = new Set(renderIndex);
     const originalReplyMessages = state.replyMessages;
     const originalTimelineId = state.messageTimelineConversationId;
 
@@ -157,8 +157,8 @@
       const restoredMessages = originalMessages.filter(message => !hardDeletedIds.has(message.id));
       if (typeof timelineStore.restore === 'function') timelineStore.restore(restoredMessages);
       else replaceMessages(restoredMessages);
-      state.messageIds.clear();
-      originalIds.forEach(id => { if (!hardDeletedIds.has(id)) state.messageIds.add(id); });
+      renderIndex.clear();
+      originalIds.forEach(id => { if (!hardDeletedIds.has(id)) renderIndex.add(id); });
       state.replyMessages = originalReplyMessages;
       for (const id of hardDeletedIds) state.replyMessages.delete(id);
       state.messageTimelineConversationId = originalTimelineId;
@@ -170,7 +170,7 @@
     state.isLoadingMessages = true;
     if (!sameConversationTimeline) {
       area.replaceChildren(makeStatus(documentRef, 'جارٍ تحميل الرسائل', 'يرجى الانتظار...', true));
-      state.messageIds.clear();
+      renderIndex.clear();
     }
     updateNewMessagesIndicator();
     diagLog('fetch-start', { conversationId, requestId });
@@ -264,7 +264,7 @@
       replaceMessages(messages);
       state.replyMessages = nextReplyMessages;
       area.replaceChildren();
-      state.messageIds.clear();
+      renderIndex.clear();
 
       if (!messages.length) {
         area.replaceChildren(makeStatus(
@@ -281,13 +281,13 @@
           const rendered = await renderMessage(message, conversationId, requestId);
           if (state.messageHardDeletedIds?.get(conversationId)?.has(message.id)) {
             timelineStore.remove(message.id, { conversationId });
-            state.messageIds.delete(message.id);
+            renderIndex.delete(message.id);
             nextReplyMessages.delete(message.id);
             const deletedNode = Array.from(area.querySelectorAll?.('.message') || []).find(node => node.dataset?.messageId === message.id);
             if (deletedNode) deletedNode.remove();
             continue;
           }
-          if (!rendered && !state.messageIds.has(message.id)) allMessagesRendered = false;
+          if (!rendered && !renderIndex.has(message.id)) allMessagesRendered = false;
         }
         if (!isCurrent()) { rollbackOwnedRender(); return false; }
         messages = filterHardDeleted(state.messages || messages);
@@ -378,7 +378,7 @@
     }
   }
 
-  function invalidateVisibilityBoundary(state, conversationId) {
+  function invalidateVisibilityBoundary(state, conversationId, renderIndex) {
     if (!state || !conversationId || state.active?.id !== conversationId) return false;
     state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
     state.messagePollGeneration = (Number(state.messagePollGeneration) || 0) + 1;
@@ -397,7 +397,7 @@
     state.batchRenderingMessages = false;
     state.batchRenderingConversationId = null;
     state.loadedHistoryIds?.clear?.();
-    state.messageIds?.clear?.();
+    renderIndex?.clear?.();
     state.renderingMessageIds?.clear?.();
     state.replyMessages?.clear?.();
     state.privateReplyContexts?.clear?.();
