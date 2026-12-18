@@ -26,6 +26,7 @@
     "list-pane-state-controller.js",
     "message-bubble-structure.js",
     "message-gesture-presentation.js",
+    "message-history-index.js",
     "message-lifecycle.js",
     "message-loader.js",
     "message-media-presentation.js",
