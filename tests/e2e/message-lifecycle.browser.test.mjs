@@ -404,7 +404,8 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
       return {
         protectedState,
         rolledBack: state.messages.map(message => message.id),
-        remainingDom: [...area.querySelectorAll('.message')].map(node => node.dataset.messageId)
+        remainingDom: [...area.querySelectorAll('.message')].map(node => node.dataset.messageId),
+        historyIds: historyIndex.values()
       };
     }, { source: rollbackSource, timelineStoreSource, messageHistoryIndexSource });
     assert.deepEqual(result.protectedState, {
@@ -414,6 +415,7 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
     });
     assert.deepEqual(result.rolledBack, ['recent-1']);
     assert.deepEqual(result.remainingDom, ['recent-1']);
+    assert.deepEqual(result.historyIds, []);
   } finally { await page.close(); }
 });
 
