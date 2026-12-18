@@ -1065,9 +1065,11 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   assert.match(source, /hiddenMessageIdsReady:false/);
   const loadGate = source.indexOf('const messageLoadPromise=loadHiddenMessageIds(c.id).then(async loaded=>{');
   const failedGuard = source.indexOf('if(!loaded)', loadGate);
-  const realtimeStart = source.indexOf('subscribeConversation(openToken,userId);', loadGate);
-  assert.ok(loadGate >= 0 && failedGuard > loadGate && realtimeStart > failedGuard,
-    'conversation realtime must start only after hidden-message state loads successfully');
+  const realtimeStart = source.indexOf('const realtimeSubscriptionPromise=subscribeConversation(openToken,userId)', loadGate);
+  const messageStart = source.indexOf('const initialMessagesPromise=loadMessages()', loadGate);
+  assert.ok(loadGate >= 0 && failedGuard > loadGate && realtimeStart > failedGuard
+      && messageStart > failedGuard && realtimeStart < messageStart,
+    'conversation realtime and initial messages must start only after hidden-message state loads successfully');
   assert.match(source, /async function renderMessage\([\s\S]{0,500}if\(state\.hiddenMessageIdsReady!==true\)return false;/);
   assert.match(source, /function startMessagePolling\(conversationId\)\{\s*if\(state\.hiddenMessageIdsReady!==true\)return;/);
   assert.match(source, /async function pollMessagesFallback\([\s\S]{0,220}if\(state\.hiddenMessageIdsReady!==true\|\|state\.messagePollBusy/);

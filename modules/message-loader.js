@@ -248,16 +248,28 @@
       }
       if (!isCurrent()) return false;
 
-      const enrichments = await Promise.allSettled([
-        withTimeout(Promise.resolve().then(() => loadMessageReactions(conversationId, messages, requestId)), optionalMetadataTimeoutMs, 'Message reactions'),
-        withTimeout(Promise.resolve().then(() => loadMessagePins(conversationId, requestId)), optionalMetadataTimeoutMs, 'Message pins'),
-        withTimeout(Promise.resolve().then(() => loadPrivateReplyContexts(conversationId, messages, requestId)), optionalMetadataTimeoutMs, 'Private reply contexts')
-      ]);
-      enrichments.forEach((outcome, index) => {
-        if (outcome.status === 'rejected') {
-          logger.warn('Optional message metadata failed:', index, outcome.reason?.message || outcome.reason);
-        }
-      });
+      // Reactions and pins enrich already-visible messages; neither is allowed to
+      // delay the first paint of the conversation. Their loaders are generation-fenced
+      // and update the rendered rows/banner when their data arrives.
+      const backgroundEnrichments = [
+        withTimeout(Promise.resolve().then(() => loadMessageReactions(conversationId, messages, requestId)), optionalMetadataTimeoutMs, 'Message reactions')
+          .catch(error => logger.warn('Optional message reactions failed:', error?.message || error)),
+        withTimeout(Promise.resolve().then(() => loadMessagePins(conversationId, requestId)), optionalMetadataTimeoutMs, 'Message pins')
+          .catch(error => logger.warn('Optional message pins failed:', error?.message || error))
+      ];
+      // Private reply contexts remain on the critical path: their source visibility
+      // must be verified before a quoted message can be rendered.
+      try {
+        await withTimeout(
+          Promise.resolve().then(() => loadPrivateReplyContexts(conversationId, messages, requestId)),
+          optionalMetadataTimeoutMs,
+          'Private reply contexts'
+        );
+      } catch (error) {
+        logger.warn('Optional private reply contexts failed:', error?.message || error);
+      }
+      // Attach a rejection handler immediately; do not await non-critical enrichments.
+      void Promise.all(backgroundEnrichments);
       if (!isCurrent()) return false;
 
       // Reconcile inserts received while the database and metadata requests were in flight.

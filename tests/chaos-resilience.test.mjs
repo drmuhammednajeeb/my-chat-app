@@ -149,6 +149,22 @@ test('CHAOS-01: full 50-row page renders completely, chronologically, and commit
   assert.equal(h.state.messageTimelineCommitVersion, 1);
 });
 
+test('CHAOS-01B: initial transcript is not blocked by slow reaction or pin enrichment', async () => {
+  const reactions = deferred();
+  const pins = deferred();
+  const h = makeHarness({
+    rows: [{ id: 'fast-first-paint', conversation_id: 'conversation-chaos', content: 'hello', created_at: '2026-12-01T00:00:00.000Z' }],
+    metadata: { reactions: reactions.promise, pins: pins.promise }
+  });
+  assert.equal(await h.load(h.deps), true);
+  assert.ok(h.calls.rendered.includes('fast-first-paint'), 'authoritative message must render while reactions and pins remain pending');
+  assert.equal(h.state.messageTimelineCommitVersion, 1);
+  reactions.resolve(true);
+  pins.resolve(true);
+  await Promise.resolve();
+  await Promise.resolve();
+});
+
 test('CHAOS-02: database outage preserves the previous visible transcript and model', async () => {
   const h = makeHarness({ fetchError: new Error('injected network outage') });
   const previousMessages = h.state.messages;
