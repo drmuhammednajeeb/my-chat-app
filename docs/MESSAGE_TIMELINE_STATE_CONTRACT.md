@@ -12,7 +12,7 @@
 3. **Ordering and identity:** rows are unique by message ID and ordered by `created_at`, then stable message ID.
 4. **Revision precedence:** an older server snapshot must not overwrite a newer Realtime edit or soft-delete revision.
 5. **Mutation boundary:** collection writes should pass through `MessageTimelineStore` (`replace`, `merge`, `upsert`, `remove`, `restore`, `clear`). The store is a mutation facade over `state.messages`, not yet private storage.
-6. **Auxiliary indexes:** `messageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, and DOM nodes must be reconciled/rolled back only by the request that owns the relevant conversation and render generation.
+6. **Auxiliary indexes:** `MessageRenderIndex`, `MessageReplyParentCache`, `MessagePinStore`, `MessageHistoryIndex`, paging flags, and DOM nodes must be reconciled/rolled back only by the request that owns the relevant conversation and render generation.
 7. **Session reset:** sign-out/account replacement invalidates message-load generations and clears timeline/index state; stale continuations must not restore prior-account data.
 8. **No premature extraction:** do not move `state.messages` into private module storage until all readers/writers, rollback paths, and realtime reconciliation are mapped and covered.
 
@@ -27,7 +27,7 @@
 | `index.html` / `index.template.html` — fallback polling | Reconciles fetched rows and updates via the store. | Poll generation, active conversation, and message-load version are checked across awaits. Hard-delete tombstones now fence stale in-flight poll snapshots; tombstones are cleared on account/session reset. |
 | `index.html` / `index.template.html` — `jumpToMessage` | Rebuilds a bounded chronological window, resets reply-parent cache, re-renders rows. | Now preserves late inserts and newer revisions for IDs present in the fetched window; covered by a focused regression test. |
 | `index.html` / `index.template.html` — `sendMessage` | Persists sends/edits, then upserts the saved row and renders or reloads. | Send generation, auth lifecycle, user identity, conversation ID, and open generation fence async completion. |
-| `modules/session-identity-controller.js` | Coordinates account reset; invalidates message load and clears timeline, indexes, reply cache, paging/history state. | Reset coordinator, not exclusive owner of every shared field. |
+| `modules/session-identity-controller.js` | Coordinates account reset; invalidates message load and clears timeline, render index, reply-parent cache, pin store, paging/history state. | Reset coordinator, not exclusive owner of every shared field. |
 | `modules/conversation-lifecycle-controller.js` | Invalidates message-load generation on close/reset and advances open generation on open. | Lifecycle generation is distinct from message-load generation. |
 
 ## Verified race closure in this change
@@ -43,7 +43,7 @@ A second race closure records hard-delete IDs per conversation before local remo
 
 ## Reply-parent cache ownership and invalidation
 
-`state.replyMessages` is a conversation-scoped compatibility cache keyed by parent message ID; it is not an independent source of truth. Current writers:
+`MessageReplyParentCache` is a separately owned, conversation-scoped enrichment cache keyed by parent message ID; it is not an independent source of truth. Production entrypoints inject the owner explicitly. A state-backed fallback remains only for isolated legacy callers that omit the dependency. Current writers:
 - `modules/message-loader.js`: replaces the cache from the active load's reply-parent query.
 - `modules/older-message-loader.js`: adds parent rows returned for an older page.
 - `index.html` / `index.template.html` — `jumpToMessage`: resets and repopulates the cache for a rebuilt window.
@@ -52,7 +52,7 @@ A second race closure records hard-delete IDs per conversation before local remo
 - Realtime UPDATE refreshes an existing cached parent; hard DELETE removes its key.
 - Session identity reset clears the entire cache.
 
-Readers include `message-render-preparation.js` (message quote rendering) and `message-pin-presentation.js` (pinned banner lookup). The cache must reject parents outside the captured conversation and IDs in that conversation's hard-delete tombstone set. An edit refreshes a cached parent only if already present; a hard delete invalidates its key. This is a transitional compatibility cache, not an exclusive owner. The private-reply context map is separate state with its own hydration/invalidation contract.
+Readers include `message-render-preparation.js` (message quote rendering) and `message-pin-presentation.js` (pinned banner lookup). The cache must reject parents outside the captured conversation and IDs in that conversation's hard-delete tombstone set. An edit refreshes a cached parent only if already present; a hard delete invalidates its key. The owner keeps the backing Map private and returns defensive rows/snapshots. The private-reply context map is separate state with its own hydration/invalidation contract.
 
 ## Additional race closures in this follow-up
 
@@ -71,9 +71,10 @@ Readers include `message-render-preparation.js` (message quote rendering) and `m
 | State / index | Writers and mutation paths | Readers / consumers | Current protection and remaining caveat |
 |---|---|---|---|
 | `state.messages` | `MessageTimelineStore`; `message-loader`; `older-message-loader`; Realtime UPDATE/DELETE; fallback polling; `jumpToMessage`; `sendMessage` post-persistence reconciliation. | render preparation, diagnostics snapshot, message status refresh, pin lookup, reply actions, selection/bulk actions, delete/edit actions, search/jump and conversation previews. | Most collection writes pass through the store; it remains a facade over shared Core state. Every asynchronous caller must apply conversation/generation/tombstone fences. |
-| `state.messageIds` / `renderingMessageIds` | render success/failure; initial/older load; jump rebuild; polling; Realtime update/delete; rollback; session reset. | render de-duplication, diagnostics snapshot, pagination, send completion, DOM selection and receipt paths. | Must remain synchronized with actual DOM rows; render rollback now filters hard-deleted IDs from its snapshot. |
-| `state.replyMessages` | initial loader; older-page reply-parent fetch; `jumpToMessage`; `loadMessagePins`; `message-render-preparation`; Realtime UPDATE; hard DELETE; session reset. | `message-render-preparation` and `message-pin-presentation`. | Cache is parent-ID keyed and non-authoritative; all asynchronous hydration paths reject tombstones, hard-delete invalidates keys, edit refreshes existing entries. |
-| `state.loadedHistoryIds` | older-page load and `rollbackCancelledOlderHistory`; conversation-open reset. | initial loader reconciliation, older-page deduplication and paging. | Tombstoned rows are removed during older-page reconciliation; cancellation/rollback ownership remains generation-scoped. |
+| `MessageRenderIndex` (`messageIds`) | `modules/message-render-index.js`; active conversation render success/failure, initial/older load, jump rebuild, Realtime update/delete, rollback and session reset. | render de-duplication, pagination and DOM-row reconciliation. | Private Set with defensive snapshots; distinct from `state.renderingMessageIds`, which remains the in-flight render guard. |
+| `MessageReplyParentCache` (`replyMessages`) | `modules/message-reply-parent-cache.js`; initial loader; older-page reply-parent fetch; `jumpToMessage`; `loadMessagePins`; render preparation; Realtime UPDATE; hard DELETE/hide; session reset. | render preparation and pin presentation. | Private parent-ID keyed non-authoritative cache; owner returns defensive rows/snapshots; hydration is conversation-fenced and tombstones invalidate keys. |
+| `MessagePinStore` (`pinnedMessages`) | `modules/message-pin-store.js`; pin hydration; pin toggle; pin Realtime; hard DELETE/hide; clear-before; conversation open/Home; session reset. | pin banner, pin marks, pin permission checks. | Private message-ID keyed pin owner; `get`, `values`, and `snapshot` return defensive row copies; persistence remains in the application boundary. |
+| `MessageHistoryIndex` (`loadedHistoryIds`) | `modules/message-history-index.js`; initial loader reconciliation; older-page load/rollback; hard-delete/hide cleanup; conversation open/Home; session reset; clear-before invalidation. | initial loader merge-window reconciliation and older-page deduplication. | Private Set with defensive snapshots; rows are conversation-fenced by loader generation and tombstones remove IDs from the owner. |
 | `state.messageHardDeletedIds` | Realtime hard-delete handler; conversation lifecycle controller prunes inactive conversation entries. | poll reconciliation, initial loader, older-page loader, jump rebuild, render preparation, pin hydration, send/edit completion and Realtime UPDATE. | Active-conversation-only session-local tombstone fence. Previous conversation sets are evicted after the open generation advances; Home reset, successful close and account reset clear all entries. |
 | `state.hasMoreMessages` / older-loading flags | initial loader, older-page loader, conversation open/clear, session reset. | scroll/pagination trigger and loading UI. | Owned by the current older-page request; rollback restores original pagination state only while its request owns the render. |
 
@@ -83,12 +84,12 @@ Message editing is persisted through `edit_message_secure` and is not optimistic
 
 ## Lexical module sweep — 2026-12-18
 
-All 56 extracted JavaScript modules were scanned for direct references to the timeline collection and its auxiliary indexes (`messages`, `messageIds`, `renderingMessageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, hard-delete tombstones, and composer reply/edit references). Direct references were confined to the owners/readers named in this contract, plus `conversation-composer-view.js` for composer context and `diagnostics-controller.js` for a read-only diagnostics snapshot. This sweep does not detect indirect access through injected aliases, destructuring, computed property access, or closures; it is not an AST-complete proof.
+All 60 extracted JavaScript modules were scanned for direct references to the timeline collection and its auxiliary indexes (`messages`, `messageIds`, `renderingMessageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, hard-delete tombstones, and composer reply/edit references). Direct references were confined to the owners/readers named in this contract, plus `conversation-composer-view.js` for composer context and `diagnostics-controller.js` for a read-only diagnostics snapshot. This sweep does not detect indirect access through injected aliases, destructuring, computed property access, or closures; it is not an AST-complete proof.
 
 ## Remaining audit gaps — do not infer coverage
 
 - A complete AST-derived reader/writer matrix across every application entry point, including aliases, destructuring, Map/Set mutations, and DOM side effects.
-- Full reply-parent cache invalidation semantics for hide-for-me, clear-before, and parent visibility changes.
+- Additional reply-parent cache invalidation tests for hide-for-me and parent visibility changes; clear-before currently clears the cache through the explicit owner.
 - Race tests for a hard delete interleaving with edit persistence/rollback and private reply-context hydration.
 - Lifecycle-based tombstone-map retention/eviction while a user remains signed in across many conversations.
 - A complete AST-derived ownership matrix across all application entry points.
@@ -97,8 +98,20 @@ This remains a targeted semantic audit and race-hardening change, not proof that
 
 
 
-## Jump-to-message ownership
+## Render-index ownership update — 2026-12-18
 
-`BizmindMessageLoader.jumpToMessage()` now owns the asynchronous history-window rebuild used when a requested message is not already rendered. Core supplies the active state, repository client, timeline store, renderer, metadata loaders, and visibility/tombstone predicates through an explicit dependency object. The loader rejects unknown hidden-message readiness, rechecks the current account and conversation after asynchronous boundaries, and excludes hidden or hard-deleted rows while reconciling realtime inserts into the requested window. The HTML entry points retain only a compatibility facade; the implementation is in `modules/message-loader.js`.
+The rendered-message membership index is now owned by `MessageRenderIndex`, not `state.messageIds`. It is intentionally distinct from the timeline row store and from `state.renderingMessageIds`, which continues to represent in-flight rendering work. Session reset and conversation-scoped loaders receive the owner explicitly. The compatibility facade no longer exposes a mutable Set on the shared application state.
 
-The loader's browser-independent tests cover fail-closed readiness, the already-rendered fast path, and reconciliation of realtime, hidden, and hard-deleted rows. This is a bounded extraction; it does not complete the full AST-derived reader/writer/lifecycle audit.
+
+## Reply-parent cache ownership update — 2026-12-18
+
+The reply-parent cache no longer lives on shared `state.replyMessages`. Both application entrypoints instantiate `MessageReplyParentCache` and inject it into initial/older loaders, render preparation, pin presentation and session reset. `MessageTimelineStore` remains the sole owner of authoritative timeline rows; the reply-parent cache is a separately owned enrichment cache. Its `snapshot`, `restore`, and `replace` APIs copy row objects and never expose its backing Map.
+
+## Message pin ownership update — 2026-12-18
+
+The pin collection no longer lives on shared `state.pinnedMessages`. Both entrypoints instantiate `MessagePinStore` and inject it into pin presentation, session reset and clear-before invalidation. Pin hydration, optimistic persistence reconciliation, Realtime updates, hard-delete cleanup and hide-for-me cleanup now use the same private owner. The owner returns defensive copies and keeps its backing Map private; Supabase persistence and authorization remain in the application boundary.
+
+
+## Message history index ownership update — 2026-12-18
+
+The loaded-history ID set no longer lives on shared `state.loadedHistoryIds` in production entrypoints. Both HTML entrypoints instantiate `MessageHistoryIndex` and inject it into initial loading, older-page loading, visibility-boundary invalidation and session reset. The owner is conversation-scoped by explicit clearing on conversation changes; cancellation rollback restores a defensive snapshot, and hard-delete/hide paths remove IDs through the owner.

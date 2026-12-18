@@ -33,12 +33,13 @@ function harness() {
     });
   }
   const $ = id => elements.get(id) || null;
+  const renderIndex = { ids: new Set(['message-A']), clear() { this.ids.clear(); }, get size() { return this.ids.size; } };
   const state = {
     user: { id: 'account-A' }, profile: { id: 'profile-A' },
     conversations: [{ id: 'conversation-A' }], active: { id: 'conversation-A' },
     messageSendGeneration: 2, conversationOpenVersion: 3, messageLoadVersion: 4,
     pendingMessageSends: new Map([['send-A', true]]),
-    messageIds: new Set(['message-A']), hiddenMessageIds: new Set(['hidden-A']),
+    hiddenMessageIds: new Set(['hidden-A']),
     chatPrefs: new Map([['conversation-A', {}]]),
     userConversationSettings: new Map([['conversation-A', {}]]),
     receiptQueues: new Map([['message-A', []]]),
@@ -53,7 +54,7 @@ function harness() {
   const realtimeService = { releaseUser(id) { calls.push(['realtime.releaseUser', id]); return Promise.resolve(5); } };
   const conversationRealtimeController = { releaseConversation(id) { calls.push(['conversationRealtime.release', id]); return Promise.resolve(2); } };
   const controllerDeps = {
-    state, timelineStore, $, attachmentDraft, userSettingsThemeController, voiceMessagePlayer,
+    state, timelineStore, renderIndex, $, attachmentDraft, userSettingsThemeController, voiceMessagePlayer,
     getTeamStateController: () => teamStateController,
     getConversationReadStateController: () => conversationReadStateController,
     getGroupMembershipHistoryController: () => ({ reset() { calls.push(['membershipHistory.reset']); } }),
@@ -76,7 +77,7 @@ function harness() {
   };
   const sandbox = { window: {}, console, Promise, Map, Set, Number, String, Object };
   vm.runInNewContext(source, sandbox);
-  return { controller: sandbox.window.BizmindSessionIdentityController.create(controllerDeps), state, calls, elements, teamStateController, conversationReadStateController };
+  return { controller: sandbox.window.BizmindSessionIdentityController.create(controllerDeps), state, calls, elements, teamStateController, conversationReadStateController, renderIndex };
 }
 
 test('session reset invalidates and clears account-scoped state before returning', () => {
@@ -116,7 +117,7 @@ test('session reset invalidates and clears account-scoped state before returning
   assert.equal(h.state.conversationOpenVersion, 4);
   assert.equal(h.state.messageLoadVersion, 5);
   assert.equal(h.state.messageLoadPromise, null);
-  assert.equal(h.state.messageIds.size, 0);
+  assert.equal(h.renderIndex.size, 0);
   assert.equal(h.state.hiddenMessageIds.size, 0);
   assert.equal(h.state.pendingMessageSends.size, 0);
   assert.equal(h.state.chatPrefs.size, 0);

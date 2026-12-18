@@ -9,7 +9,7 @@
  --surface-header:#edf2f8;--surface-raised:#e1eaf3;--surface-row-hover:#edf2f8;
  --surface-row-active:#d8f3e9;--surface-row-active-text:#064f43;--surface-row-active-border:#79bda5;
  --text-accent-strong:#006b5b;--bubble-meta:#285b4c;--bubble-status-read:#006b5b;--bubble-status-delivered:#285b4c;--bubble-outgoing-text:#12352a;--bubble-outgoing-border:#8acfb0;
- --button-primary-bg:#007f6b;--button-primary-text:#ffffff;--button-primary-hover:#006653;--focus-ring:#007f6b;
+ --button-primary-bg:#007d69;--button-primary-text:#ffffff;--button-primary-hover:#006653;--focus-ring:#007f6b;
  --menu-bg:#ffffff;--menu-text:#101828;--menu-hover:#e1eaf3;--menu-icon:#475467;--menu-shadow:0 12px 34px #0b141a25;
  --overlay-scrim:rgba(7,17,29,.80);--danger-bg:#fff0ef;--danger-text:#b42318;--danger-border:#ffd4d0;--modal-shadow:0 20px 70px rgba(11,20,26,.22);
 }
@@ -44,7 +44,7 @@ html.dark{
  --surface-row-active:#e4f2ef;--surface-row-active-text:#11685f;--surface-row-active-border:#b7ddd5;
  --text-accent-strong:#006b5b;--bubble-meta:#f2fffb;--bubble-status-read:#a8ffe6;--bubble-status-delivered:#e1fff5;
  --bubble-outgoing-text:#ffffff;--bubble-outgoing-border:#2a827a;
- --button-primary-bg:#007f6b;--button-primary-text:#ffffff;--button-primary-hover:#006653;--focus-ring:#007f6b;
+ --button-primary-bg:#007d69;--button-primary-text:#ffffff;--button-primary-hover:#006653;--focus-ring:#007f6b;
  --menu-bg:#ffffff;--menu-text:#172033;--menu-hover:#e9edef;--menu-icon:#657187;--menu-shadow:0 12px 34px #0b141a25;
  --overlay-scrim:rgba(7,17,29,.80);--danger-bg:#fff0ef;--danger-text:#b42318;--danger-border:#ffd4d0;
 }

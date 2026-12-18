@@ -9,6 +9,7 @@ const source = await readFile(new URL('../index.html', import.meta.url), 'utf8')
 const templateSource = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
+const renderIndexSource = await readFile(new URL('../modules/message-render-index.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
 const receiptStateSource = await readFile(new URL('../modules/conversation-read-state.js', import.meta.url), 'utf8');
@@ -18,6 +19,7 @@ const repositorySource = await readFile(new URL('../services/chat-message-reposi
 const olderLoaderContext = { window: {}, console };
 vm.runInNewContext(repositorySource, olderLoaderContext);
 vm.runInNewContext(timelineStoreSource, olderLoaderContext);
+vm.runInNewContext(renderIndexSource, olderLoaderContext);
 vm.runInNewContext(olderLoaderSource, olderLoaderContext);
 const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
 function createTimelineStore(state) { return olderLoaderContext.window.BizmindMessageTimelineStore.create({ state, compare: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at) }); }
@@ -68,7 +70,7 @@ function extractFunction(name, input = source) {
     if (char === '{') depth += 1;
     if (char === '}') {
       depth -= 1;
-      if (depth === 0) return input.slice(start, i + 1);
+      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages').replaceAll('pinStore.replace(nextPins)', 'state.pinnedMessages = nextPins').replaceAll('pinStore', 'state.pinnedMessages') .replaceAll('historyIndex.delete(', 'state.loadedHistoryIds.delete(');
     }
   }
   throw new Error('Unbalanced function body: ' + name);
@@ -275,7 +277,7 @@ test('conversation subscription listens for hard deletes and soft-delete renderi
 test('hard-deleting the final message restores the empty-conversation state', () => {
   const state = {
     active: { id: 'c1' }, messages: [{ id: 'm1', conversation_id: 'c1' }],
-    messageIds: new Set(['m1']), pinnedMessages: new Map(),
+    messageIds: new Set(['m1']), loadedHistoryIds: new Set(['m1']), pinnedMessages: new Map(),
     replyMessages: new Map(), conversations: []
   };
   const area = { innerHTML: '' };
@@ -295,7 +297,8 @@ test('duplicate soft-delete events do not repeatedly replace the tombstone row',
   const state = {
     active: { id: 'c1' },
     messages: [{ id: 'm1', conversation_id: 'c1', deleted_at: deletedAt }],
-    messageIds: new Set(['m1'])
+    messageIds: new Set(['m1']),
+    replyMessages: new Map()
   };
   let renders = 0;
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageUpdateRealtime') + ')', {
@@ -326,8 +329,8 @@ test('message loader reconciles the latest server page while preserving explicit
   assert.match(load, /window\.BizmindMessageLoader\.loadMessages/);
   assert.match(loaderSource, /function mergeWindow\(currentRows, fetchedRows, conversationId, syncStartedAt, clearedBefore, compare, loadedHistoryIds\)/);
   assert.match(loaderSource, /isAfterClear\(row, clearedBefore\)/);
-  assert.match(older, /older\.forEach\(message=>state\.loadedHistoryIds\.add\(message\.id\)\)/);
-  assert.match(open, /state\.loadedHistoryIds=new Set\(\)/);
+  assert.match(older, /older\.forEach\(message=>historyIndex\.add\(message\.id\)\)/);
+  assert.match(open, /historyIndex\.clear\(\)/);
   assert.match(older, /rollbackCancelledOlderHistory\(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds\)/);
   assert.match(older, /const rollbackApplied=rollbackCancelledOlderHistory/);
   assert.match(older, /if\(rollbackApplied\)\{/);
@@ -354,7 +357,7 @@ test('cancelled older-history loading rolls back only its own rows and protects 
       { id: 'recent-1', conversation_id: 'c1' },
       { id: 'realtime-1', conversation_id: 'c1' }
     ],
-    messageIds: new Set(['old-1', 'recent-1', 'realtime-1']),
+    messageIds: new Set(['old-1', 'recent-1', 'realtime-1']), loadedHistoryIds: new Set(['old-1']),
     messageTimelineRenderOwner: null
   };
   const runFor = targetState => vm.runInNewContext('(' + rollback + ')', { messageTimelineStore: createTimelineStore(targetState) });
@@ -1266,7 +1269,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v115"/);
+  assert.match(worker, /CACHE_VERSION = "v118"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
@@ -1712,7 +1715,7 @@ test('message loader and jump-to-message keep reply-parent cache tombstone-aware
   assert.ok(loaderSource.includes('for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id)'));
   for (const entry of [source, templateSource]) {
     assert.ok(entry.includes('window.BizmindMessageLoader.jumpToMessage'));
-    assert.ok(entry.includes('if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming)'));
+    assert.ok(entry.includes('if(replyParentCache.has(incoming.id))replyParentCache.set(incoming.id,incoming)'));
   }
 });
 
@@ -1764,9 +1767,9 @@ test('hide-for-me removes the message from active timeline indexes without erasi
   const hideEnd = source.indexOf('async function deleteMessageForEveryone', hideStart);
   const hide = source.slice(hideStart, hideEnd);
   assert.match(hide, /messageTimelineStore\.remove\(message\.id/);
-  assert.match(hide, /state\.replyMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /replyParentCache\.delete\(message\.id\)/);
   assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
-  assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /pinStore\.delete\(message\.id\)/);
   assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
   assert.match(source, /hiddenMessageIds:state\.hiddenMessageIds/);
 });
