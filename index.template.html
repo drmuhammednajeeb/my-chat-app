@@ -1431,7 +1431,7 @@ function handleMessageUpdateRealtime(payload,conversationId){
  const incoming=payload?.new;if(!incoming?.id||incoming.conversation_id!==conversationId||state.active?.id!==conversationId||isHardDeletedMessage(conversationId,incoming.id))return;
  const index=state.messages.findIndex(message=>message.id===incoming.id);
  if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;
- if(state.replyMessages?.has(incoming.id))replyParentCache.set(incoming.id,incoming);
+ if(replyParentCache.has(incoming.id))replyParentCache.set(incoming.id,incoming);
  const existingRow=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===incoming.id);
  if(incoming.deleted_at&&index>=0&&state.messages[index].deleted_at===incoming.deleted_at&&existingRow?.querySelector('.bubble.deleted'))return;
  messageTimelineStore.upsert(incoming,{conversationId});
