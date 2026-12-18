@@ -1578,13 +1578,8 @@ test('session identity reset completes core cleanup when individual teardown dep
 
 
 test('jump-to-message window reconciliation preserves newer realtime edits and inserts', () => {
-  const helperSource = [
-    extractFunction('isMessageRevisionNewer'),
-    extractFunction('compareMessagesChronologically'),
-    extractFunction('reconcileJumpToMessageWindow')
-  ].join('\n');
-  const context = vm.createContext({});
-  vm.runInContext(helperSource, context);
+  const context = vm.createContext({ window: {}, console, setTimeout, clearTimeout });
+  vm.runInContext(loaderSource, context);
   const fetched = [
     { id: 'edited', conversation_id: 'c1', content: 'stale body', created_at: '2026-01-01T10:00:00Z' },
     { id: 'target', conversation_id: 'c1', created_at: '2026-01-01T11:00:00Z' }
@@ -1594,18 +1589,21 @@ test('jump-to-message window reconciliation preserves newer realtime edits and i
     { id: 'late-insert', conversation_id: 'c1', content: 'arrived during fetch', created_at: '2026-01-01T12:00:00Z' },
     { id: 'outside-window', conversation_id: 'c1', created_at: '2025-12-31T10:00:00Z' }
   ];
-  const rows = context.reconcileJumpToMessageWindow(fetched, current, 'c1', new Set(['edited', 'outside-window']), new Set(['target']));
+  const newer = (incoming, existing) => Date.parse(incoming.updated_at || incoming.created_at) > Date.parse(existing.updated_at || existing.created_at);
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  const rows = context.window.BizmindMessageLoader.reconcileJumpToMessageWindow(
+    fetched, current, 'c1', new Set(['edited', 'outside-window']),
+    new Set(['target']), new Set(), newer, compare
+  );
   assert.equal(rows.find(message => message.id === 'edited').content, 'realtime body');
   assert.ok(rows.some(message => message.id === 'late-insert'));
   assert.ok(!rows.some(message => message.id === 'outside-window'), 'existing rows outside the requested window stay excluded');
   assert.ok(!rows.some(message => message.id === 'target'), 'a hard-deleted target is excluded even if present in the fetched snapshot');
   assert.deepEqual(Array.from(rows, message => message.id), ['edited', 'late-insert']);
   for (const entry of [source, templateSource]) {
-    assert.match(entry, /reconcileJumpToMessageWindow\(/);
-    assert.match(entry, /isMessageRevisionNewer\(message,existing\)/);
+    assert.match(entry, /window\.BizmindMessageLoader\.jumpToMessage/);
   }
 });
-
 
 test('hard-delete tombstones prevent stale poll snapshots from resurrecting messages', () => {
   const sandbox = { state: { messageHardDeletedIds: new Map() } };
@@ -1698,10 +1696,12 @@ test('older-history page filters hard deletes arriving during asynchronous metad
 });
 
 test('message loader and jump-to-message keep reply-parent cache tombstone-aware', () => {
-  assert.ok(loaderSource.includes('filter(parent => parent.conversation_id === conversationId && !state.messageHardDeletedIds?.get(conversationId)?.has(parent.id))'));
+  assert.ok(loaderSource.includes('filter(parent => parent.conversation_id === conversationId'));
+  assert.ok(loaderSource.includes('!isHardDeletedMessage(conversationId, parent.id)'));
+  assert.ok(loaderSource.includes('!hiddenIds().has(parent.id)'));
   assert.ok(loaderSource.includes('for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id)'));
   for (const entry of [source, templateSource]) {
-    assert.ok(entry.includes('(parents||[]).filter(m=>m.conversation_id===conversationId&&!isHardDeletedMessage(conversationId,m.id))'));
+    assert.ok(entry.includes('window.BizmindMessageLoader.jumpToMessage'));
     assert.ok(entry.includes('if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming)'));
   }
 });
