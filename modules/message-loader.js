@@ -154,7 +154,9 @@
         ? originalNodes.filter(node => !hardDeletedIds.has(node?.dataset?.messageId))
         : [makeStatus(documentRef, 'تعذر عرض الرسائل', 'اضغط تحديث لإعادة المحاولة.', false)];
       area.replaceChildren(...restoredNodes);
-      const restoredMessages = originalMessages.filter(message => !hardDeletedIds.has(message.id));
+      const restoredMessages = hardDeletedIds.size
+        ? originalMessages.filter(message => !hardDeletedIds.has(message.id))
+        : originalMessages;
       if (typeof timelineStore.restore === 'function') timelineStore.restore(restoredMessages);
       else replaceMessages(restoredMessages);
       state.messageIds.clear();
@@ -587,8 +589,9 @@
     }
   }
 
-  function invalidateVisibilityBoundary(state, conversationId) {
-    if (!state || !conversationId || state.active?.id !== conversationId) return false;
+  function invalidateVisibilityBoundary(state, conversationId, timelineStore) {
+    if (!state || !conversationId || state.active?.id !== conversationId
+      || typeof timelineStore?.clear !== 'function') return false;
     state.messageLoadVersion = (Number(state.messageLoadVersion) || 0) + 1;
     state.messagePollGeneration = (Number(state.messagePollGeneration) || 0) + 1;
     state.messagePollBusy = false;
@@ -611,9 +614,10 @@
     state.replyMessages?.clear?.();
     state.privateReplyContexts?.clear?.();
     state.pinnedMessages?.clear?.();
-    state.messages = [];
+    timelineStore.clear();
+    state.messageTimelineConversationId = null;
     return true;
   }
 
-  root.BizmindMessageLoader = Object.freeze({ loadMessages, mergeWindow, jumpToMessage, invalidateVisibilityBoundary });
+  root.BizmindMessageLoader = Object.freeze({ loadMessages, mergeWindow, reconcileJumpToMessageWindow, jumpToMessage, invalidateVisibilityBoundary });
 })(typeof window !== 'undefined' ? window : globalThis);
