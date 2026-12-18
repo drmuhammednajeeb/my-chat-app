@@ -1,18 +1,6 @@
 /* Presentation-only delivery and read receipt indicators for message bubbles. */
 (function(root){
   "use strict";
-  function latestReceiptTimestamp(current,incoming){
-    const currentTime=Date.parse(current||''),incomingTime=Date.parse(incoming||'');
-    if(!Number.isFinite(incomingTime))return Number.isFinite(currentTime)?current:null;
-    return !Number.isFinite(currentTime)||incomingTime>=currentTime?incoming:current;
-  }
-  function mergeConversationMemberReceipts(current,incoming){
-    return {
-      ...(current||{}),...(incoming||{}),
-      last_delivered_at:latestReceiptTimestamp(current?.last_delivered_at,incoming?.last_delivered_at),
-      last_read_at:latestReceiptTimestamp(current?.last_read_at,incoming?.last_read_at)
-    };
-  }
   function create(dependencies){
     const documentRef=dependencies&&dependencies.document;
     if(!documentRef||typeof documentRef.createElement!=="function"){
@@ -65,5 +53,5 @@
     }
     return Object.freeze({render:render});
   }
-  root.BizmindMessageStatusPresentation=Object.freeze({create:create,mergeConversationMemberReceipts:mergeConversationMemberReceipts});
+  root.BizmindMessageStatusPresentation=Object.freeze({create:create});
 })(typeof window!=="undefined"?window:globalThis);
