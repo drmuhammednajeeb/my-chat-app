@@ -143,7 +143,7 @@
     const isCurrent = () => state.messageLoadVersion === requestId && state.active?.id === conversationId;
     const originalNodes = Array.from(area.childNodes || area.children || []);
     const originalMessages = state.messages;
-    const originalIds = new Set(renderIndex);
+    const originalIds = renderIndex.snapshot();
     const originalReplyMessages = state.replyMessages;
     const originalTimelineId = state.messageTimelineConversationId;
 
