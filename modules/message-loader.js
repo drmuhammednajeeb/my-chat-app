@@ -557,7 +557,8 @@
       // Commit the authoritative timeline and its optional parent cache together,
       // only after the parent lookup has settled and visibility has been rechecked.
       timelineStore.replace(timelineRows, { conversationId });
-      state.replyMessages = nextReplyMessages;
+      if (typeof replyCache.replace === 'function') replyCache.replace(nextReplyMessages);
+      else { replyCache.clear(); for (const [id, row] of nextReplyMessages) replyCache.set(id, row); }
 
       const metadataResults = await Promise.allSettled([
         loadMessagePins(conversationId, requestId),
