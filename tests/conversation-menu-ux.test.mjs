@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../conversation-menu-ux.js', import.meta.url), 'utf8');
 
-test('conversation menu observer does not watch mutations produced by its own rendering', () => {
-  assert.match(source, /observer\.observe\(menu, \{ subtree: true, attributes: true, attributeFilter: \['class'\] \}\)/);
-  assert.doesNotMatch(source, /observer\.observe\(menu, \{[^}]*childList:\s*true/);
+test('conversation menu rendering is event-driven and does not install a mutation observer', () => {
+  assert.doesNotMatch(source, /MutationObserver/);
   assert.match(source, /function setTextIfChanged\(element, value\)[\s\S]*?element\.textContent !== value[\s\S]*?element\.textContent = value/);
+  assert.match(source, /trigger\.addEventListener\('click', \(\) => \{[\s\S]*?apply\(\);/);
 });
 
-test('conversation menu mutation callback is protected against re-entrant apply calls', () => {
-  assert.match(source, /new MutationObserver\(\(\) => \{\s*if \(!applying\) apply\(\);\s*\}\)/);
+test('conversation menu updates are reconciled after the existing application updater', () => {
+  assert.match(source, /const result = current\.apply\(this, args\);\s*apply\(\);\s*return result;/);
   assert.match(source, /if \(applying\) return;/);
 });
