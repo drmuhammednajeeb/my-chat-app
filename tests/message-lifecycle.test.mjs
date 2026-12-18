@@ -160,7 +160,7 @@ test('chronological comparator orders timestamps then stable IDs', () => {
 });
 
 test('message renderer serializes same-ID work and retries with the newest row', async () => {
-  const state = { active: { id: 'c1' }, messageLoadVersion: 7, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
+  const state = { active: { id: 'c1' }, hiddenMessageIdsReady: true, messageLoadVersion: 7, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
   let releaseFirst;
   const gate = new Promise(resolve => { releaseFirst = resolve; });
   const calls = [];
@@ -186,7 +186,7 @@ test('message renderer serializes same-ID work and retries with the newest row',
 });
 
 test('renderer never retries a message after it has been removed from the active conversation', async () => {
-  const state = { active: { id: 'c1' }, messageLoadVersion: 4, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
+  const state = { active: { id: 'c1' }, hiddenMessageIdsReady: true, messageLoadVersion: 4, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   let calls = 0;
@@ -1055,13 +1055,13 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   const realtimeStart = source.indexOf('subscribeConversation(openToken,userId);', loadGate);
   assert.ok(loadGate >= 0 && failedGuard > loadGate && realtimeStart > failedGuard,
     'conversation realtime must start only after hidden-message state loads successfully');
-  assert.match(source, /async function renderMessage\([\s\S]{0,500}if\(state\.hiddenMessageIdsReady===false\)return false;/);
-  assert.match(source, /function startMessagePolling\(conversationId\)\{\s*if\(state\.hiddenMessageIdsReady===false\)return;/);
-  assert.match(source, /async function pollMessagesFallback\([\s\S]{0,220}if\(state\.hiddenMessageIdsReady===false\|\|state\.messagePollBusy/);
+  assert.match(source, /async function renderMessage\([\s\S]{0,500}if\(state\.hiddenMessageIdsReady!==true\)return false;/);
+  assert.match(source, /function startMessagePolling\(conversationId\)\{\s*if\(state\.hiddenMessageIdsReady!==true\)return;/);
+  assert.match(source, /async function pollMessagesFallback\([\s\S]{0,220}if\(state\.hiddenMessageIdsReady!==true\|\|state\.messagePollBusy/);
   const searchStart = source.indexOf('async function searchActiveConversation');
   const searchEnd = source.indexOf('async function jumpToMessage', searchStart);
   const search = source.slice(searchStart, searchEnd);
-  assert.match(search, /if\(state\.hiddenMessageIdsReady===false\)/);
+  assert.match(search, /if\(state\.hiddenMessageIdsReady!==true\)/);
   assert.match(search, /BizmindLazyModuleLoader\.load\("conversationSearch"\)/);
   assert.match(search, /searchApi\.searchConversationMessages/);
   const hiddenStart = source.indexOf('async function loadHiddenMessageIds');
@@ -1764,7 +1764,7 @@ test('hide-for-me removes the message from active timeline indexes without erasi
 
 test('private reply quote loading and realtime are fenced by the current user hidden-source policy', () => {
   for (const entry of [source, templateSource]) {
-    assert.doesNotMatch(entry, /hiddenMessageIdsReady===false/, 'all visibility gates must reject unknown readiness, not only an explicit loading state');
+    assert.doesNotMatch(entry, /hiddenMessageIdsReady!==true/, 'all visibility gates must reject unknown readiness, not only an explicit loading state');
     const replyAction = extractFunction('replyPrivatelyToGroupMessage', entry);
     const loader = extractFunction('loadPrivateReplyContexts', entry);
     const realtime = extractFunction('applyPrivateReplyContextRealtime', entry);
