@@ -887,7 +887,7 @@ function decodeChatSticker(content){return messageTextStickerRenderer.decodeStic
 function openChatStickerPicker(){
  if(!state.active||state.uploading||voiceRecorder.isActive())return;
  const grid=document.createElement('div');grid.className='chat-sticker-grid';
- CHAT_STICKERS.forEach(emoji=>{const button=document.createElement('button');button.type='button';button.className='chat-sticker-option';button.textContent=emoji;button.setAttribute('aria-label','إرسال ملصق '+emoji);button.onclick=()=>{document.querySelector('.message-detail-overlay')?.remove();const input=$('messageInput');input.value=emoji;input.dataset.bizmindStickerEmoji=emoji;input.dispatchEvent(new Event('input',{bubbles:true}));sendMessage()};grid.append(button)});
+ CHAT_STICKERS.forEach(emoji=>{const button=document.createElement('button');button.type='button';button.className='chat-sticker-option';button.textContent=emoji;button.setAttribute('aria-label','إرسال ملصق '+emoji);button.onclick=()=>{document.querySelector('.message-detail-overlay')?.remove();messageTextStickerRenderer.setComposerSticker($('messageInput'),emoji);sendMessage()};grid.append(button)});
  showMessageDetailModal('اختر ملصقاً',grid);
 }
 function bindMessageGestures(row,message){
