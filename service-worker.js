@@ -3,7 +3,7 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-const CACHE_VERSION = "v115";
+const CACHE_VERSION = "v116";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([
@@ -84,6 +84,7 @@ self.addEventListener("install", event => {
       new URL("./modules/voice-recorder.css", base).href,
       new URL("./modules/message-timeline-store.js", base).href,
       new URL("./modules/message-render-index.js", base).href,
+      new URL("./modules/message-reply-parent-cache.js", base).href,
       new URL("./modules/message-loader.js", base).href,
       new URL("./modules/older-message-loader.js", base).href,
       new URL("./modules/message-render-preparation.js", base).href,
