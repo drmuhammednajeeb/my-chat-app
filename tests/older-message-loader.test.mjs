@@ -5,11 +5,13 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
 const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
+const renderIndexSource = await readFile(new URL('../modules/message-render-index.js', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const window = {};
 const context = { window, Set, Map, Array, Promise, Number, String, Object, console };
 vm.runInNewContext(repositorySource, context);
 vm.runInNewContext(timelineStoreSource, context);
+vm.runInNewContext(renderIndexSource, context);
 vm.runInNewContext(source, context);
 const api = window.BizmindOlderHistory;
 
@@ -19,6 +21,7 @@ test('module exposes a pagination API', () => {
 
 test('pagination exits safely when required state or area is unavailable', async () => {
   assert.equal(await api.loadOlderMessages({ state: {}, $: () => null }), false);
+  const renderIndex = window.BizmindMessageRenderIndex.create({ initialIds: ['m3'] });
   const state = { active: { id: 'c' }, loadingOlderMessages: false, hasMoreMessages: true, messages: [] };
   assert.equal(await api.loadOlderMessages({ state, $: () => null }), false);
 });
@@ -32,10 +35,11 @@ test('older history request uses a stable cursor and commits only in the current
     insertBefore(fragment, target) { const at = this.children.indexOf(target); this.children.splice(at < 0 ? this.children.length : at, 0, ...fragment.childNodes); this.childNodes = this.children; },
   };
   const original = { id: 'm3', conversation_id: 'c', created_at: '2026-01-03T00:00:00Z' };
+  const renderIndex = window.BizmindMessageRenderIndex.create({ initialIds: ['m3'] });
   const oldNode = { className: 'message', dataset: { messageId: 'm3' }, getBoundingClientRect() { return { top: 300, bottom: 340 }; } };
   area.children.push(oldNode); area.childNodes = area.children;
   const state = { active: { id: 'c' }, loadingOlderMessages: false, hasMoreMessages: true,
-    messages: [original], messageIds: new Set(['m3']), messageLoadVersion: 4,
+    messages: [original], messageLoadVersion: 4,
     loadedHistoryIds: new Set(), replyMessages: new Map() };
   const timelineStore = window.BizmindMessageTimelineStore.create({ state, compare: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at) });
   const older = [{ id: 'm2', conversation_id: 'c', created_at: '2026-01-02T00:00:00Z' }, { id: 'm1', conversation_id: 'c', created_at: '2026-01-01T00:00:00Z' }];
@@ -50,9 +54,9 @@ test('older history request uses a stable cursor and commits only in the current
   };
   const renderMessage = async message => {
     const node = { className: 'message', dataset: { messageId: message.id, createdAt: message.created_at }, getBoundingClientRect() { return { top: 100, bottom: 140 }; }, remove() {} };
-    area.children.push(node); area.childNodes=area.children; state.messageIds.add(message.id); return true;
+    area.children.push(node); area.childNodes=area.children; renderIndex.add(message.id); return true;
   };
-  const deps = { state, $: () => area, supabaseClient, document, timelineStore, loadMessagePins: async()=>true,
+  const deps = { state, $: () => area, supabaseClient, document, timelineStore, renderIndex, loadMessagePins: async()=>true,
     loadPrivateReplyContexts: async()=>true, messageReactions:{load:async()=>true}, renderMessage,
     compareMessagesChronologically:(a,b)=>Date.parse(a.created_at)-Date.parse(b.created_at),
     rollbackCancelledOlderHistory:()=>true, reconcileMessageTimeline:()=>{}, toast:()=>{} };
@@ -69,18 +73,18 @@ test('stale older-page response cannot mutate the newly opened conversation afte
   let resolvePage;
   const pendingPage = new Promise(resolve => { resolvePage = resolve; });
   const originalMessage = { id: 'current-m3', conversation_id: 'conversation-1', created_at: '2026-01-03T00:00:00Z' };
+  const renderIndex = window.BizmindMessageRenderIndex.create({ initialIds: ['current-m3'] });
   const state = {
     active: { id: 'conversation-1' },
     loadingOlderMessages: false,
     hasMoreMessages: true,
     messages: [originalMessage],
-    messageIds: new Set(['current-m3']),
     messageLoadVersion: 7,
     loadedHistoryIds: new Set(['current-m3']),
     replyMessages: new Map([['parent-current', { id: 'parent-current' }]])
   };
   const originalMessages = state.messages;
-  const originalIds = [...state.messageIds];
+  const originalIds = [...renderIndex.snapshot()];
   const originalReplies = [...state.replyMessages];
   const replacements = [];
   const area = {
@@ -100,6 +104,7 @@ test('stale older-page response cannot mutate the newly opened conversation afte
     $: () => area,
     repository,
     timelineStore,
+    renderIndex,
     document: { createElement: () => loader, createDocumentFragment: () => ({ childNodes: [], append() {} }) },
     loadMessagePins: async () => true,
     loadPrivateReplyContexts: async () => true,
@@ -117,9 +122,9 @@ test('stale older-page response cannot mutate the newly opened conversation afte
   state.messageLoadVersion = 8;
   state.messages = [{ id: 'conversation-2-m1', conversation_id: 'conversation-2', created_at: '2026-01-04T00:00:00Z' }];
   const newConversationMessages = state.messages;
-  state.messageIds = new Set(['conversation-2-m1']);
+  renderIndex.restore(['conversation-2-m1']);
   state.replyMessages = new Map([['parent-new', { id: 'parent-new' }]]);
-  const newConversationIds = [...state.messageIds];
+  const newConversationIds = [...renderIndex.snapshot()];
   const newConversationReplies = [...state.replyMessages];
 
   resolvePage({
@@ -130,7 +135,7 @@ test('stale older-page response cannot mutate the newly opened conversation afte
   assert.equal(await operation, false);
   assert.deepEqual(replacements, [], 'stale page must not call the timeline mutation boundary');
   assert.equal(state.messages, newConversationMessages);
-  assert.deepEqual([...state.messageIds], newConversationIds);
+  assert.deepEqual([...renderIndex.snapshot()], newConversationIds);
   assert.deepEqual([...state.replyMessages], newConversationReplies);
   assert.deepEqual([...state.loadedHistoryIds], ['current-m3']);
   assert.equal(state.hasMoreMessages, true);

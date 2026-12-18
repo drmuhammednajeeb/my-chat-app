@@ -20,12 +20,13 @@ function harness(){
  const els=Object.fromEntries(['diagnosticsPanel','diagnosticsOutput','debugBtn','testComposerFocus','messageInput','messages'].map(k=>[k,new FakeElement()]));
  const document={activeElement:null,visibilityState:'visible',listeners:{},addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)},removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(x=>x!==fn)},getElementById:id=>els[id]||null,querySelector:selector=>selector==='.composer-wrap'?{contains:target=>target===els.messageInput}:null,elementFromPoint:()=>null};
  const window={listeners:{},addEventListener(type,fn){(this.listeners[type] ||= []).push(fn)},removeEventListener(type,fn){this.listeners[type]=(this.listeners[type]||[]).filter(x=>x!==fn)},MutationObserver:class{observe(){}disconnect(){}},getComputedStyle:()=>({display:'block',visibility:'visible',pointerEvents:'auto',zIndex:'auto'})};
- const state={active:null,user:null,messages:[],messageIds:new Set(),realtimeStatus:'idle',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0};
+ const renderIndex={size:0};
+  const state={active:null,user:null,messages:[],realtimeStatus:'idle',messagePollTimer:null,messagePollBusy:false,messagePollGeneration:0};
  const sandbox={window,document,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
  vm.runInNewContext(source,sandbox);
  const diagnosticsState=sandbox.window.BizmindDiagnosticsController.createState();
  state.diagnostics=diagnosticsState; // Compatibility alias for existing Core writers.
- const controller=sandbox.window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$:id=>els[id],performanceSummary:()=>({})});
+ const controller=sandbox.window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$:id=>els[id],performanceSummary:()=>({}),renderIndex});
  return {controller,state,diagnosticsState,els,document,window};
 }
 test('event log is capped at 18 and diagnostic updates are hidden-panel guarded',()=>{

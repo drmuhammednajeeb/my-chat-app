@@ -4,6 +4,10 @@
   function create(deps) {
     const state = deps?.state;
     const timelineStore = deps?.timelineStore;
+    const renderIndex = deps?.renderIndex;
+    const replyParentCache = deps?.replyParentCache;
+    const pinStore = deps?.pinStore;
+    const historyIndex = deps?.historyIndex;
     const $ = deps?.$;
     const attachmentDraft = deps?.attachmentDraft;
     const userSettingsThemeController = deps?.userSettingsThemeController;
@@ -96,10 +100,10 @@
       state.activeChatPreference = null;
       state.active = null;
       safely('message timeline', () => timelineStore.clear());
-      state.messageIds?.clear?.();
+      if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.();
       state.renderingMessageIds?.clear?.();
-      state.pinnedMessages?.clear?.();
-      state.replyMessages?.clear?.();
+      if (pinStore?.clear) pinStore.clear(); else state.pinnedMessages?.clear?.();
+      if (replyParentCache?.clear) replyParentCache.clear(); else state.replyMessages?.clear?.();
       state.messageHardDeletedIds?.clear?.();
       state.hiddenMessageIds?.clear?.();
       state.hiddenMessageIdsReady = false;
@@ -111,7 +115,7 @@
       state.replyTarget = null;
       state.editTarget = null;
       state.newMessageCount = 0;
-      state.loadedHistoryIds?.clear?.();
+      if (historyIndex?.clear) historyIndex.clear(); else state.loadedHistoryIds?.clear?.();
       state.messageRenderPromises?.clear?.();
       state.receiptQueues?.clear?.();
 

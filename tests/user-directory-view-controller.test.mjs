@@ -37,9 +37,9 @@ test("view module is injected, ordered after data controller and registered in a
   assert.match(html,/function renderDirectory\(\)\{return window\.BizmindUserDirectoryViewController\?\.renderDirectory\(\)\}/);
   assert.match(html,/function startPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.startPresence\(\)\}/);
   assert.match(html,/function stopPresence\(\)\{return window\.BizmindUserDirectoryViewController\?\.stopPresence\(\)\}/);
-  assert.equal(contracts.modules.find(x=>x.path==="modules/user-directory-view-controller.js")?.loadOrder,49);
+  assert.equal(contracts.modules.find(x=>x.path==="modules/user-directory-view-controller.js")?.loadOrder,53);
   assert.match(worker,/new URL\("\.\/modules\/user-directory-view-controller\.js", base\)\.href/);
-  assert.match(worker,/CACHE_VERSION = "v114"/);
+  assert.match(worker,/CACHE_VERSION = "v118"/);
 });
 test("directory rendering preserves presence ordering and verified membership formatting",async()=>{
   const h=harness();h.state.directoryUsers=[{id:"offline",username:"z-user",display_name:"زيد"},{id:"online",username:"a-user",display_name:"أحمد",membership_number:"971000000001",membership_number_verified:true}];await h.controller.startPresence();const presence=h.client.channels[0];presence.presence={online:[{user_id:"online"}]};presence.handlers["presence:sync"]();h.controller.renderDirectory();

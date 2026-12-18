@@ -84,10 +84,10 @@ test("Core ownership snapshot metrics are reproducible and identical in both HTM
   const assembled = inventory(read("index.html"));
   const template = inventory(read("index.template.html"));
   assert.deepEqual(assembled, template, "assembled HTML and template must have identical Core state inventories");
-  assert.equal(assembled.initializerKeys.length, 65);
-  assert.equal(assembled.dottedReferences.length, 68);
-  assert.equal(assembled.overlap.length, 54);
-  assert.equal(assembled.referencedOnly.length, 14);
+  assert.equal(assembled.initializerKeys.length, 62);
+  assert.equal(assembled.dottedReferences.length, 64);
+  assert.equal(assembled.overlap.length, 51);
+  assert.equal(assembled.referencedOnly.length, 13);
   assert.equal(assembled.initializerOnly.length, 11);
 });
 
@@ -96,7 +96,7 @@ test("Core ownership snapshot module count matches the real directory and depend
     .filter(name => name.endsWith(".js")).map(name => "modules/" + name).sort();
   const contracts = JSON.parse(read("docs/module-dependency-contracts.json"));
   const declared = contracts.modules.map(item => item.path).sort();
-  assert.equal(actual.length, 56);
+  assert.equal(actual.length, 60);
   assert.deepEqual(declared, actual, "dependency registry must match the actual module directory");
   assert.equal(new Set(declared).size, declared.length, "module paths must be unique");
 });
@@ -105,7 +105,7 @@ test("ownership map labels the refreshed snapshot and its semantic-audit boundar
   const map = read("docs/CORE_STATE_OWNERSHIP_MAP.md");
   assert.ok(map.includes("Latest static snapshot verification — 2026-12-17"));
   assert.ok(map.includes("c263bd6cd73e43df7fb83acacf206487f24780e9"));
-  assert.match(map, /56 JavaScript files under `modules\//);
+  assert.match(map, /60 JavaScript files under `modules\//);
   assert.match(map, /does \*\*not\*\* re-run the historical reader\/writer/);
 });
 

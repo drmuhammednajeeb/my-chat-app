@@ -8,6 +8,7 @@ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const templateHtml = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
 const sessionIdentitySource = await readFile(new URL("../modules/session-identity-controller.js", import.meta.url), "utf8");
 const timelineStoreSource = await readFile(new URL("../modules/message-timeline-store.js", import.meta.url), "utf8");
+const renderIndexSource = await readFile(new URL("../modules/message-render-index.js", import.meta.url), "utf8");
 const conversationReadStateSource = await readFile(new URL("../modules/conversation-read-state.js", import.meta.url), "utf8");
 const worker = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
@@ -197,7 +198,7 @@ test("index, dependency registry, inventory and service-worker cache include Wav
     assert.ok(item.dependsOn.includes(dependency), "missing declared dependency " + dependency);
   }
   assert.ok(inventory.modules.includes("user-settings-theme-controller.js"));
-  assert.match(worker, /CACHE_VERSION = "v114"/);
+  assert.match(worker, /CACHE_VERSION = "v118"/);
   assert.match(worker, /\.\/modules\/user-settings-theme-controller\.js/);
   assert.match(worker, /\.\/modules\/session-identity-controller\.js/);
 });
@@ -283,12 +284,14 @@ test("shared identity reset clears account data and sensitive UI before the next
   });
   vm.runInContext(sessionIdentitySource, context);
   vm.runInContext(timelineStoreSource, context);
+   vm.runInContext(renderIndexSource, context);
   vm.runInContext(conversationReadStateSource, context);
   const conversationReadState = context.window.BizmindConversationReadState.create();
   conversationReadState.set('private-conversation-A', 'read');
   const timelineStore = context.window.BizmindMessageTimelineStore.create({ state });
+   const renderIndex = context.window.BizmindMessageRenderIndex.create({ initialIds: ["private-message-A"] });
   context.sessionIdentityController = context.window.BizmindSessionIdentityController.create({
-    state, timelineStore, $: context.$, clearTimeout: context.clearTimeout, attachmentDraft,
+    state, timelineStore, renderIndex, $: context.$, clearTimeout: context.clearTimeout, attachmentDraft,
     userSettingsThemeController, voiceMessagePlayer: context.voiceMessagePlayer,
     realtimeService: context.realtimeService, console,
     getVoiceRecorder: () => context.voiceRecorder,
@@ -316,7 +319,7 @@ test("shared identity reset clears account data and sensitive UI before the next
   assert.deepEqual(JSON.parse(JSON.stringify(state.userSettings)), {});
   assert.equal(state.conversations.length, 0);
   assert.equal(state.messages.length, 0);
-  assert.equal(state.messageIds.size, 0);
+  assert.equal(renderIndex.size, 0);
   assert.equal(state.active, null);
   assert.equal(conversationReadState.snapshot().size, 0);
   assert.equal(state.pinnedConversationIds.size, 0);
