@@ -401,6 +401,8 @@
 
     function reset() {
       closePicker();
+      // Release per-message guards owned by the previous authenticated session.
+      pending.clear();
       state.reactions = new Map();
       revisionByConversation.clear();
       realtimeChanges.clear();

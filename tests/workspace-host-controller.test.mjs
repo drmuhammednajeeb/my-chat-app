@@ -11,9 +11,21 @@ const navigation = read("../modules/conversation-navigation-controller.js");
 const source = read("../modules/workspace-host-controller.js");
 
 function surface() {
+  const classes = new Set();
   return {
     dataset: {},
     attributes: {},
+    classList: {
+      add: value => classes.add(value),
+      remove: value => classes.delete(value),
+      contains: value => classes.has(value),
+      toggle: (value, force) => {
+        const next = force === undefined ? !classes.has(value) : !!force;
+        if (next) classes.add(value); else classes.delete(value);
+        return next;
+      }
+    },
+    style: {},
     setAttribute(name, value) { this.attributes[name] = String(value); }
   };
 }
@@ -69,6 +81,61 @@ test("unauthorized team activation and unknown sections leave the current worksp
   assert.equal(h.controller.activate("unknown"), false);
   assert.deepEqual({ ...h.controller.getSnapshot() }, { ...before });
   assert.equal(h.roots.chat.dataset.activeSection, "channels");
+});
+
+test("real navigation and workspace-host controllers stay synchronized across section changes and session reset", () => {
+  const context = vm.createContext({ console });
+  context.window = context;
+  vm.runInContext(source, context, { filename: "workspace-host-controller.js" });
+  vm.runInContext(navigation, context, { filename: "conversation-navigation-controller.js" });
+
+  const roots = { chat: surface(), statusPage: surface(), teamDashboard: surface() };
+  const document = {
+    getElementById: id => roots[id] || null,
+    querySelector: () => surface()
+  };
+  const host = context.BizmindWorkspaceHost.create({
+    document,
+    isAuthorized: section => section !== "team"
+  });
+  const elements = new Map();
+  const $ = id => {
+    if (!elements.has(id)) elements.set(id, surface());
+    return elements.get(id);
+  };
+  const state = { active: null };
+  const listPaneActivations = [];
+  const historyRecords = [];
+  context.BizmindWorkspaceHostController = host;
+  context.BizmindListPaneStateController = { activate: section => listPaneActivations.push(section) };
+  context.BizmindNavigationHistoryController = { record: snapshot => historyRecords.push(snapshot) };
+  context.updateNavigationBackButton = () => {};
+  const navigationController = context.BizmindConversationNavigation.create({
+    state,
+    document,
+    window: context,
+    $,
+    getConversationCriteria: () => ({
+      conversationFilter: "all", activeListId: null,
+      workspaceCategory: "all", workspaceActiveLabelId: null
+    }),
+    teamStateController: { isAdmin: () => false },
+    renderMyChannels: () => {}
+  });
+
+  assert.equal(navigationController.setSidebarView("channels"), undefined);
+  assert.equal(navigationController.getSidebarView(), "channels");
+  assert.deepEqual({ ...host.getSnapshot() }, { section: "channels", workspace: "channels", revision: 1 });
+  assert.deepEqual(listPaneActivations, ["channels"]);
+  assert.equal(roots.chat.dataset.activeSection, "channels");
+
+  assert.equal(navigationController.reset(), true);
+  assert.equal(navigationController.getSidebarView(), "chats");
+  assert.equal(state.sidebarView, "chats");
+  assert.deepEqual({ ...host.getSnapshot() }, { section: "chats", workspace: "conversation", revision: 2 });
+  assert.deepEqual(listPaneActivations, ["channels"]);
+  assert.equal(roots.chat.dataset.activeSection, "chats");
+  assert.equal(typeof Object.getOwnPropertyDescriptor(state, "sidebarView").get, "function");
 });
 
 test("workspace host remains a presentation-state boundary without data or realtime dependencies", () => {

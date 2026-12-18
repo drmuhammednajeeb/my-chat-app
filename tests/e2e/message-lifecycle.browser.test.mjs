@@ -5,6 +5,8 @@ import { chromium } from 'playwright';
 
 const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8');
 const voiceModuleSource = await readFile(new URL('../../modules/voice-recorder.js', import.meta.url), 'utf8');
+const attachmentStateSource = await readFile(new URL('../../modules/composer-attachment-state.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../../modules/message-timeline-store.js', import.meta.url), 'utf8');
 
 function extractFunction(name) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -35,6 +37,10 @@ function extractFunction(name) {
 const rowEquivalentSource = extractFunction('isPendingMessageSendRowEquivalent');
 const composerSnapshotSource = extractFunction('isMessageComposerSnapshotCurrent');
 const sendSource = extractFunction('sendMessage');
+const sendLifecycleSources = [
+  'captureMessageSendContext', 'isMessageSendContextCurrent',
+  'assertCurrentMessageSend', 'releaseMessageSendOwnership', 'cleanupUncommittedAttachment'
+].map(extractFunction);
 const renderSource = extractFunction('renderMessage');
 const rollbackSource = extractFunction('rollbackCancelledOlderHistory');
 let browser;
@@ -49,19 +55,23 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment, composerSnapshotSource, rowEquivalentSource }) => {
+  await page.evaluate(({ source, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
       user: { id: 'user-1' },
       attachment: attachment ? new File(['fixture'], 'proof.pdf', { type: 'application/pdf' }) : null,
       replyTarget: null, editTarget: null, privateReplyPending: null,
-      uploading: false, pendingMessageSends: new Map(),
+      uploading: false, pendingMessageSends: new Map(), conversationOpenVersion: 1, messageSendGeneration: 0, uploadingSendGeneration: 0,
       messageIds: new Set(), messages: [], conversations: [{ id: 'conversation-1' }]
     };
+    new Function(attachmentStateSource)();
+    new Function(timelineStoreSource)();
+    const messageTimelineStore = window.BizmindMessageTimelineStore.create({ state });
+    const attachmentDraft = window.BizmindComposerAttachmentState.create({ state });
     const backend = window.__backend = {
-      insertCalls: [], insertMode: 'success', verifyCommitted: false,
-      delayInsert: false, releaseInsert: null, uploadCalls: 0, notices: []
+      insertCalls: [], insertMode: 'success', verifyCommitted: false, editCalls: [], delayEdit: false, releaseEdit: null,
+      delayInsert: false, releaseInsert: null, uploadCalls: 0, notices: [], sessionUserId: 'user-1', delayUpload: false, releaseUpload: null, removed: []
     };
     let uuidCounter = 0;
     const testCrypto = { randomUUID: () => '00000000-0000-4000-8000-' + String(++uuidCounter).padStart(12, '0') };
@@ -70,7 +80,15 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       edited_at: null, deleted_at: null, edit_revision: 0
     });
     const supabaseClient = {
-      auth: { getSession: async () => ({ data: { session: { user: { id: 'user-1' } } }, error: null }) },
+      auth: { getSession: async () => ({ data: { session: { user: { id: backend.sessionUserId } } }, error: null }) },
+      storage: { from() { return { remove: async paths => { backend.removed.push(...paths); return { error: null }; } }; } },
+      rpc(name, args) {
+        backend.editCalls.push({ name, args: { ...args } });
+        return new Promise(resolve => {
+          backend.releaseEdit = () => resolve({ data: [{ id: args.p_message_id, conversation_id: 'conversation-1', sender_id: 'user-1', content: args.p_new_content, created_at: '2026-11-09T10:00:00.000Z', edited_at: '2026-11-09T10:05:00.000Z', edit_revision: 1 }], error: null });
+          if (!backend.delayEdit) backend.releaseEdit();
+        });
+      },
       from(table) {
         return {
           insert(payload) {
@@ -101,18 +119,18 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     window.__runSend = new Function(
       'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
-      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'composerSnapshotSource',
-      rowEquivalentSource + ';' + composerSnapshotSource + '; return (' + source + ');'
+      'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'attachmentDraft', 'composerSnapshotSource', 'authLifecycleVersion', 'conversationComposerView', 'messageTimelineStore',
+      rowEquivalentSource + ';' + composerSnapshotSource + ';' + sendLifecycleSources.join(';') + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
       { getSession: (...args) => supabaseClient.auth.getSession(...args) },
       promise => promise, () => true,
-      async file => { backend.uploadCalls += 1; return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
+      async file => { backend.uploadCalls += 1; if (backend.delayUpload) await new Promise(resolve => { backend.releaseUpload = resolve; }); return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
-      async message => { state.messageIds.add(message.id); state.messages.push(message); return true; },
-      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), composerSnapshotSource
+      async message => { state.messageIds.add(message.id); return true; },
+      () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), attachmentDraft, composerSnapshotSource, 1, { clear: () => { state.replyTarget = null; state.editTarget = null; state.privateReplyPending = null; } }, messageTimelineStore
     );
-  }, { source: sendSource, text, attachment, composerSnapshotSource, rowEquivalentSource });
+  }, { source: sendSource, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
   return page;
 }
 
@@ -227,6 +245,43 @@ test('browser: a draft typed while persistence is pending is not erased by the e
   } finally { await page.close(); }
 });
 
+test('browser: an account switch during attachment upload cannot persist or unlock the replacement account composer', async () => {
+  const page = await newPage();
+  try {
+    await installSendHarness(page, { text: 'private attachment', attachment: true });
+    await page.evaluate(() => {
+      window.__backend.delayUpload = true;
+      window.__sendPromise = window.__runSend();
+    });
+    await page.waitForFunction(() => typeof window.__backend.releaseUpload === 'function');
+    await page.evaluate(() => {
+      const state = window.__state;
+      state.messageSendGeneration += 1;
+      state.uploading = true;
+      state.uploadingSendGeneration = state.messageSendGeneration;
+      state.user = { id: 'user-2' };
+      state.active = { id: 'conversation-2', type: 'direct', members: [] };
+      state.conversationOpenVersion += 1;
+      window.__backend.sessionUserId = 'user-2';
+      window.__backend.releaseUpload();
+    });
+    await page.evaluate(() => window.__sendPromise);
+    const result = await page.evaluate(() => ({
+      inserts: window.__backend.insertCalls.length,
+      removed: window.__backend.removed,
+      userId: window.__state.user.id,
+      uploading: window.__state.uploading,
+      uploadingOwner: window.__state.uploadingSendGeneration,
+      generation: window.__state.messageSendGeneration
+    }));
+    assert.equal(result.inserts, 0, 'the old send must stop before inserting a message');
+    assert.deepEqual(result.removed, [], 'replacement credentials must not delete the prior account object');
+    assert.equal(result.userId, 'user-2');
+    assert.equal(result.uploading, true, 'the stale send must not release the new account upload lock');
+    assert.equal(result.uploadingOwner, result.generation);
+  } finally { await page.close(); }
+});
+
 test('browser: group send restrictions block a non-admin before any persistence call', async () => {
   const page = await newPage();
   try {
@@ -254,7 +309,7 @@ test('browser: obsolete render tokens are rejected before DOM work begins', asyn
   const page = await newPage();
   try {
     await page.evaluate(({ source }) => {
-      const state = { active: { id: 'conversation-1' }, messageLoadVersion: 9, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
+      const state = { active: { id: 'conversation-1' }, hiddenMessageIdsReady: true, messageLoadVersion: 9, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
       window.__renderCalls = 0;
       window.__runRender = new Function('state', 'renderMessageInternal', 'return (' + source + ');')(
         state, async () => { window.__renderCalls += 1; return true; }
@@ -275,7 +330,7 @@ test('browser: same-ID render requests serialize and retry using the newest in-m
   try {
     await page.evaluate(({ source }) => {
       const state = window.__renderState = {
-        active: { id: 'conversation-1' }, messageLoadVersion: 4,
+        active: { id: 'conversation-1' }, hiddenMessageIdsReady: true, messageLoadVersion: 4,
         messages: [], messageIds: new Set(), messageRenderPromises: new Map()
       };
       let release;
@@ -321,17 +376,19 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
   const page = await newPage();
   try {
     await page.setContent('<!doctype html><html><body><div id="messages"><div class="message" data-message-id="old-1"></div><div class="message" data-message-id="recent-1"></div></div></body></html>');
-    const result = await page.evaluate(({ source }) => {
+    const result = await page.evaluate(({ source, timelineStoreSource }) => {
+      new Function(timelineStoreSource)();
       const area = document.getElementById('messages');
       const state = {
         active: { id: 'c1' },
-        messages: [{ id: 'old-1' }, { id: 'recent-1' }],
+        messages: [{ id: 'old-1', conversation_id: 'c1' }, { id: 'recent-1', conversation_id: 'c1' }],
         messageIds: new Set(['old-1', 'recent-1']),
         loadedHistoryIds: new Set(['old-1']),
         messageTimelineRenderOwner: 8,
         messageTimelineCommitVersion: 0
       };
-      const rollback = new Function('return (' + source + ');')();
+      const messageTimelineStore = window.BizmindMessageTimelineStore.create({ state });
+      const rollback = new Function('messageTimelineStore', 'return (' + source + ');')(messageTimelineStore);
       rollback(state, 'c1', new Set(['old-1']), new Set(['old-1']), area, 7,
         new Set(), new Map([['old-1', state.messages[0]]]), new Set());
       const protectedState = {
@@ -347,7 +404,7 @@ test('browser: cancelled history rollback keeps model and DOM under a newer time
         rolledBack: state.messages.map(message => message.id),
         remainingDom: [...area.querySelectorAll('.message')].map(node => node.dataset.messageId)
       };
-    }, { source: rollbackSource });
+    }, { source: rollbackSource, timelineStoreSource });
     assert.deepEqual(result.protectedState, {
       model: ['old-1', 'recent-1'],
       dom: ['old-1', 'recent-1'],
@@ -473,4 +530,41 @@ test('isolated voice recorder completes two consecutive browser record/send cycl
   assert.equal(result.tracksStopped, true);
   assert.equal(result.active, false);
   await page.close();
+});
+
+test('browser: a late successful edit completion cannot resurrect a message hard-deleted while the RPC was pending', async () => {
+  const page = await newPage();
+  try {
+    await installSendHarness(page, { text: 'edited body' });
+    await page.evaluate(() => {
+      const state = window.__state;
+      state.messages = [{ id: 'message-1', conversation_id: 'conversation-1', sender_id: 'user-1', content: 'before', edit_revision: 0 }];
+      state.messageIds.add('message-1');
+      state.messageHardDeletedIds = new Map([['conversation-1', new Set()]]);
+      state.editTarget = state.messages[0];
+      window.__backend.delayEdit = true;
+      window.__editPromise = window.__runSend();
+    });
+    await page.waitForFunction(() => window.__backend.editCalls.length === 1 && typeof window.__backend.releaseEdit === 'function');
+    await page.evaluate(() => {
+      const state = window.__state;
+      state.messageHardDeletedIds.get('conversation-1').add('message-1');
+      state.messages = state.messages.filter(message => message.id !== 'message-1');
+      state.messageIds.delete('message-1');
+      window.__backend.releaseEdit();
+    });
+    await page.evaluate(() => window.__editPromise);
+    const result = await page.evaluate(() => ({
+      edits: window.__backend.editCalls.length,
+      messages: window.__state.messages.map(message => message.id),
+      ids: [...window.__state.messageIds],
+      draft: document.getElementById('messageInput').value,
+      uploading: window.__state.uploading
+    }));
+    assert.equal(result.edits, 1);
+    assert.deepEqual(result.messages, []);
+    assert.deepEqual(result.ids, []);
+    assert.equal(result.draft, 'edited body');
+    assert.equal(result.uploading, false);
+  } finally { await page.close(); }
 });

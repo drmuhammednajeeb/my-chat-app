@@ -1,12 +1,49 @@
 (function (root) {
   'use strict';
 
+  const SECTIONS = Object.freeze(['chats', 'groups', 'channels', 'users', 'status', 'team']);
+
+  function normalizeSidebarView(value) {
+    return SECTIONS.includes(value) ? value : 'chats';
+  }
+
+  function createState(initialReturnView = null, initialView = 'chats') {
+    return { sidebarView: normalizeSidebarView(initialView), sidebarReturnView: initialReturnView ?? null };
+  }
+
   function create(deps) {
     const state = deps.state;
+    const navigationState = deps.navigationState || createState(state?.sidebarReturnView, state?.sidebarView);
+
+    function bindCompatibilityState() {
+      for (const key of ['sidebarView', 'sidebarReturnView']) {
+        const descriptor = Object.getOwnPropertyDescriptor(state, key);
+        if (descriptor?.configurable === false) {
+          throw new TypeError('ConversationNavigationController requires configurable Core compatibility fields');
+        }
+        const initialValue = descriptor && Object.prototype.hasOwnProperty.call(descriptor, 'value')
+          ? descriptor.value : navigationState[key];
+        if (key === 'sidebarView') navigationState.sidebarView = normalizeSidebarView(initialValue);
+        else navigationState.sidebarReturnView = initialValue ?? null;
+        Object.defineProperty(state, key, {
+          configurable: true,
+          enumerable: descriptor?.enumerable ?? true,
+          get: () => navigationState[key],
+          set: value => {
+            if (key === 'sidebarView') {
+              if (SECTIONS.includes(value)) navigationState.sidebarView = value;
+            } else {
+              navigationState.sidebarReturnView = value == null ? null : normalizeSidebarView(value);
+            }
+          }
+        });
+      }
+    }
+    bindCompatibilityState();
     const document = deps.document;
     const window = deps.window || root;
     const $ = deps.$;
-    const toast = deps.toast || (() => {});
+    const toast = deps.toast || root.BizmindToast || (() => {});
     const showListSkeleton = deps.showListSkeleton || (() => {});
     const isSelfConversation = deps.isSelfConversation || (() => false);
     const convName = deps.convName || (conversation => conversation?.title || 'محادثة');
@@ -24,18 +61,25 @@
     const renderTeamDashboard = deps.renderTeamDashboard || (() => {});
     const showTeamDashboardSkeleton = deps.showTeamDashboardSkeleton || (() => {});
     const loadTeamDashboard = deps.loadTeamDashboard || (() => {});
+    const teamStateController = deps.teamStateController;
+    const getConversationCriteria = deps.getConversationCriteria;
 
-    if (!state || !document || typeof $ !== 'function') {
-      throw new TypeError('ConversationNavigationController requires state, document and $');
+    if (!state || !document || typeof $ !== 'function' || typeof getConversationCriteria !== 'function') {
+      throw new TypeError('ConversationNavigationController requires state, document, $, and getConversationCriteria');
     }
 
-function renderConversations(section=state.sidebarView==='groups'?'groups':'direct'){
+function renderConversations(section=navigationState.sidebarView==='groups'?'groups':'direct'){
  const q=$('search').value.trim().toLowerCase(),list=$('conversationList');
+ const criteria = getConversationCriteria() || {};
+ const conversationFilter = criteria.conversationFilter || 'all';
+ const activeListId = criteria.activeListId ?? null;
+ const workspaceCategory = criteria.workspaceCategory || 'all';
+ const workspaceActiveLabelId = criteria.workspaceActiveLabelId ?? null;
  if(state.conversationsLoading&&!state.conversations.length){showListSkeleton(list,6);return}
  list.replaceChildren();
  const selfConversation=state.conversations.find(isSelfConversation);
  const selfPref=selfConversation?(state.chatPrefs.get(selfConversation.id)||{}):{};
- const selfListVisible=!state.activeListId||(state.activeListId==='__favorites__'?!!state.userConversationSettings.get(selfConversation?.id)?.is_favorite:!!state.chatListItems.get(selfConversation?.id)?.has(state.activeListId));
+ const selfListVisible=!activeListId||(activeListId==='__favorites__'?!!state.userConversationSettings.get(selfConversation?.id)?.is_favorite:!!state.chatListItems.get(selfConversation?.id)?.has(activeListId));
  const selfVisible=section==='direct'&&!!selfConversation&&!selfPref.is_archived&&selfListVisible&&
   ((convName(selfConversation)+' أنا مراسلة نفسك ملاحظاتي '+convPreview(selfConversation)+' '+(state.profile?.username||'')).toLowerCase().includes(q));
  if(selfVisible){
@@ -45,21 +89,21 @@ function renderConversations(section=state.sidebarView==='groups'?'groups':'dire
   selfRow.innerHTML='<div class="conv-avatar self-chat-avatar"><i class="ph ph-note-pencil"></i></div><div class="conv-copy"><div class="conv-top"><strong>'+esc(state.profile?.display_name||state.profile?.username||'أنا')+' <span class="self-chat-tag">أنا</span></strong><span class="conv-time">'+(selfConversation.last_message?.created_at?time(selfConversation.last_message.created_at):'')+'</span></div><div class="conv-last">'+esc(convPreview(selfConversation)==='ابدأ المحادثة الآن'?'مراسلة نفسك':convPreview(selfConversation))+'</div></div>';
   selfRow.addEventListener('click',()=>openConversation(selfConversation));list.append(selfRow);
  }
- const showGroups=section==='groups'||state.conversationFilter==='groups';
+ const showGroups=section==='groups'||conversationFilter==='groups';
  const rows=state.conversations.filter(c=>showGroups?c.type==='group'&&!isSelfConversation(c):c.type==='direct').slice().sort((a,b)=>Number(!!(state.pinnedConversationIds?.has(b.id)||state.chatPrefs.get(b.id)?.is_shortcut))-Number(!!(state.pinnedConversationIds?.has(a.id)||state.chatPrefs.get(a.id)?.is_shortcut))).filter(c=>{
   const pref=state.chatPrefs.get(c.id)||{},archived=!!pref.is_archived;
   if(showGroups&&archived)return false;
-  if(!showGroups&&(state.conversationFilter==='archived'?!archived:archived))return false;
+  if(!showGroups&&(conversationFilter==='archived'?!archived:archived))return false;
   const matchesSearch=(convName(c)+' '+convPreview(c)+' '+(otherMember(c)?.username||'')).toLowerCase().includes(q);
-  if(state.activeListId==='__favorites__'&&!state.userConversationSettings.get(c.id)?.is_favorite)return false;if(state.activeListId&&state.activeListId!=='__favorites__'&&!state.chatListItems.get(c.id)?.has(state.activeListId))return false;
+  if(activeListId==='__favorites__'&&!state.userConversationSettings.get(c.id)?.is_favorite)return false;if(activeListId&&activeListId!=='__favorites__'&&!state.chatListItems.get(c.id)?.has(activeListId))return false;
   const unread=!!(c.last_message&&c.last_message.sender_id!==state.user.id&&c.last_message.created_at&&(!c.last_read_at||new Date(c.last_message.created_at)>new Date(c.last_read_at))&&(!pref.cleared_before||new Date(c.last_message.created_at)>new Date(pref.cleared_before)));
   const isFavorite=!!state.userConversationSettings.get(c.id)?.is_favorite;
-  const matchesFilter=showGroups||state.conversationFilter==='all'||state.conversationFilter==='archived'||(state.conversationFilter==='unread'&&unread)||(state.conversationFilter==='favorites'&&isFavorite);
+  const matchesFilter=showGroups||conversationFilter==='all'||conversationFilter==='archived'||(conversationFilter==='unread'&&unread)||(conversationFilter==='favorites'&&isFavorite);
   const category=state.workspaceClassifications.get(c.id)?.category||null;
-  const labels=state.workspaceLabelItems.get(c.id)||new Set();const labelMatch=!state.workspaceActiveLabelId||labels.has(state.workspaceActiveLabelId);
-  return matchesSearch&&matchesFilter&&(state.workspaceCategory==='all'||category===state.workspaceCategory)&&labelMatch;
+  const labels=state.workspaceLabelItems.get(c.id)||new Set();const labelMatch=!workspaceActiveLabelId||labels.has(workspaceActiveLabelId);
+  return matchesSearch&&matchesFilter&&(workspaceCategory==='all'||category===workspaceCategory)&&labelMatch;
  });
- if(!rows.length&&!selfVisible){const p=document.createElement('p');p.textContent=section==='groups'?(q?'لا توجد مجموعات تطابق البحث.':'لا توجد مجموعات عمل بعد. أنشئ مجموعة جديدة للبدء.'):state.conversationFilter==='archived'?'لا توجد محادثات مؤرشفة':q?'لا توجد نتائج':'لا توجد محادثات شخصية بعد';p.style.cssText='text-align:center;color:var(--muted);font-size:12px;padding:30px 8px';list.append(p);return}
+ if(!rows.length&&!selfVisible){const p=document.createElement('p');p.textContent=section==='groups'?(q?'لا توجد مجموعات تطابق البحث.':'لا توجد مجموعات عمل بعد. أنشئ مجموعة جديدة للبدء.'):conversationFilter==='archived'?'لا توجد محادثات مؤرشفة':q?'لا توجد نتائج':'لا توجد محادثات شخصية بعد';p.style.cssText='text-align:center;color:var(--muted);font-size:12px;padding:30px 8px';list.append(p);return}
  rows.forEach(c=>{
   const pref=state.chatPrefs.get(c.id)||{},archived=!!pref.is_archived;
   const shell=document.createElement('div');shell.className='conversation-swipe-shell'+(archived?' is-archived':'');
@@ -115,15 +159,18 @@ function bindConversationSwipe(shell,row,action,conversation,archived,list){
 }
 
 function setSidebarView(view){
- if(view==='team'&&!state.isTeamAdmin){toast('لا تملك صلاحية إدارة الفريق');return}
+ if(!SECTIONS.includes(view))return false;
+ if(view==='team'&&!teamStateController?.isAdmin?.()){toast('لا تملك صلاحية إدارة الفريق');return}
  // A section switch must first relinquish ownership of the active conversation.
  // The lifecycle controller invalidates pending opens/message loads before clearing the workspace.
  if(state.active && closeActiveConversation({recordHistory:false})===false)return;
  if(view!=='status')window.BizmindStatusWorkspace?.close?.();
- if(view==='users'&&state.sidebarView!=='users')state.sidebarReturnView=state.sidebarView;
+ if(view==='users'&&navigationState.sidebarView!=='users'){
+  navigationState.sidebarReturnView=navigationState.sidebarView;
+ }
  if (window.BizmindWorkspaceHostController && !window.BizmindWorkspaceHostController.activate(view)) return;
     window.BizmindListPaneStateController?.activate(view);
- state.sidebarView=view;const users=view==='users',channels=view==='channels',groups=view==='groups',team=view==='team',personal=view==='chats',status=view==='status';
+ navigationState.sidebarView=view;const users=view==='users',channels=view==='channels',groups=view==='groups',team=view==='team',personal=view==='chats',status=view==='status';
  $('chatsTab').classList.toggle('active',personal);$('statusTab').classList.toggle('active',status);$('groupsTab').classList.toggle('active',groups);$('channelsTab').classList.toggle('active',channels);$('teamTab').classList.toggle('active',team);
  $('chatsTab').setAttribute('aria-selected',String(personal));$('statusTab').setAttribute('aria-selected',String(status));$('groupsTab').setAttribute('aria-selected',String(groups));$('channelsTab').setAttribute('aria-selected',String(channels));$('teamTab').setAttribute('aria-selected',String(team));
  $('chatFilters').classList.toggle('hidden',!personal);$('workspaceInboxTabs').classList.toggle('hidden',!personal);$('directoryFilters').classList.toggle('hidden',!users);$('conversationList').classList.toggle('hidden',!personal&&!groups);
@@ -135,28 +182,47 @@ function setSidebarView(view){
  $('search').setAttribute('aria-label',users?'البحث في المستخدمين':channels?'البحث في القنوات':groups?'البحث في مجموعات العمل':team?'البحث في المجموعات':'بحث المحادثات الشخصية');
  $('teamDashboard').classList.toggle('hidden',!team);$('chat').classList.toggle('team-mode',team);
  if(status){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');window.BizmindStatusWorkspace?.open?.()}
- else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(state.teamData)renderTeamDashboard();else showTeamDashboardSkeleton();if(!state.teamLoading&&!state.teamData)loadTeamDashboard(true)}
+ else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(teamStateController?.getDashboard())renderTeamDashboard();else showTeamDashboardSkeleton();if(!teamStateController?.isDashboardLoading?.()&&!teamStateController?.getDashboard())loadTeamDashboard(true)}
  else if(users){renderDirectory();if(!state.directoryUsers.length&&!state.directoryLoading)loadDirectory()}
  else if(channels){renderMyChannels()}else renderConversations();
- window.BizmindNavigationHistoryController?.record({view:state.sidebarView,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
+ window.BizmindNavigationHistoryController?.record({view:navigationState.sidebarView,userId:state.user?.id||null,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
  window.updateNavigationBackButton?.();
 }
 
-    return Object.freeze({ renderConversations, setSidebarView });
+    function consumeSidebarReturnView(){
+      const previous=navigationState.sidebarReturnView;
+      navigationState.sidebarReturnView=null;
+      return previous;
+    }
+
+    function reset() {
+      navigationState.sidebarView = 'chats';
+      navigationState.sidebarReturnView = null;
+      window.BizmindWorkspaceHostController?.activate?.('chats');
+      return true;
+    }
+
+    return Object.freeze({
+      renderConversations, setSidebarView, consumeSidebarReturnView,
+      getSidebarView: () => navigationState.sidebarView,
+      reset
+    });
   }
 
-  const api = Object.freeze({ create });
+  const api = Object.freeze({ create, createState });
   root.BizmindConversationNavigation = api;
 
   // The main inline application script owns state and service operations.
   // This controller is installed only after those declarations have executed.
   if (root.document && typeof state !== 'undefined' && typeof $ === 'function') {
+    const navigationState = createState(state.sidebarReturnView, state.sidebarView);
     const controller = create({
       state,
+      navigationState,
       document,
       window: root,
       $,
-      toast,
+      toast: root.BizmindToast,
       showListSkeleton,
       isSelfConversation,
       convName,
@@ -172,7 +238,11 @@ function setSidebarView(view){
       renderMyChannels,
       renderTeamDashboard,
       showTeamDashboardSkeleton,
-      loadTeamDashboard
+      loadTeamDashboard,
+      teamStateController: typeof teamStateController !== 'undefined' ? teamStateController : null,
+      // Resolve lazily: the List Pane owner is initialized later in Core bootstrap.
+      // Resolve lazily: the List Pane owner is initialized later in Core bootstrap.
+      getConversationCriteria: () => root.BizmindListPaneStateController?.getConversationCriteria?.() ?? { conversationFilter: 'all', activeListId: null, workspaceCategory: 'all', workspaceActiveLabelId: null }
     });
     root.BizmindConversationNavigationController = controller;
     root.renderConversations = controller.renderConversations;

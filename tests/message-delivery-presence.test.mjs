@@ -60,10 +60,10 @@ test('receipt writes are independently monotonic at the database filter boundary
 test('presence snapshots and async track completions are fenced by channel and authenticated user', () => {
   const fn = extractFunction('startPresence', viewSource);
   assert.match(source, /function startPresence\(\)\{return window\.BizmindUserDirectoryViewController/);
-  assert.match(fn, /state\.presenceChannel === channel && state\.user\?\.id === userId/);
+  assert.match(fn, /presenceChannel === channel && state\.user\?\.id === userId/);
   assert.match(fn, /status === 'CHANNEL_ERROR' \|\| status === 'TIMED_OUT' \|\| status === 'CLOSED'/);
   assert.match(fn, /channel\.track\(\{ user_id: userId, online_at: new Date\(\)\.toISOString\(\) \}\)/);
-  assert.match(fn, /state\.onlineUsers = new Set\(\)/);
+  assert.match(fn, /onlineUserIds = new Set\(\)/);
 });
 
 test('typing state is cleared on channel loss and callbacks are fenced to the active conversation', () => {

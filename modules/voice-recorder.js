@@ -50,7 +50,9 @@
     function snapshotContext(context) {
       return {
         conversationId: context.active && context.active.id,
-        userId: context.user && context.user.id
+        userId: context.user && context.user.id,
+        conversationOpenVersion: context.conversationOpenVersion,
+        authLifecycleVersion: context.authLifecycleVersion
       };
     }
 
@@ -58,7 +60,11 @@
       const current = getContext();
       return !!snapshot && !!snapshot.conversationId && !!snapshot.userId
         && current.active && current.active.id === snapshot.conversationId
-        && current.user && current.user.id === snapshot.userId;
+        && current.user && current.user.id === snapshot.userId
+        && (snapshot.conversationOpenVersion === undefined
+          || current.conversationOpenVersion === snapshot.conversationOpenVersion)
+        && (snapshot.authLifecycleVersion === undefined
+          || current.authLifecycleVersion === snapshot.authLifecycleVersion);
     }
 
     function stopTracks(target) {

@@ -50,12 +50,12 @@ test('module is wired, contracted, inventoried and precached',()=>{
   assert.match(html,/getMessagePinPresentation\(\)\.renderBanner\(\)/);
   assert.match(html,/getMessagePinPresentation\(\)\.renderMessageMark\(row,m\)/);
   assert.match(html,/message-pin-presentation\.js/);
-  assert.ok(contracts.modules.some(item=>item.path==='modules/message-pin-presentation.js'&&item.loadOrder===32&&item.dependencyMode==='injected'));
+  assert.ok(contracts.modules.some(item=>item.path==='modules/message-pin-presentation.js'&&item.loadOrder===43&&item.dependencyMode==='injected'));
   assert.ok(inventory.modules.includes('message-pin-presentation.js'));
   assert.match(worker,/message-pin-presentation\.js/);
   assert.ok(html.includes(partial));
   assert.equal((html.match(/id="pinnedBanner"/g)||[]).length,1);
-  assert.match(worker,/CACHE_VERSION = "v101"/);
+  assert.match(worker,/CACHE_VERSION = "v114"/);
 });
 
 test('banner hides when no visible pins remain after the cleared-history cutoff',()=>{
@@ -120,4 +120,34 @@ test('presentation module owns no persistence, authorization or pin mutations',(
   assert.match(html,/async function loadMessagePins/);
   assert.match(html,/async function toggleMessagePin/);
   assert.match(html,/function handlePinRealtime/);
+});
+
+test('pin banner does not resolve a reply-parent cache entry fenced by a hard-delete tombstone', () => {
+  const context = vm.createContext({ window: {}, document: { createElement() {} } });
+  vm.runInContext(source, context);
+  const seen = [];
+  const elements = new Map();
+  const $ = id => {
+    if (!elements.has(id)) elements.set(id, { textContent: '', classList: { add() {}, remove() {}, toggle() {} }, onclick: null });
+    return elements.get(id);
+  };
+  const state = { active: { id: 'c1', members: [] }, user: { id: 'u1' }, messages: [],
+    replyMessages: new Map([['m1', { id: 'm1', content: 'stale parent' }]]),
+    messageHardDeletedIds: new Map([['c1', new Set(['m1'])]]),
+    pinnedMessages: new Map([['pin-1', { message_id: 'm1', pinned_at: '2026-12-01T00:00:00Z', pinned_by: 'u1' }]]) };
+  const api = context.window.BizmindMessagePinPresentation.create({ state, document: context.document, $, messagePreview: message => { seen.push(message); return message?.content || 'غير متاح'; }, jumpToMessage() {}, toggleMessagePin() {} });
+  api.renderBanner();
+  assert.equal(seen[0], null);
+});
+
+
+test("locally hidden messages are excluded from the pinned banner and pin marks",()=>{
+  const h=harness({hiddenMessageIds:new Set(["m-hidden"])});
+  h.state.messages=[{id:"m-hidden",created_at:"2026-11-30T10:00:00.000Z",content:"محتوى مخفي"}];
+  h.state.pinnedMessages.set("m-hidden",{message_id:"m-hidden",pinned_by:"me",pinned_at:"2026-11-30T10:01:00.000Z"});
+  h.view.renderBanner();
+  assert.ok(h.elements.pinnedBanner.classList.contains("hidden"));
+  const row=new FakeElement(),bubble=new FakeElement();bubble.className="bubble";row.append(bubble);
+  h.view.renderMessageMark(row,{id:"m-hidden"});
+  assert.equal(bubble.children.length,0);
 });

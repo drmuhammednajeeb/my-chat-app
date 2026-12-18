@@ -7,6 +7,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../index.html");
 const moduleSource = read("../modules/conversation-navigation-controller.js");
 const worker = read("../service-worker.js");
+const templateHtml = read("../index.template.html");
 
 function loadApi() {
   const context = vm.createContext({ console });
@@ -50,7 +51,7 @@ function element() {
 test("conversation navigation module exposes an injected controller factory", () => {
   const api = loadApi();
   assert.equal(typeof api.create, "function");
-  assert.match(moduleSource, /ConversationNavigationController requires state, document and \$/);
+  assert.match(moduleSource, /ConversationNavigationController requires state, document, \$, and getConversationCriteria/);
   assert.match(html, /<script src="\.\/modules\/conversation-navigation-controller\.js"><\/script>/);
   assert.ok(html.indexOf("./modules/conversation-navigation-controller.js") > html.indexOf("./modules/conversation-workspace.js"));
 });
@@ -61,6 +62,39 @@ test("conversation list renderer keeps the empty state in the controller", () =>
   const search = element();
   const state = {
     conversations: [],
+    conversationsLoading: false,
+    sidebarView: "chats",
+    activeListId: null,
+    profile: null,
+    user: { id: "user-1" },
+    chatPrefs: new Map(),
+    userConversationSettings: new Map(),
+    chatListItems: new Map(),
+    pinnedConversationIds: new Set(),
+    workspaceClassifications: new Map(),
+    workspaceLabelItems: new Map(),
+    workspaceActiveLabelId: null,
+    workspaceCategory: "all"
+  };
+  const controller = api.create({
+    state,
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
+    document: { createElement: () => element() },
+    window: { innerWidth: 1024 },
+    $: id => id === "search" ? search : id === "conversationList" ? list : element()
+  });
+  controller.renderConversations();
+  assert.equal(list.children.length, 1);
+  assert.equal(list.children[0].textContent, "لا توجد محادثات شخصية بعد");
+});
+
+
+
+test("conversation navigation reads its filter from the List Pane owner rather than Core state", () => {
+  const api = loadApi();
+  const list = element();
+  const state = {
+    conversations: [{ id: "conversation-archived-filter", type: "direct", last_message: null }],
     conversationsLoading: false,
     sidebarView: "chats",
     conversationFilter: "all",
@@ -78,21 +112,27 @@ test("conversation list renderer keeps the empty state in the controller", () =>
   };
   const controller = api.create({
     state,
+    getConversationCriteria: () => ({ conversationFilter: "archived", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
-    $: id => id === "search" ? search : id === "conversationList" ? list : element()
+    $: id => id === "conversationList" ? list : element(),
+    convName: () => "محادثة اختبار",
+    convPreview: () => "رسالة",
+    otherMember: () => ({ username: "member" })
   });
   controller.renderConversations();
   assert.equal(list.children.length, 1);
-  assert.equal(list.children[0].textContent, "لا توجد محادثات شخصية بعد");
+  assert.equal(list.children[0].textContent, "لا توجد محادثات مؤرشفة");
+  assert.equal(state.conversationFilter, "all");
 });
 
 test("unauthorized team navigation is rejected before changing the active sidebar view", () => {
   const api = loadApi();
-  const state = { isTeamAdmin: false, sidebarView: "chats" };
+  const state = { sidebarView: "chats" };
   const notices = [];
   const controller = api.create({
     state,
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: () => element(),
@@ -106,9 +146,39 @@ test("unauthorized team navigation is rejected before changing the active sideba
 test("navigation and conversation-list implementations are no longer embedded in index.html", () => {
   assert.doesNotMatch(html, /const rows=state\.conversations\.filter/);
   assert.doesNotMatch(html, /function bindConversationSwipe\(/);
+  assert.doesNotMatch(moduleSource, /state\.conversationFilter/);
   assert.match(html, /function setSidebarView\(view\)\{return window\.BizmindConversationNavigationController/);
   assert.match(moduleSource, /BizmindListPaneStateController\?\.activate\(view\)/);
   assert.match(html, /function renderConversations\(section\)\{return window\.BizmindConversationNavigationController/);
+});
+
+
+test("team navigation reads dashboard state from the team owner, not the removed Core alias", () => {
+  assert.equal(moduleSource.includes("state.teamData"), false);
+  assert.equal(moduleSource.includes("teamStateController?.getDashboard()"), true);
+  assert.equal(moduleSource.includes("teamStateController?.isDashboardLoading?.()"), true);
+  assert.equal(moduleSource.includes("state.teamLoading"), false);
+  const calls = { render: 0, skeleton: 0, load: 0 };
+  const owner = { getDashboard: () => null, isDashboardLoading: () => false, isAdmin: () => true };
+  const state = { sidebarView: "chats", active: null };
+  const elements = new Map();
+  const controller = loadApi().create({
+    state, getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }), teamStateController: owner,
+    document: { createElement: () => element(), querySelector: () => element() },
+    window: { innerWidth: 1024 },
+    $: id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); },
+    showTeamDashboardSkeleton: () => calls.skeleton++,
+    renderTeamDashboard: () => calls.render++,
+    loadTeamDashboard: () => calls.load++
+  });
+  controller.setSidebarView("team");
+  assert.deepEqual(calls, { render: 0, skeleton: 1, load: 1 });
+  owner.getDashboard = () => ({ groups: [] });
+  state.sidebarView = "chats";
+  controller.setSidebarView("team");
+  assert.equal(calls.render, 1);
+  assert.equal(calls.load, 1);
+  assert.equal(moduleSource.includes("teamStateController: typeof teamStateController !== 'undefined' ? teamStateController : null"), true);
 });
 
 test("service worker precaches the extracted navigation controller", () => {
@@ -122,7 +192,6 @@ test("direct conversation row opens the selected conversation", () => {
     conversations: [{ id: "conversation-1", type: "direct", last_message: null }],
     conversationsLoading: false,
     sidebarView: "chats",
-    conversationFilter: "all",
     activeListId: null,
     profile: null,
     user: { id: "user-1" },
@@ -138,6 +207,7 @@ test("direct conversation row opens the selected conversation", () => {
   let opened = null;
   const controller = api.create({
     state,
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: id => id === "conversationList" ? list : element(),
@@ -159,7 +229,6 @@ test("swipe archive action invokes the existing archive operation", () => {
     conversations: [{ id: "conversation-2", type: "direct", last_message: null }],
     conversationsLoading: false,
     sidebarView: "chats",
-    conversationFilter: "all",
     activeListId: null,
     profile: null,
     user: { id: "user-1" },
@@ -175,6 +244,7 @@ test("swipe archive action invokes the existing archive operation", () => {
   let archived = null;
   const controller = api.create({
     state,
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document: { createElement: () => element() },
     window: { innerWidth: 1024 },
     $: id => id === "conversationList" ? list : element(),
@@ -196,10 +266,13 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   const state = {
     isTeamAdmin: false,
     sidebarView: "chats",
+    sidebarReturnView: null,
+    directoryUsers: [],
+    directoryLoading: false,
+    directoryHasMore: false,
     active: active ? { id: "conversation-1" } : null,
     conversations: [],
     conversationsLoading: false,
-    conversationFilter: "all",
     activeListId: null,
     profile: null,
     user: { id: "user-1" },
@@ -215,8 +288,12 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   let closeCalls = 0;
   let hostActivations = 0;
   let listActivations = 0;
+  let historyRecord = null;
   const window = {
     innerWidth: 1024,
+    BizmindNavigationHistoryController: {
+      record(snapshot) { historyRecord = snapshot; }
+    },
     BizmindWorkspaceHostController: {
       activate() { hostActivations += 1; return true; }
     },
@@ -231,6 +308,7 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   };
   const controller = api.create({
     state,
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
     document,
     window,
     $: id => {
@@ -246,6 +324,7 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   });
   return {
     controller, state,
+    get historyRecord() { return historyRecord; },
     get closeCalls() { return closeCalls; },
     get hostActivations() { return hostActivations; },
     get listActivations() { return listActivations; }
@@ -260,6 +339,17 @@ test("switching sections closes the active conversation before changing the work
   assert.equal(harness.state.sidebarView, "channels");
   assert.equal(harness.hostActivations, 1);
   assert.equal(harness.listActivations, 1);
+});
+
+test("section history snapshots preserve the authenticated user identity", () => {
+  const harness = navigationHarness();
+  harness.controller.setSidebarView("channels");
+  assert.deepEqual(JSON.parse(JSON.stringify(harness.historyRecord)), {
+    view: "channels",
+    userId: "user-1",
+    conversationId: null,
+    sidebarOpen: true
+  });
 });
 
 test("returning to the chats section closes the selected conversation and leaves the list visible", () => {
@@ -289,4 +379,63 @@ test("list refresh never opens the active or first conversation implicitly", () 
   assert.match(refreshHandler, /await loadConversations\(\)/);
   assert.doesNotMatch(refreshHandler, /openConversation\(/);
   assert.doesNotMatch(refreshHandler, /state\.conversations\[0\]/);
+});
+
+
+test("navigation owns the active section and resets both navigation values through one API", () => {
+  const harness = navigationHarness({ active: false });
+  harness.state.sidebarView = "channels";
+  harness.state.sidebarReturnView = "groups";
+  assert.equal(harness.controller.getSidebarView(), "channels");
+  const viewDescriptor = Object.getOwnPropertyDescriptor(harness.state, "sidebarView");
+  const returnDescriptor = Object.getOwnPropertyDescriptor(harness.state, "sidebarReturnView");
+  assert.equal(typeof viewDescriptor.get, "function");
+  assert.equal(typeof returnDescriptor.get, "function");
+  assert.equal(harness.controller.reset(), true);
+  assert.equal(harness.controller.getSidebarView(), "chats");
+  assert.equal(harness.state.sidebarView, "chats");
+  assert.equal(harness.state.sidebarReturnView, null);
+  assert.equal(harness.hostActivations, 1);
+});
+
+test("Core no longer initializes navigation-owned fields", () => {
+  for (const source of [html, templateHtml]) {
+    assert.doesNotMatch(source, /sidebarView:'chats',sidebarReturnView:null/);
+  }
+});
+
+test("sidebar return-view state is created independently and consumed by its navigation owner", () => {
+  const api = loadApi();
+  const first = api.createState("channels");
+  const second = api.createState();
+  assert.equal(first.sidebarReturnView, "channels");
+  assert.equal(second.sidebarReturnView, null);
+  first.sidebarReturnView = "groups";
+  assert.equal(second.sidebarReturnView, null);
+
+  const harness = navigationHarness({ active: false });
+  harness.state.sidebarView = "channels";
+  harness.state.sidebarReturnView = null;
+  harness.controller.setSidebarView("users");
+  assert.equal(harness.state.sidebarReturnView, "channels");
+  assert.equal(harness.controller.consumeSidebarReturnView(), "channels");
+  assert.equal(harness.state.sidebarReturnView, null);
+  assert.equal(harness.controller.consumeSidebarReturnView(), null);
+});
+
+
+test("team navigation does not start a duplicate dashboard request while the owner is loading", () => {
+  const calls = { render: 0, skeleton: 0, load: 0 };
+  const owner = { getDashboard: () => null, isDashboardLoading: () => true, isAdmin: () => true };
+  const state = { isTeamAdmin: true, sidebarView: "chats", active: null };
+  const controller = loadApi().create({
+    state, getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }), teamStateController: owner,
+    document: { createElement: () => element(), querySelector: () => element() },
+    window: { innerWidth: 1024 }, $: () => element(),
+    showTeamDashboardSkeleton: () => calls.skeleton++,
+    renderTeamDashboard: () => calls.render++,
+    loadTeamDashboard: () => calls.load++
+  });
+  controller.setSidebarView("team");
+  assert.deepEqual(calls, { render: 0, skeleton: 1, load: 0 });
 });

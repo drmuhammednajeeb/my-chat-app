@@ -6,21 +6,28 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../index.html");
 const template = read("../index.template.html");
 const service = read("../services/realtime-service.js");
+const conversationRealtime = read("../modules/conversation-realtime-controller.js");
+const conversationRealtimeEvents = read("../modules/conversation-realtime-events.js");
 const notifications = read("../modules/notifications-controller.js");
 const presence = read("../modules/user-directory-view-controller.js");
 const conversationImages = read("../modules/profile-status-and-conversation-images.js");
 const statusWorkspace = read("../modules/status-workspace.js");
 const worker = read("../service-worker.js");
+const sessionIdentity = read("../modules/session-identity-controller.js");
 const chaos = read("./staging/local-supabase/realtime-network-partition-chaos-e2e.mjs");
 
 test("Realtime service loads before app composition and is created only after the Supabase client", () => {
   for (const source of [html, template]) {
     const serviceTag = source.indexOf('<script src="./services/realtime-service.js"></script>');
     const clientCreation = source.indexOf("const supabaseClient=window.supabase.createClient(");
+    const controllerTag = source.indexOf('<script src="./modules/conversation-realtime-controller.js"></script>');
     const serviceCreation = source.indexOf("const realtimeService=window.BizmindRealtimeService.create({supabaseClient});");
+    const controllerCreation = source.indexOf("const conversationRealtimeController=window.BizmindConversationRealtimeController.create({realtimeService});");
     assert.ok(serviceTag >= 0);
     assert.ok(clientCreation > serviceTag);
+    assert.ok(controllerTag > serviceTag);
     assert.ok(serviceCreation > clientCreation);
+    assert.ok(controllerCreation > serviceCreation);
     assert.equal((source.match(/services\/realtime-service\.js/g) || []).length, 1);
   }
   const scriptSources = source => [...source.matchAll(/<script\b[^>]*src=["']([^"']+)["'][^>]*>/gi)].map(match => match[1]);
@@ -70,12 +77,24 @@ test("every application Realtime domain uses a stable account-scoped service key
   assert.ok(presence.includes("key: 'presence:' + userId"));
   assert.ok(conversationImages.includes("key: 'conversation-images:' + userId"));
   assert.ok(statusWorkspace.includes("key:'status-workspace:'+uid"));
-  assert.match(template, /realtimeService\.releaseUser\(signedOutUserId\)/);
+  assert.match(sessionIdentity, /realtimeService\.releaseUser\(previousUserId\)/);
   assert.match(template, /releaseConversationRealtimeChannels\(/);
+  assert.ok(template.includes("conversationRealtimeController.subscribe('conversation'"));
+  assert.ok(template.includes("conversationRealtimeController.subscribe('typing'"));
+  assert.ok(template.includes("conversationRealtimeController.releaseConversation(userId)"));
+  assert.match(conversationRealtime, /lifecycle \+= 1/);
+  assert.match(conversationRealtime, /handle\.isCurrent\(\)/);
 });
 
 test("Realtime service is precached under a new shell cache revision", () => {
-  assert.match(worker, /CACHE_VERSION = "v101"/);
+  assert.match(worker, /CACHE_VERSION = "v114"/);
+  assert.ok(worker.includes("./modules/conversation-realtime-controller.js"));
+  assert.ok(worker.includes("./modules/conversation-realtime-events.js"));
+  for (const entry of [html, template]) {
+    assert.ok(entry.includes("conversationRealtimeEvents.registerPostgresChanges(channel,"));
+    assert.ok(entry.includes("conversationRealtimeEvents.registerBroadcast(typingChannel,"));
+  }
+  assert.match(conversationRealtimeEvents, /registerPostgresChanges/);
   assert.match(worker, /new URL\("\.\/services\/realtime-service\.js", base\)\.href/);
 });
 

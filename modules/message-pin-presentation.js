@@ -10,6 +10,7 @@
     const {state,document,$,messagePreview,jumpToMessage,toggleMessagePin}=deps;
 
     function findMessage(messageId){
+      if(state.messageHardDeletedIds?.get(state.active?.id)?.has(messageId))return null;
       return state.messages.find(message=>message.id===messageId)||state.replyMessages.get(messageId);
     }
 
@@ -18,6 +19,7 @@
       if(!box)return;
       const cutoff=state.activeChatPreference?.cleared_before;
       const pins=[...state.pinnedMessages.values()].filter(pin=>{
+        if(state.hiddenMessageIds?.has(pin.message_id))return false;
         const message=findMessage(pin.message_id);
         return !cutoff||(message?.created_at&&new Date(message.created_at)>new Date(cutoff));
       }).sort((a,b)=>new Date(b.pinned_at)-new Date(a.pinned_at));
@@ -34,7 +36,7 @@
 
     function renderMessageMark(row,message){
       row.querySelector('.message-pinned-mark')?.remove();
-      if(!state.pinnedMessages.has(message.id)||message.deleted_at)return;
+      if(!state.pinnedMessages.has(message.id)||message.deleted_at||state.hiddenMessageIds?.has(message.id))return;
       const mark=document.createElement('div');
       mark.className='message-pinned-mark';
       mark.textContent='📌 رسالة مثبتة';

@@ -8,7 +8,7 @@ import test from "node:test";
 
 const auditPath = fileURLToPath(new URL("./audit-index-architecture.mjs", import.meta.url));
 
-function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false } = {}) {
+function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false, mainInlineChars = 120 } = {}) {
   const modules = [
     "./modules/signup-name-validation.js",
     "./lazy-module-loader.js",
@@ -20,11 +20,14 @@ function makeFixture({ includePerformanceAnalytics = true, duplicateIds = false 
   ];
   const moduleTags = modules.map((path) => `<script type="module" src="${path}"></script>`).join("\n");
   const duplicate = duplicateIds ? '<div id="same"></div><div id="same"></div>' : '<div id="one"></div>';
+  const loaderCall = 'window.BizmindLazyModuleLoader.load("conversationSearch"); ';
+  const mainMarker = "window.__bootMainScriptStarted = true;";
+  const mainBody = loaderCall + " ".repeat(Math.max(0, mainInlineChars - loaderCall.length - mainMarker.length)) + mainMarker;
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>${moduleTags}</head>
 <body>${duplicate}
-<script>window.BizmindLazyModuleLoader.load("conversationSearch"); window.__bootMainScriptStarted = true;</script>
+<script>${mainBody}</script>
 </body>
 </html>`;
 }
@@ -72,6 +75,17 @@ test("fails on duplicate static IDs and includes the failure in the summary", ()
   assert.equal(result.status, 1);
   assert.equal(result.report.summary.failed, 1);
   assert.equal(result.report.checks.find(({ name }) => name === "No duplicate static IDs").pass, false);
+});
+
+
+test("fails when the main inline application script exceeds the 215000-character architecture ceiling", () => {
+  const result = runAudit({ mainInlineChars: 215001 });
+  assert.equal(result.status, 1);
+  assert.equal(result.report.summary.failed, 1);
+  assert.equal(
+    result.report.checks.find(({ name }) => name === "Main inline script within interim ceiling").pass,
+    false
+  );
 });
 
 test("returns exit code 2 with a diagnostic when the audit input cannot be read", () => {

@@ -6,19 +6,35 @@ import audioPlayer from '../modules/audio-player.js';
 import RealtimeService from '../services/realtime-service.js';
 
 const source = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const templateSource = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
 const olderLoaderSource = await readFile(new URL('../modules/older-message-loader.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
 const messageVisibilityMigration = await readFile(new URL('../supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
 vm.runInNewContext(repositorySource, olderLoaderContext);
+vm.runInNewContext(timelineStoreSource, olderLoaderContext);
 vm.runInNewContext(olderLoaderSource, olderLoaderContext);
 const olderLoaderApi = olderLoaderContext.window.BizmindOlderHistory;
+function createTimelineStore(state) { return olderLoaderContext.window.BizmindMessageTimelineStore.create({ state, compare: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at) }); }
 const workspaceSource = await readFile(new URL('../modules/conversation-workspace.js', import.meta.url), 'utf8');
 const loaderSource = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
 const overrides = await readFile(new URL('../app-overrides.css', import.meta.url), 'utf8');
 const voiceSource = await readFile(new URL('../modules/voice-recorder.js', import.meta.url), 'utf8');
+const composerAttachmentSource = await readFile(new URL('../modules/composer-attachment-state.js', import.meta.url), 'utf8');
+const sessionIdentitySource = await readFile(new URL('../modules/session-identity-controller.js', import.meta.url), 'utf8');
+const conversationRealtimeSource = await readFile(new URL('../modules/conversation-realtime-controller.js', import.meta.url), 'utf8');
+const conversationRealtimeEventsSource = await readFile(new URL('../modules/conversation-realtime-events.js', import.meta.url), 'utf8');
+
+function createConversationRealtimeController(realtimeService) {
+  const sandbox = { window: {}, console };
+  vm.runInNewContext(conversationRealtimeSource, sandbox);
+  return sandbox.window.BizmindConversationRealtimeController.create({ realtimeService });
+}
+
+function createConversationRealtimeEvents() { const sandbox = { window: {} }; vm.runInNewContext(conversationRealtimeEventsSource, sandbox); return sandbox.window.BizmindConversationRealtimeEvents.create(); }
 
 function extractFunction(name, input = source) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -144,7 +160,7 @@ test('chronological comparator orders timestamps then stable IDs', () => {
 });
 
 test('message renderer serializes same-ID work and retries with the newest row', async () => {
-  const state = { active: { id: 'c1' }, messageLoadVersion: 7, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
+  const state = { active: { id: 'c1' }, hiddenMessageIdsReady: true, messageLoadVersion: 7, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
   let releaseFirst;
   const gate = new Promise(resolve => { releaseFirst = resolve; });
   const calls = [];
@@ -170,7 +186,7 @@ test('message renderer serializes same-ID work and retries with the newest row',
 });
 
 test('renderer never retries a message after it has been removed from the active conversation', async () => {
-  const state = { active: { id: 'c1' }, messageLoadVersion: 4, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
+  const state = { active: { id: 'c1' }, hiddenMessageIdsReady: true, messageLoadVersion: 4, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
   let release;
   const gate = new Promise(resolve => { release = resolve; });
   let calls = 0;
@@ -197,30 +213,48 @@ test('hard-delete realtime handler removes the row and all local message indexes
   const state = {
     active: { id: 'c1' },
     messages: [{ id: 'm1', conversation_id: 'c1' }, { id: 'm2', conversation_id: 'c1' }],
-    messageIds: new Set(['m1', 'm2']),
+    messageIds: new Set(['m1', 'm2']), renderingMessageIds: new Set(['m1']), loadedHistoryIds: new Set(['m1']),
     pinnedMessages: new Map([['m1', {}]]),
-    replyMessages: new Map([['m1', {}]]),
+    replyMessages: new Map([['m1', {}]]), privateReplyContexts: new Map([['m1', {}]]),
+    hiddenMessageIds: new Set(['m1']), selectedMessageIds: new Set(['m1']), starredMessageIds: new Set(['m1']),
+    editTarget: { id: 'm1' }, replyTarget: { id: 'm1' }, privateReplyPending: { sourceMessageId: 'm1' },
     conversations: []
   };
   const messageReactions = { removeMessage() {} };
+  const messageTimelineStore = createTimelineStore(state);
   const document = { querySelectorAll: selector => selector === '.message' ? [row] : [] };
+  const input = { value: 'draft edit' }; let composerRefreshes = 0;
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageDeleteRealtime') + ')', {
-    state, document, messageReactions: { removeMessage() {} }, $: () => area, reconcileMessageTimeline: () => {}
+    state, messageTimelineStore, document, messageReactions: { removeMessage() {} },
+    $: id => id === 'messageInput' ? input : area, reconcileMessageTimeline: () => {},
+    renderComposerContext: () => { composerRefreshes += 1; }, resizeComposer() {},
+    rememberHardDeletedMessage: vm.runInNewContext('(' + extractFunction('rememberHardDeletedMessage') + ')', { state })
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
-  assert.deepEqual(state.messages.map(message => message.id), ['m2']);
+  assert.deepEqual(Array.from(state.messages, message => message.id), ['m2']);
   assert.equal(state.messageIds.has('m1'), false);
   assert.equal(state.pinnedMessages.has('m1'), false);
   assert.equal(state.replyMessages.has('m1'), false);
+  assert.equal(state.privateReplyContexts.has('m1'), false);
+  assert.equal(state.hiddenMessageIds.has('m1'), false);
+  assert.equal(state.selectedMessageIds.has('m1'), false);
+  assert.equal(state.starredMessageIds.has('m1'), false);
+  assert.equal(state.renderingMessageIds.has('m1'), false);
+  assert.equal(state.loadedHistoryIds.has('m1'), false);
+  assert.equal(state.editTarget, null);
+  assert.equal(state.replyTarget, null);
+  assert.equal(state.privateReplyPending, null);
+  assert.equal(input.value, 'draft edit', 'the unsent edit text is preserved when its target is deleted');
+  assert.equal(composerRefreshes, 1);
   assert.equal(removed, true);
 });
 
 test('conversation subscription listens for hard deletes and soft-delete rendering is local', () => {
   const subscribe = extractFunction('subscribeConversation');
   const update = extractFunction('handleMessageUpdateRealtime');
-  assert.match(subscribe, /event:'DELETE',schema:'public',table:'chat_messages'/);
-  assert.match(subscribe, /event:'INSERT',schema:'public',table:'chat_messages'\}, guardConversationRealtimeHandler\(p=>\{state\.diagnostics\.lastRealtimeReceivedConversationId=p\.new\?\.conversation_id\|\|null;if\(p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id\)return/);
-  assert.doesNotMatch(subscribe, /event:'INSERT',schema:'public',table:'chat_messages',filter:/);
+  assert.match(subscribe, /filter:\{event:'DELETE',schema:'public',table:'chat_messages'\}/);
+  assert.match(subscribe, /filter:\{event:'INSERT',schema:'public',table:'chat_messages'\},handler:guardConversationRealtimeHandler\(p=>\{diagnosticsController\.recordRealtimeReceived\(p\.new\?\.conversation_id\|\|null\);if\(p\.new\?\.conversation_id!==id\|\|state\.active\?\.id!==id\)return/);
+  assert.doesNotMatch(subscribe, /filter:\{event:'INSERT',schema:'public',table:'chat_messages',filter:/);
   assert.match(subscribe, /handleMessageDeleteRealtime\(p,id\)/);
   assert.match(subscribe, /channelHasSubscribed&&s==='SUBSCRIBED'/);
   assert.match(subscribe, /requestImmediateMessageReconciliation\(s==='SUBSCRIBED'\?'realtime-subscribed':'realtime-unavailable'\)/);
@@ -235,9 +269,10 @@ test('hard-deleting the final message restores the empty-conversation state', ()
     replyMessages: new Map(), conversations: []
   };
   const area = { innerHTML: '' };
+  const messageTimelineStore = createTimelineStore(state);
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageDeleteRealtime') + ')', {
-    state, document: { querySelectorAll: () => [] }, messageReactions: { removeMessage() {} }, $: () => area,
-    reconcileMessageTimeline() {}
+    state, messageTimelineStore, document: { querySelectorAll: () => [] }, messageReactions: { removeMessage() {} }, $: () => area,
+    reconcileMessageTimeline() {}, rememberHardDeletedMessage: vm.runInNewContext('(' + extractFunction('rememberHardDeletedMessage') + ')', { state })
   });
   assert.equal(handler({ old: { id: 'm1' } }, 'c1'), true);
   assert.equal(state.messages.length, 0);
@@ -256,6 +291,7 @@ test('duplicate soft-delete events do not repeatedly replace the tombstone row',
   const handler = vm.runInNewContext('(' + extractFunction('handleMessageUpdateRealtime') + ')', {
     state, document: { querySelectorAll: () => [row] },
     isMessageRevisionNewer: vm.runInNewContext('(' + extractFunction('isMessageRevisionNewer') + ')'),
+    isHardDeletedMessage: () => false,
     renderMessage: () => { renders += 1; }, console
   });
   handler({ new: { id: 'm1', conversation_id: 'c1', deleted_at: deletedAt } }, 'c1');
@@ -311,9 +347,10 @@ test('cancelled older-history loading rolls back only its own rows and protects 
     messageIds: new Set(['old-1', 'recent-1', 'realtime-1']),
     messageTimelineRenderOwner: null
   };
-  const run = vm.runInNewContext('(' + rollback + ')', {});
+  const runFor = targetState => vm.runInNewContext('(' + rollback + ')', { messageTimelineStore: createTimelineStore(targetState) });
+  const run = runFor(state);
   assert.equal(run(state, 'c1', new Set(['old-1']), new Set(['old-1']), area, 7, new Set(), new Map([['old-1', state.messages[0]]]), new Set()), true);
-  assert.deepEqual(state.messages.map(message => message.id), ['recent-1', 'realtime-1']);
+  assert.deepEqual(Array.from(state.messages, message => message.id), ['recent-1', 'realtime-1']);
   assert.equal(state.messageIds.has('old-1'), false);
   assert.deepEqual(removed, ['old-1']);
 
@@ -335,8 +372,8 @@ test('cancelled older-history loading rolls back only its own rows and protects 
       }];
     }
   };
-  assert.equal(run(newerState, 'c1', new Set(['old-2']), new Set(['old-2']), newerArea, 7), false, 'a newer render owner must reject rollback');
-  assert.deepEqual(newerState.messages.map(message => message.id), ['old-2', 'recent-2']);
+  assert.equal(runFor(newerState)(newerState, 'c1', new Set(['old-2']), new Set(['old-2']), newerArea, 7), false, 'a newer render owner must reject rollback');
+  assert.deepEqual(Array.from(newerState.messages, message => message.id), ['old-2', 'recent-2']);
   assert.deepEqual(newerRemoved, [], 'a newer render owner must retain both model and DOM');
   assert.ok(newerState.messageIds.has('old-2'), 'the newer timeline owner retains model IDs as well');
   const committedState = {
@@ -355,8 +392,8 @@ test('cancelled older-history loading rolls back only its own rows and protects 
       }];
     }
   };
-  assert.equal(run(committedState, 'c1', new Set(['old-3']), new Set(['old-3']), committedArea, 7), false, 'a newer committed timeline must reject rollback');
-  assert.deepEqual(committedState.messages.map(message => message.id), ['old-3', 'recent-3']);
+  assert.equal(runFor(committedState)(committedState, 'c1', new Set(['old-3']), new Set(['old-3']), committedArea, 7), false, 'a newer committed timeline must reject rollback');
+  assert.deepEqual(Array.from(committedState.messages, message => message.id), ['old-3', 'recent-3']);
   assert.deepEqual(committedRemoved, [], 'a newer committed timeline must never be rolled back by an older request');
 });
 
@@ -455,9 +492,10 @@ test('in-flight older history is protected from reconciliation and safely remove
     }),
     createDocumentFragment: () => ({ children: [], childNodes: [], append(node) { this.children.push(node); this.childNodes.push(node); } })
   };
+  const timelineStore = createTimelineStore(state);
   const loadOlder = () => olderLoaderApi.loadOlderMessages({
-    state, document, supabaseClient, $: () => area, console,
-    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')'),
+    state, timelineStore, document, supabaseClient, $: () => area, console,
+    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')', { messageTimelineStore: timelineStore }),
     compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
     loadMessagePins: async () => true, loadPrivateReplyContexts: async () => true,
     messageReactions: { load: async () => true }, reconcileMessageTimeline() {}, toast() {},
@@ -528,7 +566,8 @@ test('receipt writes are serialized per conversation and delivery/read cursors a
   };
   const state = { user: { id: 'u1' }, active: { id: 'c1', members: [] }, messageLoadVersion: 3, memberReads: {}, conversations: [], messages: [] };
   const document = { querySelectorAll: () => [] };
-  const receiptContext = vm.createContext({ state, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
+  const conversationReadState = { set() {}, get() { return null; }, clear() {} };
+  const receiptContext = vm.createContext({ state, conversationReadState, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
   receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', receiptContext);
   receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', receiptContext);
   const receipt = vm.runInContext('(' + extractFunction('markConversationReceipt') + ')', receiptContext);
@@ -582,7 +621,7 @@ test('fallback synchronization pages full batches without dropping loaded histor
 test('failed older-history batch restores the original transcript and pagination state', async () => {
   const existing = { className: 'message', dataset: { messageId: 'm3' }, getBoundingClientRect: () => ({ top: 10, bottom: 30 }) };
   const area = {
-    children: [existing], scrollTop: 40, style: {},
+    children: [existing, { className: 'message', dataset: { messageId: 'm-deleted' }, getBoundingClientRect: () => ({ top: 40, bottom: 60 }) }], scrollTop: 40, style: {},
     get childNodes() { return this.children; },
     getBoundingClientRect: () => ({ top: 0 }),
     querySelectorAll(selector) { return selector === '.message' ? this.children.filter(node => node.className === 'message') : []; },
@@ -591,8 +630,8 @@ test('failed older-history batch restores the original transcript and pagination
   };
   const state = {
     active: { id: 'c1' }, messageLoadVersion: 4, loadingOlderMessages: false,
-    hasMoreMessages: true, messages: [{ id: 'm3', conversation_id: 'c1', created_at: '2026-01-03T00:00:00Z' }],
-    messageIds: new Set(['m3']), replyMessages: new Map(), pinnedMessages: new Map()
+    hasMoreMessages: true, messages: [{ id: 'm3', conversation_id: 'c1', created_at: '2026-01-03T00:00:00Z' }, { id: 'm-deleted', conversation_id: 'c1', created_at: '2026-01-04T00:00:00Z' }],
+    messageIds: new Set(['m3', 'm-deleted']), messageHardDeletedIds: new Map(), replyMessages: new Map(), pinnedMessages: new Map()
   };
   const rows = [
     { id: 'm2', conversation_id: 'c1', created_at: '2026-01-02T00:00:00Z' },
@@ -612,9 +651,10 @@ test('failed older-history batch restores the original transcript and pagination
   };
   const toastMessages = [];
   let renderCount = 0;
+  const timelineStore = createTimelineStore(state);
   const loadOlder = () => olderLoaderApi.loadOlderMessages({
-    state, document, supabaseClient, $: () => area, console,
-    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')'),
+    state, timelineStore, document, supabaseClient, $: () => area, console,
+    rollbackCancelledOlderHistory: vm.runInNewContext('(' + extractFunction('rollbackCancelledOlderHistory') + ')', { messageTimelineStore: timelineStore }),
     compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
     loadMessagePins: async () => true, loadPrivateReplyContexts: async () => true,
     messageReactions: { load: async () => true },
@@ -622,6 +662,11 @@ test('failed older-history batch restores the original transcript and pagination
     renderMessage: async message => {
       renderCount += 1;
       if (renderCount === 1) {
+        // A hard-delete arrives after the older-page snapshot but before the render batch fails.
+        state.messageHardDeletedIds.set('c1', new Set(['m-deleted']));
+        timelineStore.remove('m-deleted', { conversationId: 'c1' });
+        state.messageIds.delete('m-deleted');
+        area.children = area.children.filter(node => node.dataset?.messageId !== 'm-deleted');
         const node = { className: 'message', dataset: { messageId: message.id }, parent: area, remove() { area.children = area.children.filter(item => item !== this); } };
         area.children.push(node); state.messageIds.add(message.id); return true;
       }
@@ -668,9 +713,13 @@ test('ambiguous message-send verification accepts only the exact persisted paylo
 test('message-send composer snapshot prevents clearing a newer draft or conversation', () => {
   const guard = extractFunction('isMessageComposerSnapshotCurrent');
   const input = { value: 'hello' }, file = null;
-  const state = { active: { id: 'c1' }, attachment: file, replyTarget: null, editTarget: null, privateReplyPending: null };
-  const check = vm.runInNewContext('(' + guard + ')', { state, $: id => id === 'messageInput' ? input : null });
-  const snapshot = { conversationId: 'c1', draftValue: 'hello', file, replyTo: null, editTargetId: null, privateReplySourceMessageId: null };
+  const state = { active: { id: 'c1' }, attachment: file, voiceDuration: 0, replyTarget: null, editTarget: null, privateReplyPending: null };
+  const ownerContext = vm.createContext({ state });
+  vm.runInContext(composerAttachmentSource, ownerContext);
+  const attachmentDraft = ownerContext.BizmindComposerAttachmentState.create({ state });
+  const attachmentState = attachmentDraft.snapshot();
+  const check = vm.runInNewContext('(' + guard + ')', { state, attachmentDraft, $: id => id === 'messageInput' ? input : null });
+  const snapshot = { conversationId: 'c1', draftValue: 'hello', file, attachmentState, replyTo: null, editTargetId: null, privateReplySourceMessageId: null };
   assert.equal(check(snapshot), true);
   input.value = 'new draft'; assert.equal(check(snapshot), false); input.value = 'hello';
   state.active = { id: 'c2' }; assert.equal(check(snapshot), false); state.active = { id: 'c1' };
@@ -685,9 +734,76 @@ test('send attempts reuse a stable message ID and uploaded attachment on retry',
   assert.match(send, /id:crypto\.randomUUID\(\)/);
   assert.match(send, /insert\(\{id:pendingSend\.id/);
   assert.match(send, /eq\('id',pendingSend\.id\)/);
+  assert.match(send, /eq\('id',pendingSend\.id\)[\s\S]*?maybeSingle\(\);\s*assertCurrentMessageSend\(sendContext\)/);
   assert.match(send, /pendingSend\?\.attachmentPath/);
   assert.match(send, /Number\(verified\.edit_revision\|\|0\)<=expectedRevision/);
-  assert.match(send, /finally\{state\.uploading=false;resizeComposer\(\)\}/);
+  assert.match(send, /finally\{releaseMessageSendOwnership\(sendContext\)\}/);
+  assert.match(send, /assertCurrentMessageSend\(sendContext\)/);
+  assert.match(send, /cleanupUncommittedAttachment\(attachment,userId\)/);
+});
+
+test('message-send ownership invalidates stale upload completions and cannot release a newer account send', () => {
+  const state = {
+    user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 4,
+    messageSendGeneration: 0, uploading: false, uploadingSendGeneration: 0
+  };
+  let resizeCalls = 0;
+  const context = { state, authLifecycleVersion: 8, resizeComposer() { resizeCalls += 1; } };
+  const capture = vm.runInNewContext('(' + extractFunction('captureMessageSendContext') + ')', context);
+  const isCurrent = vm.runInNewContext('(' + extractFunction('isMessageSendContextCurrent') + ')', context);
+  const release = vm.runInNewContext('(' + extractFunction('releaseMessageSendOwnership') + ')', context);
+
+  const oldSend = capture('c1', 'u1');
+  state.uploading = true;
+  state.uploadingSendGeneration = oldSend.generation;
+  assert.equal(isCurrent(oldSend), true);
+
+  // Simulate sign-out/account replacement while Storage upload is pending.
+  state.messageSendGeneration += 1;
+  state.uploading = false;
+  state.uploadingSendGeneration = 0;
+  context.authLifecycleVersion += 1;
+  state.user = { id: 'u2' };
+  state.active = { id: 'c2' };
+
+  const newSend = capture('c2', 'u2');
+  state.uploading = true;
+  state.uploadingSendGeneration = newSend.generation;
+  assert.equal(isCurrent(oldSend), false);
+  assert.equal(release(oldSend), false);
+  assert.equal(state.uploading, true, 'old completion must not unlock the new account composer');
+  assert.equal(isCurrent(newSend), true);
+  assert.equal(release(newSend), true);
+  assert.equal(state.uploading, false);
+  assert.equal(resizeCalls, 1);
+});
+
+test('orphaned upload cleanup only removes the exact object while the initiating account is still authenticated', async () => {
+  const removed = [];
+  let currentUserId = 'u1';
+  const cleanup = vm.runInNewContext('(' + extractFunction('cleanupUncommittedAttachment') + ')', {
+    authService: { getSession: async () => ({ data: { session: { user: { id: currentUserId } } }, error: null }) },
+    supabaseClient: { storage: { from(bucket) {
+      assert.equal(bucket, 'chat-media');
+      return { remove: async paths => { removed.push([...paths]); return { error: null }; } };
+    } } },
+    console
+  });
+  assert.equal(await cleanup({ path: 'c1/u1/unique-file.pdf' }, 'u1'), true);
+  assert.deepEqual(removed, [['c1/u1/unique-file.pdf']]);
+  currentUserId = 'u2';
+  assert.equal(await cleanup({ path: 'c1/u1/another-file.pdf' }, 'u1'), false);
+  assert.equal(removed.length, 1, 'a different account must never attempt cleanup of the old user object');
+});
+
+test('send lifecycle fences post-render completions and auth account replacement in both HTML entry points', () => {
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!restored\)/);
+    assert.match(entry, /assertCurrentMessageSend\(sendContext\);\s*if\(!rendered\)/);
+    assert.match(entry, /function handleAuthStateChange\(event,session\)\{[\s\S]*?auth-account-replaced[\s\S]*?resetSessionIdentityState\(\)[\s\S]*?enterApp\(session\.user\)/);
+    assert.match(entry, /if\(event==='TOKEN_REFRESHED'&&session\?\.user&&state\.user\?\.id===session\.user\.id\)/);
+    assert.match(entry, /if\(event==='SIGNED_OUT'\)\{[\s\S]*?resetSessionIdentityState\(\)/);
+  }
 });
 
 test('group-only-admin restrictions survive composer, polling and voice entry points', () => {
@@ -832,9 +948,10 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
     removeChannel() { return Promise.resolve('ok'); }
   };
   const realtimeService = RealtimeService.create({ supabaseClient });
+  const conversationRealtimeController = createConversationRealtimeController(realtimeService);
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, realtimeService, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, conversationRealtimeController, conversationRealtimeEvents: createConversationRealtimeEvents(), performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
@@ -880,9 +997,10 @@ test('typing events and delayed clears from a previous conversation are ignored'
     removeChannel() { return Promise.resolve('ok'); }
   };
   const realtimeService = RealtimeService.create({ supabaseClient });
+  const conversationRealtimeController = createConversationRealtimeController(realtimeService);
   const ui = { textContent: '' };
   const context = {
-    state, supabaseClient, realtimeService, performance: { now: () => 10 },
+    state, supabaseClient, realtimeService, conversationRealtimeController, conversationRealtimeEvents: createConversationRealtimeEvents(), performance: { now: () => 10 },
     isConversationSessionCurrent(openToken, conversationId, userId, channel = null) {
       return state.conversationOpenVersion === openToken && state.active?.id === conversationId &&
         state.user?.id === userId && (!channel || state.channel === channel);
@@ -937,13 +1055,13 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   const realtimeStart = source.indexOf('subscribeConversation(openToken,userId);', loadGate);
   assert.ok(loadGate >= 0 && failedGuard > loadGate && realtimeStart > failedGuard,
     'conversation realtime must start only after hidden-message state loads successfully');
-  assert.match(source, /async function renderMessage\([\s\S]{0,500}if\(state\.hiddenMessageIdsReady===false\)return false;/);
-  assert.match(source, /function startMessagePolling\(conversationId\)\{\s*if\(state\.hiddenMessageIdsReady===false\)return;/);
-  assert.match(source, /async function pollMessagesFallback\([\s\S]{0,220}if\(state\.hiddenMessageIdsReady===false\|\|state\.messagePollBusy/);
+  assert.match(source, /async function renderMessage\([\s\S]{0,500}if\(state\.hiddenMessageIdsReady!==true\)return false;/);
+  assert.match(source, /function startMessagePolling\(conversationId\)\{\s*if\(state\.hiddenMessageIdsReady!==true\)return;/);
+  assert.match(source, /async function pollMessagesFallback\([\s\S]{0,220}if\(state\.hiddenMessageIdsReady!==true\|\|state\.messagePollBusy/);
   const searchStart = source.indexOf('async function searchActiveConversation');
   const searchEnd = source.indexOf('async function jumpToMessage', searchStart);
   const search = source.slice(searchStart, searchEnd);
-  assert.match(search, /if\(state\.hiddenMessageIdsReady===false\)/);
+  assert.match(search, /if\(state\.hiddenMessageIdsReady!==true\)/);
   assert.match(search, /BizmindLazyModuleLoader\.load\("conversationSearch"\)/);
   assert.match(search, /searchApi\.searchConversationMessages/);
   const hiddenStart = source.indexOf('async function loadHiddenMessageIds');
@@ -954,7 +1072,9 @@ test('per-user hidden-message state fails closed across rendering, polling, sear
   assert.ok(lifecycleSource.includes('state.hiddenMessageIdsReady = true'));
   assert.ok(lifecycleSource.includes('state.hiddenMessageRequestId ='));
   assert.ok(lifecycleSource.includes('state.active?.id === conversationId'));
-  assert.ok(lifecycleSource.includes('state.user?.id === userId'));
+  assert.ok(lifecycleSource.includes('state.user?.id === identity.userId'));
+  assert.ok(lifecycleSource.includes('getAuthLifecycleVersion() === identity.authLifecycleVersion'));
+  assert.ok(source.includes('const messageLifecycle=window.BizmindMessageLifecycle.create({state,repository:chatMessageRepository,getAuthLifecycleVersion:()=>authLifecycleVersion,'));
   assert.ok(lifecycleSource.includes('if (result.error)'));
 });
 
@@ -1136,7 +1256,525 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v101"/);
-  assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 19 && item.dependencyMode === 'injected'));
+  assert.match(worker, /CACHE_VERSION = "v114"/);
+  assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
+});
+
+
+test('hide-for-me ignores a late repository completion after account or conversation replacement', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  for (const replacement of [
+    state => { state.user = { id: 'u2' }; },
+    state => { state.active = { id: 'c2' }; }
+  ]) {
+    let resolveWrite;
+    const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+    const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageIds: new Set() };
+    const lifecycle = context.window.BizmindMessageLifecycle.create({
+      state,
+      repository: { hideMessageForUser: () => pendingWrite },
+      now: () => Date.parse('2026-12-03T12:01:00Z')
+    });
+    const pending = lifecycle.hideForMe({
+      id: 'm-stale', conversation_id: 'c1', sender_id: 'u2',
+      created_at: '2026-11-03T12:00:00Z'
+    });
+    replacement(state);
+    resolveWrite({ error: null });
+    assert.equal(await pending, false);
+    assert.equal(state.hiddenMessageIds.has('m-stale'), false);
+  }
+});
+
+test('hide-for-me rejects invocation for a conversation that is no longer active', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let writes = 0;
+  const state = { user: { id: 'u1' }, active: { id: 'c2' }, hiddenMessageIds: new Set() };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { hideMessageForUser: async () => { writes++; return { error: null }; } },
+    now: () => Date.parse('2026-12-03T12:01:00Z')
+  });
+  assert.equal(await lifecycle.hideForMe({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u2',
+    created_at: '2026-11-03T12:00:00Z'
+  }), false);
+  assert.equal(writes, 0);
+  assert.equal(state.hiddenMessageIds.size, 0);
+});
+
+
+test('global delete ignores a late server completion after account replacement', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveWrite;
+  const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+  const originalUser = { id: 'u1' };
+  const state = { user: originalUser, active: { id: 'c1', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { deleteMessageForEveryone: () => pendingWrite },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  const pending = lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  });
+  state.user = { id: 'u2' };
+  resolveWrite({ data: [{ id: 'm1', conversation_id: 'c1' }], error: null });
+  assert.equal(await pending, false);
+});
+
+test('global delete ignores a late completion after same-account sign-out and reauthentication', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveWrite, authLifecycleVersion = 0;
+  const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
+    repository: { deleteMessageForEveryone: () => pendingWrite },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  const pending = lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  });
+  authLifecycleVersion++;
+  state.user = { id: 'u1' };
+  resolveWrite({ data: [{ id: 'm1', conversation_id: 'c1' }], error: null });
+  assert.equal(await pending, false);
+});
+
+test('global delete remains valid across same-user token refresh', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveWrite, authLifecycleVersion = 0;
+  const pendingWrite = new Promise(resolve => { resolveWrite = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
+    repository: { deleteMessageForEveryone: () => pendingWrite },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  const pending = lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  });
+  state.user = { id: 'u1' };
+  resolveWrite({ data: [{ id: 'm1', conversation_id: 'c1' }], error: null });
+  assert.deepEqual(await pending, { id: 'm1', conversation_id: 'c1' });
+});
+
+test('global delete rejects invocation for a conversation that is no longer active', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let writes = 0;
+  const state = { user: { id: 'u1' }, active: { id: 'c2', type: 'direct' } };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state,
+    repository: { deleteMessageForEveryone: async () => { writes++; return { data: [], error: null }; } },
+    now: () => Date.parse('2026-12-03T12:02:00Z')
+  });
+  assert.equal(await lifecycle.deleteForEveryone({
+    id: 'm1', conversation_id: 'c1', sender_id: 'u1',
+    created_at: '2026-12-03T12:00:00Z'
+  }), false);
+  assert.equal(writes, 0);
+});
+
+
+test('hidden-message hydration ignores a late result after same-account sign-out and reauthentication', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveQuery, authLifecycleVersion = 0;
+  const query = new Promise(resolve => { resolveQuery = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
+    repository: { loadHiddenMessageIds: () => query }
+  });
+  const pending = lifecycle.loadHiddenMessageIds('c1');
+  authLifecycleVersion++;
+  state.user = { id: 'u1' };
+  resolveQuery({ data: [{ message_id: 'stale-hidden' }], error: null });
+  assert.equal(await pending, false);
+  assert.equal(state.hiddenMessageIds.has('stale-hidden'), false);
+  assert.equal(state.hiddenMessageIdsReady, false);
+});
+
+test('hidden-message hydration remains valid across same-user token refresh', async () => {
+  const context = { window: {} };
+  vm.runInNewContext(repositorySource, context);
+  vm.runInNewContext(lifecycleSource, context);
+  let resolveQuery, authLifecycleVersion = 0;
+  const query = new Promise(resolve => { resolveQuery = resolve; });
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, hiddenMessageRequestId: 0, hiddenMessageIds: new Set() };
+  const lifecycle = context.window.BizmindMessageLifecycle.create({
+    state, getAuthLifecycleVersion: () => authLifecycleVersion,
+    repository: { loadHiddenMessageIds: () => query }
+  });
+  const pending = lifecycle.loadHiddenMessageIds('c1');
+  state.user = { id: 'u1' };
+  resolveQuery({ data: [{ message_id: 'visible-to-user' }], error: null });
+  assert.equal(await pending, true);
+  assert.equal(state.hiddenMessageIds.has('visible-to-user'), true);
+  assert.equal(state.hiddenMessageIdsReady, true);
+});
+
+test('hide facade does not mutate the timeline when lifecycle rejects a stale completion', async () => {
+  const html = source;
+  const template = await readFile(new URL('../index.template.html', import.meta.url), 'utf8');
+  for (const entry of [html, template]) {
+    assert.match(entry, /const hidden=await messageLifecycle\.hideForMe\(message\);\s*if\(!hidden\)return false;/);
+  }
+});
+
+
+test('sign-out resets message reaction and composer interaction state in both HTML entry points', () => {
+  const reset = /if\(event==='SIGNED_OUT'\)\{[\s\S]*?resetSessionIdentityState\(\)/;
+  assert.match(source, reset);
+  assert.match(templateSource, reset);
+  assert.ok(sessionIdentitySource.includes("deps.getMessageReactions()?.reset?.()"));
+  assert.ok(sessionIdentitySource.includes("state.replyTarget = null;"));
+  assert.ok(sessionIdentitySource.includes("state.editTarget = null;"));
+});
+
+
+test('message send context rejects stale account, authentication lifecycle, and conversation completions', () => {
+  const helperSource = ['captureMessageSendContext', 'isMessageSendContextCurrent', 'releaseMessageSendOwnership']
+    .map(name => extractFunction(name, source)).join('\n');
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 4, messageSendGeneration: 0, uploading: false, uploadingSendGeneration: 0 };
+  const context = vm.createContext({ state, authLifecycleVersion: 7, resizeComposer() {} });
+  vm.runInContext(helperSource, context);
+  const first = context.captureMessageSendContext('c1', 'u1');
+  assert.equal(context.isMessageSendContextCurrent(first), true);
+  state.user = { id: 'u2' };
+  assert.equal(context.isMessageSendContextCurrent(first), false);
+  state.user = { id: 'u1' };
+  const second = context.captureMessageSendContext('c1', 'u1');
+  context.authLifecycleVersion++;
+  assert.equal(context.isMessageSendContextCurrent(second), false);
+  context.authLifecycleVersion--;
+  const third = context.captureMessageSendContext('c1', 'u1');
+  state.conversationOpenVersion++;
+  assert.equal(context.isMessageSendContextCurrent(third), false);
+});
+
+test('an obsolete send cannot release the uploading lock owned by a newer send', () => {
+  const helperSource = ['captureMessageSendContext', 'isMessageSendContextCurrent', 'releaseMessageSendOwnership']
+    .map(name => extractFunction(name, source)).join('\n');
+  const state = { user: { id: 'u1' }, active: { id: 'c1' }, conversationOpenVersion: 1, messageSendGeneration: 0, uploading: true, uploadingSendGeneration: 0 };
+  const context = vm.createContext({ state, authLifecycleVersion: 1, resizeComposer() {} });
+  vm.runInContext(helperSource, context);
+  const oldSend = context.captureMessageSendContext('c1', 'u1');
+  state.uploadingSendGeneration = oldSend.generation;
+  const newSend = context.captureMessageSendContext('c1', 'u1');
+  state.uploadingSendGeneration = newSend.generation;
+  assert.equal(context.releaseMessageSendOwnership(oldSend), false);
+  assert.equal(state.uploading, true);
+  assert.equal(state.uploadingSendGeneration, newSend.generation);
+  assert.equal(context.releaseMessageSendOwnership(newSend), true);
+  assert.equal(state.uploading, false);
+  assert.equal(state.uploadingSendGeneration, 0);
+  const replacedAccountSend = context.captureMessageSendContext('c1', 'u1');
+  state.uploading = true;
+  state.uploadingSendGeneration = replacedAccountSend.generation;
+  state.user = { id: 'u2' };
+  assert.equal(context.releaseMessageSendOwnership(replacedAccountSend), false);
+  assert.equal(state.uploading, true);
+});
+
+test('both HTML entry points fence upload completion and invalidate pending sends on sign-out', () => {
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /attachment=await uploadAttachment\(file,conversationId,userId\);pendingSend\.attachmentPath=attachment\.path;pendingSend\.attachmentType=attachment\.type;/);
+    assert.match(entry, /assertCurrentMessageSend\(sendContext\)/);
+    assert.match(entry, /cleanupUncommittedAttachment\(attachment,userId\)/);
+    assert.match(entry, /p_expected_revision:expectedRevision\}\);\s*assertCurrentMessageSend\(sendContext\)/);
+    assert.match(entry, /function resetSessionIdentityState\(\)\{return sessionIdentityController\.reset\(\)\}/);
+  }
+  assert.ok(sessionIdentitySource.includes("state.messageSendGeneration = (Number(state.messageSendGeneration) || 0) + 1"));
+  assert.ok(sessionIdentitySource.includes("state.pendingMessageSends?.clear?.()"));
+});
+
+
+test('account replacement resets the previous identity before starting the new account in both entry points', () => {
+  for (const [label, entry] of [['index.html', source], ['index.template.html', templateSource]]) {
+    const events = [];
+    const elements = new Map();
+    const element = id => {
+      if (!elements.has(id)) elements.set(id, { classList: {
+        add(value) { events.push([id, 'add', value]); },
+        remove(value) { events.push([id, 'remove', value]); }
+      }, textContent: '' });
+      return elements.get(id);
+    };
+    const state = { user: { id: 'account-a' } };
+    const context = {
+      state, authLifecycleVersion: 8,
+      diagLog: value => events.push(['diag', value]),
+      $: element,
+      resetSessionIdentityState: () => { events.push(['reset']); state.user = null; },
+      enterApp: user => { events.push(['enter', user.id]); return Promise.resolve(true); },
+      window: { BizmindAuthLight: { setState: value => events.push(['auth-state', value]) }, location: { reload: () => events.push(['reload']) } },
+      console: { error: (...args) => events.push(['error', ...args]) },
+      authError: value => events.push(['auth-error', value])
+    };
+    const handler = vm.runInNewContext('(' + extractFunction('handleAuthStateChange', entry) + ')', context);
+    handler('SIGNED_IN', { user: { id: 'account-b' } });
+    assert.equal(context.authLifecycleVersion, 9, label + ': invalidate all prior account work');
+    assert.equal(state.user, null, label + ': reset must clear the prior identity before entry');
+    assert.ok(events.findIndex(event => event[0] === 'reset') < events.findIndex(event => event[0] === 'enter'), label + ': reset must precede new-account startup');
+    assert.ok(events.some(event => event[0] === 'app' && event[1] === 'add' && event[2] === 'hidden'), label + ': old app is hidden before reset');
+    assert.ok(events.some(event => event[0] === 'auth' && event[1] === 'remove' && event[2] === 'hidden'), label + ': auth surface is shown');
+    assert.ok(events.some(event => event[0] === 'enter' && event[1] === 'account-b'), label + ': new account startup is initiated');
+  }
+});
+
+
+test('session identity reset completes core cleanup when individual teardown dependencies throw', () => {
+  const events = []; const warnings = [];
+  const state = { user: { id: 'account-A' }, userSettings: { theme: 'dark' }, conversations: [{ id: 'private' }], messages: [{ id: 'private' }], messageIds: new Set(['private']), chatSearchTimer: 17 };
+  const nodes = new Map();
+  const $ = id => { if (!nodes.has(id)) nodes.set(id, { value: 'private', disabled: false, textContent: 'private', classList: { add() { events.push(['hidden', id]); } }, replaceChildren() { events.push(['clear', id]); }, setAttribute() {} }); return nodes.get(id); };
+  const context = { window: {}, console: { warn: (...args) => warnings.push(args) } };
+  vm.runInNewContext(sessionIdentitySource, context);
+  const controller = context.window.BizmindSessionIdentityController.create({
+    state, timelineStore: createTimelineStore(state), $, attachmentDraft: { clear() { throw new Error('attachment teardown'); } },
+    userSettingsThemeController: { resetUserSettings() { throw new Error('settings teardown'); } },
+    voiceMessagePlayer: { stopAll() { events.push(['voice-stop']); } },
+    realtimeService: { releaseUser: async id => { events.push(['release', id]); } },
+    clearTimeout: id => events.push(['timer-clear', id]), console: context.console, getVoiceRecorder: () => null,
+    getMessageReactions: () => ({ reset() { throw new Error('reaction teardown'); } }),
+    getConversationDraftController: () => null, stopMessagePolling: () => events.push(['poll-stop']),
+    getUserDirectoryDataController: () => ({ reset() { events.push(['directory-reset']); } }),
+    getCustomListsController: () => ({ reset() {} }), getNotificationsController: () => ({ reset() {} }),
+    getStatusWorkspace: () => ({ reset() {} }), stopPresence: () => events.push(['presence-stop']),
+    renderNotificationBadge: () => events.push(['badge']),
+    getNavigationHistoryController: () => ({ destroy() {} }),
+    getConversationNavigationController: () => ({ consumeSidebarReturnView() {} }),
+    getListPaneStateController: () => ({ reset() {} })
+  });
+  assert.equal(controller.reset(), true); assert.equal(state.user, null);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.userSettings)), {});
+  assert.equal(state.conversations.length, 0); assert.equal(state.messages.length, 0); assert.equal(state.messageIds.size, 0);
+  assert.ok(events.some(event => event[0] === 'poll-stop'));
+  assert.ok(events.some(event => event[0] === 'directory-reset'));
+  assert.ok(events.some(event => event[0] === 'presence-stop'));
+  assert.ok(events.some(event => event[0] === 'badge'));
+  assert.ok(events.some(event => event[0] === 'release' && event[1] === 'account-A'));
+  assert.ok(warnings.length >= 3, 'each failed teardown should be reported without aborting reset');
+});
+
+
+test('jump-to-message window reconciliation preserves newer realtime edits and inserts', () => {
+  const context = vm.createContext({ window: {}, console, setTimeout, clearTimeout });
+  vm.runInContext(loaderSource, context);
+  const fetched = [
+    { id: 'edited', conversation_id: 'c1', content: 'stale body', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'target', conversation_id: 'c1', created_at: '2026-01-01T11:00:00Z' }
+  ];
+  const current = [
+    { id: 'edited', conversation_id: 'c1', content: 'realtime body', updated_at: '2026-01-01T10:05:00Z', created_at: '2026-01-01T10:00:00Z' },
+    { id: 'late-insert', conversation_id: 'c1', content: 'arrived during fetch', created_at: '2026-01-01T12:00:00Z' },
+    { id: 'outside-window', conversation_id: 'c1', created_at: '2025-12-31T10:00:00Z' }
+  ];
+  const newer = (incoming, existing) => Date.parse(incoming.updated_at || incoming.created_at) > Date.parse(existing.updated_at || existing.created_at);
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  const rows = context.window.BizmindMessageLoader.reconcileJumpToMessageWindow(
+    fetched, current, 'c1', new Set(['edited', 'outside-window']),
+    new Set(['target']), new Set(), newer, compare
+  );
+  assert.equal(rows.find(message => message.id === 'edited').content, 'realtime body');
+  assert.ok(rows.some(message => message.id === 'late-insert'));
+  assert.ok(!rows.some(message => message.id === 'outside-window'), 'existing rows outside the requested window stay excluded');
+  assert.ok(!rows.some(message => message.id === 'target'), 'a hard-deleted target is excluded even if present in the fetched snapshot');
+  assert.deepEqual(Array.from(rows, message => message.id), ['edited', 'late-insert']);
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /window\.BizmindMessageLoader\.jumpToMessage/);
+  }
+});
+
+test('hard-delete tombstones prevent stale poll snapshots from resurrecting messages', () => {
+  const sandbox = { state: { messageHardDeletedIds: new Map() } };
+  vm.runInNewContext([
+    extractFunction('rememberHardDeletedMessage'),
+    extractFunction('isHardDeletedMessage'),
+    extractFunction('pruneHardDeletedPollRows')
+  ].join('\n'), sandbox);
+  const fetchedBeforeDelete = [
+    { id: 'deleted', conversation_id: 'c1', content: 'stale snapshot' },
+    { id: 'live', conversation_id: 'c1', content: 'still present' },
+    { id: 'other-conversation', conversation_id: 'c2', content: 'unrelated' }
+  ];
+  // The DELETE event lands after the poll request starts but before its response is reconciled.
+  assert.equal(sandbox.rememberHardDeletedMessage('c1', 'deleted'), true);
+  assert.equal(sandbox.isHardDeletedMessage('c1', 'deleted'), true);
+  assert.deepEqual(
+    Array.from(sandbox.pruneHardDeletedPollRows(fetchedBeforeDelete, 'c1'), row => row.id),
+    ['live', 'other-conversation']
+  );
+  assert.deepEqual(
+    Array.from(sandbox.pruneHardDeletedPollRows([
+      ...fetchedBeforeDelete,
+      { id: 'deleted', conversation_id: 'c2', content: 'same ID, other conversation' }
+    ], 'c1'), row => row.id),
+    ['live', 'other-conversation', 'deleted']
+  );
+  const poll = extractFunction('pollMessagesFallback');
+  assert.match(poll, /isHardDeletedMessage\(conversationId,message\.id\)\)continue/);
+  assert.match(poll, /pruneHardDeletedPollRows\(Array\.from\(current\.values\(\)\),conversationId\)/);
+  for (const entry of [source, templateSource]) {
+    assert.match(entry, /rememberHardDeletedMessage\(conversationId,deletedId\)/);
+    assert.match(entry, /pruneHardDeletedPollRows\(Array\.from\(current\.values\(\)\),conversationId\)/);
+  }
+});
+
+test('older-history page filters hard deletes arriving during asynchronous metadata and render work', async () => {
+  const existing = { className: 'message', dataset: { messageId: 'm3' }, getBoundingClientRect: () => ({ top: 10, bottom: 30 }) };
+  const area = {
+    children: [existing], scrollTop: 20, style: {},
+    get childNodes() { return this.children; },
+    getBoundingClientRect: () => ({ top: 0 }),
+    querySelectorAll(selector) { return selector === '.message' ? this.children.filter(node => node.className === 'message') : []; },
+    prepend(node) { this.children.unshift(node); node.parent = this; },
+    insertBefore(fragment, reference) { const index = this.children.indexOf(reference); this.children.splice(index < 0 ? this.children.length : index, 0, ...(fragment.children || [])); }
+  };
+  const state = {
+    active: { id: 'c1' }, messageLoadVersion: 9, loadingOlderMessages: false, hasMoreMessages: true,
+    messages: [{ id: 'm3', conversation_id: 'c1', created_at: '2026-01-03T00:00:00Z' }],
+    messageIds: new Set(['m3']), messageHardDeletedIds: new Map(), loadedHistoryIds: new Set(),
+    replyMessages: new Map(), pinnedMessages: new Map()
+  };
+  const rows = [
+    { id: 'deleted-during-metadata', conversation_id: 'c1', reply_to: 'deleted-during-metadata', created_at: '2026-01-02T00:00:00Z' },
+    { id: 'deleted-during-render', conversation_id: 'c1', created_at: '2026-01-02T01:00:00Z' },
+    { id: 'live-older', conversation_id: 'c1', created_at: '2026-01-02T02:00:00Z' }
+  ];
+  const document = {
+    createElement: () => ({ className: '', textContent: '', parent: null,
+      get nextSibling() { const index = this.parent.children.indexOf(this); return this.parent.children[index + 1] || null; },
+      remove() { if (this.parent) this.parent.children = this.parent.children.filter(node => node !== this); } }),
+    createDocumentFragment: () => ({ children: [], childNodes: [], append(node) { this.children.push(node); this.childNodes.push(node); } })
+  };
+  const timelineStore = createTimelineStore(state);
+  const rendered = [];
+  const result = await olderLoaderApi.loadOlderMessages({
+    state, timelineStore, document, $: () => area, console,
+    repository: { fetchOlderPage: async () => ({ data: rows, error: null }), fetchReplyParents: async () => ({ data: [{ id: 'deleted-during-metadata', conversation_id: 'c1' }], error: null }) },
+    rollbackCancelledOlderHistory: () => false,
+    compareMessagesChronologically: (a,b) => Date.parse(a.created_at)-Date.parse(b.created_at),
+    loadMessagePins: async () => true,
+    loadPrivateReplyContexts: async () => { state.messageHardDeletedIds.set('c1', new Set(['deleted-during-metadata'])); return true; },
+    messageReactions: { load: async () => true }, reconcileMessageTimeline() {}, toast() {},
+    renderMessage: async message => {
+      rendered.push(message.id); state.messageIds.add(message.id);
+      area.children.push({ className: 'message', dataset: { messageId: message.id }, parent: area, remove() { area.children = area.children.filter(node => node !== this); } });
+      if (message.id === 'deleted-during-render') { state.messageHardDeletedIds.get('c1').add(message.id); timelineStore.remove(message.id, { conversationId: 'c1' }); state.messageIds.delete(message.id); }
+      return true;
+    }
+  });
+  assert.equal(result, true);
+  assert.deepEqual(rendered, ['live-older', 'deleted-during-render']);
+  assert.deepEqual(Array.from(state.messages, message => message.id), ['live-older', 'm3']);
+  assert.deepEqual([...state.messageIds].sort(), ['live-older', 'm3']);
+  assert.equal(state.replyMessages.has('deleted-during-metadata'), false);
+  assert.equal(state.loadedHistoryIds.has('deleted-during-metadata'), false);
+  assert.equal(state.loadedHistoryIds.has('deleted-during-render'), false);
+  assert.equal(area.querySelectorAll('.message').some(node => node.dataset.messageId === 'deleted-during-render'), false);
+  assert.equal(state.loadingOlderMessages, false);
+});
+
+test('message loader and jump-to-message keep reply-parent cache tombstone-aware', () => {
+  assert.ok(loaderSource.includes('filter(parent => parent.conversation_id === conversationId'));
+  assert.ok(loaderSource.includes('!isHardDeletedMessage(conversationId, parent.id)'));
+  assert.ok(loaderSource.includes('!hiddenIds().has(parent.id)'));
+  assert.ok(loaderSource.includes('for (const id of state.messageHardDeletedIds?.get(conversationId) || []) nextReplyMessages.delete(id)'));
+  for (const entry of [source, templateSource]) {
+    assert.ok(entry.includes('window.BizmindMessageLoader.jumpToMessage'));
+    assert.ok(entry.includes('if(state.replyMessages?.has(incoming.id))state.replyMessages.set(incoming.id,incoming)'));
+  }
+});
+
+test('late pinned-message hydration cannot repopulate deleted pin or reply-parent indexes', async () => {
+  const state = { active: { id: 'c1' }, messageLoadVersion: 3, messages: [], replyMessages: new Map(), pinnedMessages: new Map(), messageHardDeletedIds: new Map([['c1', new Set()]]) };
+  let resolvePins, resolveParents;
+  const pinsResult = new Promise(resolve => { resolvePins = resolve; });
+  const parentsResult = new Promise(resolve => { resolveParents = resolve; });
+  const supabaseClient = { from(table) {
+    const query = { select() { return this; }, eq() { return this; },
+      order() { return pinsResult; }, in() { return parentsResult; } };
+    return query;
+  } };
+  const fn = vm.runInNewContext('(' + extractFunction('loadMessagePins') + ')', { state, supabaseClient, renderPinnedBanner() {}, console });
+  const pending = fn('c1', null);
+  resolvePins({ data: [{ id: 'pin-1', conversation_id: 'c1', message_id: 'm-deleted', pinned_by: 'u1' }], error: null });
+  await Promise.resolve(); await Promise.resolve();
+  state.messageHardDeletedIds.get('c1').add('m-deleted');
+  resolveParents({ data: [{ id: 'm-deleted', conversation_id: 'c1', content: 'stale parent' }], error: null });
+  assert.equal(await pending, true);
+  assert.equal(state.pinnedMessages.has('m-deleted'), false);
+  assert.equal(state.replyMessages.has('m-deleted'), false);
+});
+
+test('hard-delete tombstones fence late Realtime updates and edit/send persistence completions', () => {
+  for (const entry of [source, templateSource]) {
+    const update = extractFunction('handleMessageUpdateRealtime', entry);
+    const send = extractFunction('sendMessage', entry);
+    assert.ok(update.includes('isHardDeletedMessage(conversationId,incoming.id)'), 'Realtime UPDATE must not revive a hard-deleted row');
+    assert.ok(send.includes('state.messageHardDeletedIds?.get(conversationId)?.has(savedMessage.id)'), 'a late save completion must not upsert a deleted message');
+    assert.ok(send.indexOf('state.messageHardDeletedIds?.get(conversationId)?.has(savedMessage.id)') < send.indexOf('messageTimelineStore.upsert(savedMessage'), 'the tombstone fence must precede the timeline mutation');
+  }
+});
+
+test('pin realtime and async pin mutations cannot restore hard-deleted message indexes', () => {
+  for (const entry of [source, templateSource]) {
+    const realtime = extractFunction('handlePinRealtime', entry);
+    const toggle = extractFunction('toggleMessagePin', entry);
+    const loader = extractFunction('loadMessagePins', entry);
+    assert.ok(realtime.includes('isHardDeletedMessage(id,r.message_id)'), 'late pin events must respect the delete tombstone');
+    assert.ok(toggle.includes('isHardDeletedMessage(id,m.id)'), 'late pin insert completion must not restore a deleted pin');
+    assert.ok(loader.includes('state.conversationOpenVersion===openVersion'), 'pin hydration must remain bound to the captured conversation lifecycle');
+  }
+});
+
+
+test('hide-for-me removes the message from active timeline indexes without erasing its hidden marker', () => {
+  const hideStart = source.indexOf('async function hideMessageForMe(message)');
+  const hideEnd = source.indexOf('async function deleteMessageForEveryone', hideStart);
+  const hide = source.slice(hideStart, hideEnd);
+  assert.match(hide, /messageTimelineStore\.remove\(message\.id/);
+  assert.match(hide, /state\.replyMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
+  assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
+  assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
+  assert.match(source, /hiddenMessageIds:state\.hiddenMessageIds/);
+});
+
+
+test('private reply quote loading and realtime are fenced by the current user hidden-source policy', () => {
+  for (const entry of [source, templateSource]) {
+    assert.doesNotMatch(entry, /hiddenMessageIdsReady===false/, 'all visibility gates must reject unknown readiness, not only an explicit loading state');
+    const replyAction = extractFunction('replyPrivatelyToGroupMessage', entry);
+    const loader = extractFunction('loadPrivateReplyContexts', entry);
+    const realtime = extractFunction('applyPrivateReplyContextRealtime', entry);
+    assert.ok(replyAction.includes('state.hiddenMessageIdsReady!==true') && replyAction.includes('state.hiddenMessageIds?.has(m?.id)'), 'a hidden or not-yet-verified source cannot be quoted into a direct chat');
+    assert.ok(loader.includes('state.hiddenMessageIdsReady!==true'), 'context hydration must fail closed until visibility state is confirmed');
+    assert.ok(loader.includes("source_conversation_id,source_message_id"), 'context reads must retain source identity for visibility checks');
+    assert.ok(loader.includes("from('user_hidden_messages')") && loader.includes('.in(\'message_id\',sourceIds)'), 'context hydration must check this user hidden-source markers');
+    assert.ok(loader.includes('state.privateReplyContexts=new Map()'), 'failed visibility verification must fail closed');
+    assert.ok(realtime.includes('state.hiddenMessageIdsReady!==true'), 'realtime context must fail closed until visibility state is confirmed');
+    assert.ok(realtime.includes("from('user_hidden_messages')") && realtime.includes('.maybeSingle()'), 'realtime inserts must verify hidden-source state before rendering');
+    assert.ok(realtime.includes('if(data){state.privateReplyContexts.delete(context.direct_message_id);return false}'), 'hidden sources must never enter the realtime quote cache');
+  }
 });

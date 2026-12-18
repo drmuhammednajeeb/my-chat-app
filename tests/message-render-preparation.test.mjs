@@ -212,10 +212,60 @@ test("module wiring, injected contract, inventory, precache and focused CI test 
   assert.equal(html.split("./modules/message-render-preparation.js").length - 1, 1);
   assert.match(html, /messageRenderPreparation\.prepare\(/);
   assert.match(worker, /new URL\("\.\/modules\/message-render-preparation\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v101"/);
+  assert.match(worker, /CACHE_VERSION = "v114"/);
   assert.ok(contracts.modules.some(item => item.path === "modules/message-render-preparation.js"
-    && item.loadOrder === 18 && item.dependencyMode === "injected"
+    && item.loadOrder === 19 && item.dependencyMode === "injected"
     && item.dependsOn.includes("deps.supabaseClient") && item.dependsOn.includes("deps.messagePreview")));
   assert.ok(inventory.modules.includes("message-render-preparation.js"));
   assert.match(workflow, /tests\/message-render-preparation\.test\.mjs/);
+});
+
+test('hard-deleted reply parents are not reused from cache or written after an in-flight fetch', async () => {
+  const api = setup();
+  const parent = { id: 'parent-deleted', conversation_id: 'c1', sender_id: 'u2', content: 'stale parent' };
+  let deleted = false;
+  let resolveParent;
+  const replyMessages = new Map();
+  const query = { select() { return this; }, eq() { return this; }, maybeSingle() { return new Promise(resolve => { resolveParent = resolve; }); } };
+  const supabaseClient = { from() { return query; } };
+  const pending = api.prepare({
+    message: { id: 'reply-1', reply_to: parent.id, created_at: '2026-12-02T10:00:00Z' },
+    conversation: { id: 'c1', members: [] }, messages: [], replyMessages, supabaseClient,
+    messagePreview: preview, isCurrent: current, isHardDeletedMessage: id => deleted && id === parent.id
+  });
+  deleted = true;
+  resolveParent({ data: parent, error: null });
+  const result = await pending;
+  assert.equal(replyMessages.has(parent.id), false, 'a tombstoned parent is evicted from the compatibility cache');
+  assert.deepEqual(plain(result.reply), { targetId: parent.id, senderLabel: 'رد على رسالة', preview: 'رسالة غير متاحة' });
+});
+
+test('render preparation rejects a message whose own hard-delete tombstone is already present', async () => {
+  const api = setup();
+  const result = await api.prepare({ message: { id: 'deleted-message', created_at: '2026-12-02T10:00:00Z' }, conversation: { id: 'c1', members: [] }, isCurrent: current, isHardDeletedMessage: id => id === 'deleted-message' });
+  assert.equal(result, null);
+});
+
+
+test("hidden reply parents are neither fetched nor exposed through a quote", async () => {
+  const api = setup();
+  const hiddenIds = new Set(["parent-hidden"]);
+  const cached = new Map([["parent-hidden", { id: "parent-hidden", content: "محتوى خاص" }]]);
+  const supabaseClient = client();
+  const result = await api.prepare({
+    message: { id: "reply-hidden-parent", reply_to: "parent-hidden", created_at: "2026-12-02T10:00:00Z" },
+    conversation: { id: "c1", members: [] },
+    messages: [{ id: "parent-hidden", content: "محتوى خاص" }],
+    replyMessages: cached,
+    hiddenMessageIds: hiddenIds,
+    supabaseClient,
+    messagePreview: preview,
+    isCurrent: current
+  });
+  assert.deepEqual(plain(result.reply), {
+    targetId: "parent-hidden",
+    senderLabel: "رد على رسالة",
+    preview: "رسالة مخفية لديك"
+  });
+  assert.deepEqual(supabaseClient.calls, [], "hidden parent must not trigger a refetch");
 });

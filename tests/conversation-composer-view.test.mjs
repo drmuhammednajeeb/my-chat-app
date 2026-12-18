@@ -105,3 +105,36 @@ test("renderer safely tolerates a missing composer context container", () => {
 test("composer view factory rejects incomplete dependency injection", () => {
   assert.throws(() => loadApi().create({ state: {} }), /requires state, \$, and messagePreview/);
 });
+
+test("composer state transitions own reply, edit and clear mutations", () => {
+  const state = { replyTarget: null, editTarget: null, privateReplyPending: { sourceMessageId: "s1", quotedContent: "رسالة مقتبسة من المجموعة" } };
+  const { view, elements } = harness(state);
+  const reply = { id: "reply-2", content: "رد" };
+  assert.equal(view.setReply(reply), true);
+  assert.equal(state.replyTarget, reply);
+  assert.equal(state.editTarget, null);
+  assert.equal(state.privateReplyPending.sourceMessageId, "s1");
+  assert.equal(elements.composerContextLabel.textContent, "رد خاص من المجموعة");
+  assert.equal(elements.composerContextText.textContent, "رسالة مقتبسة من المجموعة");
+  const edit = { id: "edit-2", content: "تعديل" };
+  assert.equal(view.setEdit(edit), true);
+  assert.equal(state.editTarget, edit);
+  assert.equal(state.replyTarget, null);
+  assert.equal(state.privateReplyPending.sourceMessageId, "s1");
+  assert.equal(elements.composerContextLabel.textContent, "تعديل الرسالة");
+  assert.equal(view.clear(), true);
+  assert.equal(state.replyTarget, null);
+  assert.equal(state.editTarget, null);
+  assert.equal(state.privateReplyPending, null);
+  assert.equal(elements.composerContext.classList.contains("hidden"), true);
+});
+
+test("composer state transitions reject invalid messages without changing context", () => {
+  const current = { id: "reply-current", content: "current" };
+  const state = { replyTarget: current, editTarget: null, privateReplyPending: null };
+  const { view } = harness(state);
+  assert.equal(view.setReply(null), false);
+  assert.equal(view.setReply({ id: "deleted", deleted_at: "now" }), false);
+  assert.equal(view.setEdit(null), false);
+  assert.equal(state.replyTarget, current);
+});

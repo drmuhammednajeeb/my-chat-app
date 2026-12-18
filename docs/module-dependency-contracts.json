@@ -4,8 +4,18 @@
   "description": "Explicit contracts for extracted browser modules. Modules using injected dependencies declare dependencyMode=injected and deps.* inputs; other modules retain existing runtime-global contracts. Keep this registry synchronized with script order in index.html. moduleDependencies records direct provider-module edges separately from runtime globals and caller-owned callbacks.",
   "modules": [
     {
-      "path": "modules/message-loader.js",
+      "path": "modules/message-timeline-store.js",
       "loadOrder": 1,
+      "dependsOn": [
+        "deps.state",
+        "deps.compare",
+        "deps.isRevisionNewer"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-loader.js",
+      "loadOrder": 2,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -22,20 +32,17 @@
         "deps.recordPerf",
         "deps.toast",
         "deps.repository",
-        "deps.supabaseClient"
+        "deps.supabaseClient",
+        "deps.timelineStore",
+        "deps.isHardDeletedMessage",
+        "deps.pruneHardDeletedPollRows",
+        "deps.isMessageRevisionNewer",
+        "deps.messageReactions"
       ],
       "dependencyMode": "injected"
     },
     {
       "path": "modules/message-timeline-renderer.js",
-      "loadOrder": 2,
-      "dependsOn": [
-        "deps.document"
-      ],
-      "dependencyMode": "injected"
-    },
-    {
-      "path": "modules/message-bubble-structure.js",
       "loadOrder": 3,
       "dependsOn": [
         "deps.document"
@@ -43,7 +50,7 @@
       "dependencyMode": "injected"
     },
     {
-      "path": "modules/message-text-sticker-renderer.js",
+      "path": "modules/message-bubble-structure.js",
       "loadOrder": 4,
       "dependsOn": [
         "deps.document"
@@ -51,8 +58,16 @@
       "dependencyMode": "injected"
     },
     {
-      "path": "modules/message-reactions.js",
+      "path": "modules/message-text-sticker-renderer.js",
       "loadOrder": 5,
+      "dependsOn": [
+        "deps.document"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-reactions.js",
+      "loadOrder": 6,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -65,7 +80,7 @@
     },
     {
       "path": "modules/voice-recorder.js",
-      "loadOrder": 6,
+      "loadOrder": 7,
       "dependsOn": [
         "state",
         "toast"
@@ -73,12 +88,12 @@
     },
     {
       "path": "modules/audio-player.js",
-      "loadOrder": 7,
+      "loadOrder": 8,
       "dependsOn": []
     },
     {
       "path": "modules/app-updater.js",
-      "loadOrder": 8,
+      "loadOrder": 9,
       "loadingMode": "idle",
       "dependsOn": [
         "state"
@@ -86,34 +101,34 @@
     },
     {
       "path": "modules/auth-error-messages.js",
-      "loadOrder": 9,
+      "loadOrder": 10,
       "dependsOn": []
     },
     {
       "path": "modules/auth-light.js",
-      "loadOrder": 10,
+      "loadOrder": 11,
       "dependsOn": [
         "state"
       ]
     },
     {
       "path": "modules/runtime-config.js",
-      "loadOrder": 11,
-      "dependsOn": []
-    },
-    {
-      "path": "modules/password-strength.js",
       "loadOrder": 12,
       "dependsOn": []
     },
     {
-      "path": "modules/signup-name-validation.js",
+      "path": "modules/password-strength.js",
       "loadOrder": 13,
       "dependsOn": []
     },
     {
-      "path": "modules/conversation-search.js",
+      "path": "modules/signup-name-validation.js",
       "loadOrder": 14,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/conversation-search.js",
+      "loadOrder": 15,
       "loadingMode": "on-demand",
       "dependsOn": [
         "supabaseClient"
@@ -121,7 +136,7 @@
     },
     {
       "path": "modules/performance-analytics.js",
-      "loadOrder": 15,
+      "loadOrder": 16,
       "dependsOn": [
         "localStorage",
         "performance",
@@ -132,19 +147,20 @@
     },
     {
       "path": "modules/diagnostics-controller.js",
-      "loadOrder": 16,
+      "loadOrder": 17,
       "dependsOn": [
         "deps.state",
         "deps.document",
         "deps.window",
         "deps.$",
-        "deps.performanceSummary"
+        "deps.performanceSummary",
+        "deps.diagnosticsState"
       ],
       "dependencyMode": "injected"
     },
     {
       "path": "modules/notifications-controller.js",
-      "loadOrder": 17,
+      "loadOrder": 18,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -163,7 +179,7 @@
     },
     {
       "path": "modules/message-render-preparation.js",
-      "loadOrder": 18,
+      "loadOrder": 19,
       "dependsOn": [
         "deps.message",
         "deps.conversation",
@@ -181,7 +197,7 @@
     },
     {
       "path": "modules/message-lifecycle.js",
-      "loadOrder": 19,
+      "loadOrder": 20,
       "dependsOn": [
         "deps.state",
         "deps.now",
@@ -193,7 +209,7 @@
     },
     {
       "path": "modules/user-settings-theme-controller.js",
-      "loadOrder": 20,
+      "loadOrder": 21,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -205,8 +221,89 @@
       "dependencyMode": "injected"
     },
     {
+      "path": "modules/composer-attachment-state.js",
+      "loadOrder": 22,
+      "dependsOn": [
+        "deps.state"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/session-identity-controller.js",
+      "loadOrder": 23,
+      "dependsOn": [
+        "deps.state",
+        "deps.$",
+        "deps.clearTimeout",
+        "deps.attachmentDraft",
+        "deps.userSettingsThemeController",
+        "deps.voiceMessagePlayer",
+        "deps.realtimeService",
+        "deps.console",
+        "deps.getVoiceRecorder",
+        "deps.getMessageReactions",
+        "deps.getConversationDraftController",
+        "deps.stopMessagePolling",
+        "deps.getUserDirectoryDataController",
+        "deps.getCustomListsController",
+        "deps.getNotificationsController",
+        "deps.getStatusWorkspace",
+        "deps.stopPresence",
+        "deps.renderNotificationBadge",
+        "deps.getNavigationHistoryController",
+        "deps.getConversationNavigationController",
+        "deps.getListPaneStateController",
+        "deps.timelineStore"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/team-state-controller.js",
+      "loadOrder": 24,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/group-membership-history-controller.js",
+      "loadOrder": 25,
+      "dependsOn": [],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-read-state.js",
+      "loadOrder": 26,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/team-search-state.js",
+      "loadOrder": 27,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/group-settings-state.js",
+      "loadOrder": 28,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/conversation-realtime-controller.js",
+      "loadOrder": 29,
+      "dependsOn": [
+        "deps.realtimeService"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-realtime-events.js",
+      "loadOrder": 30,
+      "dependsOn": []
+    },
+    {
+      "path": "modules/personal-chat-realtime-events.js",
+      "loadOrder": 31,
+      "dependsOn": []
+    },
+    {
       "path": "modules/conversation-workspace.js",
-      "loadOrder": 21,
+      "loadOrder": 32,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -228,7 +325,7 @@
     },
     {
       "path": "modules/conversation-navigation-controller.js",
-      "loadOrder": 22,
+      "loadOrder": 33,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -250,7 +347,8 @@
         "deps.renderMyChannels",
         "deps.renderTeamDashboard",
         "deps.showTeamDashboardSkeleton",
-        "deps.loadTeamDashboard"
+        "deps.loadTeamDashboard",
+        "deps.getConversationFilter"
       ],
       "dependencyMode": "injected",
       "moduleDependencies": [
@@ -259,14 +357,14 @@
     },
     {
       "path": "modules/conversation-image-policy.js",
-      "loadOrder": 23,
+      "loadOrder": 34,
       "dependsOn": [
         "window"
       ]
     },
     {
       "path": "modules/profile-status-and-conversation-images.js",
-      "loadOrder": 24,
+      "loadOrder": 35,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -279,7 +377,7 @@
     },
     {
       "path": "modules/status-workspace.js",
-      "loadOrder": 25,
+      "loadOrder": 36,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -291,7 +389,7 @@
     },
     {
       "path": "modules/backup-restore.js",
-      "loadOrder": 26,
+      "loadOrder": 37,
       "dependsOn": [
         "state",
         "supabaseClient",
@@ -301,7 +399,7 @@
     },
     {
       "path": "modules/conversation-composer-view.js",
-      "loadOrder": 27,
+      "loadOrder": 38,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -311,7 +409,7 @@
     },
     {
       "path": "modules/message-media-presentation.js",
-      "loadOrder": 28,
+      "loadOrder": 39,
       "dependsOn": [
         "deps.document"
       ],
@@ -319,7 +417,7 @@
     },
     {
       "path": "modules/message-options-presentation.js",
-      "loadOrder": 29,
+      "loadOrder": 40,
       "dependsOn": [
         "deps.document",
         "deps.window"
@@ -328,7 +426,7 @@
     },
     {
       "path": "modules/message-gesture-presentation.js",
-      "loadOrder": 30,
+      "loadOrder": 41,
       "dependsOn": [
         "deps.window"
       ],
@@ -336,7 +434,7 @@
     },
     {
       "path": "modules/message-status-presentation.js",
-      "loadOrder": 31,
+      "loadOrder": 42,
       "dependsOn": [
         "deps.document"
       ],
@@ -344,7 +442,7 @@
     },
     {
       "path": "modules/message-pin-presentation.js",
-      "loadOrder": 32,
+      "loadOrder": 43,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -357,7 +455,7 @@
     },
     {
       "path": "modules/custom-lists-view.js",
-      "loadOrder": 33,
+      "loadOrder": 44,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -371,7 +469,7 @@
     },
     {
       "path": "modules/custom-lists-controller.js",
-      "loadOrder": 34,
+      "loadOrder": 45,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -387,7 +485,7 @@
     },
     {
       "path": "modules/older-message-loader.js",
-      "loadOrder": 35,
+      "loadOrder": 46,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -401,18 +499,19 @@
         "deps.reconcileMessageTimeline",
         "deps.toast",
         "deps.repository",
-        "deps.supabaseClient"
+        "deps.supabaseClient",
+        "deps.timelineStore"
       ],
       "dependencyMode": "injected"
     },
     {
       "path": "modules/user-directory-query-policy.js",
-      "loadOrder": 36,
+      "loadOrder": 47,
       "dependsOn": []
     },
     {
       "path": "modules/user-directory-data-controller.js",
-      "loadOrder": 37,
+      "loadOrder": 48,
       "dependsOn": [
         "deps.state",
         "deps.$",
@@ -432,7 +531,7 @@
     },
     {
       "path": "modules/user-directory-view-controller.js",
-      "loadOrder": 38,
+      "loadOrder": 49,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -451,7 +550,7 @@
     },
     {
       "path": "modules/conversation-organization-controller.js",
-      "loadOrder": 39,
+      "loadOrder": 50,
       "dependsOn": [
         "deps.state",
         "deps.supabaseClient",
@@ -466,7 +565,7 @@
     },
     {
       "path": "modules/conversation-lifecycle-controller.js",
-      "loadOrder": 40,
+      "loadOrder": 51,
       "dependsOn": [
         "deps.afterOpen",
         "deps.canClose",
@@ -483,7 +582,7 @@
     },
     {
       "path": "modules/list-pane-state-controller.js",
-      "loadOrder": 41,
+      "loadOrder": 52,
       "dependsOn": [
         "deps.state",
         "deps.document",
@@ -492,13 +591,15 @@
         "deps.loadDirectory",
         "deps.renderTeamDashboard",
         "deps.renderMyChannels",
-        "deps.renderConversations"
+        "deps.renderConversations",
+        "deps.teamSearchStateController",
+        "deps.renderTeamGroups"
       ],
       "dependencyMode": "injected"
     },
     {
       "path": "modules/workspace-host-controller.js",
-      "loadOrder": 42,
+      "loadOrder": 53,
       "dependsOn": [
         "deps.document",
         "deps.isAuthorized"
@@ -507,7 +608,7 @@
     },
     {
       "path": "modules/conversation-drafts.js",
-      "loadOrder": 43,
+      "loadOrder": 54,
       "dependsOn": [
         "deps.storage"
       ],
@@ -515,7 +616,7 @@
     },
     {
       "path": "modules/navigation-history-controller.js",
-      "loadOrder": 44,
+      "loadOrder": 55,
       "dependsOn": [
         "deps.window",
         "deps.getSnapshot",
@@ -523,6 +624,28 @@
         "deps.fallbackBack",
         "deps.onRestoreError",
         "deps.state"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/conversation-actions-controller.js",
+      "loadOrder": 56,
+      "dependsOn": [
+        "deps.state",
+        "deps.saveUserConversationSettings",
+        "deps.toast",
+        "deps.prompt",
+        "deps.window",
+        "deps.$",
+        "deps.openGroupManagement",
+        "deps.setMessageSelectionMode",
+        "deps.openStarredMessages",
+        "deps.toggleFavoriteConversation",
+        "deps.openCustomListPicker",
+        "deps.clearActiveConversation",
+        "deps.leaveActiveGroup",
+        "deps.getNavigationHistoryController",
+        "deps.groupRole"
       ],
       "dependencyMode": "injected"
     }

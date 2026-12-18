@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-loader.js', import.meta.url), 'utf8');
+const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const sandbox = { console, Date, Set, Map, Array, Number, String, Promise, Object, setTimeout, clearTimeout };
 sandbox.window = sandbox;
 vm.runInNewContext(repositorySource, sandbox, { filename: 'chat-message-repository.js' });
+vm.runInNewContext(timelineStoreSource, sandbox, { filename: 'message-timeline-store.js' });
 vm.runInNewContext(source, sandbox, { filename: 'message-loader.js' });
 const { loadMessages } = sandbox.BizmindMessageLoader;
 
@@ -56,6 +58,8 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
   const oldNode = new Element('article'); oldNode.className = 'message'; oldNode.dataset.messageId = 'old';
   area.append(oldNode);
   const calls = { render: [], receipt: 0, toast: [], logs: [] };
+  const compareMessagesChronologically = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  const timelineStore = sandbox.BizmindMessageTimelineStore.create({ state, compare: compareMessagesChronologically });
   const supabaseClient = {
     rpc() { return Promise.resolve({ data: null, error: null }); },
     from(table) {
@@ -67,12 +71,12 @@ function harness({ rows = [], error = null, render = null, metadata = {}, before
   };
   const repository = sandbox.window.BizmindChatMessageRepository.create({ supabaseClient });
   const deps = {
-    state, $: () => area, supabaseClient, repository,
+    state, $: () => area, supabaseClient, repository, timelineStore,
     document: { visibilityState: 'visible', createElement: tag => new Element(tag) },
     updateNewMessagesIndicator() {},
     diagLog: (...args) => calls.logs.push(args),
     recordPerf() {},
-    compareMessagesChronologically: (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id)),
+    compareMessagesChronologically,
     loadMessagePins: async () => metadata.pins ?? true,
     loadPrivateReplyContexts: async () => metadata.privateReplies ?? true,
     renderMessage: async message => {
@@ -273,4 +277,259 @@ test('cleared-before boundary is strict and filters messages at or before the cu
     rows, rows, 'conversation-1', cutoff, cutoff, compare, new Set()
   );
   assert.deepEqual(merged.map(message => message.id), ['after']);
+});
+
+test('render rollback cannot restore a hard-deleted row from its pre-render snapshot', async () => {
+  const rows = [
+    { id: 'new-1', conversation_id: 'conversation-1', created_at: '2026-01-01T00:00:00Z' },
+    { id: 'new-2', conversation_id: 'conversation-1', created_at: '2026-01-02T00:00:00Z' }
+  ];
+  const h = harness({ rows });
+  h.state.messageHardDeletedIds = new Map([['conversation-1', new Set()]]);
+  h.state.replyMessages.set('old', { id: 'old', conversation_id: 'conversation-1', content: 'cached parent' });
+  let count = 0;
+  h.deps.renderMessage = async message => {
+    count += 1;
+    if (count === 1) {
+      h.state.messageHardDeletedIds.get('conversation-1').add('old');
+      h.deps.timelineStore.remove('old', { conversationId: 'conversation-1' });
+      h.state.messageIds.delete('old');
+      h.area.children = h.area.children.filter(node => node.dataset?.messageId !== 'old');
+      const node = new Element('article'); node.className = 'message'; node.dataset.messageId = message.id;
+      h.area.append(node); h.state.messageIds.add(message.id); return true;
+    }
+    return false;
+  };
+  assert.equal(await loadMessages(h.deps), false);
+  assert.deepEqual(Array.from(h.state.messages, message => message.id), []);
+  assert.equal(h.state.messageIds.has('old'), false);
+  assert.equal(h.state.replyMessages.has('old'), false);
+  assert.equal(h.area.querySelectorAll('.message').some(node => node.dataset.messageId === 'old'), false);
+  assert.equal(h.area.querySelectorAll('.message').length, 0);
+});
+
+
+test('clear-before invalidation fences pending loads and clears pre-boundary timeline metadata', () => {
+  const h = harness();
+  h.state.messagePollGeneration = 4;
+  h.state.messagePollBusy = true;
+  h.state.messagePollCursor = { id: 'old' };
+  h.state.messagePollLastCheckedAt = '2026-01-01T00:00:00Z';
+  h.state.messagePollOffset = 12;
+  h.state.loadedHistoryIds = new Set(['old']);
+  h.state.renderingMessageIds = new Set(['old']);
+  h.state.privateReplyContexts = new Map([['old', { quoted_content: 'old quote' }]]);
+  h.state.pinnedMessages = new Map([['old', {}]]);
+  h.state.messageHardDeletedIds = new Map([['conversation-1', new Set(['hard-deleted'])]]);
+  h.state.replyTarget = { id: 'old' };
+  h.state.editTarget = { id: 'old' };
+  const oldLoadVersion = h.state.messageLoadVersion;
+  const oldPollGeneration = h.state.messagePollGeneration;
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'conversation-1', h.deps.timelineStore), true);
+  assert.equal(h.state.messageLoadVersion, oldLoadVersion + 1);
+  assert.equal(h.state.messagePollGeneration, oldPollGeneration + 1);
+  assert.equal(h.state.messagePollBusy, false);
+  assert.equal(h.state.messagePollCursor, null);
+  assert.equal(h.state.messagePollLastCheckedAt, null);
+  assert.equal(h.state.messagePollOffset, 0);
+  assert.equal(h.state.messageLoadPromise, null);
+  assert.equal(h.state.isLoadingMessages, false);
+  assert.equal(h.state.hasMoreMessages, false);
+  assert.equal(h.state.loadingOlderMessages, false);
+  assert.equal(h.state.loadingOlderRequestId, null);
+  assert.equal(h.state.batchRenderingMessages, false);
+  assert.equal(h.state.messages.length, 0);
+  assert.equal(h.state.messageIds.size, 0);
+  assert.equal(h.state.renderingMessageIds.size, 0);
+  assert.equal(h.state.loadedHistoryIds.size, 0);
+  assert.equal(h.state.replyMessages.size, 0);
+  assert.equal(h.state.privateReplyContexts.size, 0);
+  assert.equal(h.state.pinnedMessages.size, 0);
+  assert.equal(h.state.messageHardDeletedIds.get('conversation-1').has('hard-deleted'), true);
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'other-conversation', h.deps.timelineStore), false);
+});
+
+
+test('jump-to-message fails closed before querying when hidden-message readiness is unknown', async () => {
+  const state = { active: { id: 'conversation-1' }, hiddenMessageIdsReady: false };
+  let queries = 0;
+  const notices = [];
+  const result = await sandbox.BizmindMessageLoader.jumpToMessage({
+    state,
+    $: () => null,
+    document: { querySelectorAll: () => [] },
+    supabaseClient: { from() { queries += 1; throw new Error('must not query'); } },
+    timelineStore: { replace() {} },
+    toast: message => notices.push(message)
+  }, 'hidden-target');
+  assert.equal(result, false);
+  assert.equal(queries, 0);
+  assert.equal(notices.length, 1);
+  assert.equal(state.isLoadingMessages, undefined);
+});
+
+test('jump-to-message scrolls an existing visible row without starting a fetch', async () => {
+  const state = { active: { id: 'conversation-1' }, hiddenMessageIdsReady: true, hiddenMessageIds: new Set() };
+  const events = [];
+  const row = {
+    dataset: { messageId: 'already-rendered' },
+    classList: { add: value => events.push(['add', value]), remove: value => events.push(['remove', value]) },
+    scrollIntoView: options => events.push(['scroll', options])
+  };
+  let queries = 0;
+  const result = await sandbox.BizmindMessageLoader.jumpToMessage({
+    state,
+    $: () => null,
+    document: { querySelectorAll: () => [row] },
+    supabaseClient: { from() { queries += 1; throw new Error('existing rows must not fetch'); } },
+    timelineStore: { replace() {} }
+  }, 'already-rendered');
+  assert.equal(result, true);
+  assert.equal(queries, 0);
+  assert.equal(events[0][0], 'scroll');
+  assert.equal(events[0][1].behavior, 'smooth');
+  assert.equal(events[0][1].block, 'center');
+  assert.deepEqual(events[1], ['add', 'flash']);
+});
+
+test('jump-to-message reconciles realtime inserts and excludes hidden and hard-deleted rows', async () => {
+  const conversationId = 'conversation-1';
+  const target = { id: 'target', conversation_id: conversationId, created_at: '2026-01-02T00:00:00Z' };
+  const hardDeleted = { id: 'deleted', conversation_id: conversationId, created_at: '2026-01-01T00:00:00Z' };
+  const hidden = { id: 'hidden', conversation_id: conversationId, created_at: '2026-01-03T00:00:00Z' };
+  const realtime = { id: 'realtime', conversation_id: conversationId, created_at: '2026-01-04T00:00:00Z' };
+  const state = {
+    active: { id: conversationId }, user: { id: 'user-1' }, hiddenMessageIdsReady: true,
+    hiddenMessageIds: new Set(['hidden']), messageLoadVersion: 0, messages: [],
+    messageHardDeletedIds: new Map([[conversationId, new Set(['deleted'])]]),
+    messageIds: new Set(), renderingMessageIds: new Set(), replyMessages: new Map(),
+    activeChatPreference: null
+  };
+  const area = {
+    children: [],
+    replaceChildren(...nodes) { this.children = nodes; },
+    querySelectorAll(selector) { return selector === '.message' ? this.children.filter(node => node.className === 'message') : []; }
+  };
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  const query = result => {
+    let filter = '';
+    const builder = {
+      select() { return this; }, eq() { return this; }, gt() { return this; },
+      or(value) { filter = value; return this; }, order() { return this; }, limit() { return this; },
+      in() { return this; },
+      maybeSingle() { return Promise.resolve({ data: target, error: null }); },
+      then(resolve, reject) {
+        if (filter.includes('created_at.gt.')) state.messages = [realtime];
+        return Promise.resolve({ data: result, error: null }).then(resolve, reject);
+      }
+    };
+    return builder;
+  };
+  const supabaseClient = {
+    from(table) {
+      assert.equal(table, 'chat_messages');
+      return query(table === 'chat_messages' ? [] : []);
+    }
+  };
+  let rendered = [];
+  const timelineStore = {
+    replace(rows) { state.messages = rows.slice(); },
+    remove(id) { state.messages = state.messages.filter(message => message.id !== id); }
+  };
+  const result = await sandbox.BizmindMessageLoader.jumpToMessage({
+    state, $: () => area, document: { querySelectorAll: () => area.querySelectorAll('.message') },
+    supabaseClient, timelineStore, toast: message => { throw new Error(message); },
+    isHardDeletedMessage: (id, messageId) => state.messageHardDeletedIds.get(id)?.has(messageId) === true,
+    pruneHardDeletedPollRows: (rows, id) => rows.filter(message => message.conversation_id !== id || !state.messageHardDeletedIds.get(id)?.has(message.id)),
+    isMessageRevisionNewer: (incoming, current) => Date.parse(incoming.updated_at || incoming.created_at) > Date.parse(current.updated_at || current.created_at),
+    compareMessagesChronologically: compare,
+    loadMessagePins: async () => true, loadPrivateReplyContexts: async () => true,
+    messageReactions: { load: async () => true },
+    renderMessage: async message => {
+      rendered.push(message.id);
+      const node = {
+        className: 'message', dataset: { messageId: message.id },
+        scrollIntoView() {},
+        classList: { add() {}, remove() {} }
+      };
+      area.children.push(node); state.messageIds.add(message.id); return true;
+    }
+  }, 'target');
+  assert.equal(result, true);
+  assert.deepEqual(rendered, ['target', 'realtime']);
+  assert.deepEqual(state.messages.map(message => message.id), ['target', 'realtime']);
+  assert.equal(state.messageIds.has('deleted'), false);
+  assert.equal(state.messageIds.has('hidden'), false);
+  assert.equal(state.isLoadingMessages, false);
+});
+
+
+test('jump-to-message keeps the authoritative timeline coherent when optional reply-parent lookup fails', async () => {
+  const conversationId = 'conversation-parent-failure';
+  const target = { id: 'target', conversation_id: conversationId, reply_to: 'missing-parent', created_at: '2026-01-02T00:00:00Z' };
+  const state = {
+    active: { id: conversationId }, user: { id: 'user-1' },
+    hiddenMessageIdsReady: true, hiddenMessageIds: new Set(),
+    messageLoadVersion: 0, messages: [{ id: 'old', conversation_id: conversationId, created_at: '2026-01-01T00:00:00Z' }],
+    messageHardDeletedIds: new Map([[conversationId, new Set()]]),
+    messageIds: new Set(['old']), renderingMessageIds: new Set(),
+    replyMessages: new Map([['old-parent', { id: 'old-parent', conversation_id: conversationId }]]),
+    activeChatPreference: null
+  };
+  const oldNode = { className: 'message', dataset: { messageId: 'old' } };
+  const area = {
+    children: [oldNode],
+    replaceChildren(...nodes) { this.children = nodes; },
+    querySelectorAll(selector) { return selector === '.message' ? this.children.filter(node => node.className === 'message') : []; }
+  };
+  const compare = (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at) || String(a.id).localeCompare(String(b.id));
+  let parentLookups = 0;
+  const supabaseClient = {
+    from(table) {
+      assert.equal(table, 'chat_messages');
+      let isParentLookup = false;
+      return {
+        select() { return this; }, eq() { return this; }, gt() { return this; },
+        or() { return this; }, order() { return this; }, limit() { return this; },
+        in() { isParentLookup = true; parentLookups += 1; return this; },
+        maybeSingle() { return Promise.resolve({ data: target, error: null }); },
+        then(resolve, reject) {
+          const result = isParentLookup
+            ? { data: null, error: new Error('reply-parent service unavailable') }
+            : { data: [], error: null };
+          return Promise.resolve(result).then(resolve, reject);
+        }
+      };
+    }
+  };
+  const timelineStore = {
+    replace(rows) { state.messages = rows.slice(); },
+    remove(id) { state.messages = state.messages.filter(message => message.id !== id); }
+  };
+  const rendered = [], notices = [];
+  const result = await sandbox.BizmindMessageLoader.jumpToMessage({
+    state, $: () => area, document: { querySelectorAll: () => area.querySelectorAll('.message') },
+    supabaseClient, timelineStore, toast: message => notices.push(message),
+    isHardDeletedMessage: (id, messageId) => state.messageHardDeletedIds.get(id)?.has(messageId) === true,
+    pruneHardDeletedPollRows: (rows, id) => rows.filter(message => message.conversation_id !== id || !state.messageHardDeletedIds.get(id)?.has(message.id)),
+    isMessageRevisionNewer: (incoming, current) => Date.parse(incoming.updated_at || incoming.created_at) > Date.parse(current.updated_at || current.created_at),
+    compareMessagesChronologically: compare,
+    loadMessagePins: async () => true, loadPrivateReplyContexts: async () => true,
+    messageReactions: { load: async () => true },
+    renderMessage: async message => {
+      rendered.push(message.id);
+      area.children.push({ className: 'message', dataset: { messageId: message.id }, scrollIntoView() {}, classList: { add() {}, remove() {} } });
+      state.messageIds.add(message.id);
+      return true;
+    }
+  }, 'target');
+  assert.equal(parentLookups, 1);
+  assert.equal(result, true);
+  assert.deepEqual(rendered, ['target']);
+  assert.deepEqual(state.messages.map(message => message.id), ['target']);
+  assert.deepEqual(area.querySelectorAll('.message').map(node => node.dataset.messageId), ['target']);
+  assert.equal(state.replyMessages.has('old-parent'), false);
+  assert.equal(state.replyMessages.has('missing-parent'), false);
+  assert.equal(state.isLoadingMessages, false);
+  assert.deepEqual(notices, []);
 });

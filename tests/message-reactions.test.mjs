@@ -256,3 +256,42 @@ test('duplicate rapid toggles for the same user and message are serialized by pe
   assert.equal(state.reactions.get('m1')[0].reaction_type, 'like');
   assert.equal(calls.length, 1);
 });
+
+
+test('session reset releases an old pending guard so the same user can react after reauthentication', async () => {
+  const resolvers = [];
+  const calls = [];
+  const client = {
+    from(table) {
+      assert.equal(table, 'message_reactions');
+      return {
+        insert(payload) {
+          calls.push({ ...payload });
+          return new Promise(resolve => resolvers.push(resolve));
+        },
+        delete() {
+          return { eq() { return this; }, then(resolve) { resolve({ error: null }); } };
+        }
+      };
+    }
+  };
+  const { state, api } = createHarness({ client });
+  const message = { id: 'm1', conversation_id: 'c1' };
+
+  const oldOperation = api.toggle(message, 'like');
+  assert.equal(calls.length, 1);
+
+  api.reset();
+  state.messageLoadVersion += 1;
+  state.user = { id: 'u1' };
+  state.active = { id: 'c1' };
+
+  const newOperation = api.toggle(message, 'heart');
+  assert.equal(calls.length, 2, 'a new session must not be blocked by the previous session pending token');
+
+  resolvers[1]({ error: null });
+  assert.equal(await newOperation, true);
+  resolvers[0]({ error: null });
+  assert.equal(await oldOperation, true);
+  assert.equal(state.reactions.get('m1')[0].reaction_type, 'heart');
+});

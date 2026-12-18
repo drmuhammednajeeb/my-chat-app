@@ -30,8 +30,8 @@ add(
 );
 add(
   "Main inline script within interim ceiling",
-  Boolean(main) && main.body.length <= 260000,
-  main ? `${main.body.length} chars; ceiling 260000` : "not identified"
+  Boolean(main) && main.body.length <= 215000,
+  main ? `${main.body.length} chars; ceiling 215000` : "not identified"
 );
 add(
   "No duplicate static IDs",
