@@ -467,3 +467,42 @@ test("conversation list orders by latest message time while keeping pinned conve
   const ids = list.children.map(shell => shell.children[1].dataset.conversationId);
   assert.deepEqual(ids, ["pinned", "newer", "older"]);
 });
+
+
+test("navigation owner synchronizes the latest visible conversation preview and rejects stale messages", () => {
+  const api = loadApi();
+  let renders = 0;
+  const list = element();
+  const originalReplaceChildren = list.replaceChildren;
+  list.replaceChildren = function (...items) { renders++; originalReplaceChildren.apply(this, items); };
+  const search = element();
+  const state = {
+    conversations: [
+      { id: "a", type: "direct", created_at: "2026-12-01T00:00:00Z", last_message: { id: "old", created_at: "2026-12-17T10:00:00Z" } },
+      { id: "b", type: "direct", created_at: "2026-12-01T00:00:00Z", last_message: { id: "other", created_at: "2026-12-16T10:00:00Z" } }
+    ],
+    conversationsLoading: false, sidebarView: "chats", active: null,
+    hiddenMessageIds: new Set(["hidden"]), user: { id: "user-1" }, profile: null,
+    chatPrefs: new Map(), userConversationSettings: new Map(), chatListItems: new Map(),
+    pinnedConversationIds: new Set(), workspaceClassifications: new Map(), workspaceLabelItems: new Map()
+  };
+  const controller = api.create({
+    state,
+    getConversationCriteria: () => ({ conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null }),
+    document: { createElement: () => element() },
+    window: { innerWidth: 1024 },
+    $: id => id === "search" ? search : id === "conversationList" ? list : element()
+  });
+  const newest = { id: "new", conversation_id: "a", created_at: "2026-12-18T12:00:00Z", content: "latest" };
+  assert.equal(controller.updateConversationPreviewFromMessage(newest), true);
+  assert.equal(state.conversations[0].id, "a");
+  assert.equal(state.conversations[0].last_message.id, "new");
+  assert.equal(renders, 1);
+  const stale = { id: "stale", conversation_id: "a", created_at: "2026-12-15T12:00:00Z", content: "old arrival" };
+  assert.equal(controller.updateConversationPreviewFromMessage(stale), false);
+  assert.equal(state.conversations[0].last_message.id, "new");
+  assert.equal(renders, 1);
+  assert.equal(controller.updateConversationPreviewFromMessage({ id: "hidden", conversation_id: "a", created_at: "2026-12-19T12:00:00Z" }), false);
+  assert.equal(state.conversations[0].last_message.id, "new");
+  assert.equal(controller.updateConversationPreviewFromMessage({ id: "new", conversation_id: "a", created_at: "2026-12-18T12:00:00Z", updated_at: "2026-12-18T12:00:00Z", content: "stale edit" }), false);
+});
