@@ -1720,7 +1720,7 @@ function releaseMessageSendOwnership(context){
 }
 async function sendMessage(){
  if(voiceRecorder.isActive()){toast('أرسل التسجيل أو ألغِه أولاً قبل إرسال رسالة أخرى');return}
- const activeConversation=state.active,draftValue=$('messageInput').value,rawContent=draftValue.trim(),stickerEmoji=$('messageInput').dataset.bizmindStickerEmoji,content=stickerEmoji&&stickerEmoji===rawContent?encodeChatSticker(stickerEmoji):rawContent,file=attachmentDraft.getFile(),conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
+ const activeConversation=state.active,draftValue=$('messageInput').value,content=messageTextStickerRenderer.getComposerContent($('messageInput')),file=attachmentDraft.getFile(),conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
  const activeRole=(activeConversation?.members||[]).find(m=>m.user_id===userId)?.role;if(activeConversation?.type==='channel'&&!['owner','admin'].includes(activeRole)){toast('النشر في هذه القناة مخصص للمشرفين');return}if(activeConversation?.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(activeRole)){toast('الإرسال متاح لمشرفي المجموعة فقط');return}
  if(!conversationId||!userId||(!content&&!file)||state.uploading)return;
  const sendContext=captureMessageSendContext(conversationId,userId);
@@ -1785,7 +1785,7 @@ async function sendMessage(){
   }
   // Clear the submitted draft only while its snapshot is current.
   if(isMessageComposerSnapshotCurrent(composerSnapshot)){
-   $('messageInput').value='';delete $('messageInput').dataset.bizmindStickerEmoji;attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');conversationComposerView.clear();resizeComposer();publishTyping(false);
+   $('messageInput').value='';messageTextStickerRenderer.clearComposerSticker($('messageInput'));attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').replaceChildren();$('attachmentPreview').classList.add('hidden');conversationComposerView.clear();resizeComposer();publishTyping(false);
   }
   if(state.active?.id===conversationId){
    const existing=state.messages.findIndex(m=>m.id===savedMessage.id);
@@ -1804,13 +1804,7 @@ async function sendMessage(){
  }finally{releaseMessageSendOwnership(sendContext)}
 }
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!attachmentDraft.getFile());updateDiagnostics()}
-$('messageInput').addEventListener('input',()=>{
- const input=$('messageInput'),sanitized=messageTextStickerRenderer.sanitizeComposerValue(input.value);
- if(input.value!==sanitized.value)input.value=sanitized.value;
- if(sanitized.stickerEmoji)input.dataset.bizmindStickerEmoji=sanitized.stickerEmoji;
- else if(input.dataset.bizmindStickerEmoji&&input.value.trim()!==input.dataset.bizmindStickerEmoji)delete input.dataset.bizmindStickerEmoji;
- resizeComposer();getConversationDraftController()?.saveCurrent(input.value,{userId:state.user?.id,conversationId:state.active?.id,enabled:!state.editTarget});if(input.value.trim())publishTyping(true);else publishTyping(false)
-});
+$('messageInput').addEventListener('input',()=>{const input=$('messageInput');messageTextStickerRenderer.sanitizeComposerInput(input);resizeComposer();getConversationDraftController()?.saveCurrent(input.value,{userId:state.user?.id,conversationId:state.active?.id,enabled:!state.editTarget});if(input.value.trim())publishTyping(true);else publishTyping(false)});
 $('messageInput').addEventListener('blur',()=>{publishTyping(false);getConversationDraftController()?.flush({currentValue:$('messageInput').value,shouldCapture:()=>!state.editTarget})});
 $('messageInput').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.stopPropagation();requestAnimationFrame(resizeComposer)}});
 $('composerContextCancel').onclick=()=>{if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}cancelComposerContext();resizeComposer()};
