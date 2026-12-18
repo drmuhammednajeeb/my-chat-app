@@ -42,7 +42,7 @@ The following source-level traces were inspected at the verified PR #334 source 
 
 ### Immediate engineering conclusion
 
-The most important remaining ownership debt is not the number of modules; it is the still-shared message timeline/paging graph and the shared backing collections used by Custom Lists and Composer compatibility mirrors. Do not move these fields by changing initializer metadata alone. The next semantic phase should trace every writer and cleanup path for `messages`, `messageIds`, `replyMessages`, timeline/paging generations, and `customLists` / `chatListItems`, then design a narrow owner API with stale-request and session-reset tests before changing call sites.
+The most important remaining ownership debt is not the number of modules; it is the still-shared message timeline/paging graph and the shared backing collections used by Custom Lists and Composer compatibility mirrors. Do not move these fields by changing initializer metadata alone. The next semantic phase should trace every writer and cleanup path for `messages`, `loadedHistoryIds`, `renderingMessageIds`, timeline/paging generations, and `customLists` / `chatListItems`, then design a narrow owner API with stale-request and session-reset tests before changing call sites.
 
 ## Method and limits
 
