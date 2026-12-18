@@ -272,6 +272,7 @@ function setSidebarView(view){
       getConversationCriteria: () => root.BizmindListPaneStateController?.getConversationCriteria?.() ?? { conversationFilter: 'all', activeListId: null, workspaceCategory: 'all', workspaceActiveLabelId: null }
     });
     root.BizmindConversationNavigationController = controller;
+    root.updateConversationPreviewFromMessage = controller.updateConversationPreviewFromMessage;
     root.renderConversations = controller.renderConversations;
     root.setSidebarView = controller.setSidebarView;
   }
