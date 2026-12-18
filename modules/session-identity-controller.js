@@ -7,6 +7,7 @@
     const renderIndex = deps?.renderIndex;
     const replyParentCache = deps?.replyParentCache;
     const pinStore = deps?.pinStore;
+    const historyIndex = deps?.historyIndex;
     const $ = deps?.$;
     const attachmentDraft = deps?.attachmentDraft;
     const userSettingsThemeController = deps?.userSettingsThemeController;
@@ -114,7 +115,7 @@
       state.replyTarget = null;
       state.editTarget = null;
       state.newMessageCount = 0;
-      state.loadedHistoryIds?.clear?.();
+      if (historyIndex?.clear) historyIndex.clear(); else state.loadedHistoryIds?.clear?.();
       state.messageRenderPromises?.clear?.();
       state.receiptQueues?.clear?.();
 
