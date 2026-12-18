@@ -79,3 +79,12 @@ test('composer helpers keep internal sticker tokens out of the editable value', 
  renderer.clearComposerSticker(input);
  assert.equal(input.dataset.bizmindStickerEmoji,undefined);
 });
+
+test('message previews hide deleted and hidden content and format stickers consistently',()=>{
+ const renderer=setup();
+ assert.equal(renderer.previewMessage(null,new Set()),'رسالة غير متاحة');
+ assert.equal(renderer.previewMessage({id:'m1',content:'secret'},new Set(['m1'])),'رسالة مخفية لديك');
+ assert.equal(renderer.previewMessage({id:'m1',deleted_at:'2026-12-18T00:00:00Z'},new Set()),'تم حذف هذه الرسالة');
+ assert.equal(renderer.previewMessage({id:'m1',content:'[[bizmind-sticker:🔥]]'},new Set()),'ملصق 🔥');
+ assert.equal(renderer.previewMessage({id:'m1',content:'hello'},new Set()),'hello');
+});
