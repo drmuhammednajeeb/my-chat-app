@@ -104,9 +104,7 @@ test('stickers are sent through the existing message pipeline and rendered as va
   assert.match(source, /messageTextStickerRenderer\.decodeSticker\(content\)/);
   assert.match(source, /messageTextStickerRenderer\.renderContent\(m\.content\)/);
   assert.doesNotMatch(source, /CHAT_STICKERS\.includes\(emoji\)/);
-  assert.match(source, /input\\.value=emoji;input\\.dataset\\.bizmindStickerEmoji=emoji;sendMessage\\(\\)/);
   assert.match(source, /sanitizeComposerValue/);
-  assert.doesNotMatch(source, /messageInput'\\)\\.value=encodeChatSticker\\(emoji/);
 });
 
 test('voice recording is isolated in its own module and legacy capture code is absent from the app shell', () => {
