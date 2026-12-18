@@ -33,7 +33,11 @@
         "deps.toast",
         "deps.repository",
         "deps.supabaseClient",
-        "deps.timelineStore"
+        "deps.timelineStore",
+        "deps.isHardDeletedMessage",
+        "deps.pruneHardDeletedPollRows",
+        "deps.isMessageRevisionNewer",
+        "deps.messageReactions"
       ],
       "dependencyMode": "injected"
     },
