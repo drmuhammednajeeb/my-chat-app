@@ -159,10 +159,11 @@ test("locally hidden messages are excluded from the pinned banner and pin marks"
 });
 
 test('presentation requires the private pin owner and never falls back to shared state',()=>{
-  const sandbox={window:{},document,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
+  const fakeDocument={querySelectorAll:()=>[]};
+  const sandbox={window:{},document:fakeDocument,console,Date,Set,Map,Array,Number,String,Object,JSON,Math,Promise};
   vm.runInNewContext(source,sandbox);
   const state={user:{id:'me'},active:{id:'c1',members:[]},messages:[],pinnedMessages:new Map()};
   assert.throws(()=>sandbox.window.BizmindMessagePinPresentation.create({
-    state,document,$:()=>new FakeElement(),messagePreview:()=>'',jumpToMessage:()=>{},toggleMessagePin:()=>{}
+    state,document:fakeDocument,$:()=>new FakeElement(),messagePreview:()=>'',jumpToMessage:()=>{},toggleMessagePin:()=>{}
   }),/pinStore/);
 });
