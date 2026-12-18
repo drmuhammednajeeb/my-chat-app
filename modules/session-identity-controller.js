@@ -6,6 +6,7 @@
     const timelineStore = deps?.timelineStore;
     const renderIndex = deps?.renderIndex;
     const replyParentCache = deps?.replyParentCache;
+    const pinStore = deps?.pinStore;
     const $ = deps?.$;
     const attachmentDraft = deps?.attachmentDraft;
     const userSettingsThemeController = deps?.userSettingsThemeController;
