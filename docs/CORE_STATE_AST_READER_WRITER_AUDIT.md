@@ -2,7 +2,7 @@
 
 ## Scope
 
-This audit parses all 58 extracted `modules/*.js` files and inline executable scripts in both `index.html` and `index.template.html`. It uses Acorn 8.15.0 and fails closed on JavaScript parse errors. The report is emitted as JSON by:
+This audit parses all 59 extracted `modules/*.js` files and inline executable scripts in both `index.html` and `index.template.html`. It uses Acorn 8.15.0 and fails closed on JavaScript parse errors. The report is emitted as JSON by:
 
 ```sh
 npm install --no-save --no-package-lock --ignore-scripts acorn@8.15.0
