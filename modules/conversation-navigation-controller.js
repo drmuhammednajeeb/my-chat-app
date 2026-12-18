@@ -90,7 +90,13 @@ function renderConversations(section=navigationState.sidebarView==='groups'?'gro
   selfRow.addEventListener('click',()=>openConversation(selfConversation));list.append(selfRow);
  }
  const showGroups=section==='groups'||conversationFilter==='groups';
- const rows=state.conversations.filter(c=>showGroups?c.type==='group'&&!isSelfConversation(c):c.type==='direct').slice().sort((a,b)=>Number(!!(state.pinnedConversationIds?.has(b.id)||state.chatPrefs.get(b.id)?.is_shortcut))-Number(!!(state.pinnedConversationIds?.has(a.id)||state.chatPrefs.get(a.id)?.is_shortcut))).filter(c=>{
+ const rows=state.conversations.filter(c=>showGroups?c.type==='group'&&!isSelfConversation(c):c.type==='direct').slice().sort((a,b)=>{
+  const pinnedA=!!(state.pinnedConversationIds?.has(a.id)||state.chatPrefs.get(a.id)?.is_shortcut);
+  const pinnedB=!!(state.pinnedConversationIds?.has(b.id)||state.chatPrefs.get(b.id)?.is_shortcut);
+  if(pinnedA!==pinnedB)return Number(pinnedB)-Number(pinnedA);
+  const activity=conversation=>Date.parse(conversation.last_message?.created_at||conversation.last_message_at||conversation.created_at||'')||0;
+  return activity(b)-activity(a)||String(a.id||'').localeCompare(String(b.id||''));
+ }).filter(c=>{
   const pref=state.chatPrefs.get(c.id)||{},archived=!!pref.is_archived;
   if(showGroups&&archived)return false;
   if(!showGroups&&(conversationFilter==='archived'?!archived:archived))return false;
