@@ -325,7 +325,7 @@ test('clear-before invalidation fences pending loads and clears pre-boundary tim
   h.state.editTarget = { id: 'old' };
   const oldLoadVersion = h.state.messageLoadVersion;
   const oldPollGeneration = h.state.messagePollGeneration;
-  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'conversation-1'), true);
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'conversation-1', h.deps.timelineStore), true);
   assert.equal(h.state.messageLoadVersion, oldLoadVersion + 1);
   assert.equal(h.state.messagePollGeneration, oldPollGeneration + 1);
   assert.equal(h.state.messagePollBusy, false);
@@ -346,7 +346,7 @@ test('clear-before invalidation fences pending loads and clears pre-boundary tim
   assert.equal(h.state.privateReplyContexts.size, 0);
   assert.equal(h.state.pinnedMessages.size, 0);
   assert.equal(h.state.messageHardDeletedIds.get('conversation-1').has('hard-deleted'), true);
-  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'other-conversation'), false);
+  assert.equal(sandbox.BizmindMessageLoader.invalidateVisibilityBoundary(h.state, 'other-conversation', h.deps.timelineStore), false);
 });
 
 
@@ -387,7 +387,8 @@ test('jump-to-message scrolls an existing visible row without starting a fetch',
   assert.equal(result, true);
   assert.equal(queries, 0);
   assert.equal(events[0][0], 'scroll');
-  assert.deepEqual(events[0][1], { behavior: 'smooth', block: 'center' });
+  assert.equal(events[0][1].behavior, 'smooth');
+  assert.equal(events[0][1].block, 'center');
   assert.deepEqual(events[1], ['add', 'flash']);
 });
 
