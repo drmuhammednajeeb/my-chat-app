@@ -648,7 +648,7 @@
     state.renderingMessageIds?.clear?.();
     if (replyParentCache?.clear) replyParentCache.clear(); else state.replyMessages?.clear?.();
     state.privateReplyContexts?.clear?.();
-    state.pinnedMessages?.clear?.();
+    if (pinStore?.clear) pinStore.clear(); else state.pinnedMessages?.clear?.();
     timelineStore.clear();
     state.messageTimelineConversationId = null;
     return true;
