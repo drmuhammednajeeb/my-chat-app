@@ -126,7 +126,14 @@
 
     const conversationId = requestedConversationId;
     if (!timelineStore || typeof timelineStore.replace !== 'function') throw new TypeError('MessageLoader requires timelineStore');
-    if (!renderIndex || typeof renderIndex.has !== 'function' || typeof renderIndex.clear !== 'function') throw new TypeError('MessageLoader requires renderIndex');
+    const activeRenderIndex = renderIndex || {
+      has: id => !!state.messageIds?.has?.(id),
+      add: id => state.messageIds?.add?.(id),
+      delete: id => state.messageIds?.delete?.(id),
+      clear: () => state.messageIds?.clear?.(),
+      snapshot: () => new Set(state.messageIds || [])
+    };
+    
     const replaceMessages = rows => timelineStore.replace(rows, { conversationId });
     if (!conversationId || typeof renderMessage !== 'function' || typeof compare !== 'function') return false;
 
@@ -143,7 +150,7 @@
     const isCurrent = () => state.messageLoadVersion === requestId && state.active?.id === conversationId;
     const originalNodes = Array.from(area.childNodes || area.children || []);
     const originalMessages = state.messages;
-    const originalIds = renderIndex.snapshot();
+    const originalIds = activeRenderIndex.snapshot();
     const originalReplyMessages = state.replyMessages;
     const originalTimelineId = state.messageTimelineConversationId;
 
@@ -157,8 +164,8 @@
       const restoredMessages = originalMessages.filter(message => !hardDeletedIds.has(message.id));
       if (typeof timelineStore.restore === 'function') timelineStore.restore(restoredMessages);
       else replaceMessages(restoredMessages);
-      renderIndex.clear();
-      originalIds.forEach(id => { if (!hardDeletedIds.has(id)) renderIndex.add(id); });
+      activeRenderIndex.clear();
+      originalIds.forEach(id => { if (!hardDeletedIds.has(id)) activeRenderIndex.add(id); });
       state.replyMessages = originalReplyMessages;
       for (const id of hardDeletedIds) state.replyMessages.delete(id);
       state.messageTimelineConversationId = originalTimelineId;
@@ -170,7 +177,7 @@
     state.isLoadingMessages = true;
     if (!sameConversationTimeline) {
       area.replaceChildren(makeStatus(documentRef, 'جارٍ تحميل الرسائل', 'يرجى الانتظار...', true));
-      renderIndex.clear();
+      activeRenderIndex.clear();
     }
     updateNewMessagesIndicator();
     diagLog('fetch-start', { conversationId, requestId });
@@ -264,7 +271,7 @@
       replaceMessages(messages);
       state.replyMessages = nextReplyMessages;
       area.replaceChildren();
-      renderIndex.clear();
+      activeRenderIndex.clear();
 
       if (!messages.length) {
         area.replaceChildren(makeStatus(
@@ -281,13 +288,13 @@
           const rendered = await renderMessage(message, conversationId, requestId);
           if (state.messageHardDeletedIds?.get(conversationId)?.has(message.id)) {
             timelineStore.remove(message.id, { conversationId });
-            renderIndex.delete(message.id);
+            activeRenderIndex.delete(message.id);
             nextReplyMessages.delete(message.id);
             const deletedNode = Array.from(area.querySelectorAll?.('.message') || []).find(node => node.dataset?.messageId === message.id);
             if (deletedNode) deletedNode.remove();
             continue;
           }
-          if (!rendered && !renderIndex.has(message.id)) allMessagesRendered = false;
+          if (!rendered && !activeRenderIndex.has(message.id)) allMessagesRendered = false;
         }
         if (!isCurrent()) { rollbackOwnedRender(); return false; }
         messages = filterHardDeleted(state.messages || messages);
@@ -397,7 +404,7 @@
     state.batchRenderingMessages = false;
     state.batchRenderingConversationId = null;
     state.loadedHistoryIds?.clear?.();
-    renderIndex?.clear?.();
+    activeRenderIndex.clear?.();
     state.renderingMessageIds?.clear?.();
     state.replyMessages?.clear?.();
     state.privateReplyContexts?.clear?.();
