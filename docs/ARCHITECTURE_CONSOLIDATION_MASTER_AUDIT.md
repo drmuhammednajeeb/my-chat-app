@@ -4,7 +4,7 @@
 **Repository:** `drmuhammednajeeb/my-chat-app`  
 **Scope:** PRs #326–#340  
 **Integration candidate:** PR #340 — Architecture consolidation: isolate state, Realtime and message lifecycle  
-**Status:** Consolidated candidate; PR #340 is the sole open integration candidate. The superseded PRs are closed without merge. Final exact-head verification is required after the last audit-document update.
+**Status:** Consolidated candidate; PR #340 is the sole integration candidate targeting `main`. Superseded predecessor PRs are closed without merge. Exact-head CI passed on `4b975c8acce810ed5edce330f32b31433c621e86` on 2026-12-18; any subsequent code or workflow change requires a fresh exact-head run.
 
 ## 1. Executive decision
 
@@ -107,9 +107,11 @@ The candidate was corrected by:
 - Moving jump-to-message implementation into `MessageLoader` and updating tests to exercise the module contract.
 - Updating all discovered service-worker version assertions to v113.
 
-The preceding candidate head passed all 14 applicable workflows. Because this audit document and the synchronized HTML source were updated afterward, **final acceptance remains pending until all applicable workflows pass again on the exact current PR #340 head.** Required checks include message lifecycle/browser regression, architecture audit, architecture safety, module dependency contracts, PWA cache lifecycle, chat regression, chaos resilience, runtime configuration, backup/restore validation, and disposable local Supabase replay/teardown.
+**Exact-head verification — 2026-12-18:** GitHub Actions returned 14/14 applicable workflows completed with `success` on PR #340 head `4b975c8acce810ed5edce330f32b31433c621e86`. This includes Message lifecycle regression, browser/E2E readiness, architecture audit, architecture safety, module dependency contracts, PWA cache lifecycle, Chat regression, chaos resilience, runtime configuration, SQL manifest audit, backup/restore validation, membership format, Pages artifact preparation, and disposable local Supabase runtime verification.
 
-A green historical run on an earlier head is not accepted as proof for the current head.
+The disposable Supabase job `50234864441` completed successfully. Its `local-supabase-runtime` job passed both `Start disposable Supabase and execute the reviewed replay` and the mandatory `Stop and destroy the disposable Supabase stack` steps. No production database was used.
+
+The candidate is technically CI-green at this exact head. A subsequent source/workflow commit invalidates this evidence and must trigger a new exact-head run. Post-merge verification remains pending because no merge has been authorized or performed.
 
 ## 8. Merge and release controls
 
@@ -120,4 +122,4 @@ A green historical run on an earlier head is not accepted as proof for the curre
 5. Squash-merge #340 to `main` only after explicit approval of the Vercel production release side effect. The production project currently has `BIZMIND_VERCEL_STANDBY_APPROVED=true`.
 6. Verify the resulting `main` commit and post-merge checks if release is authorized. Do not manually initiate a deployment or production database action.
 
-**Acceptance status:** Pending exact-head CI and post-merge verification.
+**Acceptance status:** Exact-head CI passed (14/14) on `4b975c8acce810ed5edce330f32b31433c621e86`; merge remains blocked pending explicit release authorization. Post-merge verification is not applicable until an authorized merge occurs.
