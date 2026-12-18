@@ -83,6 +83,7 @@ self.addEventListener("install", event => {
       new URL("./modules/voice-recorder.js", base).href,
       new URL("./modules/voice-recorder.css", base).href,
       new URL("./modules/message-timeline-store.js", base).href,
+      new URL("./modules/message-render-index.js", base).href,
       new URL("./modules/message-loader.js", base).href,
       new URL("./modules/older-message-loader.js", base).href,
       new URL("./modules/message-render-preparation.js", base).href,
