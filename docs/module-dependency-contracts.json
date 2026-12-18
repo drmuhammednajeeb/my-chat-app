@@ -39,7 +39,8 @@
         "deps.toast",
         "deps.repository",
         "deps.supabaseClient",
-        "deps.timelineStore"
+        "deps.timelineStore",
+        "deps.renderIndex"
       ],
       "dependencyMode": "injected"
     },
@@ -156,7 +157,8 @@
         "deps.window",
         "deps.$",
         "deps.performanceSummary",
-        "deps.diagnosticsState"
+        "deps.diagnosticsState",
+        "deps.renderIndex"
       ],
       "dependencyMode": "injected"
     },
@@ -255,7 +257,8 @@
         "deps.getNavigationHistoryController",
         "deps.getConversationNavigationController",
         "deps.getListPaneStateController",
-        "deps.timelineStore"
+        "deps.timelineStore",
+        "deps.renderIndex"
       ],
       "dependencyMode": "injected"
     },
@@ -502,7 +505,8 @@
         "deps.toast",
         "deps.repository",
         "deps.supabaseClient",
-        "deps.timelineStore"
+        "deps.timelineStore",
+        "deps.renderIndex"
       ],
       "dependencyMode": "injected"
     },
