@@ -1766,6 +1766,9 @@ async function sendMessage(){
  }catch(error){
   if(error?.code==='STALE_MESSAGE_SEND'||!isMessageSendContextCurrent(sendContext)){releaseMessageSendOwnership(sendContext);return}
   console.error('Message persistence failed:',error);
+  if(file&&String(file.type||'').startsWith('audio/')&&attachmentDraft.getFile()===file){
+   showAttachmentPreview(file,'تعذر إرسال الرسالة الصوتية · '+window.BizmindVoiceRecorder.formatDuration(attachmentDraft.getDuration?.()||0)+' · '+Math.ceil(file.size/1024)+' كيلوبايت');
+  }
   toast(error.message||'لم يتم تأكيد حفظ الرسالة. احتفظنا بالنص لإعادة المحاولة.');
   releaseMessageSendOwnership(sendContext);return;
  }
@@ -2188,7 +2191,10 @@ const voiceRecorder=window.BizmindVoiceRecorder.create({
  onStateChange:phase=>{if(phase==='idle')resizeComposer()},
  onRecordingReady:({file,duration})=>{
   attachmentDraft.set(file,duration);
-  showAttachmentPreview(file,'رسالة صوتية · '+window.BizmindVoiceRecorder.formatDuration(duration)+' · '+Math.ceil(file.size/1024)+' كيلوبايت');
+  // Voice recordings are sent immediately after this callback; avoid showing
+  // a transient composer attachment card while the upload is in progress.
+  $('attachmentPreview').replaceChildren();
+  $('attachmentPreview').classList.add('hidden');
   resizeComposer();
  },
  send:()=>sendMessage()
