@@ -95,7 +95,7 @@ test('message reactions are restored through an isolated realtime module and cac
 });
 
 test('message loader does not replace an existing conversation loading status with a second screen', () => {
-  assert.match(loaderSource, /area\\.querySelector\\?\\.\\(\\'[role="status"]\\'\\)/);
+  assert.match(loaderSource, /area\.querySelector\?\.\('\[role="status"\]'\)/);
   assert.match(loaderSource, /performOpenConversation already owns the conversation-level loading state/);
 });
 
