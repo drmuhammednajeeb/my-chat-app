@@ -68,7 +68,7 @@ function extractFunction(name, input = source) {
     if (char === '{') depth += 1;
     if (char === '}') {
       depth -= 1;
-      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages');
+      if (depth === 0) return input.slice(start, i + 1).replaceAll('messageRenderIndex', 'state.messageIds').replaceAll('replyParentCache', 'state.replyMessages').replaceAll('pinStore', 'state.pinnedMessages');
     }
   }
   throw new Error('Unbalanced function body: ' + name);
@@ -1760,7 +1760,7 @@ test('hide-for-me removes the message from active timeline indexes without erasi
   assert.match(hide, /messageTimelineStore\.remove\(message\.id/);
   assert.match(hide, /replyParentCache\.delete\(message\.id\)/);
   assert.match(hide, /state\.privateReplyContexts\?\.delete\(message\.id\)/);
-  assert.match(hide, /state\.pinnedMessages\?\.delete\(message\.id\)/);
+  assert.match(hide, /pinStore\.delete\(message\.id\)/);
   assert.ok(lifecycleSource.includes('state.hiddenMessageIds.add(message.id)'), 'lifecycle persistence records the per-user hidden marker');
   assert.match(source, /hiddenMessageIds:state\.hiddenMessageIds/);
 });
