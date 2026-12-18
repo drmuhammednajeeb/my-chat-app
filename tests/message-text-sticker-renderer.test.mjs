@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
-const sandbox = { Object, String, TypeError };
+const sandbox = { Object, String, TypeError, Event: class { constructor(type, options) { this.type = type; this.options = options; } } };
 vm.runInNewContext(source, sandbox, { filename: 'message-text-sticker-renderer.js' });
 
 class Node {
@@ -18,7 +18,7 @@ test('exposes a frozen narrow API and immutable supported sticker catalog',()=>{
  const renderer=setup();
  assert.ok(Object.isFrozen(renderer));
  assert.ok(Object.isFrozen(renderer.stickers));
- assert.deepEqual(Object.keys(renderer),['stickers','encodeSticker','decodeSticker','renderContent','preview']);
+ assert.deepEqual(Object.keys(renderer),['stickers','encodeSticker','decodeSticker','sanitizeComposerValue','restoreComposerValue','sanitizeComposerInput','setComposerSticker','getComposerContent','clearComposerSticker','previewMessage','renderContent','preview']);
  assert.equal(renderer.stickers.length,24);
 });
 test('encodes and decodes only supported sticker tokens',()=>{
@@ -62,4 +62,46 @@ test('never leaks malformed sticker markup into conversation previews',()=>{
  const renderer=setup();
  assert.equal(renderer.preview('[[unknown:bizmind-sticker]]'),'[ملصق]');
  assert.equal(renderer.renderContent('[[unknown:bizmind-sticker]]').textContent,'[ملصق]');
+});
+
+
+test('composer helpers keep internal sticker tokens out of the editable value', () => {
+ const renderer=setup();
+ const input={value:'',dataset:{}};
+ renderer.restoreComposerValue(input,'[[bizmind-sticker:❤️]]');
+ assert.equal(input.value,'❤️');
+ assert.equal(input.dataset.bizmindStickerEmoji,'❤️');
+ assert.equal(renderer.getComposerContent(input),'[[bizmind-sticker:❤️]]');
+ input.value='ordinary text';
+ renderer.sanitizeComposerInput(input);
+ assert.equal(input.dataset.bizmindStickerEmoji,undefined);
+ assert.equal(renderer.getComposerContent(input),'ordinary text');
+ renderer.clearComposerSticker(input);
+ assert.equal(input.dataset.bizmindStickerEmoji,undefined);
+});
+
+test('message previews hide deleted and hidden content and format stickers consistently',()=>{
+ const renderer=setup();
+ assert.equal(renderer.previewMessage(null,new Set()),'رسالة غير متاحة');
+ assert.equal(renderer.previewMessage({id:'m1',content:'secret'},new Set(['m1'])),'رسالة مخفية لديك');
+ assert.equal(renderer.previewMessage({id:'m1',deleted_at:'2026-12-18T00:00:00Z'},new Set()),'تم حذف هذه الرسالة');
+ assert.equal(renderer.previewMessage({id:'m1',content:'[[bizmind-sticker:🔥]]'},new Set()),'ملصق 🔥');
+ assert.equal(renderer.previewMessage({id:'m1',content:'hello'},new Set()),'hello');
+});
+
+
+test('composer sticker selection sets only the emoji and dispatches input', () => {
+ const renderer=setup();
+ const input={value:'',dataset:{},dispatchEvent(event){this.lastEvent=event;return true}};
+ assert.equal(renderer.setComposerSticker(input,'❤️'),true);
+ assert.equal(input.value,'❤️');
+ assert.equal(input.dataset.bizmindStickerEmoji,'❤️');
+ assert.equal(input.lastEvent.type,'input');
+ assert.equal(input.lastEvent.options.bubbles,true);
+ assert.equal(renderer.getComposerContent(input),'[[bizmind-sticker:❤️]]');
+ assert.equal(renderer.setComposerSticker(input,'not-supported'),false);
+});
+
+test('defines the message preview helper exactly once', () => {
+ assert.equal((source.match(/function previewMessage\s*\(/g) || []).length, 1);
 });

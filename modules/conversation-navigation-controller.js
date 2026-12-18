@@ -90,7 +90,13 @@ function renderConversations(section=navigationState.sidebarView==='groups'?'gro
   selfRow.addEventListener('click',()=>openConversation(selfConversation));list.append(selfRow);
  }
  const showGroups=section==='groups'||conversationFilter==='groups';
- const rows=state.conversations.filter(c=>showGroups?c.type==='group'&&!isSelfConversation(c):c.type==='direct').slice().sort((a,b)=>Number(!!(state.pinnedConversationIds?.has(b.id)||state.chatPrefs.get(b.id)?.is_shortcut))-Number(!!(state.pinnedConversationIds?.has(a.id)||state.chatPrefs.get(a.id)?.is_shortcut))).filter(c=>{
+ const rows=state.conversations.filter(c=>showGroups?c.type==='group'&&!isSelfConversation(c):c.type==='direct').slice().sort((a,b)=>{
+  const pinnedA=!!(state.pinnedConversationIds?.has(a.id)||state.chatPrefs.get(a.id)?.is_shortcut);
+  const pinnedB=!!(state.pinnedConversationIds?.has(b.id)||state.chatPrefs.get(b.id)?.is_shortcut);
+  if(pinnedA!==pinnedB)return Number(pinnedB)-Number(pinnedA);
+  const activity=conversation=>Date.parse(conversation.last_message?.created_at||conversation.last_message_at||conversation.created_at||'')||0;
+  return activity(b)-activity(a)||String(a.id||'').localeCompare(String(b.id||''));
+ }).filter(c=>{
   const pref=state.chatPrefs.get(c.id)||{},archived=!!pref.is_archived;
   if(showGroups&&archived)return false;
   if(!showGroups&&(conversationFilter==='archived'?!archived:archived))return false;
@@ -121,6 +127,27 @@ function renderConversations(section=navigationState.sidebarView==='groups'?'gro
   bindConversationSwipe(shell,row,action,c,archived,list);
   shell.append(action,row);list.append(shell);
  });
+}
+
+
+function updateConversationPreviewFromMessage(message,render=true){
+ if(!message?.id||!message.conversation_id||!message.created_at||message.deleted_at||state.hiddenMessageIds?.has(message.id))return false;
+ const conversation=state.conversations.find(item=>item.id===message.conversation_id);
+ if(!conversation)return false;
+ const previous=conversation.last_message,incomingTime=Date.parse(message.created_at);
+ const previousTime=Date.parse(previous?.created_at||conversation.last_message_at||conversation.created_at||'');
+ if(!Number.isFinite(incomingTime))return false;
+ if(previous?.id===message.id){
+  const incomingRevision=Date.parse(message.updated_at||message.created_at),previousRevision=Date.parse(previous.updated_at||previous.created_at);
+  if(Number.isFinite(previousRevision)&&incomingRevision<=previousRevision)return false;
+ }
+ if(previous&&previous.id!==message.id&&(incomingTime<previousTime||(incomingTime===previousTime&&String(message.id)<=String(previous.id))))return false;
+ if(!previous&&Number.isFinite(previousTime)&&incomingTime<previousTime)return false;
+ conversation.last_message=message;conversation.last_message_at=message.created_at;
+ const activity=item=>Date.parse(item.last_message?.created_at||item.last_message_at||item.created_at||'')||0;
+ state.conversations.sort((a,b)=>activity(b)-activity(a)||String(a.id||'').localeCompare(String(b.id||'')));
+ if(render)renderConversations();
+ return true;
 }
 
 function bindConversationSwipe(shell,row,action,conversation,archived,list){
@@ -203,7 +230,7 @@ function setSidebarView(view){
     }
 
     return Object.freeze({
-      renderConversations, setSidebarView, consumeSidebarReturnView,
+      renderConversations, setSidebarView, consumeSidebarReturnView, updateConversationPreviewFromMessage,
       getSidebarView: () => navigationState.sidebarView,
       reset
     });
@@ -245,6 +272,8 @@ function setSidebarView(view){
       getConversationCriteria: () => root.BizmindListPaneStateController?.getConversationCriteria?.() ?? { conversationFilter: 'all', activeListId: null, workspaceCategory: 'all', workspaceActiveLabelId: null }
     });
     root.BizmindConversationNavigationController = controller;
+    root.updateConversationPreviewFromMessage = controller.updateConversationPreviewFromMessage;
+    root.syncConversationPreview = controller.updateConversationPreviewFromMessage;
     root.renderConversations = controller.renderConversations;
     root.setSidebarView = controller.setSidebarView;
   }

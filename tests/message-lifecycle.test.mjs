@@ -11,6 +11,8 @@ const olderLoaderSource = await readFile(new URL('../modules/older-message-loade
 const timelineStoreSource = await readFile(new URL('../modules/message-timeline-store.js', import.meta.url), 'utf8');
 const preparationSource = await readFile(new URL('../modules/message-render-preparation.js', import.meta.url), 'utf8');
 const lifecycleSource = await readFile(new URL('../modules/message-lifecycle.js', import.meta.url), 'utf8');
+const receiptStateSource = await readFile(new URL('../modules/conversation-read-state.js', import.meta.url), 'utf8');
+const stickerRendererSource = await readFile(new URL('../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
 const messageVisibilityMigration = await readFile(new URL('../supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql', import.meta.url), 'utf8');
 const repositorySource = await readFile(new URL('../services/chat-message-repository.js', import.meta.url), 'utf8');
 const olderLoaderContext = { window: {}, console };
@@ -94,15 +96,22 @@ test('message reactions are restored through an isolated realtime module and cac
   assert.match(overrides, /\.message-menu-trigger\{opacity:1;pointer-events:auto\}/);
 });
 
+test('message loader does not replace an existing conversation loading status with a second screen', () => {
+  assert.match(loaderSource, /area\.querySelector\?\.\('\[role="status"\]'\)/);
+  assert.match(loaderSource, /performOpenConversation already owns the conversation-level loading state/);
+});
+
 test('stickers are sent through the existing message pipeline and rendered as validated sticker content', () => {
   assert.match(source, /id="stickerBtn"/);
   assert.match(source, /\$\('stickerBtn'\)\.onclick=openChatStickerPicker/);
-  assert.match(source, /function encodeChatSticker\(emoji\)/);
-  assert.match(source, /messageTextStickerRenderer\.encodeSticker\(emoji\)/);
-  assert.match(source, /messageTextStickerRenderer\.decodeSticker\(content\)/);
-  assert.match(source, /messageTextStickerRenderer\.renderContent\(m\.content\)/);
+  assert.match(source, /stickerRenderer\.setComposerSticker\(\$\('messageInput'\),emoji\);sendMessage\(\)/);
+  assert.ok(source.includes('sanitizeComposerInput') && source.includes('restoreComposerValue'));
+  assert.ok(!source.includes("$('messageInput').value=encodeChatSticker(emoji)"));
+  assert.match(source, /stickerRenderer\.encodeSticker\(emoji\)/);
+  assert.match(source, /stickerRenderer\.decodeSticker\(content\)/);
+  assert.match(source, /stickerRenderer\.renderContent\(m\.content\)/);
   assert.doesNotMatch(source, /CHAT_STICKERS\.includes\(emoji\)/);
-  assert.match(source, /\$\('messageInput'\)\.value=encodeChatSticker\(emoji\);sendMessage\(\)/);
+  assert.match(stickerRendererSource, /function sanitizeComposerValue\(/);
 });
 
 test('voice recording is isolated in its own module and legacy capture code is absent from the app shell', () => {
@@ -569,8 +578,8 @@ test('receipt writes are serialized per conversation and delivery/read cursors a
   const document = { querySelectorAll: () => [] };
   const conversationReadState = { set() {}, get() { return null; }, clear() {} };
   const receiptContext = vm.createContext({ state, conversationReadState, supabaseClient, document, renderConversations() {}, renderMessageStatus() {}, console });
-  receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp') + ')', receiptContext);
-  receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts') + ')', receiptContext);
+  receiptContext.latestReceiptTimestamp = vm.runInContext('(' + extractFunction('latestReceiptTimestamp', receiptStateSource) + ')', receiptContext);
+  receiptContext.mergeConversationMemberReceipts = vm.runInContext('(' + extractFunction('mergeConversationMemberReceipts', receiptStateSource) + ')', receiptContext);
   const receipt = vm.runInContext('(' + extractFunction('markConversationReceipt') + ')', receiptContext);
   const first = receipt('c1', false, 3);
   await new Promise(resolve => setImmediate(resolve));
@@ -1257,7 +1266,7 @@ test('message lifecycle module is loaded, contracted and precached without movin
   assert.ok(html.includes("if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}"));
   assert.doesNotMatch(html, /حذف الرسالة من حسابك متاح خلال أول 15 دقيقة/);
   assert.match(worker, /new URL\("\.\/modules\/message-lifecycle\.js", base\)\.href/);
-  assert.match(worker, /CACHE_VERSION = "v114"/);
+  assert.match(worker, /CACHE_VERSION = "v115"/);
   assert.ok(contracts.modules.some(item => item.path === 'modules/message-lifecycle.js' && item.loadOrder === 20 && item.dependencyMode === 'injected'));
   assert.ok(inventory.modules.includes('message-lifecycle.js'));
 });
@@ -1777,5 +1786,34 @@ test('private reply quote loading and realtime are fenced by the current user hi
     assert.ok(realtime.includes('state.hiddenMessageIdsReady!==true'), 'realtime context must fail closed until visibility state is confirmed');
     assert.ok(realtime.includes("from('user_hidden_messages')") && realtime.includes('.maybeSingle()'), 'realtime inserts must verify hidden-source state before rendering');
     assert.ok(realtime.includes('if(data){state.privateReplyContexts.delete(context.direct_message_id);return false}'), 'hidden sources must never enter the realtime quote cache');
+  }
+});
+
+
+test("sticker composer sanitization converts valid internal tokens to emoji and removes malformed internal labels", async () => {
+  const stickerSource = await readFile(new URL('../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
+  const sandbox = {
+    window: {},
+    document: { createElement: () => ({ setAttribute() {} }) }
+  };
+  vm.runInNewContext(stickerSource, sandbox);
+  const renderer = sandbox.window.BizmindMessageTextStickerRenderer.create({ document: sandbox.document });
+  const valid = renderer.sanitizeComposerValue('[[bizmind-sticker:❤️]]');
+  assert.equal(valid.value, '❤️');
+  assert.equal(valid.stickerEmoji, '❤️');
+  const legacy = renderer.sanitizeComposerValue('[[😎:bizmind-sticker]]');
+  assert.equal(legacy.value, '😎');
+  assert.equal(legacy.stickerEmoji, '😎');
+  const malformed = renderer.sanitizeComposerValue('قبل [:bizmind-sticker:]] بعد');
+  assert.equal(malformed.value, 'قبل  بعد');
+  assert.equal(malformed.stickerEmoji, null);
+});
+
+  
+test("conversation preview synchronization is delegated to the navigation owner", () => {
+  for (const entry of [source, templateSource]) {
+    assert.ok(entry.includes("syncConversationPreview(incoming)"));
+    assert.ok(entry.includes("syncConversationPreview(message,false)"));
+    assert.ok(entry.includes("syncConversationPreview(savedMessage)"));
   }
 });

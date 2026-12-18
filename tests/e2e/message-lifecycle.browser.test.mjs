@@ -7,6 +7,7 @@ const html = await readFile(new URL('../../index.html', import.meta.url), 'utf8'
 const voiceModuleSource = await readFile(new URL('../../modules/voice-recorder.js', import.meta.url), 'utf8');
 const attachmentStateSource = await readFile(new URL('../../modules/composer-attachment-state.js', import.meta.url), 'utf8');
 const timelineStoreSource = await readFile(new URL('../../modules/message-timeline-store.js', import.meta.url), 'utf8');
+const stickerRendererSource = await readFile(new URL('../../modules/message-text-sticker-renderer.js', import.meta.url), 'utf8');
 
 function extractFunction(name) {
   const pattern = new RegExp('(?:async\\s+)?function\\s+' + name + '\\s*\\(');
@@ -55,7 +56,7 @@ async function newPage() {
 }
 
 async function installSendHarness(page, { text = 'hello', attachment = false } = {}) {
-  await page.evaluate(({ source, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
+  await page.evaluate(({ source, text, attachment, attachmentStateSource, timelineStoreSource, stickerRendererSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources }) => {
     const state = window.__state = {
       voiceRecorder: null,
       active: { id: 'conversation-1', type: 'direct', members: [] },
@@ -67,6 +68,8 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
     };
     new Function(attachmentStateSource)();
     new Function(timelineStoreSource)();
+    new Function(stickerRendererSource)();
+    const stickerRenderer = window.BizmindMessageTextStickerRenderer.create({ document });
     const messageTimelineStore = window.BizmindMessageTimelineStore.create({ state });
     const attachmentDraft = window.BizmindComposerAttachmentState.create({ state });
     const backend = window.__backend = {
@@ -115,22 +118,29 @@ async function installSendHarness(page, { text = 'hello', attachment = false } =
       }
     };
     const $ = id => document.getElementById(id);
+    const syncConversationPreview = message => {
+      const conversation = state.conversations.find(item => item.id === message.conversation_id);
+      if (!conversation) return false;
+      conversation.last_message = message;
+      conversation.last_message_at = message.created_at;
+      return true;
+    };
     $('messageInput').value = text;
     window.__runSend = new Function(
-      'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage',
+      'state', '$', 'toast', 'supabaseClient', 'authService', 'withAuthTimeout', 'canEditMessage', 'stickerRenderer', 'syncConversationPreview',
       'uploadAttachment', 'renderComposerContext', 'resizeComposer', 'publishTyping',
       'loadMessages', 'renderMessage', 'renderConversations', 'console', 'crypto', 'voiceRecorder', 'getConversationDraftController', 'attachmentDraft', 'composerSnapshotSource', 'authLifecycleVersion', 'conversationComposerView', 'messageTimelineStore',
       rowEquivalentSource + ';' + composerSnapshotSource + ';' + sendLifecycleSources.join(';') + '; return (' + source + ');'
     )(
       state, $, message => backend.notices.push(message), supabaseClient,
       { getSession: (...args) => supabaseClient.auth.getSession(...args) },
-      promise => promise, () => true,
+      promise => promise, () => true, stickerRenderer, syncConversationPreview,
       async file => { backend.uploadCalls += 1; if (backend.delayUpload) await new Promise(resolve => { backend.releaseUpload = resolve; }); return { path: 'conversation-1/user-1/proof.pdf', type: file.type }; },
       () => {}, () => {}, () => {}, async () => true,
       async message => { state.messageIds.add(message.id); return true; },
       () => {}, console, testCrypto, { isActive: () => false }, () => ({ clearConversation: () => true }), attachmentDraft, composerSnapshotSource, 1, { clear: () => { state.replyTarget = null; state.editTarget = null; state.privateReplyPending = null; } }, messageTimelineStore
     );
-  }, { source: sendSource, text, attachment, attachmentStateSource, timelineStoreSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
+  }, { source: sendSource, text, attachment, attachmentStateSource, timelineStoreSource, stickerRendererSource, composerSnapshotSource, rowEquivalentSource, sendLifecycleSources });
   return page;
 }
 

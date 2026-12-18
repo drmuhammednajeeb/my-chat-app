@@ -161,3 +161,23 @@ test('Home reset and successful close release all conversation tombstone sets', 
     assert.equal(state.messageHardDeletedIds.size, 0, action + ' clears retained tombstones');
   }
 });
+
+
+test('reopening an already committed active conversation does not restart its lifecycle', async () => {
+  const api = load();
+  const state = {
+    user: { id: 'u1' }, active: { id: 'same' }, conversationOpenVersion: 7, messageLoadVersion: 12,
+    messageTimelineConversationId: 'same', messageTimelineCommitVersion: 12, isLoadingMessages: false,
+    directConversationPromises: new Map(), conversations: []
+  };
+  let opens = 0;
+  const controller = api.create({
+    state,
+    performOpenConversation: async () => { opens++; },
+    performCloseActiveConversation: () => true
+  });
+  assert.equal(await controller.openConversation({ id: 'same' }), true);
+  assert.equal(opens, 0);
+  assert.equal(state.conversationOpenVersion, 7);
+  assert.equal(state.messageLoadVersion, 12);
+});

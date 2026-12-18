@@ -116,7 +116,7 @@ const sessionIdentity=readFileSync(new URL("../modules/session-identity-controll
   assert.match(html,/\.\/modules\/conversation-drafts\.js/);
   assert.match(template,/\.\/modules\/conversation-drafts\.js/);
   assert.match(template,/activateConversationDraft\(c\.id,userId\)/);
-  assert.match(template,/saveCurrent\(\$\('messageInput'\)\.value/);
+  assert.match(template,/saveCurrent\(input\.value/);
   assert.match(template,/clearConversation\(\{userId,conversationId,expectedText:draftValue\}\)/);
   assert.match(template,/resetSessionIdentityState\(\)\{return sessionIdentityController\.reset\(\)\}/);
   assert.match(sessionIdentity,/getConversationDraftController\(\)\?\.resetUser\(\{/);

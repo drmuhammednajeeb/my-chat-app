@@ -39,6 +39,13 @@
       if (!conversation?.id || !state.user?.id) return Promise.resolve(false);
       const existingOpen = openPromises.get(conversation.id);
       if (existingOpen && state.active?.id === conversation.id) return existingOpen;
+      // Selecting the already-rendered active conversation is not a new open.
+      // Keep its timeline, realtime channel and composer intact instead of replaying
+      // the loading lifecycle and issuing another full history request.
+      if (state.active?.id === conversation.id
+        && state.messageTimelineConversationId === conversation.id
+        && Number(state.messageTimelineCommitVersion) > 0
+        && state.isLoadingMessages !== true) return Promise.resolve(true);
       const userId = state.user.id;
       const openToken = state.conversationOpenVersion = (Number(state.conversationOpenVersion) || 0) + 1;
       retainActiveConversationTombstones(conversation.id);
