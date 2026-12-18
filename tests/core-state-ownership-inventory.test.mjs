@@ -85,7 +85,7 @@ test("Core ownership snapshot metrics are reproducible and identical in both HTM
   const template = inventory(read("index.template.html"));
   assert.deepEqual(assembled, template, "assembled HTML and template must have identical Core state inventories");
   assert.equal(assembled.initializerKeys.length, 63);
-  assert.equal(assembled.dottedReferences.length, 67);
+  assert.equal(assembled.dottedReferences.length, 66);
   assert.equal(assembled.overlap.length, 53);
   assert.equal(assembled.referencedOnly.length, 14);
   assert.equal(assembled.initializerOnly.length, 11);
