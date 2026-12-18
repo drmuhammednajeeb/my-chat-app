@@ -102,3 +102,13 @@ test("presentation module has no persistence, authorization or receipt mutation 
   assert.match(html,/function markConversationReceipt/);
   assert.match(html,/function mergeConversationMemberReceipts/);
 });
+
+test("receipt merge keeps the newest delivered and read timestamps",function(){
+ const context=vm.createContext({console});vm.runInContext(source,context);
+ const merge=context.BizmindMessageStatusPresentation.mergeConversationMemberReceipts;
+ const older="2026-11-30T10:00:00.000Z",newer="2026-11-30T10:02:00.000Z";
+ const result=merge({last_delivered_at:newer,last_read_at:older},{last_delivered_at:older,last_read_at:newer});
+ assert.equal(result.last_delivered_at,newer);
+ assert.equal(result.last_read_at,newer);
+ assert.equal(merge({last_read_at:newer},{last_read_at:null}).last_read_at,newer);
+});
