@@ -1764,6 +1764,7 @@ test('hide-for-me removes the message from active timeline indexes without erasi
 
 test('private reply quote loading and realtime are fenced by the current user hidden-source policy', () => {
   for (const entry of [source, templateSource]) {
+    assert.doesNotMatch(entry, /hiddenMessageIdsReady===false/, 'all visibility gates must reject unknown readiness, not only an explicit loading state');
     const replyAction = extractFunction('replyPrivatelyToGroupMessage', entry);
     const loader = extractFunction('loadPrivateReplyContexts', entry);
     const realtime = extractFunction('applyPrivateReplyContextRealtime', entry);
