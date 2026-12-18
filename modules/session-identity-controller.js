@@ -101,7 +101,7 @@
       safely('message timeline', () => timelineStore.clear());
       if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.();
       state.renderingMessageIds?.clear?.();
-      state.pinnedMessages?.clear?.();
+      if (pinStore?.clear) pinStore.clear(); else state.pinnedMessages?.clear?.();
       if (replyParentCache?.clear) replyParentCache.clear(); else state.replyMessages?.clear?.();
       state.messageHardDeletedIds?.clear?.();
       state.hiddenMessageIds?.clear?.();
