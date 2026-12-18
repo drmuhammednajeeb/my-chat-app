@@ -83,7 +83,7 @@ Message editing is persisted through `edit_message_secure` and is not optimistic
 
 ## Lexical module sweep — 2026-12-18
 
-All 56 extracted JavaScript modules were scanned for direct references to the timeline collection and its auxiliary indexes (`messages`, `messageIds`, `renderingMessageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, hard-delete tombstones, and composer reply/edit references). Direct references were confined to the owners/readers named in this contract, plus `conversation-composer-view.js` for composer context and `diagnostics-controller.js` for a read-only diagnostics snapshot. This sweep does not detect indirect access through injected aliases, destructuring, computed property access, or closures; it is not an AST-complete proof.
+All 57 extracted JavaScript modules were scanned for direct references to the timeline collection and its auxiliary indexes (`messages`, `messageIds`, `renderingMessageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, hard-delete tombstones, and composer reply/edit references). Direct references were confined to the owners/readers named in this contract, plus `conversation-composer-view.js` for composer context and `diagnostics-controller.js` for a read-only diagnostics snapshot. This sweep does not detect indirect access through injected aliases, destructuring, computed property access, or closures; it is not an AST-complete proof.
 
 ## Remaining audit gaps — do not infer coverage
 
@@ -95,6 +95,11 @@ All 56 extracted JavaScript modules were scanned for direct references to the ti
 
 This remains a targeted semantic audit and race-hardening change, not proof that timeline state is fully encapsulated or that all message races are closed.
 
+
+
+## Render-index ownership update — 2026-12-18
+
+The rendered-message membership index is now owned by `MessageRenderIndex`, not `state.messageIds`. It is intentionally distinct from the timeline row store and from `state.renderingMessageIds`, which continues to represent in-flight rendering work. Session reset and conversation-scoped loaders receive the owner explicitly. The compatibility facade no longer exposes a mutable Set on the shared application state.
 
 
 ## Jump-to-message ownership
