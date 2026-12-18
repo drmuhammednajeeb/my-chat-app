@@ -38,6 +38,17 @@
         || /^\[\[[\s\S]+:bizmind-sticker\]\]$/.test(value);
     }
 
+    function sanitizeComposerValue(content) {
+      const value = String(content ?? '');
+      const sticker = decodeSticker(value);
+      if (sticker) return Object.freeze({ value: sticker, stickerEmoji: sticker });
+      const cleaned = value
+        .replace(/\\[\\s*:bizmind-sticker:\\s*\\]\\]?/gi, '')
+        .replace(/\\[\\[bizmind-sticker:[\\s\\S]*?\\]\\]/gi, '')
+        .replace(/\\[\\[[\\s\\S]*:bizmind-sticker\\]\\]/gi, '');
+      return Object.freeze({ value: cleaned, stickerEmoji: null });
+    }
+
     function renderContent(content) {
       if (!content) return null;
       const sticker = decodeSticker(content);
@@ -64,6 +75,7 @@
       stickers: STICKERS,
       encodeSticker,
       decodeSticker,
+      sanitizeComposerValue,
       renderContent,
       preview
     });
