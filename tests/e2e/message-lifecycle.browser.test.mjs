@@ -309,7 +309,7 @@ test('browser: obsolete render tokens are rejected before DOM work begins', asyn
   const page = await newPage();
   try {
     await page.evaluate(({ source }) => {
-      const state = { active: { id: 'conversation-1' }, messageLoadVersion: 9, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
+      const state = { active: { id: 'conversation-1' }, hiddenMessageIdsReady: true, messageLoadVersion: 9, messages: [], messageIds: new Set(), messageRenderPromises: new Map() };
       window.__renderCalls = 0;
       window.__runRender = new Function('state', 'renderMessageInternal', 'return (' + source + ');')(
         state, async () => { window.__renderCalls += 1; return true; }
@@ -330,7 +330,7 @@ test('browser: same-ID render requests serialize and retry using the newest in-m
   try {
     await page.evaluate(({ source }) => {
       const state = window.__renderState = {
-        active: { id: 'conversation-1' }, messageLoadVersion: 4,
+        active: { id: 'conversation-1' }, hiddenMessageIdsReady: true, messageLoadVersion: 4,
         messages: [], messageIds: new Set(), messageRenderPromises: new Map()
       };
       let release;
