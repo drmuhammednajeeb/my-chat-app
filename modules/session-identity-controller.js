@@ -5,6 +5,7 @@
     const state = deps?.state;
     const timelineStore = deps?.timelineStore;
     const renderIndex = deps?.renderIndex;
+    const replyParentCache = deps?.replyParentCache;
     const $ = deps?.$;
     const attachmentDraft = deps?.attachmentDraft;
     const userSettingsThemeController = deps?.userSettingsThemeController;
@@ -100,7 +101,7 @@
       if (renderIndex?.clear) renderIndex.clear(); else state.messageIds?.clear?.();
       state.renderingMessageIds?.clear?.();
       state.pinnedMessages?.clear?.();
-      state.replyMessages?.clear?.();
+      if (replyParentCache?.clear) replyParentCache.clear(); else state.replyMessages?.clear?.();
       state.messageHardDeletedIds?.clear?.();
       state.hiddenMessageIds?.clear?.();
       state.hiddenMessageIdsReady = false;
