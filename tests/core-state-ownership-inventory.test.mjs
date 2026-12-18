@@ -96,7 +96,7 @@ test("Core ownership snapshot module count matches the real directory and depend
     .filter(name => name.endsWith(".js")).map(name => "modules/" + name).sort();
   const contracts = JSON.parse(read("docs/module-dependency-contracts.json"));
   const declared = contracts.modules.map(item => item.path).sort();
-  assert.equal(actual.length, 59);
+  assert.equal(actual.length, 60);
   assert.deepEqual(declared, actual, "dependency registry must match the actual module directory");
   assert.equal(new Set(declared).size, declared.length, "module paths must be unique");
 });
