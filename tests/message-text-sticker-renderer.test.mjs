@@ -18,7 +18,7 @@ test('exposes a frozen narrow API and immutable supported sticker catalog',()=>{
  const renderer=setup();
  assert.ok(Object.isFrozen(renderer));
  assert.ok(Object.isFrozen(renderer.stickers));
- assert.deepEqual(Object.keys(renderer),['stickers','encodeSticker','decodeSticker','sanitizeComposerValue','renderContent','preview']);
+ assert.deepEqual(Object.keys(renderer),['stickers','encodeSticker','decodeSticker','sanitizeComposerValue','restoreComposerValue','sanitizeComposerInput','getComposerContent','clearComposerSticker','renderContent','preview']);
  assert.equal(renderer.stickers.length,24);
 });
 test('encodes and decodes only supported sticker tokens',()=>{
@@ -62,4 +62,20 @@ test('never leaks malformed sticker markup into conversation previews',()=>{
  const renderer=setup();
  assert.equal(renderer.preview('[[unknown:bizmind-sticker]]'),'[ملصق]');
  assert.equal(renderer.renderContent('[[unknown:bizmind-sticker]]').textContent,'[ملصق]');
+});
+
+
+test('composer helpers keep internal sticker tokens out of the editable value', () => {
+ const renderer=setup();
+ const input={value:'',dataset:{}};
+ renderer.restoreComposerValue(input,'[[bizmind-sticker:❤️]]');
+ assert.equal(input.value,'❤️');
+ assert.equal(input.dataset.bizmindStickerEmoji,'❤️');
+ assert.equal(renderer.getComposerContent(input),'[[bizmind-sticker:❤️]]');
+ input.value='ordinary text';
+ renderer.sanitizeComposerInput(input);
+ assert.equal(input.dataset.bizmindStickerEmoji,undefined);
+ assert.equal(renderer.getComposerContent(input),'ordinary text');
+ renderer.clearComposerSticker(input);
+ assert.equal(input.dataset.bizmindStickerEmoji,undefined);
 });
