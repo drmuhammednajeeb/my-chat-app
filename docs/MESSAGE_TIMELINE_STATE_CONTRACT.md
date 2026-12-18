@@ -12,7 +12,7 @@
 3. **Ordering and identity:** rows are unique by message ID and ordered by `created_at`, then stable message ID.
 4. **Revision precedence:** an older server snapshot must not overwrite a newer Realtime edit or soft-delete revision.
 5. **Mutation boundary:** collection writes should pass through `MessageTimelineStore` (`replace`, `merge`, `upsert`, `remove`, `restore`, `clear`). The store is a mutation facade over `state.messages`, not yet private storage.
-6. **Auxiliary indexes:** `MessageRenderIndex`, `MessageReplyParentCache`, `MessagePinStore`, `loadedHistoryIds`, paging flags, and DOM nodes must be reconciled/rolled back only by the request that owns the relevant conversation and render generation.
+6. **Auxiliary indexes:** `MessageRenderIndex`, `MessageReplyParentCache`, `MessagePinStore`, `MessageHistoryIndex`, paging flags, and DOM nodes must be reconciled/rolled back only by the request that owns the relevant conversation and render generation.
 7. **Session reset:** sign-out/account replacement invalidates message-load generations and clears timeline/index state; stale continuations must not restore prior-account data.
 8. **No premature extraction:** do not move `state.messages` into private module storage until all readers/writers, rollback paths, and realtime reconciliation are mapped and covered.
 
@@ -74,7 +74,7 @@ Readers include `message-render-preparation.js` (message quote rendering) and `m
 | `MessageRenderIndex` (`messageIds`) | `modules/message-render-index.js`; active conversation render success/failure, initial/older load, jump rebuild, Realtime update/delete, rollback and session reset. | render de-duplication, pagination and DOM-row reconciliation. | Private Set with defensive snapshots; distinct from `state.renderingMessageIds`, which remains the in-flight render guard. |
 | `MessageReplyParentCache` (`replyMessages`) | `modules/message-reply-parent-cache.js`; initial loader; older-page reply-parent fetch; `jumpToMessage`; `loadMessagePins`; render preparation; Realtime UPDATE; hard DELETE/hide; session reset. | render preparation and pin presentation. | Private parent-ID keyed non-authoritative cache; owner returns defensive rows/snapshots; hydration is conversation-fenced and tombstones invalidate keys. |
 | `MessagePinStore` (`pinnedMessages`) | `modules/message-pin-store.js`; pin hydration; pin toggle; pin Realtime; hard DELETE/hide; clear-before; conversation open/Home; session reset. | pin banner, pin marks, pin permission checks. | Private message-ID keyed pin owner; `get`, `values`, and `snapshot` return defensive row copies; persistence remains in the application boundary. |
-| `state.loadedHistoryIds` | older-page load and `rollbackCancelledOlderHistory`; conversation-open reset. | initial loader reconciliation, older-page deduplication and paging. | Tombstoned rows are removed during older-page reconciliation; cancellation/rollback ownership remains generation-scoped. |
+| `MessageHistoryIndex` (`loadedHistoryIds`) | `modules/message-history-index.js`; initial loader reconciliation; older-page load/rollback; hard-delete/hide cleanup; conversation open/Home; session reset; clear-before invalidation. | initial loader merge-window reconciliation and older-page deduplication. | Private Set with defensive snapshots; rows are conversation-fenced by loader generation and tombstones remove IDs from the owner. |
 | `state.messageHardDeletedIds` | Realtime hard-delete handler; conversation lifecycle controller prunes inactive conversation entries. | poll reconciliation, initial loader, older-page loader, jump rebuild, render preparation, pin hydration, send/edit completion and Realtime UPDATE. | Active-conversation-only session-local tombstone fence. Previous conversation sets are evicted after the open generation advances; Home reset, successful close and account reset clear all entries. |
 | `state.hasMoreMessages` / older-loading flags | initial loader, older-page loader, conversation open/clear, session reset. | scroll/pagination trigger and loading UI. | Owned by the current older-page request; rollback restores original pagination state only while its request owns the render. |
 
@@ -110,3 +110,8 @@ The reply-parent cache no longer lives on shared `state.replyMessages`. Both app
 ## Message pin ownership update — 2026-12-18
 
 The pin collection no longer lives on shared `state.pinnedMessages`. Both entrypoints instantiate `MessagePinStore` and inject it into pin presentation, session reset and clear-before invalidation. Pin hydration, optimistic persistence reconciliation, Realtime updates, hard-delete cleanup and hide-for-me cleanup now use the same private owner. The owner returns defensive copies and keeps its backing Map private; Supabase persistence and authorization remain in the application boundary.
+
+
+## Message history index ownership update — 2026-12-18
+
+The loaded-history ID set no longer lives on shared `state.loadedHistoryIds` in production entrypoints. Both HTML entrypoints instantiate `MessageHistoryIndex` and inject it into initial loading, older-page loading, visibility-boundary invalidation and session reset. The owner is conversation-scoped by explicit clearing on conversation changes; cancellation rollback restores a defensive snapshot, and hard-delete/hide paths remove IDs through the owner.
