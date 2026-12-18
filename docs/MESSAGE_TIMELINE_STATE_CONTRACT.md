@@ -83,7 +83,7 @@ Message editing is persisted through `edit_message_secure` and is not optimistic
 
 ## Lexical module sweep — 2026-12-18
 
-All 56 extracted JavaScript modules were scanned for direct references to the timeline collection and its auxiliary indexes (`messages`, `messageIds`, `renderingMessageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, hard-delete tombstones, and composer reply/edit references). Direct references were confined to the owners/readers named in this contract, plus `conversation-composer-view.js` for composer context and `diagnostics-controller.js` for a read-only diagnostics snapshot. This sweep does not detect indirect access through injected aliases, destructuring, computed property access, or closures; it is not an AST-complete proof.
+All 57 extracted JavaScript modules were scanned for direct references to the timeline collection and its auxiliary indexes (`messages`, `messageIds`, `renderingMessageIds`, `replyMessages`, `loadedHistoryIds`, paging flags, hard-delete tombstones, and composer reply/edit references). Direct references were confined to the owners/readers named in this contract, plus `conversation-composer-view.js` for composer context and `diagnostics-controller.js` for a read-only diagnostics snapshot. This sweep does not detect indirect access through injected aliases, destructuring, computed property access, or closures; it is not an AST-complete proof.
 
 ## Remaining audit gaps — do not infer coverage
 
