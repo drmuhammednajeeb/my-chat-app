@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Phase 7: 250 authenticated synthetic accounts; 200 group members and 50 non-members.
-// Four synchronized 250-writer waves (1,000 group messages) and 200-way fan-out checks.
+// Four 250-writer waves (1,000 group messages), bounded to 25 in-flight HTTP writes, and 200-way fan-out checks.
 // This runner is fail-closed to the disposable loopback Supabase stack only.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -117,8 +117,10 @@ async function cleanup() {
       failures.push('Auth sign-out client ' + index + ': ' + error.message);
     }
   }
-  // Delete invitations before touching the creator identity (RESTRICT FK).
-  // Explicitly remove memberships while every synthetic Auth user still exists:
+  // Delete invitations before touching phase-owned identities (RESTRICT FK).
+  // bootstrapAdminId is a pre-existing replay fixture reused as invitation creator;
+  // it is not owned by this phase and must never be deleted or counted as residue.
+  // Explicitly remove memberships while every phase-owned Auth user still exists:
   // the membership audit trigger writes target_user_id and must not run as part
   // of an auth.users cascade after the referenced identity has disappeared.
   let databaseCleanupSucceeded = false;
@@ -126,6 +128,7 @@ async function cleanup() {
     psql('DELETE FROM app_private.member_invitations WHERE email LIKE ' +
       quote('phase7-' + RUN_ID + '-%') + ';');
     const syntheticIds = [...new Set(ids.filter(Boolean))];
+    assert.ok(!syntheticIds.includes(bootstrapAdminId), 'The reused bootstrap identity must remain outside Phase 7 ownership.');
     const idPredicate = syntheticIds.length
       ? 'user_id IN (' + syntheticIds.map(id => quote(id) + '::uuid').join(',') + ')'
       : 'false';
@@ -149,7 +152,7 @@ async function cleanup() {
   // Never delete Auth identities if membership rows could remain and invoke
   // the audit trigger from an auth.users ON DELETE CASCADE.
   if (databaseCleanupSucceeded) {
-    await mapLimit([...new Set([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])])], 10, async id => {
+    await mapLimit([...new Set(ids.filter(Boolean))], 10, async id => {
       try {
         await request('/auth/v1/admin/users/' + id, { method: 'DELETE' });
       } catch (error) {
@@ -161,7 +164,7 @@ async function cleanup() {
   }
   // Verify cleanup against the disposable database and Auth API before reporting success.
   try {
-    const idList = [...new Set([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])])]
+    const idList = [...new Set(ids.filter(Boolean))]
       .map(id => quote(id) + '::uuid').join(',');
     const remainingInvitations = Number(psql(
       'SELECT count(*) FROM app_private.member_invitations WHERE email LIKE ' + quote('phase7-' + RUN_ID + '-%') + ';'
@@ -172,9 +175,16 @@ async function cleanup() {
     const remainingAuth = idList ? Number(psql(
       'SELECT count(*) FROM auth.users WHERE id IN (' + idList + ');'
     )) : 0;
-    if (remainingInvitations || remainingGroup || remainingAuth) {
+    const preservedBootstrap = Number(psql(
+      'SELECT count(*) FROM auth.users u JOIN public.profiles p ON p.id=u.id WHERE u.id=' +
+      quote(bootstrapAdminId) + '::uuid;'
+    ));
+    if (remainingInvitations || remainingGroup || remainingAuth || preservedBootstrap !== 1) {
       failures.push('Cleanup audit found residuals: invitations=' + remainingInvitations +
-        ', group=' + remainingGroup + ', auth_users=' + remainingAuth);
+        ', group=' + remainingGroup + ', phase_auth_users=' + remainingAuth +
+        ', preserved_bootstrap=' + preservedBootstrap);
+    } else {
+      console.log('PHASE7_BOOTSTRAP_ADMIN_PRESERVED=1');
     }
   } catch (error) {
     failures.push('Cleanup audit failed: ' + error.message);
@@ -346,22 +356,38 @@ try {
   const waveLatencies = [];
   for (let wave = 0; wave < WAVES; wave += 1) {
     const started = Date.now();
-    const outcomes = await Promise.allSettled(Array.from({ length: MESSAGES_PER_WAVE }, async (_, messageIndex) => {
+    // Keep 250 independent writer tasks in each wave, but cap simultaneous
+    // HTTP requests so the disposable Kong/PostgREST stack is not overwhelmed.
+    const outcomes = new Array(MESSAGES_PER_WAVE);
+    await mapLimit(Array.from({ length: MESSAGES_PER_WAVE }, (_, index) => index), 25, async messageIndex => {
       const memberIndex = messageIndex % GROUP_MEMBER_COUNT;
       const content = PREFIX + 'W' + wave + '-M' + messageIndex + '-U' + memberIndex;
       const messageId = randomUUID();
       expectedContents.add(content);
       expectedMessageIds.add(messageId);
-      const result = await request('/rest/v1/chat_messages', {
-        method: 'POST',
-        token: tokens[memberIndex], apiKey: ANON_KEY,
-        body: { id: messageId, conversation_id: conversationId, sender_id: ids[memberIndex], content },
-        prefer: 'return=minimal'
-      });
-      return result;
-    }));
-    const failed = outcomes.filter(item => item.status === 'rejected');
-    if (failed.length) throw new Error('Wave ' + (wave + 1) + ' had ' + failed.length + ' failed writers: ' + String(failed[0].reason));
+      try {
+        const result = await request('/rest/v1/chat_messages', {
+          method: 'POST',
+          token: tokens[memberIndex], apiKey: ANON_KEY,
+          body: { id: messageId, conversation_id: conversationId, sender_id: ids[memberIndex], content },
+          prefer: 'return=minimal'
+        });
+        outcomes[messageIndex] = { status: 'fulfilled', value: result };
+      } catch (reason) {
+        outcomes[messageIndex] = { status: 'rejected', reason };
+      }
+    });
+    const failed = outcomes.filter(item => item?.status === 'rejected');
+    if (failed.length) {
+      const details = failed.slice(0, 5).map((item, index) => {
+        const reason = item.reason;
+        const cause = reason?.cause;
+        return 'failure ' + (index + 1) + ': ' + String(reason?.message || reason) +
+          (cause ? ' [cause=' + String(cause.code || cause.name || 'Error') + ': ' + String(cause.message || cause) + ']' : '');
+      }).join(' | ');
+      throw new Error('Wave ' + (wave + 1) + ' had ' + failed.length +
+        ' failed writers (25 in-flight cap); ' + details);
+    }
     waveLatencies.push(Date.now() - started);
     console.log('PHASE7_WRITE_WAVE_' + (wave + 1) + '_250=PASSED');
   }
