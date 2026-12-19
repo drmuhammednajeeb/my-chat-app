@@ -123,7 +123,10 @@ try {
     index,
     email: 'phase7-' + RUN_ID + '-' + String(index + 1).padStart(3, '0') + '@bizmindmakers.test'
   }));
+  const givenNames = ['Adam', 'Ali', 'Amir', 'Bilal', 'David', 'Elias', 'Faris', 'Hassan', 'Ibrahim', 'Imran', 'Jamal', 'Karim', 'Khalid', 'Liam', 'Musa', 'Nabil', 'Omar', 'Rami', 'Samir', 'Tariq', 'Yusuf', 'Zayd', 'Aaron', 'Daniel', 'Rayan'];
+  const familyNames = ['Hassan', 'Khan', 'Malik', 'Nasser', 'Rahman', 'Salem', 'Farouk', 'Mansour', 'Yasin', 'Hamdan'];
   await mapLimit(records, 10, async record => {
+    const displayName = givenNames[record.index % givenNames.length] + ' ' + familyNames[Math.floor(record.index / givenNames.length) % familyNames.length];
     const user = await request('/auth/v1/admin/users', {
       method: 'POST',
       body: {
@@ -131,7 +134,7 @@ try {
         password: PASSWORD,
         email_confirm: true,
         app_metadata: { provider: 'email', providers: ['email'], membership_number: '971' + String(700000000 + record.index), membership_number_verified: true },
-        user_metadata: { username: 'phase7_' + RUN_ID + '_' + record.index, display_name: 'Phase 7 Load ' + (record.index + 1) }
+        user_metadata: { username: 'phase7_' + RUN_ID + '_' + record.index, display_name: displayName }
       }
     });
     assert.match(user?.id || '', /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
@@ -243,7 +246,7 @@ try {
   assert.equal(new Set(rows.map(row => row.id)).size, TOTAL_MESSAGES);
   assert.equal(new Set(rows.map(row => row.content)).size, TOTAL_MESSAGES);
   const outsiderDenied = await request('/auth/v1/admin/users', { method: 'POST', body: {
-    email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD, email_confirm: true, app_metadata: { provider: 'email', providers: ['email'], membership_number: '971799999999', membership_number_verified: true }, user_metadata: { username: 'phase7_outsider_' + RUN_ID, display_name: 'Phase 7 Outsider' }
+    email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD, email_confirm: true, app_metadata: { provider: 'email', providers: ['email'], membership_number: '971799999999', membership_number_verified: true }, user_metadata: { username: 'phase7_outsider_' + RUN_ID, display_name: 'Omar Nasser' }
   }}).then(async outsider => {
     ids.push(outsider.id);
     const session = await request('/auth/v1/token?grant_type=password', { method: 'POST', token: ANON_KEY, apiKey: ANON_KEY, body: { email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD } });
