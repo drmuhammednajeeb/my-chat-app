@@ -124,3 +124,18 @@ test("workspace open completion is fenced by account and open-generation identit
   assert.match(source, /if\(!isCurrentWorkspaceContext\(context\)\)return;renderWorkspaceLabels\(\)/);
   assert.match(source, /workspaceNoteInput'\)[.]value='';.*workspaceNotesList'\)[.]replaceChildren\(\)/);
 });
+
+test("classification controls expose accessible personal/work choices and a clear state", () => {
+  assert.match(source, /role="dialog" aria-modal="true" aria-labelledby="workspaceTitle"/);
+  assert.match(source, /data-category="personal" aria-pressed="false"/);
+  assert.match(source, /data-category="work" aria-pressed="false"/);
+  assert.match(source, /workspaceClassificationState/);
+  assert.match(source, /setAttribute\('aria-pressed',String\(active\)\)/);
+  assert.match(source, /category!==null&&!\['personal','work'\]\.includes\(category\)/);
+});
+
+test("successful classification changes refresh the category filter and announce the result", () => {
+  assert.match(source, /renderWorkspaceCategoryButtons\(\);renderWorkspaceInboxTabs\(\);renderConversations\(\)/);
+  assert.match(source, /صُنّفت المحادثة ضمن العمل/);
+  assert.match(source, /صُنّفت المحادثة ضمن الشخصي/);
+});

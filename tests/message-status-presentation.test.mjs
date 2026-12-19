@@ -54,7 +54,7 @@ test("module is wired, contracted, inventoried and precached",function(){
   assert.ok(contracts.modules.some(item=>item.path==="modules/message-status-presentation.js"&&item.dependsOn.includes("deps.document")));
   assert.ok(inventory.modules.includes("message-status-presentation.js"));
   assert.match(worker,/message-status-presentation\.js/);
-  assert.match(worker,/CACHE_VERSION = "v118"/);
+  assert.match(worker,/CACHE_VERSION = "v119"/);
 });
 
 test("direct-message status preserves sent, delivered and read indicators",function(){
