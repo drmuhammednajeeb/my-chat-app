@@ -16,7 +16,7 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 82,
+    "canonicalCliMigrationFiles": 83,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
     "testOnlyFixtureCount": 29,
@@ -51,7 +51,7 @@
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
     ],
-    "forwardReconciliationMigrations": 16,
+    "forwardReconciliationMigrations": 17,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1
   },
@@ -2135,12 +2135,24 @@
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
       "productionApplied": false
+    },
+    {
+      "version": "20261219090000",
+      "name": "sticker_notification_preview",
+      "path": "supabase/migrations/20261219090000_sticker_notification_preview.sql",
+      "gitBlobSha": "4cb2adc8b3835443f16f47767c6c99cb61fcf164",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Render supported current and legacy sticker message tokens as an Arabic notification title and preview while preserving recipient selection, mention/reply precedence, conversation/message references, event keys, and notification security boundaries.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
     "description": "Sixteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 16,
+    "pendingForwardCount": 17,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
