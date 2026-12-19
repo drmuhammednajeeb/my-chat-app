@@ -539,7 +539,7 @@ test('post-forward runtime assertions are ordered after their matching security 
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
   assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 25);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 102);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 109);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 110);
   assert.ok(dag.nodes.some(node => node.id === 'chat.auto-cleanup-100h' && node.source.includes('supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql')));
   assert.ok(dag.nodes.some(node => node.id === 'test-fixture.message-auto-cleanup' && node.source.includes('tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql')));
   assert.ok(dag.nodes.find(node => node.id === 'chat.auto-cleanup-100h').testSource.includes('tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs'));
@@ -837,7 +837,7 @@ test('post-forward runtime assertions are ordered after their matching security 
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
   assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 25);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 102);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 109);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 110);
 });
 
 test('direct-conversation stress executes once after the forward eligibility migration', async () => {
@@ -900,7 +900,7 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.forwardMigrations.length, 16);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
   assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 16);
-  assert.equal(dag.safety.forwardReconciliationMigrations, 16);
+  assert.equal(dag.safety.forwardReconciliationMigrations, 17);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 47042923622);
   assert.equal(dag.runtimeEvidence.commit, '5821970fda3cc0c8634ba752d47b8ceaae16bced');
@@ -910,7 +910,7 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(manifest.validationEvidence.runtime.completedAt, dag.runtimeEvidence.completedAt);
   assert.equal(manifest.validationEvidence.runtime.sqlFilesExecuted, dag.runtimeEvidence.sqlFilesExecuted);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 102);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 109);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 110);
   assert.equal(dag.nodes.find(node => node.id === 'chat.message-visibility-foreign-key-indexes')?.status, 'PRODUCTION_APPLIED_RUNTIME_PASSED');
   const runtimeEvidenceText = JSON.stringify(dag.runtimeEvidence.checks) + JSON.stringify(manifest.validationEvidence.runtime.checks);
   assert.deepEqual(dag.runtimeEvidence.checks, manifest.validationEvidence.runtime.checks);
@@ -991,6 +991,6 @@ test('profile status audience privacy is sequenced after view tracking and cover
   assert.ok(order.indexOf(node.id) > order.indexOf('security.profile-status-viewers-forward'));
   assert.ok(order.indexOf(runtime.id) > order.indexOf(node.id));
   assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(fixture));
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 109);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 110);
   assert.equal(manifest.execution.productionAllowed, false);
 });
