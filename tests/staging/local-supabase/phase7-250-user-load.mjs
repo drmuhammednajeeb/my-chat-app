@@ -117,28 +117,48 @@ async function cleanup() {
       failures.push('Auth sign-out client ' + index + ': ' + error.message);
     }
   }
-  // The invitation creator is protected by member_invitations.created_by (RESTRICT).
-  // Remove this run's invitations before deleting the group or any Auth identities.
+  // Delete invitations before touching the creator identity (RESTRICT FK).
+  // Explicitly remove memberships while every synthetic Auth user still exists:
+  // the membership audit trigger writes target_user_id and must not run as part
+  // of an auth.users cascade after the referenced identity has disappeared.
+  let databaseCleanupSucceeded = false;
   try {
     psql('DELETE FROM app_private.member_invitations WHERE email LIKE ' +
       quote('phase7-' + RUN_ID + '-%') + ';');
+    const syntheticIds = [...new Set(ids.filter(Boolean))];
+    const idPredicate = syntheticIds.length
+      ? 'user_id IN (' + syntheticIds.map(id => quote(id) + '::uuid').join(',') + ')'
+      : 'false';
+    const eventPredicate = syntheticIds.length
+      ? '(actor_id IN (' + syntheticIds.map(id => quote(id) + '::uuid').join(',') +
+        ') OR target_user_id IN (' + syntheticIds.map(id => quote(id) + '::uuid').join(',') + '))'
+      : 'false';
+    psql(
+      'BEGIN;' +
+      'DELETE FROM public.conversation_members WHERE conversation_id=' + quote(conversationId) +
+        '::uuid OR ' + idPredicate + ';' +
+      'DELETE FROM public.conversation_member_events WHERE conversation_id=' + quote(conversationId) +
+        '::uuid OR ' + eventPredicate + ';' +
+      'DELETE FROM public.conversations WHERE id=' + quote(conversationId) + '::uuid;' +
+      'COMMIT;'
+    );
+    databaseCleanupSucceeded = true;
   } catch (error) {
-    failures.push('Synthetic invitation cleanup: ' + error.message);
+    failures.push('Synthetic relational cleanup (memberships/events/group): ' + error.message);
   }
-  if (conversationId) {
-    try {
-      psql('DELETE FROM public.conversations WHERE id = ' + quote(conversationId) + '::uuid;');
-    } catch (error) {
-      failures.push('Synthetic group cleanup: ' + error.message);
-    }
+  // Never delete Auth identities if membership rows could remain and invoke
+  // the audit trigger from an auth.users ON DELETE CASCADE.
+  if (databaseCleanupSucceeded) {
+    await mapLimit([...new Set([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])])], 10, async id => {
+      try {
+        await request('/auth/v1/admin/users/' + id, { method: 'DELETE' });
+      } catch (error) {
+        failures.push('Auth identity ' + id + ' cleanup: ' + error.message);
+      }
+    });
+  } else {
+    failures.push('Auth identity deletion skipped because relational cleanup did not complete safely.');
   }
-  await mapLimit([...new Set([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])])], 10, async id => {
-    try {
-      await request('/auth/v1/admin/users/' + id, { method: 'DELETE' });
-    } catch (error) {
-      failures.push('Auth identity ' + id + ' cleanup: ' + error.message);
-    }
-  });
   // Verify cleanup against the disposable database and Auth API before reporting success.
   try {
     const idList = [...new Set([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])])]
