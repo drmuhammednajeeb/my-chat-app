@@ -101,7 +101,7 @@ function configureDisposableRealtimeCapacity() {
     '--no-psqlrc', '--tuples-only', '--no-align', '--set=ON_ERROR_STOP=1',
     '--command', updateSql, process.env.LOCAL_SUPABASE_DB_URL
   ], { cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 30000 });
-  const updatedLimit = update.stdout.trim().split(/\\r?\\n/).filter(Boolean).at(-1);
+  const updatedLimit = update.stdout.trim().split(/\r?\n/).filter(Boolean).at(-1);
   if (update.error || update.status !== 0 || updatedLimit !== '5000') {
     fail('could not set and verify the disposable Realtime tenant event budget: ' +
       String(update.stderr || update.error?.message || update.status).slice(0, 500));
