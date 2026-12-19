@@ -109,7 +109,7 @@ async function cleanup() {
       console.error('PHASE7_GROUP_CLEANUP_WARNING=' + error.message);
     }
   }
-  await mapLimit(ids, 10, async id => {
+  await mapLimit(ids.filter(Boolean), 10, async id => {
     try { await request('/auth/v1/admin/users/' + id, { method: 'DELETE' }); }
     catch (error) { console.error('PHASE7_AUTH_CLEANUP_WARNING=' + error.message); }
   });
@@ -237,7 +237,7 @@ try {
 
   console.log('PHASE7_STAGE=verify-persisted-message-integrity-and-member-rls');
   const rows = await request('/rest/v1/chat_messages?select=id,content,sender_id&conversation_id=eq.' + conversationId + '&content=like.' + encodeURIComponent(PREFIX + '%') + '&limit=1100', {
-    token: tokens[0]
+    token: tokens[0], apiKey: ANON_KEY
   });
   assert.equal(rows.length, TOTAL_MESSAGES);
   assert.equal(new Set(rows.map(row => row.id)).size, TOTAL_MESSAGES);
