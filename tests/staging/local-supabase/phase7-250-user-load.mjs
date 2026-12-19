@@ -23,6 +23,7 @@ const PASSWORD = 'Phase7-' + randomUUID() + '-Aa9!';
 const ids = [];
 const clients = [];
 const channels = [];
+let bootstrapAdminId = null;
 let conversationId = randomUUID();
 
 function localUrl(raw, port, label) {
@@ -97,6 +98,11 @@ async function mapLimit(items, limit, worker) {
 }
 
 async function cleanup() {
+  // Always restore the invitation guard in the disposable database, even if
+  // synthetic account provisioning fails partway through.
+  try { psql("ALTER TABLE auth.users ENABLE TRIGGER auth_users_require_membership_invite;"); } catch (error) {
+    console.error('PHASE7_AUTH_GUARD_REENABLE_WARNING=' + error.message);
+  }
   for (const channel of channels) {
     try { await channel.client.removeChannel(channel.channel); } catch {}
   }
@@ -125,21 +131,82 @@ try {
   }));
   const givenNames = ['Adam', 'Ali', 'Amir', 'Bilal', 'David', 'Elias', 'Faris', 'Hassan', 'Ibrahim', 'Imran', 'Jamal', 'Karim', 'Khalid', 'Liam', 'Musa', 'Nabil', 'Omar', 'Rami', 'Samir', 'Tariq', 'Yusuf', 'Zayd', 'Aaron', 'Daniel', 'Rayan'];
   const familyNames = ['Hassan', 'Khan', 'Malik', 'Nasser', 'Rahman', 'Salem', 'Farouk', 'Mansour', 'Yasin', 'Hamdan'];
+
+  // Bootstrap one synthetic team administrator in the disposable DB only.
+  // The real invitation trigger is disabled for this single fixture account,
+  // immediately re-enabled, and then used normally for all 250 load members.
+  const bootstrapEmail = 'phase7-bootstrap-' + RUN_ID + '@bizmindmakers.test';
+  psql('ALTER TABLE auth.users DISABLE TRIGGER auth_users_require_membership_invite;');
+  try {
+    const bootstrap = await request('/auth/v1/admin/users', {
+      method: 'POST',
+      body: {
+        email: bootstrapEmail,
+        password: PASSWORD,
+        email_confirm: true,
+        app_metadata: { provider: 'email', providers: ['email'], membership_number: '971900000000', membership_number_verified: true },
+        user_metadata: { username: 'phase7_bootstrap_' + RUN_ID, display_name: 'Phase Seven Admin' }
+      }
+    });
+    assert.match(bootstrap?.id || '', /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+    bootstrapAdminId = bootstrap.id;
+    ids.push(bootstrapAdminId);
+  } finally {
+    psql('ALTER TABLE auth.users ENABLE TRIGGER auth_users_require_membership_invite;');
+  }
+  console.log('PHASE7_SYNTHETIC_BOOTSTRAP_ADMIN=CREATED');
+  console.log('PHASE7_AUTH_INVITATION_GUARD=REENABLED');
+
+  // Seed one-time invitations directly in the isolated fixture DB. The normal
+  // before-insert Auth trigger remains enabled and consumes each invitation.
+  const invitationValues = records.map(record => {
+    const number = '971' + String(910000000 + record.index);
+    return '(' + quote(record.email) + ',' + quote(number) + ',' + quote(bootstrapAdminId) + '::uuid)';
+  }).join(',');
+  psql(
+    'INSERT INTO app_private.member_invitations(email,membership_number,created_by) VALUES ' +
+    invitationValues + ';'
+  );
+  const invitationLines = psql(
+    "COPY (SELECT email || E'\\t' || membership_number || E'\\t' || invite_code::text " +
+    "FROM app_private.member_invitations WHERE email LIKE " + quote('phase7-' + RUN_ID + '-%') +
+    " ORDER BY email) TO STDOUT;"
+  ).split(/\\r?\\n/).filter(Boolean);
+  assert.equal(invitationLines.length, USER_COUNT, 'All synthetic invitations must be seeded.');
+  const invitationByEmail = new Map(invitationLines.map(line => {
+    const [email, membershipNumber, inviteCode] = line.split('\\t');
+    return [email, { membershipNumber, inviteCode }];
+  }));
+
   await mapLimit(records, 10, async record => {
     const displayName = givenNames[record.index % givenNames.length] + ' ' + familyNames[Math.floor(record.index / givenNames.length) % familyNames.length];
+    const invitation = invitationByEmail.get(record.email);
+    assert.ok(invitation?.membershipNumber && invitation?.inviteCode, 'Synthetic member invitation must exist.');
     const user = await request('/auth/v1/admin/users', {
       method: 'POST',
       body: {
         email: record.email,
         password: PASSWORD,
         email_confirm: true,
-        app_metadata: { provider: 'email', providers: ['email'], membership_number: '971' + String(700000000 + record.index), membership_number_verified: true },
-        user_metadata: { username: 'phase7_' + RUN_ID + '_' + record.index, display_name: displayName }
+        app_metadata: { provider: 'email', providers: ['email'], membership_number: invitation.membershipNumber, membership_number_verified: true },
+        user_metadata: {
+          username: 'phase7_' + RUN_ID + '_' + record.index,
+          display_name: displayName,
+          membership_number: invitation.membershipNumber,
+          membership_invite_code: invitation.inviteCode
+        }
       }
     });
     assert.match(user?.id || '', /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    ids[record.index] = user.id;
+    ids.push(user.id);
+    ids[record.index + 1] = user.id;
   });
+  const acceptedInvites = psql(
+    'SELECT count(*) FROM app_private.member_invitations WHERE email LIKE ' +
+    quote('phase7-' + RUN_ID + '-%') + " AND status='accepted';"
+  );
+  assert.equal(Number(acceptedInvites), USER_COUNT, 'The production invitation guard must consume all 250 fixture invitations.');
+  console.log('PHASE7_INVITATION_GUARD_ACCEPTED=250');
   assert.equal(ids.length, USER_COUNT);
   assert.equal(new Set(ids).size, USER_COUNT);
   console.log('PHASE7_AUTH_USERS_CREATED=' + ids.length);
@@ -245,16 +312,31 @@ try {
   assert.equal(rows.length, TOTAL_MESSAGES);
   assert.equal(new Set(rows.map(row => row.id)).size, TOTAL_MESSAGES);
   assert.equal(new Set(rows.map(row => row.content)).size, TOTAL_MESSAGES);
-  const outsiderDenied = await request('/auth/v1/admin/users', { method: 'POST', body: {
-    email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD, email_confirm: true, app_metadata: { provider: 'email', providers: ['email'], membership_number: '971799999999', membership_number_verified: true }, user_metadata: { username: 'phase7_outsider_' + RUN_ID, display_name: 'Omar Nasser' }
-  }}).then(async outsider => {
-    ids.push(outsider.id);
-    const session = await request('/auth/v1/token?grant_type=password', { method: 'POST', token: ANON_KEY, apiKey: ANON_KEY, body: { email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD } });
-    const response = await fetch(new URL('/rest/v1/chat_messages?select=id&conversation_id=eq.' + conversationId, api.origin), {
-      headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + session.access_token }
-    });
-    return response.status === 401 || response.status === 403 || (response.ok && (await response.json()).length === 0);
+  const outsiderEmail = 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test';
+  const outsiderNumber = '971919999999';
+  psql('INSERT INTO app_private.member_invitations(email,membership_number,created_by) VALUES (' +
+    quote(outsiderEmail) + ',' + quote(outsiderNumber) + ',' + quote(bootstrapAdminId) + '::uuid);');
+  const outsiderInvite = psql(
+    "COPY (SELECT invite_code::text FROM app_private.member_invitations WHERE email=" +
+    quote(outsiderEmail) + ") TO STDOUT;"
+  ).trim();
+  const outsider = await request('/auth/v1/admin/users', { method: 'POST', body: {
+    email: outsiderEmail,
+    password: PASSWORD,
+    email_confirm: true,
+    app_metadata: { provider: 'email', providers: ['email'], membership_number: outsiderNumber, membership_number_verified: true },
+    user_metadata: { username: 'phase7_outsider_' + RUN_ID, display_name: 'Omar Nasser', membership_number: outsiderNumber, membership_invite_code: outsiderInvite }
+  }});
+  ids.push(outsider.id);
+  const outsiderSession = await request('/auth/v1/token?grant_type=password', {
+    method: 'POST', token: ANON_KEY, apiKey: ANON_KEY,
+    body: { email: outsiderEmail, password: PASSWORD }
   });
+  const outsiderResponse = await fetch(new URL('/rest/v1/chat_messages?select=id&conversation_id=eq.' + conversationId, api.origin), {
+    headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + outsiderSession.access_token }
+  });
+  const outsiderDenied = outsiderResponse.status === 401 || outsiderResponse.status === 403 ||
+    (outsiderResponse.ok && (await outsiderResponse.json()).length === 0);
   assert.equal(outsiderDenied, true, 'A non-member must not read the 250-member group history.');
   console.log('PHASE7_MESSAGE_PERSISTENCE_1000=PASSED');
   console.log('PHASE7_RLS_NON_MEMBER_ISOLATION=PASSED');
