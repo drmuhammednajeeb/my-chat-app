@@ -348,3 +348,33 @@ test('phase 6 performs a one-thousand-message browser soak with post-GC heap and
   ]) assert.ok(harness.includes(token), 'missing phase 6 soak assertion: ' + token);
   assert.doesNotMatch(harness, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
 });
+
+
+test('phase 7 provisions 250 isolated members and verifies authenticated group Realtime fan-out under 1,000 writes', async () => {
+  const runner = await read('tests/staging/local-supabase/phase7-250-user-load.mjs');
+  const replay = await read('tests/staging/local-supabase/local-supabase-replay-runtime.mjs');
+  const workflow = await read('.github/workflows/disposable-local-supabase-runtime.yml');
+  for (const token of [
+    'const USER_COUNT = 250',
+    'const TOTAL_MESSAGES = WAVES * MESSAGES_PER_WAVE',
+    "'/auth/v1/admin/users'",
+    "'/auth/v1/token?grant_type=password'",
+    'conversation_members',
+    'createClient(api.origin, ANON_KEY',
+    'client.realtime.setAuth',
+    "event: 'INSERT', schema: 'public', table: 'chat_messages'",
+    'PHASE7_REALTIME_SUBSCRIPTIONS_READY=',
+    'PHASE7_WRITE_WAVE_',
+    'PHASE7_REALTIME_FANOUT_PER_MEMBER=1000',
+    'PHASE7_RLS_NON_MEMBER_ISOLATION=PASSED',
+    'PHASE7_RESULT=PASSED',
+    'ALLOW_DISPOSABLE_LOCAL_REPLAY',
+    'LOCAL_SUPABASE_EXPECTED_API_PORT',
+    'LOCAL_SUPABASE_EXPECTED_DB_PORT'
+  ]) assert.ok(runner.includes(token), 'missing 250-member load assertion or safety guard: ' + token);
+  assert.match(replay, /phase7-250-user-load\.mjs/);
+  assert.match(workflow, /phase7-250-user-load\.mjs/);
+  assert.match(workflow, /@supabase\/supabase-js@2\.58\.0/);
+  assert.match(workflow, /timeout-minutes: 60/);
+  assert.doesNotMatch(runner, /https:\/\/[^\s'"]+\.supabase\.(?:co|in)/i);
+});
