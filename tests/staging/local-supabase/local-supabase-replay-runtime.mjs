@@ -86,6 +86,53 @@ async function provisionSyntheticDirectChatAuthUsers() {
   }
 }
 
+function configureDisposableRealtimeCapacity() {
+  // The browser chaos suite intentionally runs against the default local tenant
+  // limit. Isolate the high-fan-out functional acceptance test from that rate
+  // limit by raising only this disposable tenant's persisted setting.
+  const updateSql = [
+    "UPDATE _realtime.tenants",
+    "SET max_events_per_second = 5000, updated_at = now()",
+    "WHERE external_id = 'realtime-dev'",
+    "RETURNING max_events_per_second"
+  ].join(" ");
+  const update = spawnSync('psql', [
+    '--no-psqlrc', '--tuples-only', '--no-align', '--set=ON_ERROR_STOP=1',
+    '--command', updateSql, process.env.LOCAL_SUPABASE_DB_URL
+  ], { cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 30000 });
+  if (update.error || update.status !== 0 || update.stdout.trim() !== '5000') {
+    fail('could not set and verify the disposable Realtime tenant event budget: ' +
+      String(update.stderr || update.error?.message || update.status).slice(0, 500));
+  }
+
+  const containers = spawnSync('docker', [
+    'ps', '--filter', 'name=supabase_realtime_', '--format', '{{.Names}}'
+  ], { encoding: 'utf8', env: process.env, timeout: 15000 });
+  const names = containers.stdout.trim().split(/\\r?\\n/).filter(Boolean);
+  if (containers.error || containers.status !== 0 || names.length !== 1 ||
+      !names[0].startsWith('supabase_realtime_')) {
+    fail('expected exactly one disposable local Realtime container before cache reset');
+  }
+  const restarted = spawnSync('docker', ['restart', names[0]], {
+    encoding: 'utf8', env: process.env, timeout: 60000
+  });
+  if (restarted.error || restarted.status !== 0) {
+    fail('could not restart disposable Realtime after tenant limit update: ' +
+      String(restarted.stderr || restarted.error?.message || restarted.status).slice(0, 500));
+  }
+
+  const verify = spawnSync('psql', [
+    '--no-psqlrc', '--tuples-only', '--no-align', '--set=ON_ERROR_STOP=1',
+    '--command', "SELECT max_events_per_second FROM _realtime.tenants WHERE external_id = 'realtime-dev'",
+    process.env.LOCAL_SUPABASE_DB_URL
+  ], { cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 30000 });
+  if (verify.error || verify.status !== 0 || verify.stdout.trim() !== '5000') {
+    fail('disposable Realtime tenant limit did not persist after Realtime restart');
+  }
+  console.log('PHASE8_DISPOSABLE_REALTIME_TENANT_LIMIT=5000');
+  console.log('PHASE8_DISPOSABLE_REALTIME_CACHE_RESET=PASSED');
+}
+
 function run(command, args, env, label) {
   console.log('LOCAL_RUNTIME_STEP=' + label);
   const result = spawnSync(command, args, {
@@ -276,6 +323,10 @@ run(process.execPath, [
   LOCAL_SYNTHETIC_AUTH_PASSWORD: syntheticAuthPassword ?? '',
   LOCAL_SYNTHETIC_AUTH_USERS_JSON: JSON.stringify(syntheticAuthIds ?? {})
 }, 'browser-auth-chat-realtime-e2e');
+
+// Keep the browser chaos suite on the default local rate limit. Configure and
+// restart only the disposable tenant immediately before the high-fan-out load.
+configureDisposableRealtimeCapacity();
 
 // Run the 250-account / 200-listener Phase 7 acceptance contract in the same
 // disposable local stack. The pre-provisioned direct_a fixture is reused only
