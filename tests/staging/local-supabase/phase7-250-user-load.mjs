@@ -43,7 +43,7 @@ const api = localUrl(BASE_URL, API_PORT, 'LOCAL_SUPABASE_URL');
 let db;
 try { db = new URL(DB_URL); } catch { throw new Error('LOCAL_SUPABASE_DB_URL is missing or invalid.'); }
 assert.ok(['postgres:', 'postgresql:'].includes(db.protocol));
-assert.ok(['127.0.0.1', 'localhost', '::1'].includes(db.hostname.replace(/^\\[|\\]$/g, '').toLowerCase()));
+assert.ok(['127.0.0.1', 'localhost', '::1'].includes(db.hostname.replace(/^\[|\]$/g, '').toLowerCase()));
 assert.equal(db.port, DB_PORT);
 assert.equal(db.username, 'postgres');
 assert.equal(db.pathname, '/postgres');
