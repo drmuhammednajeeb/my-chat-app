@@ -76,7 +76,7 @@ async function request(path, { method = 'GET', token = SERVICE_KEY, apiKey = SER
 }
 
 function psql(sql) {
-  const result = spawnSync('psql', ['--no-psqlrc', '--set=ON_ERROR_STOP=1', DB_URL], {
+  const result = spawnSync('psql', ['--no-psqlrc', '--no-align', '--tuples-only', '--set=ON_ERROR_STOP=1', DB_URL], {
     input: sql, encoding: 'utf8', env: { PATH: process.env.PATH || '', PGCONNECT_TIMEOUT: '5' }, timeout: 30000
   });
   if (result.error || result.status !== 0) {
@@ -98,22 +98,51 @@ async function mapLimit(items, limit, worker) {
 }
 
 async function cleanup() {
-  for (const channel of channels) {
-    try { await channel.client.removeChannel(channel.channel); } catch {}
-  }
-  for (const client of clients) {
-    try { await client.removeAllChannels(); } catch {}
-    try { await client.auth.signOut({ scope: 'local' }); } catch {}
-  }
-  if (conversationId) {
-    try { psql('DELETE FROM public.conversations WHERE id = ' + quote(conversationId) + '::uuid;'); } catch (error) {
-      console.error('PHASE7_GROUP_CLEANUP_WARNING=' + error.message);
+  const failures = [];
+  for (const { client, channel, index } of channels) {
+    try {
+      const status = await client.removeChannel(channel);
+      if (status !== 'ok') failures.push('Realtime channel ' + index + ' cleanup returned ' + status);
+    } catch (error) {
+      failures.push('Realtime channel ' + index + ': ' + error.message);
     }
   }
-  await mapLimit([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])], 10, async id => {
-    try { await request('/auth/v1/admin/users/' + id, { method: 'DELETE' }); }
-    catch (error) { console.error('PHASE7_AUTH_CLEANUP_WARNING=' + error.message); }
+  for (const [index, client] of clients.entries()) {
+    try {
+      const result = await client.auth.signOut({ scope: 'local' });
+      if (result?.error) failures.push('Auth sign-out client ' + index + ': ' + result.error.message);
+    } catch (error) {
+      failures.push('Auth sign-out client ' + index + ': ' + error.message);
+    }
+  }
+  // The invitation creator is protected by member_invitations.created_by (RESTRICT).
+  // Remove this run's invitations before deleting the group or any Auth identities.
+  try {
+    psql('DELETE FROM app_private.member_invitations WHERE email LIKE ' +
+      quote('phase7-' + RUN_ID + '-%') + ';');
+  } catch (error) {
+    failures.push('Synthetic invitation cleanup: ' + error.message);
+  }
+  if (conversationId) {
+    try {
+      psql('DELETE FROM public.conversations WHERE id = ' + quote(conversationId) + '::uuid;');
+    } catch (error) {
+      failures.push('Synthetic group cleanup: ' + error.message);
+    }
+  }
+  await mapLimit([...new Set([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])])], 10, async id => {
+    try {
+      await request('/auth/v1/admin/users/' + id, { method: 'DELETE' });
+    } catch (error) {
+      failures.push('Auth identity ' + id + ' cleanup: ' + error.message);
+    }
   });
+  if (failures.length) {
+    const error = new Error('Phase 7 cleanup failed (' + failures.length + '): ' + failures.join(' | '));
+    console.error('PHASE7_CLEANUP_RESULT=FAILED');
+    throw error;
+  }
+  console.log('PHASE7_CLEANUP_RESULT=PASSED');
 }
 function quote(value) { return "'" + String(value).replace(/'/g, "''") + "'"; }
 
@@ -149,16 +178,17 @@ try {
     'INSERT INTO app_private.member_invitations(email,membership_number,created_by) VALUES ' +
     invitationValues + ';'
   );
-  const invitationLines = psql(
-    "COPY (SELECT email || E'\\t' || membership_number || E'\\t' || invite_code::text " +
-    "FROM app_private.member_invitations WHERE email LIKE " + quote('phase7-' + RUN_ID + '-%') +
-    " ORDER BY email) TO STDOUT;"
-  ).split(/\r?\n/).filter(Boolean);
-  assert.equal(invitationLines.length, USER_COUNT, 'All synthetic invitations must be seeded.');
-  const invitationByEmail = new Map(invitationLines.map(line => {
-    const [email, membershipNumber, inviteCode] = line.split('\t');
-    return [email, { membershipNumber, inviteCode }];
-  }));
+  const invitationRows = JSON.parse(psql(
+    "SELECT COALESCE(json_agg(json_build_object(" +
+    "'email', email, 'membershipNumber', membership_number, 'inviteCode', invite_code::text) " +
+    "ORDER BY email), '[]'::json)::text FROM app_private.member_invitations WHERE email LIKE " +
+    quote('phase7-' + RUN_ID + '-%') + ';'
+  ));
+  assert.equal(invitationRows.length, USER_COUNT, 'All synthetic invitations must be seeded.');
+  const invitationByEmail = new Map(invitationRows.map(row => [
+    row.email,
+    { membershipNumber: row.membershipNumber, inviteCode: row.inviteCode }
+  ]));
 
   await mapLimit(records, 10, async record => {
     const displayName = givenNames[record.index % givenNames.length] + ' ' + familyNames[Math.floor(record.index / givenNames.length) % familyNames.length];
@@ -220,7 +250,11 @@ try {
   console.log('PHASE7_GROUP_MEMBERS=250');
 
   console.log('PHASE7_STAGE=establish-250-authenticated-realtime-subscriptions');
-  const received = new Uint32Array(USER_COUNT);
+  const receivedCallbacks = new Uint32Array(USER_COUNT);
+  const receivedContents = Array.from({ length: USER_COUNT }, () => new Set());
+  const receivedMessageIds = Array.from({ length: USER_COUNT }, () => new Set());
+  const expectedContents = new Set();
+  const expectedMessageIds = new Set();
   const ready = new Uint8Array(USER_COUNT);
   await mapLimit(records, 25, async record => {
     const client = createClient(api.origin, ANON_KEY, {
@@ -235,7 +269,11 @@ try {
         event: 'INSERT', schema: 'public', table: 'chat_messages',
         filter: 'conversation_id=eq.' + conversationId
       }, payload => {
-        if (String(payload.new?.content || '').startsWith(PREFIX)) received[record.index] += 1;
+        if (String(payload.new?.content || '').startsWith(PREFIX)) {
+          receivedCallbacks[record.index] += 1;
+          receivedContents[record.index].add(String(payload.new.content));
+          receivedMessageIds[record.index].add(String(payload.new.id));
+        }
       });
     channels.push({ client, channel, index: record.index });
     await new Promise((resolve, reject) => {
@@ -261,10 +299,13 @@ try {
     const started = Date.now();
     const outcomes = await Promise.allSettled(records.map(async record => {
       const content = PREFIX + 'W' + wave + '-U' + record.index;
+      const messageId = randomUUID();
+      expectedContents.add(content);
+      expectedMessageIds.add(messageId);
       const result = await request('/rest/v1/chat_messages', {
         method: 'POST',
         token: tokens[record.index], apiKey: ANON_KEY,
-        body: { id: randomUUID(), conversation_id: conversationId, sender_id: ids[record.index], content },
+        body: { id: messageId, conversation_id: conversationId, sender_id: ids[record.index], content },
         prefer: 'return=minimal'
       });
       return result;
@@ -277,13 +318,42 @@ try {
 
   console.log('PHASE7_STAGE=verify-250-way-realtime-fanout');
   const deadline = Date.now() + 180000;
-  while (Date.now() < deadline && received.some(value => value < TOTAL_MESSAGES)) {
+  const hasIncompleteMember = () => receivedCallbacks.some((count, index) =>
+    count < TOTAL_MESSAGES || receivedContents[index].size < TOTAL_MESSAGES ||
+    receivedMessageIds[index].size < TOTAL_MESSAGES);
+  while (Date.now() < deadline && hasIncompleteMember()) {
     await new Promise(resolve => setTimeout(resolve, 250));
   }
-  const lagging = Array.from(received).map((count, index) => ({ index, count })).filter(item => item.count !== TOTAL_MESSAGES);
-  assert.deepEqual(lagging, [], 'Every one of the 250 group members must receive all 1,000 Realtime inserts exactly once.');
-  console.log('PHASE7_REALTIME_FANOUT_EVENTS=' + (received.reduce((sum, value) => sum + value, 0)));
+  assert.equal(expectedContents.size, TOTAL_MESSAGES, 'The expected content set must contain 1,000 unique messages.');
+  assert.equal(expectedMessageIds.size, TOTAL_MESSAGES, 'The expected message ID set must contain 1,000 unique IDs.');
+  const mismatches = [];
+  for (let index = 0; index < USER_COUNT; index += 1) {
+    const contents = receivedContents[index];
+    const messageIds = receivedMessageIds[index];
+    const missingContents = [...expectedContents].filter(value => !contents.has(value));
+    const unexpectedContents = [...contents].filter(value => !expectedContents.has(value));
+    const missingIds = [...expectedMessageIds].filter(value => !messageIds.has(value));
+    const unexpectedIds = [...messageIds].filter(value => !expectedMessageIds.has(value));
+    if (receivedCallbacks[index] !== TOTAL_MESSAGES || missingContents.length || unexpectedContents.length ||
+      missingIds.length || unexpectedIds.length || contents.size !== TOTAL_MESSAGES || messageIds.size !== TOTAL_MESSAGES) {
+      mismatches.push({
+        member: index,
+        callbacks: receivedCallbacks[index],
+        uniqueContents: contents.size,
+        uniqueMessageIds: messageIds.size,
+        missingContents: missingContents.length,
+        unexpectedContents: unexpectedContents.length,
+        missingIds: missingIds.length,
+        unexpectedIds: unexpectedIds.length
+      });
+    }
+  }
+  assert.deepEqual(mismatches, [],
+    'Every member must receive exactly the same 1,000 unique message IDs and contents, with no duplicate callbacks.');
+  console.log('PHASE7_REALTIME_FANOUT_EVENTS=' + receivedCallbacks.reduce((sum, value) => sum + value, 0));
   console.log('PHASE7_REALTIME_FANOUT_PER_MEMBER=1000');
+  console.log('PHASE7_REALTIME_UNIQUE_CONTENTS_PER_MEMBER=1000');
+  console.log('PHASE7_REALTIME_UNIQUE_MESSAGE_IDS_PER_MEMBER=1000');
   console.log('PHASE7_REALTIME_DUPLICATE_OR_MISSING_DELIVERIES=0');
 
   console.log('PHASE7_STAGE=verify-persisted-message-integrity-and-member-rls');
@@ -298,8 +368,8 @@ try {
   psql('INSERT INTO app_private.member_invitations(email,membership_number,created_by) VALUES (' +
     quote(outsiderEmail) + ',' + quote(outsiderNumber) + ',' + quote(bootstrapAdminId) + '::uuid);');
   const outsiderInvite = psql(
-    "COPY (SELECT invite_code::text FROM app_private.member_invitations WHERE email=" +
-    quote(outsiderEmail) + ") TO STDOUT;"
+    'SELECT invite_code::text FROM app_private.member_invitations WHERE email=' +
+    quote(outsiderEmail) + ';'
   ).trim();
   const outsider = await request('/auth/v1/admin/users', { method: 'POST', body: {
     email: outsiderEmail,
@@ -331,7 +401,15 @@ try {
 } catch (error) {
   testError = error;
 } finally {
-  await cleanup();
+  try {
+    await cleanup();
+  } catch (cleanupError) {
+    if (testError) {
+      testError = new AggregateError([testError, cleanupError], 'Phase 7 failed and cleanup was incomplete.');
+    } else {
+      testError = cleanupError;
+    }
+  }
 }
 if (testError) {
   console.error('PHASE7_RESULT=FAILED');
