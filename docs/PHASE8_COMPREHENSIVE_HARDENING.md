@@ -1,0 +1,78 @@
+# Phase 8 — Comprehensive Hardening and Reliability
+
+**Status:** Active engineering workstream  
+**Branch:** `engineering/phase8-comprehensive-hardening-20261219`  
+**Base:** `main` at `033e49b625bcd92f69dde1cb2dad8adfc0b80432`  
+**Safety boundary:** No direct changes to `main`, production deployments, hosted Supabase projects, production data, or paid infrastructure.
+
+## Objectives
+
+Raise the application's reliability, security, observability, and scale-readiness through evidence-led changes. Preserve current product behavior and database contracts unless a measured defect requires a narrowly scoped change.
+
+## Phase gates
+
+1. **Baseline and containment**
+   - Preserve the baseline SHA and current PR state.
+   - Keep all load tests on disposable loopback Supabase only.
+   - Keep synthetic identities and test data isolated; require cleanup audits.
+2. **Realtime root-cause diagnosis**
+   - Separate database persistence from realtime event delivery and test instrumentation.
+   - Capture the local Supabase service versions, generated runtime configuration, service logs, and database publication state.
+   - Reproduce with controlled message rates and subscription counts before changing Realtime settings or transport.
+3. **Reliable message delivery**
+   - Review persistence-first behavior, idempotency, reconnect recovery, cursor-based history reconciliation, deduplication, bounded retries, and delivery acknowledgements.
+   - Introduce an outbox or alternate transport only if the diagnosis demonstrates a concrete need and the migration/operational cost is justified.
+4. **Database and authorization hardening**
+   - Review query plans and indexes for message history, conversation membership, notifications, and unread state.
+   - Verify RLS policies, grants, foreign keys, uniqueness, and transaction boundaries with regression tests.
+5. **Client and realtime lifecycle**
+   - Audit subscription ownership, duplicate-channel prevention, teardown, reconnect, stale-session behavior, pagination, and bounded DOM/memory.
+   - Verify desktop and mobile recovery flows.
+6. **Security and operational controls**
+   - Audit environment separation, secret handling, backup/restore, cleanup, dependency pinning, CI permissions, and deployment boundaries.
+   - Add actionable diagnostics without exposing tokens or personal data.
+7. **Progressive capacity validation**
+   - Gate load increases on prior success: 200 members / 1,000 messages, then 250, 500, 1,000 and higher only when the measured environment supports it.
+   - Record throughput, P50/P95/P99 latency, persistence ratio, realtime delivery ratio, reconnect recovery, resource use, and cleanup status.
+8. **Release review**
+   - Require green CI, reviewed diffs, no unresolved security findings, and explicit acceptance before any merge.
+   - No automatic merge or production rollout.
+
+## Phase 7 evidence reviewed on 2026-12-19
+
+PR [#365](https://github.com/drmuhammednajeeb/my-chat-app/pull/365) is open and unmerged. Its head is `0b14e6f07331f4c9e75d7ef684976998f38dcf14`; its base is `main`. The current main SHA remains `033e49b625bcd92f69dde1cb2dad8adfc0b80432`.
+
+GitHub Actions run `50480324257`, job `155760768109` (Disposable local Supabase runtime verification), failed during the Phase 7 fan-out assertion. The logs show:
+
+- 250 synthetic accounts authenticated.
+- 200 group memberships created and 50 non-members retained.
+- 200 authenticated Realtime subscriptions reached `SUBSCRIBED`.
+- All four 250-write waves passed; the client recorded 44 transport retries.
+- Every one of the 200 listeners reported 109 callbacks and 109 unique message IDs/contents, with 891 expected items missing and no unexpected IDs.
+- The harness waited up to 180 seconds for fan-out completion before failing.
+- Cleanup completed and the bootstrap fixture identity was preserved.
+
+### What is and is not proven
+
+**Proven:** the current disposable CI run did not meet the 1,000-event per-member Realtime fan-out contract. The identical 109-event result across all 200 listeners is consistent with a shared stream/service limit or interruption, but does not identify which one.
+
+**Not yet proven:** whether all 1,000 messages were persisted; the runner currently performs its REST persistence assertion only after the Realtime assertion, so that check was skipped when fan-out failed. The run therefore cannot be used to claim database message loss.
+
+**Not yet identified:** the precise Realtime service failure/limit, generated Supabase runtime settings, and service-side logs. The workflow creates a temporary Supabase project with `supabase init` and does not currently preserve a Realtime service log/configuration snapshot in the job output.
+
+## Immediate diagnostic actions
+
+1. Modify the disposable test harness so it audits persisted rows immediately after the four successful write waves, before asserting Realtime fan-out. Report expected IDs, persisted IDs, duplicate IDs, and missing rows independently.
+2. Add bounded diagnostics for each listener: subscription status, first/last event time, callback count, last received ID, and disconnect/error status. Never log access tokens.
+3. Preserve the temporary Supabase CLI version, service image versions, generated Realtime settings, publication membership, and Realtime container logs when the disposable run fails.
+4. Re-run a matrix with one listener and low message rate, then increasing listener counts and controlled write rates. Compare persisted rows with delivered IDs at each step.
+5. Only after the matrix isolates the cause, implement the smallest targeted correction and rerun the full Phase 7 contract.
+
+## Non-negotiable safeguards
+
+- Do not merge PR #365 while its Phase 7 acceptance test is failing.
+- Do not modify `main` directly.
+- Do not connect the load harness to hosted/production Supabase or use production credentials.
+- Do not change production migrations, RLS, Realtime configuration, Vercel settings, or paid resource tiers as part of diagnosis.
+- Do not weaken or remove the 1,000-message / 200-member acceptance contract merely to obtain a green CI result.
+- Every code change must be reviewed against the baseline and validated in disposable local CI before a PR can be considered mergeable.
