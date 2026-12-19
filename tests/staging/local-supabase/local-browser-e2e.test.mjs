@@ -390,7 +390,7 @@ test('phase 8 separates database persistence from Realtime fan-out and captures 
     'supabase --version',
     'supabase status',
     'docker inspect',
-    'PHASE8_REALTIME_IMAGE=',
+    'PHASE8_CONTAINER_STATE_BEGIN',
     'PHASE8_REALTIME_LIMIT_ENV_BEGIN',
     'TENANT_MAX_EVENTS_PER_SECOND',
     'docker logs --tail 250',
