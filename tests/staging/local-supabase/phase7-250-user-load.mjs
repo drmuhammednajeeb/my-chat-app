@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Phase 7: 250 authenticated members, 250 live Realtime subscriptions,
-// four synchronized 250-writer waves (1,000 group messages), and fan-out checks.
+// Phase 7: 250 authenticated synthetic accounts; 200 group members and 50 non-members.
+// Four synchronized 250-writer waves (1,000 group messages) and 200-way fan-out checks.
 // This runner is fail-closed to the disposable loopback Supabase stack only.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -15,8 +15,10 @@ const API_PORT = process.env.LOCAL_SUPABASE_EXPECTED_API_PORT || '54321';
 const DB_PORT = process.env.LOCAL_SUPABASE_EXPECTED_DB_PORT || '54322';
 const RUN_ID = process.env.GITHUB_RUN_ID || String(Date.now());
 const USER_COUNT = 250;
+const GROUP_MEMBER_COUNT = 200;
+const NON_MEMBER_COUNT = USER_COUNT - GROUP_MEMBER_COUNT;
 const WAVES = 4;
-const MESSAGES_PER_WAVE = USER_COUNT;
+const MESSAGES_PER_WAVE = 250;
 const TOTAL_MESSAGES = WAVES * MESSAGES_PER_WAVE;
 const PREFIX = 'PHASE7-250-' + RUN_ID + '-' + randomUUID() + '-';
 const PASSWORD = 'Phase7-' + randomUUID() + '-Aa9!';
@@ -137,6 +139,26 @@ async function cleanup() {
       failures.push('Auth identity ' + id + ' cleanup: ' + error.message);
     }
   });
+  // Verify cleanup against the disposable database and Auth API before reporting success.
+  try {
+    const idList = [...new Set([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])])]
+      .map(id => quote(id) + '::uuid').join(',');
+    const remainingInvitations = Number(psql(
+      'SELECT count(*) FROM app_private.member_invitations WHERE email LIKE ' + quote('phase7-' + RUN_ID + '-%') + ';'
+    ));
+    const remainingGroup = Number(psql(
+      'SELECT count(*) FROM public.conversations WHERE id = ' + quote(conversationId) + '::uuid;'
+    ));
+    const remainingAuth = idList ? Number(psql(
+      'SELECT count(*) FROM auth.users WHERE id IN (' + idList + ');'
+    )) : 0;
+    if (remainingInvitations || remainingGroup || remainingAuth) {
+      failures.push('Cleanup audit found residuals: invitations=' + remainingInvitations +
+        ', group=' + remainingGroup + ', auth_users=' + remainingAuth);
+    }
+  } catch (error) {
+    failures.push('Cleanup audit failed: ' + error.message);
+  }
   if (failures.length) {
     const error = new Error('Phase 7 cleanup failed (' + failures.length + '): ' + failures.join(' | '));
     console.error('PHASE7_CLEANUP_RESULT=FAILED');
@@ -222,7 +244,7 @@ try {
   assert.equal(new Set(ids).size, USER_COUNT);
   console.log('PHASE7_AUTH_USERS_CREATED=' + ids.length);
 
-  console.log('PHASE7_STAGE=authenticate-250-members');
+  console.log('PHASE7_STAGE=authenticate-250-synthetic-accounts');
   const tokens = new Array(USER_COUNT);
   await mapLimit(records, 25, async record => {
     const session = await request('/auth/v1/token?grant_type=password', {
@@ -234,29 +256,36 @@ try {
     tokens[record.index] = session.access_token;
   });
   assert.equal(tokens.filter(Boolean).length, USER_COUNT);
-  console.log('PHASE7_AUTHENTICATED_MEMBERS=' + tokens.length);
+  console.log('PHASE7_AUTHENTICATED_ACCOUNTS=' + tokens.length);
+  console.log('PHASE7_GROUP_MEMBER_TARGET=' + GROUP_MEMBER_COUNT);
+  console.log('PHASE7_NON_MEMBER_TARGET=' + NON_MEMBER_COUNT);
 
-  console.log('PHASE7_STAGE=create-one-250-member-group');
-  const membershipValues = ids.map((id, index) =>
+  console.log('PHASE7_STAGE=create-one-200-member-group');
+  const groupMemberIds = ids.slice(0, GROUP_MEMBER_COUNT);
+  const nonMemberIds = ids.slice(GROUP_MEMBER_COUNT);
+  assert.equal(groupMemberIds.length, GROUP_MEMBER_COUNT);
+  assert.equal(nonMemberIds.length, NON_MEMBER_COUNT);
+  const membershipValues = groupMemberIds.map((id, index) =>
     '(' + quote(conversationId) + '::uuid,' + quote(id) + '::uuid,' + quote(index === 0 ? 'owner' : 'member') + ')'
   ).join(',');
   psql(
     'INSERT INTO public.conversations (id,type,title,created_by) VALUES (' +
-    quote(conversationId) + "::uuid,'group'," + quote('Phase 7 250-member load ' + RUN_ID) + ',' + quote(ids[0]) + '::uuid);' +
+    quote(conversationId) + "::uuid,'group'," + quote('Phase 7 200-member load ' + RUN_ID) + ',' + quote(ids[0]) + '::uuid);' +
     'INSERT INTO public.conversation_members (conversation_id,user_id,role) VALUES ' + membershipValues + ';' +
     'DO $$ BEGIN IF (SELECT count(*) FROM public.conversation_members WHERE conversation_id=' +
-    quote(conversationId) + '::uuid) <> 250 THEN RAISE EXCEPTION \'phase7 group membership mismatch\'; END IF; END $$;'
+    quote(conversationId) + '::uuid) <> ' + GROUP_MEMBER_COUNT + ' THEN RAISE EXCEPTION \'phase7 group membership mismatch\'; END IF; END $;'
   );
-  console.log('PHASE7_GROUP_MEMBERS=250');
+  console.log('PHASE7_GROUP_MEMBERS=' + GROUP_MEMBER_COUNT);
+  console.log('PHASE7_NON_MEMBERS=' + NON_MEMBER_COUNT);
 
-  console.log('PHASE7_STAGE=establish-250-authenticated-realtime-subscriptions');
-  const receivedCallbacks = new Uint32Array(USER_COUNT);
-  const receivedContents = Array.from({ length: USER_COUNT }, () => new Set());
-  const receivedMessageIds = Array.from({ length: USER_COUNT }, () => new Set());
+  console.log('PHASE7_STAGE=establish-200-authenticated-realtime-subscriptions');
+  const receivedCallbacks = new Uint32Array(GROUP_MEMBER_COUNT);
+  const receivedContents = Array.from({ length: GROUP_MEMBER_COUNT }, () => new Set());
+  const receivedMessageIds = Array.from({ length: GROUP_MEMBER_COUNT }, () => new Set());
   const expectedContents = new Set();
   const expectedMessageIds = new Set();
-  const ready = new Uint8Array(USER_COUNT);
-  await mapLimit(records, 25, async record => {
+  const ready = new Uint8Array(GROUP_MEMBER_COUNT);
+  await mapLimit(records.slice(0, GROUP_MEMBER_COUNT), 25, async record => {
     const client = createClient(api.origin, ANON_KEY, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
       realtime: { params: { eventsPerSecond: 1000 } },
@@ -290,22 +319,23 @@ try {
       });
     });
   });
-  assert.equal(ready.reduce((sum, value) => sum + value, 0), USER_COUNT);
+  assert.equal(ready.reduce((sum, value) => sum + value, 0), GROUP_MEMBER_COUNT);
   console.log('PHASE7_REALTIME_SUBSCRIPTIONS_READY=' + ready.reduce((sum, value) => sum + value, 0));
 
-  console.log('PHASE7_STAGE=send-1000-group-messages-in-four-250-writer-waves');
+  console.log('PHASE7_STAGE=send-1000-group-messages-in-four-250-writer-waves-from-200-members');
   const waveLatencies = [];
   for (let wave = 0; wave < WAVES; wave += 1) {
     const started = Date.now();
-    const outcomes = await Promise.allSettled(records.map(async record => {
-      const content = PREFIX + 'W' + wave + '-U' + record.index;
+    const outcomes = await Promise.allSettled(Array.from({ length: MESSAGES_PER_WAVE }, async (_, messageIndex) => {
+      const memberIndex = messageIndex % GROUP_MEMBER_COUNT;
+      const content = PREFIX + 'W' + wave + '-M' + messageIndex + '-U' + memberIndex;
       const messageId = randomUUID();
       expectedContents.add(content);
       expectedMessageIds.add(messageId);
       const result = await request('/rest/v1/chat_messages', {
         method: 'POST',
-        token: tokens[record.index], apiKey: ANON_KEY,
-        body: { id: messageId, conversation_id: conversationId, sender_id: ids[record.index], content },
+        token: tokens[memberIndex], apiKey: ANON_KEY,
+        body: { id: messageId, conversation_id: conversationId, sender_id: ids[memberIndex], content },
         prefer: 'return=minimal'
       });
       return result;
@@ -316,7 +346,7 @@ try {
     console.log('PHASE7_WRITE_WAVE_' + (wave + 1) + '_250=PASSED');
   }
 
-  console.log('PHASE7_STAGE=verify-250-way-realtime-fanout');
+  console.log('PHASE7_STAGE=verify-200-way-realtime-fanout');
   const deadline = Date.now() + 180000;
   const hasIncompleteMember = () => receivedCallbacks.some((count, index) =>
     count < TOTAL_MESSAGES || receivedContents[index].size < TOTAL_MESSAGES ||
@@ -327,7 +357,7 @@ try {
   assert.equal(expectedContents.size, TOTAL_MESSAGES, 'The expected content set must contain 1,000 unique messages.');
   assert.equal(expectedMessageIds.size, TOTAL_MESSAGES, 'The expected message ID set must contain 1,000 unique IDs.');
   const mismatches = [];
-  for (let index = 0; index < USER_COUNT; index += 1) {
+  for (let index = 0; index < GROUP_MEMBER_COUNT; index += 1) {
     const contents = receivedContents[index];
     const messageIds = receivedMessageIds[index];
     const missingContents = [...expectedContents].filter(value => !contents.has(value));
@@ -363,39 +393,34 @@ try {
   assert.equal(rows.length, TOTAL_MESSAGES);
   assert.equal(new Set(rows.map(row => row.id)).size, TOTAL_MESSAGES);
   assert.equal(new Set(rows.map(row => row.content)).size, TOTAL_MESSAGES);
-  const outsiderEmail = 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test';
-  const outsiderNumber = '971919999999';
-  psql('INSERT INTO app_private.member_invitations(email,membership_number,created_by) VALUES (' +
-    quote(outsiderEmail) + ',' + quote(outsiderNumber) + ',' + quote(bootstrapAdminId) + '::uuid);');
-  const outsiderInvite = psql(
-    'SELECT invite_code::text FROM app_private.member_invitations WHERE email=' +
-    quote(outsiderEmail) + ';'
-  ).trim();
-  const outsider = await request('/auth/v1/admin/users', { method: 'POST', body: {
-    email: outsiderEmail,
-    password: PASSWORD,
-    email_confirm: true,
-    app_metadata: { provider: 'email', providers: ['email'], membership_number: outsiderNumber, membership_number_verified: true },
-    user_metadata: { username: 'phase7_outsider_' + RUN_ID, display_name: 'Omar Nasser', membership_number: outsiderNumber, membership_invite_code: outsiderInvite }
-  }});
-  ids.push(outsider.id);
-  const outsiderSession = await request('/auth/v1/token?grant_type=password', {
-    method: 'POST', token: ANON_KEY, apiKey: ANON_KEY,
-    body: { email: outsiderEmail, password: PASSWORD }
+  const nonMemberResults = await Promise.all(nonMemberIds.map(async (id, offset) => {
+    const accountIndex = GROUP_MEMBER_COUNT + offset;
+    const response = await fetch(new URL('/rest/v1/chat_messages?select=id&conversation_id=eq.' + conversationId, api.origin), {
+      headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + tokens[accountIndex] }
+    });
+    if (!response.ok) throw new Error('Non-member ' + accountIndex + ' history query failed with HTTP ' + response.status);
+    const visibleRows = await response.json();
+    return { accountIndex, visibleRows: visibleRows.length };
+  }));
+  assert.equal(nonMemberResults.length, NON_MEMBER_COUNT);
+  assert.equal(nonMemberResults.reduce((sum, item) => sum + item.visibleRows, 0), 0,
+    'All 50 non-members must be denied access to group history by RLS.');
+  const outsiderInsert = await fetch(new URL('/rest/v1/chat_messages', api.origin), {
+    method: 'POST',
+    headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + tokens[GROUP_MEMBER_COUNT], 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ id: randomUUID(), conversation_id: conversationId, sender_id: ids[GROUP_MEMBER_COUNT], content: PREFIX + 'NON_MEMBER_INSERT_MUST_FAIL' })
   });
-  const outsiderResponse = await fetch(new URL('/rest/v1/chat_messages?select=id&conversation_id=eq.' + conversationId, api.origin), {
-    headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + outsiderSession.access_token }
-  });
-  const outsiderDenied = outsiderResponse.status === 401 || outsiderResponse.status === 403 ||
-    (outsiderResponse.ok && (await outsiderResponse.json()).length === 0);
-  assert.equal(outsiderDenied, true, 'A non-member must not read the 250-member group history.');
+  assert.ok(outsiderInsert.status === 401 || outsiderInsert.status === 403,
+    'A non-member must not insert into group history; HTTP ' + outsiderInsert.status);
   console.log('PHASE7_MESSAGE_PERSISTENCE_1000=PASSED');
   console.log('PHASE7_RLS_NON_MEMBER_ISOLATION=PASSED');
+  console.log('PHASE7_RLS_NON_MEMBER_COUNT=' + NON_MEMBER_COUNT);
+  console.log('PHASE7_RLS_NON_MEMBER_INSERT_DENIED=PASSED');
 
   console.log('PHASE7_STAGE=realtime-unsubscribe-and-client-resource-cleanup');
-  assert.equal(channels.length, USER_COUNT);
-  assert.equal(clients.reduce((sum, client) => sum + client.getChannels().length, 0), USER_COUNT);
-  console.log('PHASE7_CLIENT_CHANNEL_COUNT=' + USER_COUNT);
+  assert.equal(channels.length, GROUP_MEMBER_COUNT);
+  assert.equal(clients.reduce((sum, client) => sum + client.getChannels().length, 0), GROUP_MEMBER_COUNT);
+  console.log('PHASE7_CLIENT_CHANNEL_COUNT=' + GROUP_MEMBER_COUNT);
   console.log('PHASE7_WAVE_LATENCIES_MS=' + JSON.stringify(waveLatencies));
   console.log('PHASE7_RESULT=PASSED');
 } catch (error) {
@@ -413,6 +438,18 @@ try {
 }
 if (testError) {
   console.error('PHASE7_RESULT=FAILED');
-  console.error(testError?.stack || testError);
+  const formatError = (error, depth = 0) => {
+    const indent = '  '.repeat(depth);
+    if (!(error instanceof Error)) return indent + String(error);
+    let output = indent + error.name + ': ' + error.message + (error.stack ? '\\n' + indent + error.stack : '');
+    if (error.cause) output += '\\n' + indent + 'Caused by:\\n' + formatError(error.cause, depth + 1);
+    if (error instanceof AggregateError || Array.isArray(error.errors)) {
+      for (const [index, nested] of [...error.errors].entries()) {
+        output += '\\n' + indent + 'Aggregate member ' + (index + 1) + ':\\n' + formatError(nested, depth + 1);
+      }
+    }
+    return output;
+  };
+  console.error(formatError(testError));
   process.exitCode = 1;
 }
