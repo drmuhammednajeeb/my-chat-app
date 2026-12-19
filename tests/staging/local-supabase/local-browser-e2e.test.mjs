@@ -245,7 +245,10 @@ test('disposable replay invokes browser E2E before destroying local Supabase', a
   const replay = await read('tests/staging/local-supabase/local-supabase-replay-runtime.mjs');
   assert.ok(replay.includes("local-browser-e2e.mjs"));
   assert.ok(replay.indexOf("local-browser-e2e.mjs") > replay.indexOf("message-auto-cleanup-storage-runtime.mjs"));
-  assert.ok(replay.indexOf("local-browser-e2e.mjs") < replay.indexOf("const patchManifest"));
+  assert.ok(replay.indexOf("local-browser-e2e.mjs") < replay.indexOf("phase7-250-user-load.mjs"));
+  assert.ok(replay.indexOf("phase7-250-user-load.mjs") < replay.indexOf("const patchManifest"));
+  assert.match(replay, /LOCAL_PHASE7_BOOTSTRAP_ADMIN_ID: syntheticAuthIds\.direct_a/);
+  assert.match(replay, /LOCAL_SUPABASE_SERVICE_ROLE_KEY: process\.env\.LOCAL_SUPABASE_SERVICE_ROLE_KEY/);
   const workflow = await read('.github/workflows/disposable-local-supabase-runtime.yml');
   assert.match(workflow, /playwright@1\.56\.1/);
   assert.match(workflow, /playwright install chromium/);
