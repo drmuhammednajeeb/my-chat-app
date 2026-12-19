@@ -14,8 +14,8 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 16,
-    "canonicalCliMigrationFiles": 82,
+    "forwardReconciliationMigrations": 17,
+    "canonicalCliMigrationFiles": 83,
     "testOnlyFixtureCount": 29,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
@@ -363,7 +363,8 @@
     {
       "id": "chat.notifications",
       "source": [
-        "supabase/migrations/20261107014128_unified_user_notifications.sql"
+        "supabase/migrations/20261107014128_unified_user_notifications.sql",
+        "supabase/migrations/20261219090000_sticker_notification_preview.sql"
       ],
       "provides": [
         "user_notifications",
@@ -374,8 +375,10 @@
         "platform.realtime"
       ],
       "testSource": [
-        "supabase/migrations/20261107014128_unified_user_notifications.sql"
-      ]
+        "supabase/migrations/20261107014128_unified_user_notifications.sql",
+        "supabase/migrations/20261219090000_sticker_notification_preview.sql"
+      ],
+      "blockedBy": []
     },
     {
       "id": "chat.notification-indexes",
@@ -3191,7 +3194,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 16,
+    "forwardReconciliationMigrations": 17,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
