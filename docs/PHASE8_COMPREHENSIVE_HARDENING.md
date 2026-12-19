@@ -104,3 +104,12 @@ The captured Realtime service log contains the explicit error `MessagePerSecondR
 A wiring defect was found during review: `phase7-250-user-load.mjs` and its independent persistence audit had been added to the branch, but `local-supabase-replay-runtime.mjs` did not call it. Consequently, this run produced no `PHASE7_DB_PERSISTENCE_1000`, `PHASE7_REALTIME_STATUS_SUMMARY`, or per-listener diagnostics. The replay runner is being corrected to invoke the Phase 7 harness after the browser E2E in the same disposable local stack, reusing only the pre-provisioned synthetic `direct_a` identity as invitation creator. The Phase 7 harness creates and cleans up its own 250 synthetic identities.
 
 **Current conclusion:** Realtime rate limiting is an observed failure mode under browser load; the exact root cause and persistence-versus-fan-out outcome of the 250-account Phase 7 test remain unverified until the newly wired Phase 7 replay completes. Do not raise tenant limits or change transport settings before that evidence is available.
+
+
+## Phase 8 runner dependency correction — 2026-12-19
+
+The first execution after wiring Phase 7 into the disposable replay reached the Phase 7 process and failed immediately during Node ESM module resolution: `ERR_MODULE_NOT_FOUND: Cannot find package '@supabase/supabase-js'`. The browser E2E had already completed successfully, including its local persistence and cross-session checks; the Phase 7 process did not proceed to provisioning, writes, persistence audit, or fan-out.
+
+Root cause: the disposable workflow installed only Playwright, while the Phase 7 harness imports `createClient` from `@supabase/supabase-js`. The workflow now installs the SDK explicitly at `2.49.1`, matching the version pinned by the app's browser CDN reference, alongside Playwright. A source-contract assertion now verifies both the harness import and the pinned CI install command. This is test-environment dependency wiring only; it does not change application runtime code or Supabase configuration.
+
+**Next required evidence:** rerun the disposable runtime and require the independent Phase 7 persistence marker before interpreting Realtime fan-out results. No claim about the 250-account test outcome is made from the dependency failure.
