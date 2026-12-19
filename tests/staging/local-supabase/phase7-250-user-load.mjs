@@ -20,7 +20,7 @@ const NON_MEMBER_COUNT = USER_COUNT - GROUP_MEMBER_COUNT;
 const WAVES = 4;
 const MESSAGES_PER_WAVE = 250;
 const TOTAL_MESSAGES = WAVES * MESSAGES_PER_WAVE;
-const MAX_WRITE_ATTEMPTS = 3;
+const MAX_WRITE_ATTEMPTS = 5;
 const RETRYABLE_WRITE_SOCKET_CODES = new Set([
   'UND_ERR_SOCKET', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT',
   'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'
@@ -131,7 +131,9 @@ async function writeMessage({ memberIndex, messageId, content }) {
         throw error;
       }
       transportRetryCount += 1;
-      await new Promise(resolve => setTimeout(resolve, 150 * attempt));
+      const exponentialDelay = Math.min(4000, 250 * (2 ** (attempt - 1)));
+      const jitteredDelay = Math.round(exponentialDelay * (0.75 + Math.random() * 0.5));
+      await new Promise(resolve => setTimeout(resolve, jitteredDelay));
     }
   }
 }
@@ -354,6 +356,34 @@ try {
   const subscriptionStatusEvents = Array.from({ length: GROUP_MEMBER_COUNT }, () => []);
   const expectedContents = new Set();
   const expectedMessageIds = new Set();
+
+  // Audit every completed/aborted write wave before moving on. A failed HTTP
+  // response can have an unknown commit outcome, so stable IDs are reconciled
+  // against Postgres independently of the transport result.
+  async function auditPersistence(stage) {
+    const rows = await request(
+      '/rest/v1/chat_messages?select=id,content&conversation_id=eq.' + conversationId +
+      '&content=like.' + encodeURIComponent(PREFIX + '%') + '&limit=1100',
+      { token: SERVICE_KEY, apiKey: SERVICE_KEY }
+    );
+    const rowIds = new Set(rows.map(row => String(row.id)));
+    const rowContents = new Set(rows.map(row => String(row.content)));
+    const missingIds = [...expectedMessageIds].filter(id => !rowIds.has(id));
+    const unexpectedIds = [...rowIds].filter(id => !expectedMessageIds.has(id));
+    const missingContents = [...expectedContents].filter(value => !rowContents.has(value));
+    const unexpectedContents = [...rowContents].filter(value => !expectedContents.has(value));
+    const prefix = 'PHASE7_DB_AUDIT_' + stage;
+    console.log(prefix + '_EXPECTED=' + expectedMessageIds.size);
+    console.log(prefix + '_ROWS=' + rows.length);
+    console.log(prefix + '_UNIQUE_IDS=' + rowIds.size);
+    console.log(prefix + '_UNIQUE_CONTENTS=' + rowContents.size);
+    console.log(prefix + '_MISSING_IDS=' + missingIds.length);
+    console.log(prefix + '_UNEXPECTED_IDS=' + unexpectedIds.length);
+    console.log(prefix + '_MISSING_CONTENTS=' + missingContents.length);
+    console.log(prefix + '_UNEXPECTED_CONTENTS=' + unexpectedContents.length);
+    return { rows: rows.length, uniqueIds: rowIds.size, uniqueContents: rowContents.size,
+      missingIds, unexpectedIds, missingContents, unexpectedContents };
+  }
   const ready = new Uint8Array(GROUP_MEMBER_COUNT);
   await mapLimit(records.slice(0, GROUP_MEMBER_COUNT), 25, async record => {
     const client = createClient(api.origin, ANON_KEY, {
@@ -421,6 +451,23 @@ try {
       }
     });
     const failed = outcomes.filter(item => item?.status === 'rejected');
+    let waveAudit = null;
+    try {
+      waveAudit = await auditPersistence('WAVE_' + (wave + 1));
+    } catch (auditError) {
+      console.error('PHASE7_DB_AUDIT_WAVE_' + (wave + 1) + '_UNAVAILABLE=' +
+        String(auditError?.message || auditError).slice(0, 300));
+    }
+    if (!failed.length && waveAudit) {
+      assert.equal(waveAudit.rows, expectedMessageIds.size,
+        'Every completed write wave must be independently visible in Postgres.');
+      assert.equal(waveAudit.uniqueIds, expectedMessageIds.size,
+        'Every completed write wave must persist unique message IDs.');
+      assert.equal(waveAudit.missingIds.length, 0);
+      assert.equal(waveAudit.unexpectedIds.length, 0);
+      assert.equal(waveAudit.missingContents.length, 0);
+      assert.equal(waveAudit.unexpectedContents.length, 0);
+    }
     if (failed.length) {
       const details = failed.slice(0, 5).map((item, index) => {
         const reason = item.reason;
