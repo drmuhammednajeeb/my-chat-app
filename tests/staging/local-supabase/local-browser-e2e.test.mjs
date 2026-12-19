@@ -378,7 +378,10 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
     'receivedCallbacks',
     'PHASE7_CLEANUP_RESULT=PASSED',
     'PHASE7_CLEANUP_RESULT=FAILED',
+    'PHASE7_BOOTSTRAP_ADMIN_PRESERVED=1',
     'Cleanup audit found residuals',
+    'preserved_bootstrap=',
+    'phase_auth_users=',
     'databaseCleanupSucceeded',
     'DELETE FROM public.conversation_members WHERE conversation_id=',
     'DELETE FROM public.conversation_member_events WHERE conversation_id=',
@@ -387,6 +390,9 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
     'PHASE7_RLS_NON_MEMBER_COUNT=',
     'PHASE7_RLS_NON_MEMBER_INSERT_DENIED=PASSED',
     'PHASE7_RESULT=PASSED',
+    '25 in-flight HTTP writes',
+    'mapLimit(Array.from({ length: MESSAGES_PER_WAVE }, (_, index) => index), 25',
+    'PHASE7_BOOTSTRAP_ADMIN_PRESERVED=1',
     'ALLOW_DISPOSABLE_LOCAL_REPLAY',
     'LOCAL_SUPABASE_EXPECTED_API_PORT',
     'LOCAL_SUPABASE_EXPECTED_DB_PORT'
@@ -395,8 +401,13 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
   const eventDelete = runner.indexOf('DELETE FROM public.conversation_member_events WHERE conversation_id=');
   const groupDelete = runner.indexOf('DELETE FROM public.conversations WHERE id=');
   const authDelete = runner.indexOf("request('/auth/v1/admin/users/' + id, { method: 'DELETE' })");
+  const authDeleteSet = runner.slice(runner.indexOf('if (databaseCleanupSucceeded)'), authDelete);
   assert.ok(memberDelete >= 0 && memberDelete < eventDelete && eventDelete < groupDelete && groupDelete < authDelete,
-    'Cleanup must delete memberships, then audit events, then group, then Auth identities.');
+    'Cleanup must delete memberships, then audit events, then group, then phase-owned Auth identities.');
+  assert.match(authDeleteSet, /mapLimit\(\[\.\.\.new Set\(ids\.filter\(Boolean\)\)\]/,
+    'Cleanup must delete only Auth identities created by Phase 7, never the reused bootstrap account.');
+  assert.match(runner, /preservedBootstrap[\s\S]*PHASE7_BOOTSTRAP_ADMIN_PRESERVED=1/,
+    'Cleanup audit must prove the reused bootstrap identity and profile remain intact.');
   assert.ok(replay.includes('phase7-250-user-load.mjs'));
   assert.ok(workflow.includes('phase7-250-user-load.mjs'));
   assert.ok(workflow.includes('@supabase/supabase-js@2.58.0'));
