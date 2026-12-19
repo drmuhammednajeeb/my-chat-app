@@ -356,6 +356,8 @@ test('phase 6 performs a one-thousand-message browser soak with post-GC heap and
 test('phase 8 separates database persistence from Realtime fan-out and captures disposable service diagnostics', async () => {
   const runner = await read('tests/staging/local-supabase/phase7-250-user-load.mjs');
   const workflow = await read('.github/workflows/disposable-local-supabase-runtime.yml');
+  assert.match(runner, /from '@supabase\/supabase-js'/, 'Phase 7 load harness requires the Supabase JS client.');
+  assert.match(workflow, /npm install --no-save --no-package-lock playwright@1\.56\.1 @supabase\/supabase-js@2\.49\.1/, 'Disposable runtime must install the exact Supabase JS SDK version required by the Phase 7 harness.');
   const writes = runner.indexOf("console.log('PHASE7_WRITE_TRANSPORT_RETRIES='");
   const persistence = runner.indexOf("console.log('PHASE7_STAGE=independent-database-persistence-audit')");
   const fanout = runner.indexOf("console.log('PHASE7_STAGE=verify-200-way-realtime-fanout')");
