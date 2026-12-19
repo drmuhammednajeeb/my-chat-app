@@ -277,6 +277,21 @@ run(process.execPath, [
   LOCAL_SYNTHETIC_AUTH_USERS_JSON: JSON.stringify(syntheticAuthIds ?? {})
 }, 'browser-auth-chat-realtime-e2e');
 
+// Run the 250-account / 200-listener Phase 7 acceptance contract in the same
+// disposable local stack. The pre-provisioned direct_a fixture is reused only
+// as the invitation creator; the harness owns and cleans up its 250 identities.
+if (!syntheticAuthIds?.direct_a) fail('Phase 7 requires the pre-provisioned direct_a disposable fixture');
+run(process.execPath, [
+  path.join(ROOT, 'tests/staging/local-supabase/phase7-250-user-load.mjs')
+], {
+  ...env,
+  LOCAL_SUPABASE_URL: process.env.LOCAL_SUPABASE_URL ?? '',
+  LOCAL_SUPABASE_ANON_KEY: process.env.LOCAL_SUPABASE_ANON_KEY ?? '',
+  LOCAL_SUPABASE_SERVICE_ROLE_KEY: process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ?? '',
+  LOCAL_PHASE7_BOOTSTRAP_ADMIN_ID: syntheticAuthIds.direct_a,
+  ALLOW_DISPOSABLE_LOCAL_REPLAY: '1'
+}, 'phase7-250-user-realtime-load-and-persistence-audit');
+
 const patchManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/staging/local-supabase/fixtures/synthetic-fixture-patches.json'), 'utf8'));
 if (patchManifest.mode !== 'TEST_COPY_ONLY' || !Array.isArray(patchManifest.patches)) {
   fail('synthetic fixture patch manifest is invalid');
