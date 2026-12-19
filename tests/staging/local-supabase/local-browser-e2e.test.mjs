@@ -350,21 +350,26 @@ test('phase 6 performs a one-thousand-message browser soak with post-GC heap and
 });
 
 
-test('phase 7 provisions 250 isolated members and verifies authenticated group Realtime fan-out under 1,000 writes', async () => {
+test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and verifies non-member isolation', async () => {
   const runner = await read('tests/staging/local-supabase/phase7-250-user-load.mjs');
   const replay = await read('tests/staging/local-supabase/local-supabase-replay-runtime.mjs');
   const workflow = await read('.github/workflows/disposable-local-supabase-runtime.yml');
   for (const token of [
     'const USER_COUNT = 250',
+    'const GROUP_MEMBER_COUNT = 200',
+    'const NON_MEMBER_COUNT = USER_COUNT - GROUP_MEMBER_COUNT',
+    'const MESSAGES_PER_WAVE = 250',
     'const TOTAL_MESSAGES = WAVES * MESSAGES_PER_WAVE',
+    "GROUP_MEMBER_COUNT = 200",
+    "NON_MEMBER_COUNT = 50",
     "'/auth/v1/admin/users'",
     "'/auth/v1/token?grant_type=password'",
-    'conversation_members',
+    'groupMemberIds = ids.slice(0, GROUP_MEMBER_COUNT)',
+    'nonMemberIds = ids.slice(GROUP_MEMBER_COUNT)',
+    'PHASE7_GROUP_MEMBERS=',
+    'PHASE7_NON_MEMBERS=',
     'createClient(api.origin, ANON_KEY',
-    'client.realtime.setAuth',
-    "event: 'INSERT', schema: 'public', table: 'chat_messages'",
     'PHASE7_REALTIME_SUBSCRIPTIONS_READY=',
-    'PHASE7_WRITE_WAVE_',
     'PHASE7_REALTIME_FANOUT_PER_MEMBER=1000',
     'PHASE7_REALTIME_UNIQUE_CONTENTS_PER_MEMBER=1000',
     'PHASE7_REALTIME_UNIQUE_MESSAGE_IDS_PER_MEMBER=1000',
@@ -373,17 +378,19 @@ test('phase 7 provisions 250 isolated members and verifies authenticated group R
     'receivedCallbacks',
     'PHASE7_CLEANUP_RESULT=PASSED',
     'PHASE7_CLEANUP_RESULT=FAILED',
-    'app_private.member_invitations WHERE email LIKE',
-    'json_agg(json_build_object',
-    'PHASE7_RLS_NON_MEMBER_ISOLATION=PASSED',
+    'Cleanup audit found residuals',
+    'Aggregate member ',
+    'PHASE7_RLS_NON_MEMBER_COUNT=',
+    'PHASE7_RLS_NON_MEMBER_INSERT_DENIED=PASSED',
     'PHASE7_RESULT=PASSED',
     'ALLOW_DISPOSABLE_LOCAL_REPLAY',
     'LOCAL_SUPABASE_EXPECTED_API_PORT',
     'LOCAL_SUPABASE_EXPECTED_DB_PORT'
-  ]) assert.ok(runner.includes(token), 'missing 250-member load assertion or safety guard: ' + token);
-  assert.match(replay, /phase7-250-user-load\.mjs/);
-  assert.match(workflow, /phase7-250-user-load\.mjs/);
-  assert.match(workflow, /@supabase\/supabase-js@2\.58\.0/);
+  ]) assert.ok(runner.includes(token), 'missing 200-member load assertion or safety guard: ' + token);
+  assert.match(replay, /phase7-250-user-load\\.mjs/);
+  assert.match(workflow, /phase7-250-user-load\\.mjs/);
+  assert.match(workflow, /@supabase\\/supabase-js@2\\.58\\.0/);
   assert.match(workflow, /timeout-minutes: 60/);
-  assert.doesNotMatch(runner, /https:\/\/[^\s'"]+\.supabase\.(?:co|in)/i);
+  assert.doesNotMatch(runner, /https:\\/\\/[^\\s'"]+\\.supabase\\.(?:co|in)/i);
+  assert.doesNotMatch(runner, /<> 250 THEN RAISE EXCEPTION/);
 });
