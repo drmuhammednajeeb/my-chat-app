@@ -2140,7 +2140,7 @@
       "version": "20261219090000",
       "name": "sticker_notification_preview",
       "path": "supabase/migrations/20261219090000_sticker_notification_preview.sql",
-      "gitBlobSha": "4cb2adc8b3835443f16f47767c6c99cb61fcf164",
+      "gitBlobSha": "665c9d741a200e7304094549722cee7b3b1697ce",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Render supported current and legacy sticker message tokens as an Arabic notification title and preview while preserving recipient selection, mention/reply precedence, conversation/message references, event keys, and notification security boundaries.",
