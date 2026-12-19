@@ -108,7 +108,7 @@ function configureDisposableRealtimeCapacity() {
   const containers = spawnSync('docker', [
     'ps', '--filter', 'name=supabase_realtime_', '--format', '{{.Names}}'
   ], { encoding: 'utf8', env: process.env, timeout: 15000 });
-  const names = containers.stdout.trim().split(/\\r?\\n/).filter(Boolean);
+  const names = containers.stdout.trim().split(/\r?\n/).filter(Boolean);
   if (containers.error || containers.status !== 0 || names.length !== 1 ||
       !names[0].startsWith('supabase_realtime_')) {
     fail('expected exactly one disposable local Realtime container before cache reset');
