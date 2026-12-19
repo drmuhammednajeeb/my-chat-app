@@ -20,6 +20,12 @@ const NON_MEMBER_COUNT = USER_COUNT - GROUP_MEMBER_COUNT;
 const WAVES = 4;
 const MESSAGES_PER_WAVE = 250;
 const TOTAL_MESSAGES = WAVES * MESSAGES_PER_WAVE;
+const MAX_WRITE_ATTEMPTS = 3;
+const RETRYABLE_WRITE_SOCKET_CODES = new Set([
+  'UND_ERR_SOCKET', 'ECONNRESET', 'EPIPE', 'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT', 'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'
+]);
+let transportRetryCount = 0;
 const PREFIX = 'PHASE7-250-' + RUN_ID + '-' + randomUUID() + '-';
 const PASSWORD = 'Phase7-' + randomUUID() + '-Aa9!';
 const ids = [];
@@ -97,6 +103,35 @@ async function mapLimit(items, limit, worker) {
     }
   });
   await Promise.all(workers);
+}
+
+async function writeMessage({ memberIndex, messageId, content }) {
+  for (let attempt = 1; attempt <= MAX_WRITE_ATTEMPTS; attempt += 1) {
+    try {
+      // The message UUID is stable across attempts. PostgREST ignores a repeated
+      // primary-key insert, so a socket close after commit cannot create a duplicate.
+      await request('/rest/v1/chat_messages?on_conflict=id', {
+        method: 'POST',
+        token: tokens[memberIndex],
+        apiKey: ANON_KEY,
+        body: {
+          id: messageId,
+          conversation_id: conversationId,
+          sender_id: ids[memberIndex],
+          content
+        },
+        prefer: 'resolution=ignore-duplicates,return=minimal'
+      });
+      return;
+    } catch (error) {
+      const code = error?.cause?.code;
+      if (!RETRYABLE_WRITE_SOCKET_CODES.has(code) || attempt === MAX_WRITE_ATTEMPTS) {
+        throw error;
+      }
+      transportRetryCount += 1;
+      await new Promise(resolve => setTimeout(resolve, 150 * attempt));
+    }
+  }
 }
 
 async function cleanup() {
@@ -366,13 +401,8 @@ try {
       expectedContents.add(content);
       expectedMessageIds.add(messageId);
       try {
-        const result = await request('/rest/v1/chat_messages', {
-          method: 'POST',
-          token: tokens[memberIndex], apiKey: ANON_KEY,
-          body: { id: messageId, conversation_id: conversationId, sender_id: ids[memberIndex], content },
-          prefer: 'return=minimal'
-        });
-        outcomes[messageIndex] = { status: 'fulfilled', value: result };
+        await writeMessage({ memberIndex, messageId, content });
+        outcomes[messageIndex] = { status: 'fulfilled' };
       } catch (reason) {
         outcomes[messageIndex] = { status: 'rejected', reason };
       }
@@ -392,6 +422,7 @@ try {
     console.log('PHASE7_WRITE_WAVE_' + (wave + 1) + '_250=PASSED');
   }
 
+  console.log('PHASE7_WRITE_TRANSPORT_RETRIES=' + transportRetryCount);
   console.log('PHASE7_STAGE=verify-200-way-realtime-fanout');
   const deadline = Date.now() + 180000;
   const hasIncompleteMember = () => receivedCallbacks.some((count, index) =>
