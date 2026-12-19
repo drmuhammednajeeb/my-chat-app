@@ -175,19 +175,21 @@ jobs:
             echo "PHASE8_SUPABASE_STATUS_BEGIN"
             supabase status || true
           fi
-          echo "PHASE8_REALTIME_CONTAINER_IMAGES_BEGIN"
-          docker ps -a --format '{{.Names}} {{.Image}}' | grep -i realtime || true
+          echo "PHASE8_SUPABASE_CONTAINER_STATUS_BEGIN"
+          docker ps -a --filter "name=supabase_" --format '{{.Names}} {{.Image}} {{.Status}}' || true
           while IFS= read -r container; do
             [ -n "$container" ] || continue
-            echo "PHASE8_REALTIME_IMAGE=$container"
-            docker inspect --format '{{.Config.Image}}' "$container" || true
-            echo "PHASE8_REALTIME_LIMIT_ENV_BEGIN"
-            docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$container" |
-              grep -E '^(TENANT_MAX_EVENTS_PER_SECOND|TENANT_MAX_CONCURRENT_USERS|TENANT_MAX_CHANNELS_PER_CLIENT|TENANT_MAX_JOINS_PER_SECOND|DB_POOL_SIZE|MAX_CONNECTIONS)=' || true
-            echo "PHASE8_REALTIME_LOGS_BEGIN container=$container"
-            docker logs --tail 400 "$container" 2>&1 || true
-            echo "PHASE8_REALTIME_LOGS_END container=$container"
-          done < <(docker ps -a --format '{{.Names}}' | grep -i realtime || true)
+            echo "PHASE8_CONTAINER_STATE_BEGIN container=$container"
+            docker inspect --format 'image={{.Config.Image}} status={{.State.Status}} exit_code={{.State.ExitCode}} restarts={{.RestartCount}} oom_killed={{.State.OOMKilled}} state_error={{.State.Error}} started={{.State.StartedAt}} finished={{.State.FinishedAt}}' "$container" || true
+            if [[ "$container" == *realtime* ]]; then
+              echo "PHASE8_REALTIME_LIMIT_ENV_BEGIN"
+              docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$container" |
+                grep -E '^(TENANT_MAX_EVENTS_PER_SECOND|TENANT_MAX_CONCURRENT_USERS|TENANT_MAX_CHANNELS_PER_CLIENT|TENANT_MAX_JOINS_PER_SECOND|DB_POOL_SIZE|MAX_CONNECTIONS)=' || true
+            fi
+            echo "PHASE8_CONTAINER_LOGS_BEGIN container=$container"
+            docker logs --tail 250 "$container" 2>&1 || true
+            echo "PHASE8_CONTAINER_LOGS_END container=$container"
+          done < <(docker ps -a --format '{{.Names}}' | grep -E 'supabase_(realtime|kong|rest|db|auth|storage)_' || true)
           echo "PHASE8_DIAGNOSTIC_CAPTURE=END"
 
       - name: Stop and destroy the disposable Supabase stack
