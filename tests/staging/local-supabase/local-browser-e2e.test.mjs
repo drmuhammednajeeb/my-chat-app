@@ -379,6 +379,10 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
     'PHASE7_CLEANUP_RESULT=PASSED',
     'PHASE7_CLEANUP_RESULT=FAILED',
     'Cleanup audit found residuals',
+    'databaseCleanupSucceeded',
+    'DELETE FROM public.conversation_members WHERE conversation_id=',
+    'DELETE FROM public.conversation_member_events WHERE conversation_id=',
+    'Auth identity deletion skipped because relational cleanup did not complete safely.',
     'Aggregate member ',
     'PHASE7_RLS_NON_MEMBER_COUNT=',
     'PHASE7_RLS_NON_MEMBER_INSERT_DENIED=PASSED',
@@ -387,6 +391,12 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
     'LOCAL_SUPABASE_EXPECTED_API_PORT',
     'LOCAL_SUPABASE_EXPECTED_DB_PORT'
   ]) assert.ok(runner.includes(token), 'missing 200-member load assertion or safety guard: ' + token);
+  const memberDelete = runner.indexOf('DELETE FROM public.conversation_members WHERE conversation_id=');
+  const eventDelete = runner.indexOf('DELETE FROM public.conversation_member_events WHERE conversation_id=');
+  const groupDelete = runner.indexOf('DELETE FROM public.conversations WHERE id=');
+  const authDelete = runner.indexOf("request('/auth/v1/admin/users/' + id, { method: 'DELETE' })");
+  assert.ok(memberDelete >= 0 && memberDelete < eventDelete && eventDelete < groupDelete && groupDelete < authDelete,
+    'Cleanup must delete memberships, then audit events, then group, then Auth identities.');
   assert.ok(replay.includes('phase7-250-user-load.mjs'));
   assert.ok(workflow.includes('phase7-250-user-load.mjs'));
   assert.ok(workflow.includes('@supabase/supabase-js@2.58.0'));
