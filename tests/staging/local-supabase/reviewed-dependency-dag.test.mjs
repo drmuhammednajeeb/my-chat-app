@@ -505,7 +505,7 @@ test('seventeen forward migrations remain outside the production ledger with exp
       assert.equal(forward?.localRuntimeRunId, 44873724263);
       assert.equal(forward?.localRuntimeCommit, 'c87c871f4474a9f2bd99d6ce422c8e36cb6d578f');
       assert.equal(forward?.productionApplied, false);
-    } else if (name === '20261212000000_unlimited_per_user_message_hiding.sql') {
+    } else if (name === '20261212000000_unlimited_per_user_message_hiding.sql' || name === '20261219090000_sticker_notification_preview.sql') {
       assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
