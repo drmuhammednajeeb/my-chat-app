@@ -348,3 +348,38 @@ test('phase 6 performs a one-thousand-message browser soak with post-GC heap and
   ]) assert.ok(harness.includes(token), 'missing phase 6 soak assertion: ' + token);
   assert.doesNotMatch(harness, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
 });
+
+
+test('phase 8 separates database persistence from Realtime fan-out and captures disposable service diagnostics', async () => {
+  const runner = await read('tests/staging/local-supabase/phase7-250-user-load.mjs');
+  const workflow = await read('.github/workflows/disposable-local-supabase-runtime.yml');
+  const writes = runner.indexOf("console.log('PHASE7_WRITE_TRANSPORT_RETRIES='");
+  const persistence = runner.indexOf("console.log('PHASE7_STAGE=independent-database-persistence-audit')");
+  const fanout = runner.indexOf("console.log('PHASE7_STAGE=verify-200-way-realtime-fanout')");
+  const rls = runner.indexOf("console.log('PHASE7_STAGE=verify-persisted-message-integrity-and-member-rls')");
+  assert.ok(writes >= 0 && writes < persistence && persistence < fanout && fanout < rls,
+    'Database persistence must be independently audited after writes and before Realtime fan-out and member-RLS checks.');
+  for (const token of [
+    'PHASE7_DB_PERSISTED_ROWS=',
+    'PHASE7_DB_UNIQUE_IDS=',
+    'PHASE7_DB_MISSING_IDS=',
+    'PHASE7_DB_UNEXPECTED_IDS=',
+    'PHASE7_DB_PERSISTENCE_1000=PASSED',
+    "{ token: SERVICE_KEY, apiKey: SERVICE_KEY }"
+  ]) assert.ok(runner.includes(token), 'missing independent persistence diagnostic: ' + token);
+  const capture = workflow.indexOf('name: Capture sanitized disposable Realtime diagnostics');
+  const stop = workflow.indexOf('name: Stop and destroy the disposable Supabase stack');
+  assert.ok(capture >= 0 && stop > capture, 'Realtime diagnostics must be captured before the disposable stack is destroyed.');
+  const captureBlock = workflow.slice(capture, stop);
+  assert.match(captureBlock, /if: always\(\)/);
+  for (const token of [
+    'supabase --version',
+    'supabase status',
+    'docker inspect',
+    'PHASE8_REALTIME_IMAGE=',
+    'PHASE8_REALTIME_LIMIT_ENV_BEGIN',
+    'TENANT_MAX_EVENTS_PER_SECOND',
+    'docker logs --tail 400'
+  ]) assert.ok(captureBlock.includes(token), 'missing Realtime diagnostic capture: ' + token);
+  assert.doesNotMatch(captureBlock, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|LOCAL_SUPABASE_SERVICE_ROLE_KEY/);
+});
