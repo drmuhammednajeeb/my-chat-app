@@ -30,6 +30,8 @@ const PREFIX = 'PHASE7-250-' + RUN_ID + '-' + randomUUID() + '-';
 const PASSWORD = 'Phase7-' + randomUUID() + '-Aa9!';
 const ids = [];
 const clients = [];
+// Shared with writeMessage(), which executes outside the provisioning try block.
+let tokens = [];
 const channels = [];
 const bootstrapAdminId = process.env.LOCAL_PHASE7_BOOTSTRAP_ADMIN_ID || '';
 let conversationId = randomUUID();
@@ -310,7 +312,7 @@ try {
   console.log('PHASE7_AUTH_USERS_CREATED=' + ids.length);
 
   console.log('PHASE7_STAGE=authenticate-250-synthetic-accounts');
-  const tokens = new Array(USER_COUNT);
+  tokens = new Array(USER_COUNT);
   await mapLimit(records, 25, async record => {
     const session = await request('/auth/v1/token?grant_type=password', {
       method: 'POST',
