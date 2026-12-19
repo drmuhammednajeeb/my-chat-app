@@ -25,7 +25,7 @@ concurrency:
 jobs:
   local-supabase-runtime:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 60
     steps:
       - name: Check out reviewed source
         uses: actions/checkout@v4
@@ -44,10 +44,11 @@ jobs:
           node --check tests/staging/local-supabase/browser-restart-recovery-chaos-e2e.mjs
           node --check tests/staging/local-supabase/realtime-network-partition-chaos-e2e.mjs
           node --check tests/staging/local-supabase/soak-memory-leak-browser-e2e.mjs
+          node --check tests/staging/local-supabase/phase7-250-user-load.mjs
           node --test tests/staging/local-supabase/local-browser-e2e.test.mjs
 
       - name: Install pinned Playwright browser test dependency
-        run: npm install --no-save --no-package-lock playwright@1.56.1
+        run: npm install --no-save --no-package-lock playwright@1.56.1 @supabase/supabase-js@2.58.0
 
       - name: Install Chromium for full application E2E
         run: npx playwright install chromium
