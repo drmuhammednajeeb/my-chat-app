@@ -354,8 +354,8 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
   const runner = await read('tests/staging/local-supabase/phase7-250-user-load.mjs');
   const replay = await read('tests/staging/local-supabase/local-supabase-replay-runtime.mjs');
   const workflow = await read('.github/workflows/disposable-local-supabase-runtime.yml');
-  assert.match(runner, /^let tokens = \\[\\];$/m, 'Phase 7 auth tokens must be declared in module scope for writeMessage().');
-  assert.doesNotMatch(runner, /^\\s*const tokens = new Array\\(USER_COUNT\\);$/m, 'Phase 7 auth tokens must not be shadowed inside the provisioning try block.');
+  assert.match(runner, /^let tokens = \[\];$/m, 'Phase 7 auth tokens must be declared in module scope for writeMessage().');
+  assert.doesNotMatch(runner, /^\s*const tokens = new Array\(USER_COUNT\);$/m, 'Phase 7 auth tokens must not be shadowed inside the provisioning try block.');
   for (const token of [
     'const USER_COUNT = 250',
     'const GROUP_MEMBER_COUNT = 200',
