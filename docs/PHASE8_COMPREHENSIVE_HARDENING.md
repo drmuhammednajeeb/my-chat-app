@@ -113,3 +113,14 @@ The first execution after wiring Phase 7 into the disposable replay reached the 
 Root cause: the disposable workflow installed only Playwright, while the Phase 7 harness imports `createClient` from `@supabase/supabase-js`. The workflow now installs the SDK explicitly at `2.49.1`, matching the version pinned by the app's browser CDN reference, alongside Playwright. A source-contract assertion now verifies both the harness import and the pinned CI install command. This is test-environment dependency wiring only; it does not change application runtime code or Supabase configuration.
 
 **Next required evidence:** rerun the disposable runtime and require the independent Phase 7 persistence marker before interpreting Realtime fan-out results. No claim about the 250-account test outcome is made from the dependency failure.
+
+## Phase 8 write-path resilience and service diagnostics — 2026-12-19
+
+The next isolated CI attempt exposed two transient UND_ERR_SOCKET failures in Phase 7 write wave 2 after wave 1 completed. The harness cleanup completed and preserved the pre-existing bootstrap identity. Because the failing run stopped before the original all-waves persistence audit, that run did not establish the committed-row count.
+
+The Phase 8 branch now:
+- Uses up to five retries for explicitly classified transient socket/timeout errors, with bounded exponential backoff and jitter. Message UUIDs remain stable across attempts and inserts continue using ON CONFLICT DO NOTHING semantics to reconcile unknown HTTP outcomes without duplicate rows.
+- Audits the disposable database after every write wave, including a wave with failed writers. The audit reports expected rows, persisted rows, unique IDs/contents, and missing/unexpected IDs/contents. A completed wave must reconcile exactly; for a failed wave, the partial audit is diagnostic and does not falsely classify unknown outcomes as data loss.
+- Captures status, restart count, exit code, OOM-killed state, image, and bounded logs for the disposable Supabase Realtime, Kong, PostgREST, Postgres, Auth, and Storage containers before teardown. It does not dump container environments except for the existing allowlisted non-secret Realtime limits.
+
+The observed Realtime MessagePerSecondRateLimitReached remains a correlated signal, not a proven cause of the HTTP socket failures. No tenant limit or hosted configuration is changed. The next CI run must establish per-wave persistence evidence and inspect service-level diagnostics before any capacity or transport decision.
