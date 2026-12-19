@@ -273,7 +273,7 @@ try {
     quote(conversationId) + "::uuid,'group'," + quote('Phase 7 200-member load ' + RUN_ID) + ',' + quote(ids[0]) + '::uuid);' +
     'INSERT INTO public.conversation_members (conversation_id,user_id,role) VALUES ' + membershipValues + ';' +
     'DO $$ BEGIN IF (SELECT count(*) FROM public.conversation_members WHERE conversation_id=' +
-    quote(conversationId) + '::uuid) <> ' + GROUP_MEMBER_COUNT + ' THEN RAISE EXCEPTION \'phase7 group membership mismatch\'; END IF; END $;'
+    quote(conversationId) + '::uuid) <> ' + GROUP_MEMBER_COUNT + ' THEN RAISE EXCEPTION \'phase7 group membership mismatch\'; END IF; END $$;'
   );
   console.log('PHASE7_GROUP_MEMBERS=' + GROUP_MEMBER_COUNT);
   console.log('PHASE7_NON_MEMBERS=' + NON_MEMBER_COUNT);
