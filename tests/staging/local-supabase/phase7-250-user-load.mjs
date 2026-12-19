@@ -441,11 +441,11 @@ if (testError) {
   const formatError = (error, depth = 0) => {
     const indent = '  '.repeat(depth);
     if (!(error instanceof Error)) return indent + String(error);
-    let output = indent + error.name + ': ' + error.message + (error.stack ? '\\n' + indent + error.stack : '');
-    if (error.cause) output += '\\n' + indent + 'Caused by:\\n' + formatError(error.cause, depth + 1);
+    let output = indent + error.name + ': ' + error.message + (error.stack ? '\n' + indent + error.stack : '');
+    if (error.cause) output += '\n' + indent + 'Caused by:\n' + formatError(error.cause, depth + 1);
     if (error instanceof AggregateError || Array.isArray(error.errors)) {
       for (const [index, nested] of [...error.errors].entries()) {
-        output += '\\n' + indent + 'Aggregate member ' + (index + 1) + ':\\n' + formatError(nested, depth + 1);
+        output += '\n' + indent + 'Aggregate member ' + (index + 1) + ':\n' + formatError(nested, depth + 1);
       }
     }
     return output;
