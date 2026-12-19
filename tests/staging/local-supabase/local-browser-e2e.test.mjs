@@ -388,6 +388,7 @@ test('phase 8 separates database persistence from Realtime fan-out and captures 
   assert.ok(browserE2E >= 0 && browserE2E < localLimit && localLimit < phase7Run,
     'The elevated event budget must be applied only after browser chaos and immediately before Phase 7 fan-out.');
   for (const token of [
+    "SET ROLE supabase_admin",
     "UPDATE _realtime.tenants",
     "max_events_per_second = 5000",
     "WHERE external_id = 'realtime-dev'",
