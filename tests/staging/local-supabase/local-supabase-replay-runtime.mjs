@@ -91,6 +91,7 @@ function configureDisposableRealtimeCapacity() {
   // limit. Isolate the high-fan-out functional acceptance test from that rate
   // limit by raising only this disposable tenant's persisted setting.
   const updateSql = [
+    "SET ROLE supabase_admin",
     "UPDATE _realtime.tenants",
     "SET max_events_per_second = 5000, updated_at = now()",
     "WHERE external_id = 'realtime-dev'",
@@ -100,7 +101,8 @@ function configureDisposableRealtimeCapacity() {
     '--no-psqlrc', '--tuples-only', '--no-align', '--set=ON_ERROR_STOP=1',
     '--command', updateSql, process.env.LOCAL_SUPABASE_DB_URL
   ], { cwd: ROOT, encoding: 'utf8', env: process.env, timeout: 30000 });
-  if (update.error || update.status !== 0 || update.stdout.trim() !== '5000') {
+  const updatedLimit = update.stdout.trim().split(/\\r?\\n/).filter(Boolean).at(-1);
+  if (update.error || update.status !== 0 || updatedLimit !== '5000') {
     fail('could not set and verify the disposable Realtime tenant event budget: ' +
       String(update.stderr || update.error?.message || update.status).slice(0, 500));
   }
