@@ -361,7 +361,7 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
     'const MESSAGES_PER_WAVE = 250',
     'const TOTAL_MESSAGES = WAVES * MESSAGES_PER_WAVE',
     "GROUP_MEMBER_COUNT = 200",
-    "NON_MEMBER_COUNT = 50",
+    'USER_COUNT - GROUP_MEMBER_COUNT',
     "'/auth/v1/admin/users'",
     "'/auth/v1/token?grant_type=password'",
     'groupMemberIds = ids.slice(0, GROUP_MEMBER_COUNT)',
