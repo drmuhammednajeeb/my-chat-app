@@ -370,6 +370,10 @@ test('phase 8 separates database persistence from Realtime fan-out and captures 
     'PHASE7_DB_MISSING_IDS=',
     'PHASE7_DB_UNEXPECTED_IDS=',
     'PHASE7_DB_PERSISTENCE_1000=PASSED',
+    'async function auditPersistence(stage)',
+    'PHASE7_DB_AUDIT_WAVE_',
+    'const MAX_WRITE_ATTEMPTS = 5;',
+    'const exponentialDelay = Math.min(4000, 250 * (2 ** (attempt - 1)));',
     'subscriptionStatusEvents',
     'PHASE7_REALTIME_STATUS_SUMMARY=',
     'PHASE7_REALTIME_LISTENER_DIAGNOSTICS=',
@@ -389,7 +393,10 @@ test('phase 8 separates database persistence from Realtime fan-out and captures 
     'PHASE8_REALTIME_IMAGE=',
     'PHASE8_REALTIME_LIMIT_ENV_BEGIN',
     'TENANT_MAX_EVENTS_PER_SECOND',
-    'docker logs --tail 400'
+    'docker logs --tail 250',
+    'PHASE8_CONTAINER_STATE_BEGIN',
+    'PHASE8_CONTAINER_LOGS_BEGIN',
+    'docker ps -a --filter'
   ]) assert.ok(captureBlock.includes(token), 'missing Realtime diagnostic capture: ' + token);
   assert.doesNotMatch(captureBlock, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|LOCAL_SUPABASE_SERVICE_ROLE_KEY/);
 });
