@@ -93,3 +93,14 @@ References:
 ### Diagnostic implication
 
 Do not simply raise the event ceiling to 200,000 or increase compute. First read the effective tenant `max_events_per_second`, `max_concurrent_users`, `max_channels_per_client`, and `max_joins_per_second` values from the disposable tenant, capture the Realtime image digest/version, and record system close/rejoin reasons. Then run a one-member baseline and a 200-member controlled-rate matrix. Compare measured delivered events/sec with the effective tenant cap and confirm whether channels are being closed or whether the replication stream itself is stalling.
+
+
+## Phase 8 CI findings — 2026-12-19
+
+The Phase 8 CI run completed successfully for the disposable local Supabase runtime and source-contract regression workflows. The browser E2E reported message persistence, cross-session delivery, pagination recovery, a 1,000-message browser soak, stable Realtime subscription count, and bounded post-GC heap growth. It also reported zero production and cloud-Supabase requests.
+
+The captured Realtime service log contains the explicit error `MessagePerSecondRateLimitReached: Too many postgres changes messages per second`. This proves that the disposable Realtime service reached its Postgres Changes message-rate limiter during the browser E2E run. The log timestamp places the error during the browser chaos sequence. It does **not**, by itself, prove that this is the cause of the earlier 200-listener / 1,000-message Phase 7 failure because that Phase 7 harness was not actually invoked by the replay runner in this CI run.
+
+A wiring defect was found during review: `phase7-250-user-load.mjs` and its independent persistence audit had been added to the branch, but `local-supabase-replay-runtime.mjs` did not call it. Consequently, this run produced no `PHASE7_DB_PERSISTENCE_1000`, `PHASE7_REALTIME_STATUS_SUMMARY`, or per-listener diagnostics. The replay runner is being corrected to invoke the Phase 7 harness after the browser E2E in the same disposable local stack, reusing only the pre-provisioned synthetic `direct_a` identity as invitation creator. The Phase 7 harness creates and cleans up its own 250 synthetic identities.
+
+**Current conclusion:** Realtime rate limiting is an observed failure mode under browser load; the exact root cause and persistence-versus-fan-out outcome of the 250-account Phase 7 test remain unverified until the newly wired Phase 7 replay completes. Do not raise tenant limits or change transport settings before that evidence is available.
