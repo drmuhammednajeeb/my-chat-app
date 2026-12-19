@@ -91,7 +91,7 @@ function configureDisposableRealtimeCapacity() {
   // limit. Isolate the high-fan-out functional acceptance test from that rate
   // limit by raising only this disposable tenant's persisted setting.
   const updateSql = [
-    "SET ROLE supabase_admin",
+    "SET ROLE supabase_admin;",
     "UPDATE _realtime.tenants",
     "SET max_events_per_second = 5000, updated_at = now()",
     "WHERE external_id = 'realtime-dev'",
