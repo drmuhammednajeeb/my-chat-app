@@ -23,7 +23,7 @@ const PASSWORD = 'Phase7-' + randomUUID() + '-Aa9!';
 const ids = [];
 const clients = [];
 const channels = [];
-let bootstrapAdminId = null;
+const bootstrapAdminId = process.env.LOCAL_PHASE7_BOOTSTRAP_ADMIN_ID || '';
 let conversationId = randomUUID();
 
 function localUrl(raw, port, label) {
@@ -98,11 +98,6 @@ async function mapLimit(items, limit, worker) {
 }
 
 async function cleanup() {
-  // Always restore the invitation guard in the disposable database, even if
-  // synthetic account provisioning fails partway through.
-  try { psql("ALTER TABLE auth.users ENABLE TRIGGER auth_users_require_membership_invite;"); } catch (error) {
-    console.error('PHASE7_AUTH_GUARD_REENABLE_WARNING=' + error.message);
-  }
   for (const channel of channels) {
     try { await channel.client.removeChannel(channel.channel); } catch {}
   }
@@ -132,29 +127,17 @@ try {
   const givenNames = ['Adam', 'Ali', 'Amir', 'Bilal', 'David', 'Elias', 'Faris', 'Hassan', 'Ibrahim', 'Imran', 'Jamal', 'Karim', 'Khalid', 'Liam', 'Musa', 'Nabil', 'Omar', 'Rami', 'Samir', 'Tariq', 'Yusuf', 'Zayd', 'Aaron', 'Daniel', 'Rayan'];
   const familyNames = ['Hassan', 'Khan', 'Malik', 'Nasser', 'Rahman', 'Salem', 'Farouk', 'Mansour', 'Yasin', 'Hamdan'];
 
-  // Bootstrap one synthetic team administrator in the disposable DB only.
-  // The real invitation trigger is disabled for this single fixture account,
-  // immediately re-enabled, and then used normally for all 250 load members.
-  const bootstrapEmail = 'phase7-bootstrap-' + RUN_ID + '@bizmindmakers.test';
-  psql('ALTER TABLE auth.users DISABLE TRIGGER auth_users_require_membership_invite;');
-  try {
-    const bootstrap = await request('/auth/v1/admin/users', {
-      method: 'POST',
-      body: {
-        email: bootstrapEmail,
-        password: PASSWORD,
-        email_confirm: true,
-        app_metadata: { provider: 'email', providers: ['email'], membership_number: '971900000000', membership_number_verified: true },
-        user_metadata: { username: 'phase7_bootstrap_' + RUN_ID, display_name: 'Phase Seven Admin' }
-      }
-    });
-    assert.match(bootstrap?.id || '', /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    bootstrapAdminId = bootstrap.id;
-  } finally {
-    psql('ALTER TABLE auth.users ENABLE TRIGGER auth_users_require_membership_invite;');
-  }
-  console.log('PHASE7_SYNTHETIC_BOOTSTRAP_ADMIN=CREATED');
-  console.log('PHASE7_AUTH_INVITATION_GUARD=REENABLED');
+  // Reuse the already-provisioned synthetic direct-chat identity from the
+  // disposable replay. This avoids changing Auth trigger state or table ownership.
+  assert.match(bootstrapAdminId, /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
+    'A pre-existing disposable synthetic Auth identity is required as invitation creator.');
+  const bootstrapCheck = await request('/rest/v1/profiles?select=id,membership_status&id=eq.' + bootstrapAdminId, {
+    token: SERVICE_KEY, apiKey: SERVICE_KEY
+  });
+  assert.equal(bootstrapCheck.length, 1, 'The reused invitation creator must have a profile.');
+  assert.equal(bootstrapCheck[0].membership_status, 'active', 'The reused invitation creator must be active.');
+  console.log('PHASE7_SYNTHETIC_INVITATION_CREATOR=REUSED');
+  console.log('PHASE7_AUTH_INVITATION_GUARD=UNCHANGED');
 
   // Seed one-time invitations directly in the isolated fixture DB. The normal
   // before-insert Auth trigger remains enabled and consumes each invitation.
