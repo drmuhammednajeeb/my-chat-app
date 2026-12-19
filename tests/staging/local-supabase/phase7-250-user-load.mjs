@@ -28,7 +28,7 @@ let conversationId = randomUUID();
 function localUrl(raw, port, label) {
   let url;
   try { url = new URL(raw); } catch { throw new Error(label + ' is missing or invalid.'); }
-  const host = url.hostname.replace(/^\\[|\\]$/g, '').toLowerCase();
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
   assert.equal(url.protocol, 'http:', label + ' must use HTTP loopback.');
   assert.ok(['127.0.0.1', 'localhost', '::1'].includes(host), label + ' must target loopback only.');
   assert.equal(url.port, port, label + ' port does not match the disposable stack.');
