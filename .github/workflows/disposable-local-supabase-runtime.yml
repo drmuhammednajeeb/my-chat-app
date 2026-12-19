@@ -162,6 +162,34 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           node tests/staging/local-supabase/local-supabase-replay-runtime.mjs
 
+      - name: Capture sanitized disposable Realtime diagnostics
+        if: always()
+        env:
+          RUNTIME_PROJECT_DIR: ${{ runner.temp }}/my-chat-app-supabase-runtime
+        run: |
+          echo "PHASE8_DIAGNOSTIC_CAPTURE=START"
+          if [ -d "$RUNTIME_PROJECT_DIR" ]; then
+            cd "$RUNTIME_PROJECT_DIR"
+            echo "PHASE8_SUPABASE_CLI_VERSION_BEGIN"
+            supabase --version || true
+            echo "PHASE8_SUPABASE_STATUS_BEGIN"
+            supabase status || true
+          fi
+          echo "PHASE8_REALTIME_CONTAINER_IMAGES_BEGIN"
+          docker ps -a --format '{{.Names}} {{.Image}}' | grep -i realtime || true
+          while IFS= read -r container; do
+            [ -n "$container" ] || continue
+            echo "PHASE8_REALTIME_IMAGE=$container"
+            docker inspect --format '{{.Config.Image}}' "$container" || true
+            echo "PHASE8_REALTIME_LIMIT_ENV_BEGIN"
+            docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$container" |
+              grep -E '^(TENANT_MAX_EVENTS_PER_SECOND|TENANT_MAX_CONCURRENT_USERS|TENANT_MAX_CHANNELS_PER_CLIENT|TENANT_MAX_JOINS_PER_SECOND|DB_POOL_SIZE|MAX_CONNECTIONS)=' || true
+            echo "PHASE8_REALTIME_LOGS_BEGIN container=$container"
+            docker logs --tail 400 "$container" 2>&1 || true
+            echo "PHASE8_REALTIME_LOGS_END container=$container"
+          done < <(docker ps -a --format '{{.Names}}' | grep -i realtime || true)
+          echo "PHASE8_DIAGNOSTIC_CAPTURE=END"
+
       - name: Stop and destroy the disposable Supabase stack
         if: always()
         env:
