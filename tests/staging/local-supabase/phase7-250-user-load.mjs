@@ -349,6 +349,9 @@ try {
   const receivedCallbacks = new Uint32Array(GROUP_MEMBER_COUNT);
   const receivedContents = Array.from({ length: GROUP_MEMBER_COUNT }, () => new Set());
   const receivedMessageIds = Array.from({ length: GROUP_MEMBER_COUNT }, () => new Set());
+  const firstEventAt = new Float64Array(GROUP_MEMBER_COUNT);
+  const lastEventAt = new Float64Array(GROUP_MEMBER_COUNT);
+  const subscriptionStatusEvents = Array.from({ length: GROUP_MEMBER_COUNT }, () => []);
   const expectedContents = new Set();
   const expectedMessageIds = new Set();
   const ready = new Uint8Array(GROUP_MEMBER_COUNT);
@@ -367,6 +370,9 @@ try {
       }, payload => {
         if (String(payload.new?.content || '').startsWith(PREFIX)) {
           receivedCallbacks[record.index] += 1;
+          const receivedAt = Date.now();
+          if (!firstEventAt[record.index]) firstEventAt[record.index] = receivedAt;
+          lastEventAt[record.index] = receivedAt;
           receivedContents[record.index].add(String(payload.new.content));
           receivedMessageIds[record.index].add(String(payload.new.id));
         }
@@ -374,7 +380,12 @@ try {
     channels.push({ client, channel, index: record.index });
     await new Promise((resolve, reject) => {
       const timeout = setTimeout(() => reject(new Error('Realtime subscription timeout for synthetic member ' + record.index)), 60000);
-      channel.subscribe(status => {
+      channel.subscribe((status, error) => {
+        subscriptionStatusEvents[record.index].push({
+          status: String(status),
+          at: Date.now(),
+          error: error?.message ? String(error.message).slice(0, 160) : ''
+        });
         if (status === 'SUBSCRIBED') {
           clearTimeout(timeout);
           ready[record.index] = 1;
@@ -466,6 +477,21 @@ try {
   while (Date.now() < deadline && hasIncompleteMember()) {
     await new Promise(resolve => setTimeout(resolve, 250));
   }
+  const subscriptionStatusSummary = new Map();
+  for (const events of subscriptionStatusEvents) {
+    for (const event of events) subscriptionStatusSummary.set(event.status, (subscriptionStatusSummary.get(event.status) || 0) + 1);
+  }
+  console.log('PHASE7_REALTIME_STATUS_SUMMARY=' + JSON.stringify(Object.fromEntries(subscriptionStatusSummary)));
+  console.log('PHASE7_REALTIME_LISTENER_DIAGNOSTICS=' + JSON.stringify(
+    subscriptionStatusEvents.map((events, index) => ({
+      member: index,
+      statuses: events.map(event => event.status),
+      callbacks: receivedCallbacks[index],
+      uniqueIds: receivedMessageIds[index].size,
+      firstEventAt: firstEventAt[index] || null,
+      lastEventAt: lastEventAt[index] || null
+    }))
+  ));
   assert.equal(expectedContents.size, TOTAL_MESSAGES, 'The expected content set must contain 1,000 unique messages.');
   assert.equal(expectedMessageIds.size, TOTAL_MESSAGES, 'The expected message ID set must contain 1,000 unique IDs.');
   const mismatches = [];
