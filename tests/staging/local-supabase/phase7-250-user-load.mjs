@@ -55,11 +55,11 @@ for (const forbidden of ['SUPABASE_ACCESS_TOKEN', 'SUPABASE_DB_PASSWORD', 'SUPAB
   assert.equal(process.env[forbidden], undefined, 'Cloud-linked credential is forbidden: ' + forbidden);
 }
 
-async function request(path, { method = 'GET', token = SERVICE_KEY, body, prefer } = {}) {
+async function request(path, { method = 'GET', token = SERVICE_KEY, apiKey = SERVICE_KEY, body, prefer } = {}) {
   const response = await fetch(new URL(path, api.origin), {
     method,
     headers: {
-      apikey: token,
+      apikey: apiKey,
       Authorization: 'Bearer ' + token,
       ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
       ...(prefer ? { Prefer: prefer } : {})
@@ -146,7 +146,7 @@ try {
   await mapLimit(records, 25, async record => {
     const session = await request('/auth/v1/token?grant_type=password', {
       method: 'POST',
-      token: ANON_KEY,
+      token: ANON_KEY, apiKey: ANON_KEY,
       body: { email: record.email, password: PASSWORD }
     });
     assert.ok(session?.access_token, 'Synthetic member authentication must return a JWT.');
@@ -212,7 +212,7 @@ try {
       const content = PREFIX + 'W' + wave + '-U' + record.index;
       const result = await request('/rest/v1/chat_messages', {
         method: 'POST',
-        token: tokens[record.index],
+        token: tokens[record.index], apiKey: ANON_KEY,
         body: { id: randomUUID(), conversation_id: conversationId, sender_id: ids[record.index], content },
         prefer: 'return=minimal'
       });
@@ -243,10 +243,10 @@ try {
   assert.equal(new Set(rows.map(row => row.id)).size, TOTAL_MESSAGES);
   assert.equal(new Set(rows.map(row => row.content)).size, TOTAL_MESSAGES);
   const outsiderDenied = await request('/auth/v1/admin/users', { method: 'POST', body: {
-    email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD, email_confirm: true
+    email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD, email_confirm: true, app_metadata: { provider: 'email', providers: ['email'], membership_number: '971799999999', membership_number_verified: true }, user_metadata: { username: 'phase7_outsider_' + RUN_ID, display_name: 'Phase 7 Outsider' }
   }}).then(async outsider => {
     ids.push(outsider.id);
-    const session = await request('/auth/v1/token?grant_type=password', { method: 'POST', token: ANON_KEY, body: { email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD } });
+    const session = await request('/auth/v1/token?grant_type=password', { method: 'POST', token: ANON_KEY, apiKey: ANON_KEY, body: { email: 'phase7-outsider-' + RUN_ID + '@bizmindmakers.test', password: PASSWORD } });
     const response = await fetch(new URL('/rest/v1/chat_messages?select=id&conversation_id=eq.' + conversationId, api.origin), {
       headers: { apikey: ANON_KEY, Authorization: 'Bearer ' + session.access_token }
     });
