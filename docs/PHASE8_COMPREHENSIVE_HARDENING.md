@@ -76,3 +76,20 @@ GitHub Actions run `50480324257`, job `155760768109` (Disposable local Supabase 
 - Do not change production migrations, RLS, Realtime configuration, Vercel settings, or paid resource tiers as part of diagnosis.
 - Do not weaken or remove the 1,000-message / 200-member acceptance contract merely to obtain a green CI result.
 - Every code change must be reviewed against the baseline and validated in disposable local CI before a PR can be considered mergeable.
+
+## Additional Realtime capacity evidence (public Supabase documentation)
+
+The repository's CI creates a fresh local stack with Supabase CLI 3.0.0 and excludes Studio, Edge Runtime, Logflare, Vector, Supavisor, and Postgres Meta. It does not check in a `supabase/config.toml`; the workflow generates one with `supabase init`, so the effective Realtime tenant configuration is not currently pinned or reported by the repository.
+
+Current Supabase self-hosting documentation lists `TENANT_MAX_EVENTS_PER_SECOND` with a default of 100 for newly created tenants. Supabase's Realtime settings documentation explains that an event delivered to multiple subscribers contributes per recipient to event volume. The Postgres Changes scaling documentation also states that every change is authorized per subscriber and processed on a single thread to preserve ordering.
+
+This is a credible explanation for the Phase 7 pattern: 1,000 inserts produce 200,000 intended deliveries, and all 200 listeners stop at the same 109-event point. It is **not yet a proven root cause** because the actual Realtime image version, tenant row values, enforcement behavior, and channel close/rejoin statuses were not captured in the failed CI job. The local self-host defaults may also differ from current upstream documentation.
+
+References:
+- Supabase Realtime self-hosted environment variables: https://github.com/supabase/realtime/blob/main/ENVS.md
+- Supabase Realtime Postgres Changes scaling: https://supabase.com/docs/guides/realtime/postgres-changes
+- Supabase Realtime self-hosting configuration: https://supabase.com/docs/guides/self-hosting/realtime/config
+
+### Diagnostic implication
+
+Do not simply raise the event ceiling to 200,000 or increase compute. First read the effective tenant `max_events_per_second`, `max_concurrent_users`, `max_channels_per_client`, and `max_joins_per_second` values from the disposable tenant, capture the Realtime image digest/version, and record system close/rejoin reasons. Then run a one-member baseline and a 200-member controlled-rate matrix. Compare measured delivered events/sec with the effective tenant cap and confirm whether channels are being closed or whether the replication stream itself is stalling.
