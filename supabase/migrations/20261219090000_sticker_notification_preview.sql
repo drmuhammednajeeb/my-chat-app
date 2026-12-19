@@ -9,7 +9,6 @@ as $$
 declare
   v_actor_name text;
   v_conversation_title text;
-  v_body text;
   v_parent_sender uuid;
   v_recipient record;
   v_mentioned boolean;
@@ -17,6 +16,8 @@ declare
   v_title text;
   v_sticker_emoji text;
   v_message_preview text;
+  v_sticker_prefix constant text := '[[bizmind-sticker:';
+  v_legacy_sticker_suffix constant text := ':bizmind-sticker]]';
 begin
   select coalesce(p.display_name,p.username,'عضو')
     into v_actor_name
@@ -28,12 +29,28 @@ begin
     from public.conversations c
    where c.id=new.conversation_id;
 
-  -- Accept only the exact sticker catalog and both supported historical token formats.
+  -- Decode only exact, supported sticker tokens; never expose the internal token in notifications.
   v_sticker_emoji := null;
-  if new.content ~ '^\\[\\[bizmind-sticker:(❤️|😍|😂|🤣|🥰|😘|🔥|👏|👍|🙏|🎉|💯|🌹|✨|🤝|💪|🥳|😎|🤩|😭|😮|🙌|💐|⭐)\\]\\]$' then
-    v_sticker_emoji := substring(new.content from '^\\[\\[bizmind-sticker:([^]]+)\\]\\]$');
-  elsif new.content ~ '^\\[\\[(❤️|😍|😂|🤣|🥰|😘|🔥|👏|👍|🙏|🎉|💯|🌹|✨|🤝|💪|🥳|😎|🤩|😭|😮|🙌|💐|⭐):bizmind-sticker\\]\\]$' then
-    v_sticker_emoji := substring(new.content from '^\\[\\[([^]]+):bizmind-sticker\\]\\]$');
+  if left(new.content,char_length(v_sticker_prefix))=v_sticker_prefix
+     and right(new.content,2)=']]'
+  then
+    v_sticker_emoji := substring(
+      new.content
+      from char_length(v_sticker_prefix)+1
+      for char_length(new.content)-char_length(v_sticker_prefix)-2
+    );
+  elsif left(new.content,2)='[['
+     and right(new.content,char_length(v_legacy_sticker_suffix))=v_legacy_sticker_suffix
+  then
+    v_sticker_emoji := substring(
+      new.content
+      from 3
+      for char_length(new.content)-2-char_length(v_legacy_sticker_suffix)
+    );
+  end if;
+
+  if v_sticker_emoji not in ('❤️','😍','😂','🤣','🥰','😘','🔥','👏','👍','🙏','🎉','💯','🌹','✨','🤝','💪','🥳','😎','🤩','😭','😮','🙌','💐','⭐') then
+    v_sticker_emoji := null;
   end if;
 
   if v_sticker_emoji is not null then
