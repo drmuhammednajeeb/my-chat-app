@@ -287,7 +287,8 @@ run(process.execPath, [
   LOCAL_SUPABASE_SERVICE_ROLE_KEY: process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ?? '',
   LOCAL_SUPABASE_DB_URL: raw,
   LOCAL_SUPABASE_EXPECTED_API_PORT: expectedApiPort,
-  LOCAL_SUPABASE_EXPECTED_DB_PORT: expectedDbPort
+  LOCAL_SUPABASE_EXPECTED_DB_PORT: expectedDbPort,
+  LOCAL_PHASE7_BOOTSTRAP_ADMIN_ID: syntheticAuthIds?.direct_a ?? ''
 }, 'phase7-250-member-realtime-load');
 
 const patchManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/staging/local-supabase/fixtures/synthetic-fixture-patches.json'), 'utf8'));
