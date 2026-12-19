@@ -4,14 +4,15 @@ import { readFile } from 'node:fs/promises';
 
 const migration = await readFile(new URL('../supabase/migrations/20261219090000_sticker_notification_preview.sql', import.meta.url), 'utf8');
 
-test('sticker notification migration replaces the existing message trigger function', () => {
+test('sticker notification migration replaces the existing message trigger function safely', () => {
   assert.match(migration, /create or replace function app_private\.notify_chat_message\(\)/i);
   assert.match(migration, /security definer[\s\S]*set search_path = ''/i);
 });
 
-test('supported current and legacy sticker tokens are normalized to an Arabic preview', () => {
-  assert.match(migration, /bizmind-sticker:/);
-  assert.match(migration, /:bizmind-sticker/);
+test('current and legacy sticker token formats are decoded and checked against the supported catalog', () => {
+  assert.match(migration, /\[\[bizmind-sticker:/);
+  assert.match(migration, /:bizmind-sticker\]\]/);
+  assert.match(migration, /v_sticker_emoji not in \(/i);
   assert.match(migration, /v_message_preview := 'ملصق ' \|\| v_sticker_emoji/i);
   assert.match(migration, /v_title:='ملصق من '\|\|v_actor_name/i);
 });
@@ -24,7 +25,7 @@ test('notification keeps the conversation, message id, recipient logic and stabl
   assert.match(migration, /v_conversation_title\|\|' · '\|\|v_message_preview/i);
 });
 
-test('unknown sticker tokens are not mislabeled as supported stickers', () => {
-  assert.match(migration, /\|\|⭐\)\\\\\]\\\\\]\$'/);
+test('unsupported sticker-like content falls back to ordinary message preview', () => {
   assert.match(migration, /else\s+v_message_preview := left\(/i);
+  assert.match(migration, /v_sticker_emoji := null;/i);
 });
