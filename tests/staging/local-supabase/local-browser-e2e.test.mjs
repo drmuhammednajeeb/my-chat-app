@@ -387,9 +387,9 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
     'LOCAL_SUPABASE_EXPECTED_API_PORT',
     'LOCAL_SUPABASE_EXPECTED_DB_PORT'
   ]) assert.ok(runner.includes(token), 'missing 200-member load assertion or safety guard: ' + token);
-  assert.match(replay, /phase7-250-user-load\\.mjs/);
-  assert.match(workflow, /phase7-250-user-load\\.mjs/);
-  assert.match(workflow, /@supabase\\/supabase-js@2\\.58\\.0/);
+  assert.ok(replay.includes('phase7-250-user-load.mjs'));
+  assert.ok(workflow.includes('phase7-250-user-load.mjs'));
+  assert.ok(workflow.includes('@supabase/supabase-js@2.58.0'));
   assert.match(workflow, /timeout-minutes: 60/);
   assert.doesNotMatch(runner, /https:\\/\\/[^\\s'"]+\\.supabase\\.(?:co|in)/i);
   assert.doesNotMatch(runner, /<> 250 THEN RAISE EXCEPTION/);
