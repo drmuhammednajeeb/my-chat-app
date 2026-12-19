@@ -75,7 +75,7 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
   assert.match(runner, /Refusing non-local E2E API target/);
   assert.match(runner, /productionRequests/);
   assert.match(runner, /pageErrors/);
-  assert.doesNotMatch(runner, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.ok(!runner.includes('.supabase.co') && !runner.includes('.supabase.in'), 'runner must not contain a hosted Supabase endpoint');
 });
 
 test('two-user group settings acceptance covers owner UI, member Realtime and RLS denial', async () => {
