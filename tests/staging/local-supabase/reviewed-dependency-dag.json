@@ -377,7 +377,8 @@
       "testSource": [
         "supabase/migrations/20261107014128_unified_user_notifications.sql",
         "supabase/migrations/20261219090000_sticker_notification_preview.sql"
-      ]
+      ],
+      "blockedBy": []
     },
     {
       "id": "chat.notification-indexes",
