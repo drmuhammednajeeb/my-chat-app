@@ -115,7 +115,7 @@ async function cleanup() {
       console.error('PHASE7_GROUP_CLEANUP_WARNING=' + error.message);
     }
   }
-  await mapLimit(ids.filter(Boolean), 10, async id => {
+  await mapLimit([...ids.filter(Boolean), ...(bootstrapAdminId ? [bootstrapAdminId] : [])], 10, async id => {
     try { await request('/auth/v1/admin/users/' + id, { method: 'DELETE' }); }
     catch (error) { console.error('PHASE7_AUTH_CLEANUP_WARNING=' + error.message); }
   });
@@ -150,7 +150,6 @@ try {
     });
     assert.match(bootstrap?.id || '', /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
     bootstrapAdminId = bootstrap.id;
-    ids.push(bootstrapAdminId);
   } finally {
     psql('ALTER TABLE auth.users ENABLE TRIGGER auth_users_require_membership_invite;');
   }
@@ -171,10 +170,10 @@ try {
     "COPY (SELECT email || E'\\t' || membership_number || E'\\t' || invite_code::text " +
     "FROM app_private.member_invitations WHERE email LIKE " + quote('phase7-' + RUN_ID + '-%') +
     " ORDER BY email) TO STDOUT;"
-  ).split(/\\r?\\n/).filter(Boolean);
+  ).split(/\r?\n/).filter(Boolean);
   assert.equal(invitationLines.length, USER_COUNT, 'All synthetic invitations must be seeded.');
   const invitationByEmail = new Map(invitationLines.map(line => {
-    const [email, membershipNumber, inviteCode] = line.split('\\t');
+    const [email, membershipNumber, inviteCode] = line.split('\t');
     return [email, { membershipNumber, inviteCode }];
   }));
 
@@ -198,8 +197,7 @@ try {
       }
     });
     assert.match(user?.id || '', /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
-    ids.push(user.id);
-    ids[record.index + 1] = user.id;
+    ids[record.index] = user.id;
   });
   const acceptedInvites = psql(
     'SELECT count(*) FROM app_private.member_invitations WHERE email LIKE ' +
