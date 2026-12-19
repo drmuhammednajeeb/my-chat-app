@@ -391,6 +391,6 @@ test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and ve
   assert.ok(workflow.includes('phase7-250-user-load.mjs'));
   assert.ok(workflow.includes('@supabase/supabase-js@2.58.0'));
   assert.match(workflow, /timeout-minutes: 60/);
-  assert.doesNotMatch(runner, /https:\\/\\/[^\\s'"]+\\.supabase\\.(?:co|in)/i);
+  assert.ok(!runner.includes('.supabase.co') && !runner.includes('.supabase.in'), 'Phase 7 runner must not contain a hosted Supabase endpoint');
   assert.doesNotMatch(runner, /<> 250 THEN RAISE EXCEPTION/);
 });
