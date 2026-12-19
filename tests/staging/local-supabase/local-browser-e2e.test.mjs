@@ -365,6 +365,11 @@ test('phase 8 separates database persistence from Realtime fan-out and captures 
     'PHASE7_DB_MISSING_IDS=',
     'PHASE7_DB_UNEXPECTED_IDS=',
     'PHASE7_DB_PERSISTENCE_1000=PASSED',
+    'subscriptionStatusEvents',
+    'PHASE7_REALTIME_STATUS_SUMMARY=',
+    'PHASE7_REALTIME_LISTENER_DIAGNOSTICS=',
+    'firstEventAt:',
+    'lastEventAt:',
     "{ token: SERVICE_KEY, apiKey: SERVICE_KEY }"
   ]) assert.ok(runner.includes(token), 'missing independent persistence diagnostic: ' + token);
   const capture = workflow.indexOf('name: Capture sanitized disposable Realtime diagnostics');
