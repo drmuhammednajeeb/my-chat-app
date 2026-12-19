@@ -381,6 +381,19 @@ test('phase 8 separates database persistence from Realtime fan-out and captures 
     'lastEventAt:',
     "{ token: SERVICE_KEY, apiKey: SERVICE_KEY }"
   ]) assert.ok(runner.includes(token), 'missing independent persistence diagnostic: ' + token);
+  const replay = await read('tests/staging/local-supabase/local-supabase-replay-runtime.mjs');
+  const browserE2E = replay.indexOf("'browser-auth-chat-realtime-e2e'");
+  const localLimit = replay.indexOf('configureDisposableRealtimeCapacity();');
+  const phase7Run = replay.indexOf("'phase7-250-user-realtime-load-and-persistence-audit'");
+  assert.ok(browserE2E >= 0 && browserE2E < localLimit && localLimit < phase7Run,
+    'The elevated event budget must be applied only after browser chaos and immediately before Phase 7 fan-out.');
+  for (const token of [
+    "UPDATE _realtime.tenants",
+    "max_events_per_second = 5000",
+    "WHERE external_id = 'realtime-dev'",
+    "docker", "supabase_realtime_", "PHASE8_DISPOSABLE_REALTIME_TENANT_LIMIT=5000",
+    "PHASE8_DISPOSABLE_REALTIME_CACHE_RESET=PASSED"
+  ]) assert.ok(replay.includes(token), 'missing disposable Realtime capacity guard: ' + token);
   const capture = workflow.indexOf('name: Capture sanitized disposable Realtime diagnostics');
   const stop = workflow.indexOf('name: Stop and destroy the disposable Supabase stack');
   assert.ok(capture >= 0 && stop > capture, 'Realtime diagnostics must be captured before the disposable stack is destroyed.');
