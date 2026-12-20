@@ -361,6 +361,7 @@
         "deps.archiveConversation",
         "deps.renderDirectory",
         "deps.loadDirectory",
+        "deps.getDirectorySnapshot",
         "deps.renderMyChannels",
         "deps.renderTeamDashboard",
         "deps.showTeamDashboardSkeleton",
