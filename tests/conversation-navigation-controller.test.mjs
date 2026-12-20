@@ -260,16 +260,13 @@ test("swipe archive action invokes the existing archive operation", () => {
 });
 
 
-function navigationHarness({ active = true, closeResult = true } = {}) {
+function navigationHarness({ active = true, closeResult = true, directorySnapshot = { users: [], loading: false, hasMore: false } } = {}) {
   const api = loadApi();
   const elements = new Map();
   const state = {
     isTeamAdmin: false,
     sidebarView: "chats",
     sidebarReturnView: null,
-    directoryUsers: [],
-    directoryLoading: false,
-    directoryHasMore: false,
     active: active ? { id: "conversation-1" } : null,
     conversations: [],
     conversationsLoading: false,
@@ -288,6 +285,7 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   let closeCalls = 0;
   let hostActivations = 0;
   let listActivations = 0;
+  let loadDirectoryCalls = 0;
   let historyRecord = null;
   const window = {
     innerWidth: 1024,
@@ -320,16 +318,36 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
       if (closeResult) state.active = null;
       return closeResult;
     },
-    renderMyChannels: () => {}
+    renderMyChannels: () => {},
+    loadDirectory: () => { loadDirectoryCalls += 1; },
+    getDirectorySnapshot: () => directorySnapshot
   });
   return {
     controller, state,
     get historyRecord() { return historyRecord; },
     get closeCalls() { return closeCalls; },
     get hostActivations() { return hostActivations; },
-    get listActivations() { return listActivations; }
+    get listActivations() { return listActivations; },
+    get loadDirectoryCalls() { return loadDirectoryCalls; },
+    getElement: id => { if (!elements.has(id)) elements.set(id, element()); return elements.get(id); }
   };
 }
+
+test("opening the user directory loads through the private data-controller snapshot", () => {
+  const empty = navigationHarness({ active: false });
+  empty.controller.setSidebarView("users");
+  assert.equal(empty.loadDirectoryCalls, 1, "an empty, idle directory must load automatically");
+
+  const pending = navigationHarness({ active: false, directorySnapshot: { users: [], loading: true, hasMore: false } });
+  pending.controller.setSidebarView("users");
+  assert.equal(pending.loadDirectoryCalls, 0, "an existing initial request must not be duplicated");
+
+  const populated = navigationHarness({ active: false, directorySnapshot: { users: [{ id: "member-1" }], loading: false, hasMore: true } });
+  populated.controller.setSidebarView("users");
+  assert.equal(populated.loadDirectoryCalls, 0, "cached directory rows must not trigger a redundant initial request");
+  assert.equal(populated.getElement("loadMoreUsers").classList.contains("hidden"), false,
+    "pagination visibility must come from the data-controller snapshot");
+});
 
 test("switching sections closes the active conversation before changing the workspace", () => {
   const harness = navigationHarness();
