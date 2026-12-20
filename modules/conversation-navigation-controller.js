@@ -57,6 +57,9 @@
     const archiveConversation = deps.archiveConversation || (() => {});
     const renderDirectory = deps.renderDirectory || (() => {});
     const loadDirectory = deps.loadDirectory || (() => {});
+    const getDirectorySnapshot = typeof deps.getDirectorySnapshot === 'function'
+      ? deps.getDirectorySnapshot
+      : () => ({ users: Array.isArray(state.directoryUsers) ? state.directoryUsers : [], loading: state.directoryLoading === true, hasMore: state.directoryHasMore === true });
     const renderMyChannels = deps.renderMyChannels || (() => {});
     const renderTeamDashboard = deps.renderTeamDashboard || (() => {});
     const showTeamDashboardSkeleton = deps.showTeamDashboardSkeleton || (() => {});
@@ -201,7 +204,7 @@ function setSidebarView(view){
  $('chatsTab').classList.toggle('active',personal);$('statusTab').classList.toggle('active',status);$('groupsTab').classList.toggle('active',groups);$('channelsTab').classList.toggle('active',channels);$('teamTab').classList.toggle('active',team);
  $('chatsTab').setAttribute('aria-selected',String(personal));$('statusTab').setAttribute('aria-selected',String(status));$('groupsTab').setAttribute('aria-selected',String(groups));$('channelsTab').setAttribute('aria-selected',String(channels));$('teamTab').setAttribute('aria-selected',String(team));
  $('chatFilters').classList.toggle('hidden',!personal);$('workspaceInboxTabs').classList.toggle('hidden',!personal);$('directoryFilters').classList.toggle('hidden',!users);$('conversationList').classList.toggle('hidden',!personal&&!groups);
- $('directoryList').classList.toggle('hidden',!users&&!channels);$('directorySummary').classList.toggle('hidden',!users);$('directoryHelp').classList.toggle('hidden',!users);$('loadMoreUsers').classList.toggle('hidden',!users||!state.directoryHasMore);
+ $('directoryList').classList.toggle('hidden',!users&&!channels);$('directorySummary').classList.toggle('hidden',!users);$('directoryHelp').classList.toggle('hidden',!users);$('loadMoreUsers').classList.toggle('hidden',!users||!getDirectorySnapshot().hasMore);
  $('browseUsersBtn').classList.toggle('hidden',users||team||status);$('directoryBackBtn').classList.toggle('hidden',!users);$('newChat').classList.toggle('hidden',!groups);$('createChannelOpen').classList.toggle('hidden',!channels);$('refreshDirectory').classList.toggle('hidden',!users);
  document.querySelector('.searchbox').classList.toggle('hidden',team||status);$('sidebar').classList.toggle('status-sidebar-mode',status);$('chat').classList.toggle('status-mode',status);$('statusPage').setAttribute('aria-hidden',String(!status));
  $('sidebarSectionTitle').textContent=status?'الحالة':users?'دليل المستخدمين':channels?'القنوات الإذاعية':groups?'مجموعات العمل':team?'إدارة الفريق':'المحادثات الشخصية';
@@ -210,7 +213,7 @@ function setSidebarView(view){
  $('teamDashboard').classList.toggle('hidden',!team);$('chat').classList.toggle('team-mode',team);
  if(status){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');window.BizmindStatusWorkspace?.open?.()}
  else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(teamStateController?.getDashboard())renderTeamDashboard();else showTeamDashboardSkeleton();if(!teamStateController?.isDashboardLoading?.()&&!teamStateController?.getDashboard())loadTeamDashboard(true)}
- else if(users){renderDirectory();if(!state.directoryUsers.length&&!state.directoryLoading)loadDirectory()}
+ else if(users){const directorySnapshot=getDirectorySnapshot();renderDirectory();if(!directorySnapshot.users.length&&!directorySnapshot.loading)loadDirectory(true)}
  else if(channels){renderMyChannels()}else renderConversations();
  window.BizmindNavigationHistoryController?.record({view:navigationState.sidebarView,userId:state.user?.id||null,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
  window.updateNavigationBackButton?.();
@@ -262,6 +265,7 @@ function setSidebarView(view){
       archiveConversation,
       renderDirectory,
       loadDirectory,
+      getDirectorySnapshot: () => root.BizmindUserDirectoryDataController?.getSnapshot?.() || { users: [], loading: false, hasMore: false },
       renderMyChannels,
       renderTeamDashboard,
       showTeamDashboardSkeleton,
