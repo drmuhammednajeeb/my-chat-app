@@ -206,3 +206,62 @@ test("zero snapshot limit returns an empty list", () => {
   service.capture(new Error("one"));
   assert.equal(service.getSnapshot(0).length, 0);
 });
+
+
+test("journey stages correlate failures with the active user-flow stage", async () => {
+  const { service } = harness();
+  const stage = service.beginStage("message_send", {
+    category: "messages", operation: "send-message", component: "composer"
+  });
+  const record = service.capture(new Error("send failed"), { category: "messages", operation: "insert-message" });
+  assert.equal(record.journey.stage, "message_send");
+  assert.equal(record.journey.stageId, stage.id);
+  assert.equal(record.journey.id, stage.journeyId);
+  const snapshot = service.getJourneySnapshot();
+  assert.equal(snapshot.activeStage.stage, "message_send");
+  assert.equal(snapshot.byStatus.running, 1);
+  service.completeStage(stage);
+  assert.equal(service.getJourneySnapshot().latest.status, "completed");
+  assert.equal(service.getJourneySnapshot().latest.durationMs >= 0, true);
+});
+
+test("failed stages create categorized errors with stage and operation attribution", () => {
+  const { service } = harness();
+  const stage = service.beginStage("realtime_connect", {
+    category: "realtime", operation: "conversation-subscribe"
+  });
+  const diagnostic = service.failStage(stage, new Error("channel timed out"));
+  assert.equal(diagnostic.category, "realtime");
+  assert.equal(diagnostic.journey.stage, "realtime_connect");
+  assert.equal(diagnostic.context.operation, "conversation-subscribe");
+  assert.equal(service.getJourneySnapshot().latest.status, "failed");
+  assert.equal(service.getJourneySnapshot().byStatus.failed, 1);
+});
+
+test("runStage preserves results and rejection semantics while recording outcomes", async () => {
+  const { service } = harness();
+  const result = await service.runStage("user_directory_search", async () => ({ data: ["safe"] }), {
+    category: "navigation", operation: "directory-search"
+  });
+  assert.deepEqual(result, { data: ["safe"] });
+  await assert.rejects(service.runStage("conversation_open", async () => {
+    throw new Error("conversation unavailable");
+  }, { category: "navigation", operation: "open-conversation" }), /conversation unavailable/);
+  const snapshot = service.getJourneySnapshot();
+  assert.equal(snapshot.byStatus.completed, 1);
+  assert.equal(snapshot.byStatus.failed, 1);
+  assert.equal(service.getSnapshot(1)[0].journey.stage, "conversation_open");
+});
+
+test("journey history is bounded and diagnostics remain page-memory-only", () => {
+  const { service } = harness();
+  for (let index = 0; index < 45; index += 1) {
+    const stage = service.beginStage("stage-" + index);
+    service.completeStage(stage);
+  }
+  const snapshot = service.getJourneySnapshot();
+  assert.equal(snapshot.stages.length, 40);
+  assert.equal(snapshot.stages[0].stage, "stage-5");
+  assert.equal(snapshot.byStatus.completed, 40);
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|sendBeacon/);
+});
