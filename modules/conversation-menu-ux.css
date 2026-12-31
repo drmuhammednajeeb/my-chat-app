@@ -65,3 +65,48 @@
 @media(prefers-reduced-motion:reduce){
  .chat-header-menu .conversation-menu-section button{transition:none}
 }
+
+
+/* Reliable touch/trackpad scrolling for long conversation menus. */
+.chat-header-menu{
+  min-height:0;
+  max-height:min(72dvh,680px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  scrollbar-gutter:stable;
+}
+.chat-header-menu .conversation-menu-section{flex:0 0 auto;min-height:0}
+
+/* Diagnostics is independently scrollable and cannot push the composer away. */
+#chat>#diagnosticsPanel.diagnostics-panel{
+  display:block;
+  flex:0 1 auto;
+  min-height:0;
+  max-height:min(38dvh,300px);
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior-y:contain;
+  -webkit-overflow-scrolling:touch;
+  touch-action:pan-y;
+  scrollbar-gutter:stable;
+  margin:0 14px 8px;
+  padding:13px 15px;
+  border:1px solid var(--line);
+  border-radius:14px;
+  background:var(--panel);
+  color:var(--text);
+}
+#chat>#diagnosticsPanel[hidden]{display:none!important}
+.diagnostics-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.diagnostics-panel-heading h3{margin:0 0 4px;font-size:15px}
+.diagnostics-panel-heading p{margin:0;color:var(--muted);font-size:11px;line-height:1.7}
+.diagnostics-local-badge{flex:none;padding:4px 8px;border-radius:20px;background:var(--panel2);color:var(--muted);font-size:10px}
+.diagnostics-focus-test{margin:10px 0 8px;padding:8px 11px;border:0;border-radius:9px;background:var(--button-primary-bg);color:var(--button-primary-text);font:inherit;font-size:11px;font-weight:700}
+#diagnosticsOutput{margin:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);font:inherit;font-size:12px;line-height:1.9;white-space:pre-wrap;overflow-wrap:anywhere;direction:rtl;text-align:right}
+@media(max-width:760px){
+  .chat-header-menu{max-height:min(68dvh,620px);max-height:min(68svh,620px)}
+  #chat>#diagnosticsPanel.diagnostics-panel{max-height:min(34dvh,260px);margin-inline:8px}
+}
