@@ -177,6 +177,7 @@
       let diagnostic = null;
       if (status === "failed") {
         diagnostic = capture(error || new Error("Journey stage failed"), {
+          ...context,
           category: context.category || record.category,
           operation: context.operation || record.operation,
           component: context.component || record.component,
