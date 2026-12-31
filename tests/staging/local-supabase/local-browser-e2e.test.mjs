@@ -223,6 +223,30 @@ test('message-send chaos E2E injects pre-commit, ambiguous-commit and storage fa
   assert.match(harness, /page\.route\('\*\*\/storage\/v1\/object\/chat-media\/\*\*'/);
 });
 
+test('full user journey searches the live directory, opens a conversation, and verifies logout persistence', async () => {
+  const runner = await read('tests/staging/local-supabase/local-browser-e2e.mjs');
+  for (const token of [
+    "BROWSER_E2E_STEP=search the real user directory and open the selected user's conversation",
+    "page.locator('#directoryList .directory-user').filter({ hasText: 'Direct Test B' })",
+    "button.directory-message-btn",
+    "BROWSER_E2E_DIRECTORY_SEARCH_RESULTS=PASSED",
+    "BROWSER_E2E_DIRECTORY_OPEN_CONVERSATION=PASSED",
+    "BROWSER_E2E_STEP=log out and prove the authenticated session cannot be restored",
+    "page.locator('#logoutBtn').click()",
+    "page.locator('#auth').waitFor({ state: 'visible'",
+    "page.locator('#app').waitFor({ state: 'hidden'",
+    "BROWSER_E2E_LOGOUT=PASSED",
+    "BROWSER_E2E_LOGOUT_SESSION_NOT_RESTORED=PASSED"
+  ]) assert.ok(runner.includes(token), 'missing full-journey browser assertion: ' + token);
+  const restoreIndex = runner.indexOf('BROWSER_E2E_STEP=verify session and message recovery after a full browser process restart');
+  const logoutIndex = runner.indexOf('BROWSER_E2E_STEP=log out and prove the authenticated session cannot be restored');
+  assert.ok(restoreIndex >= 0 && logoutIndex > restoreIndex,
+    'Logout must be tested after successful session restoration.');
+  assert.ok(runner.indexOf('BROWSER_E2E_DIRECTORY_OPEN_CONVERSATION=PASSED')
+    < runner.indexOf('BROWSER_E2E_STEP=send a message from account A through the real composer'),
+    'Directory navigation must be verified before the real message exchange.');
+});
+
 test('cloud Supabase HTTP and Realtime destinations are classified for pre-network blocking', () => {
   assert.equal(isCloudSupabaseHost('lvkeohpuucuklagvwpnq.supabase.co'), true);
   assert.equal(isCloudSupabaseHost('another-project.supabase.co'), true);
