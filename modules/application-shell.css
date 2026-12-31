@@ -280,6 +280,6 @@
 
 
 /* Sign-out is the final action in the More menu, after Channels and Team. */
-#mobileMorePanel .mobile-more-logout{color:var(--danger,#dc3545)}
+#mobileMorePanel .mobile-more-logout{color:var(--danger)}
 #mobileMorePanel .mobile-more-logout i{color:inherit}
 #mobileMorePanel .mobile-more-logout:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
