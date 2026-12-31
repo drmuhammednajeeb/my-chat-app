@@ -62,7 +62,7 @@ test("fetch wrapper classifies auth, RPC and storage errors without consuming re
   await window.fetch("https://project.supabase.co/rest/v1/rpc/send_message", { method: "POST" });
   await window.fetch("https://project.supabase.co/storage/v1/object/chat-files/a", { method: "POST" });
   const records = service.getSnapshot();
-  assert.deepEqual(records.map(item => item.category), ["auth", "rpc", "attachment"]);
+  assert.deepEqual(Array.from(records, item => item.category), ["auth", "rpc", "attachment"]);
   assert.ok(records.every(item => item.context.status === 503));
   assert.ok(records.every(item => item.context.requestId === "req-123"));
   assert.ok(records.every(item => !item.context.endpoint.includes("?")));
@@ -91,7 +91,7 @@ test("captures uncaught exceptions, unhandled rejections, resource failures and 
   listeners.get("offline")[0]();
   listeners.get("online")[0]();
   const records = service.getSnapshot();
-  assert.deepEqual(records.map(item => item.type), [
+  assert.deepEqual(Array.from(records, item => item.type), [
     "uncaught-exception", "unhandled-rejection", "resource-error", "network-offline", "network-restored"
   ]);
   assert.equal(records[0].source.file, "https://app.example.test/modules/nav.js");
@@ -107,7 +107,7 @@ test("captures Supabase result errors and tracks rejected operations without swa
   await assert.rejects(service.track(Promise.reject(new Error("session expired")), {
     category: "auth", operation: "getSession"
   }), /session expired/);
-  assert.deepEqual(service.getSnapshot().map(item => item.category), ["rpc", "auth"]);
+  assert.deepEqual(Array.from(service.getSnapshot(), item => item.category), ["rpc", "auth"]);
   assert.equal(service.getSnapshot()[0].code, "42501");
   assert.equal(service.getSnapshot()[0].message, "RPC denied");
 });
