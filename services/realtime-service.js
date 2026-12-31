@@ -35,6 +35,9 @@
 
     function warn(message, error) {
       try { logger.warn(message, error?.message || error || ""); } catch (_) {}
+      try { root.BizmindDiagnostics?.capture?.(error || new Error(String(message)), {
+        category: "realtime", operation: "realtime-service"
+      }); } catch (_) {}
     }
 
     function removeChannel(channel, key) {
@@ -158,6 +161,11 @@
           subscriptions.set(key, entry);
           configuredChannel.subscribe(status => {
             if (!isCurrent()) return;
+            if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
+              try { root.BizmindDiagnostics?.capture?.(new Error("Realtime channel status: " + status), {
+                category: "realtime", operation: "subscription-status", status
+              }); } catch (_) {}
+            }
             if (typeof options.onStatus === "function") {
               try {
                 const result = options.onStatus(status, handle);
