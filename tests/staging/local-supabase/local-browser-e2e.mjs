@@ -513,7 +513,7 @@ try {
     assert.equal(await directorySearch.inputValue(), '',
       'Escape must clear the directory search without cancelling ordinary typing.');
 
-    console.log('BROWSER_E2E_STEP=search the real user directory and open the selected user's conversation');
+    console.log("BROWSER_E2E_STEP=search the real user directory and open the selected user's conversation");
     await directorySearch.pressSequentially('Direct Test B');
     const directoryPeer = accountA.page.locator('#directoryList .directory-user').filter({ hasText: 'Direct Test B' });
     await directoryPeer.waitFor({ state: 'visible', timeout: 30000 });
