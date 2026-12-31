@@ -363,6 +363,7 @@
       errors.length = 0;
       for (const key of Object.keys(counts)) delete counts[key];
       journeyStages.length = 0;
+      activeStages.length = 0;
       for (const listener of subscribers) { try { listener(null); } catch (_) {} }
       return true;
     }
