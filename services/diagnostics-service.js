@@ -278,7 +278,7 @@
         const category = classifyEndpoint(endpoint.path);
         const journeyStage = category === "attachment" && ["POST", "PUT"].includes(method)
           ? "attachment_upload"
-          : category === "messages" && method === "POST"
+          : category === "supabase" && method === "POST" && /\/rest\/v1\/chat_messages(?:\/|$)/i.test(endpoint.path)
             ? "message_send"
             : category === "rpc" && endpoint.path.endsWith("/rpc/edit_message_secure")
               ? "message_send" : null;
