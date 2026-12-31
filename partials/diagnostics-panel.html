@@ -1,1 +1,8 @@
-<aside id="diagnosticsPanel" hidden aria-live="polite"><h3>تشخيص مركزي ورحلة المستخدم — لا يعرض محتوى الرسائل أو بيانات الدخول</h3><p>يعرض المرحلة الحالية وسجل المراحل وملخص الأخطاء المصنفة. البيانات محلية لهذه الصفحة فقط.</p><button id="testComposerFocus" type="button" style="margin:0 0 9px;padding:7px 10px;border:0;border-radius:8px;background:#00a884;color:#fff;cursor:pointer">اختبار التركيز على حقل الكتابة</button><pre id="diagnosticsOutput">بانتظار بيانات التشغيل…</pre></aside>
+<aside id="diagnosticsPanel" class="diagnostics-panel" hidden aria-live="polite" aria-label="مركز فحص التطبيق">
+  <div class="diagnostics-panel-heading">
+    <div><h3>فحص التطبيق</h3><p>ملخص مبسط لحالة التطبيق. لا يعرض الرسائل أو كلمات المرور أو بيانات الدخول.</p></div>
+    <span class="diagnostics-local-badge">فحص محلي</span>
+  </div>
+  <button id="testComposerFocus" type="button" class="diagnostics-focus-test">اختبار حقل الكتابة</button>
+  <pre id="diagnosticsOutput" role="status" aria-live="polite">جارٍ تجهيز ملخص حالة التطبيق…</pre>
+</aside>
