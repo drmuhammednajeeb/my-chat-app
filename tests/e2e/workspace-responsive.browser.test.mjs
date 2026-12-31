@@ -160,7 +160,7 @@ test('browser: mobile More menu opens, exposes secondary destinations, closes on
  const page = await createPage(390);
  try {
   await page.setContent(fixture);
-  await page.addStyleTag({content:styles[4]});
+  await page.addStyleTag({content:styles[4]+'\\n#appIdentityHeader{display:none!important}'});
   await page.evaluate(() => {
    const nav=document.querySelector('#appNavigationRail'),tabs=nav.querySelector('.sidebar-tabs');
    const panel=document.createElement('div');panel.id='mobileMorePanel';panel.className='mobile-more-panel';
