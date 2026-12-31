@@ -33,6 +33,8 @@
   function recordRealtimeReceived(conversationId){diagnosticsState.lastRealtimeReceivedConversationId=conversationId||null}
   function recordRealtimeApplied(at,conversationId,event='INSERT'){diagnosticsState.lastRealtimeAt=at;diagnosticsState.lastRealtimeEvent=event;diagnosticsState.lastRealtimeConversationId=conversationId||null}
   function init(){if(initialized||disposed)return false;initialized=true;
+   unsubscribeDiagnostics=diagnosticsService?.subscribe?.(()=>updateDiagnostics())||null;
+   updateDiagnostics();
    const debug=$('debugBtn');if(debug)debug.onclick=()=>{const panel=$('diagnosticsPanel'),show=panel.hidden;panel.hidden=!show;debug.setAttribute('aria-expanded',String(show));updateDiagnostics()};
    const test=$('testComposerFocus');if(test)test.onclick=()=>{const input=$('messageInput');if(!input)return;input.focus();log('composer-focus-test',{focused:document.activeElement===input,disabled:input.disabled,readOnly:input.readOnly})};
    ['pointerdown','click','focusin','focusout','keydown','input'].forEach(type=>listen(document,type,recordComposerInteraction,true));
@@ -42,7 +44,7 @@
    listen(window,'unhandledrejection',e=>{diagnosticsState.lastRenderError='Promise: '+String(e.reason?.message||e.reason||'unknown');log('unhandled-rejection',{message:diagnosticsState.lastRenderError})});
    return true;
   }
-  function dispose(){if(disposed)return;disposed=true;observer?.disconnect();observer=null;listeners.splice(0).forEach(fn=>{try{fn()}catch(_){}});if($('debugBtn'))$('debugBtn').onclick=null;if($('testComposerFocus'))$('testComposerFocus').onclick=null}
+  function dispose(){if(disposed)return;disposed=true;unsubscribeDiagnostics?.();unsubscribeDiagnostics=null;observer?.disconnect();observer=null;listeners.splice(0).forEach(fn=>{try{fn()}catch(_){}});if($('debugBtn'))$('debugBtn').onclick=null;if($('testComposerFocus'))$('testComposerFocus').onclick=null}
   return {init,log,update: updateDiagnostics,dispose,recordRenderSuccess,recordRenderFailure,recordPoll,recordRealtimeReceived,recordRealtimeApplied};
  }
  global.BizmindDiagnosticsController={create,createState};
