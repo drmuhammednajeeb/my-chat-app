@@ -157,7 +157,7 @@ test("central diagnostics is loaded before the controller in both HTML entry doc
     assert.ok(html.includes("window.BizmindDiagnostics.init()"), name + " must initialize central diagnostics before app startup");
     assert.ok(html.includes("const diagnosticsService=window.BizmindDiagnostics;"), name + " must reuse the early diagnostics instance");
   }
-  assert.match(workerSource, /const CACHE_VERSION = ["']v122["']/);
+  assert.match(workerSource, /const CACHE_VERSION = ["']v123["']/);
   assert.ok(workerSource.includes('new URL("./services/diagnostics-service.js", base).href'));
   const controllerEntry = contracts.modules.find(item => item.path === "modules/diagnostics-controller.js");
   assert.ok(controllerEntry?.dependsOn.includes("deps.diagnosticsService"));
