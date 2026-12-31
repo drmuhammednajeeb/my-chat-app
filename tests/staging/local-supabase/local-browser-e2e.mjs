@@ -512,6 +512,34 @@ try {
     await directorySearch.press('Escape');
     assert.equal(await directorySearch.inputValue(), '',
       'Escape must clear the directory search without cancelling ordinary typing.');
+
+    console.log('BROWSER_E2E_STEP=search the real user directory and open the selected user's conversation');
+    await directorySearch.pressSequentially('Direct Test B');
+    const directoryPeer = accountA.page.locator('#directoryList .directory-user').filter({ hasText: 'Direct Test B' });
+    await directoryPeer.waitFor({ state: 'visible', timeout: 30000 });
+    assert.equal(await directoryPeer.count(), 1,
+      'Searching the live directory must return the expected synthetic peer exactly once.');
+    assert.ok((await directoryPeer.textContent())?.includes('@direct_b'),
+      'The directory result must identify the expected peer handle.');
+    const directoryMessageButton = directoryPeer.locator('button.directory-message-btn');
+    await directoryMessageButton.waitFor({ state: 'visible', timeout: 10000 });
+    await directoryMessageButton.click();
+    await accountA.page.waitForFunction(
+      expected => eval('state.active?.id') === expected
+        && !!document.getElementById('messageInput')
+        && !document.getElementById('messageInput').disabled,
+      conversation,
+      { timeout: 45000 }
+    );
+    assert.ok((await accountA.page.locator('#chatTitle').textContent())?.includes('Direct Test B'),
+      'Selecting a directory result must open the matching direct conversation.');
+    await accountA.page.waitForFunction(
+      () => document.getElementById('connectionState')?.textContent?.trim() === 'متصل',
+      null,
+      { timeout: 30000 }
+    );
+    console.log('BROWSER_E2E_DIRECTORY_SEARCH_RESULTS=PASSED');
+    console.log('BROWSER_E2E_DIRECTORY_OPEN_CONVERSATION=PASSED');
     await accountA.page.locator('#chatsTab').click();
     console.log('BROWSER_E2E_KEYBOARD_TEXT_ENTRY=PASSED');
 
@@ -904,6 +932,18 @@ try {
       conversationId: conversation,
       expectedPrefix: phase3Recovery.prefix
     });
+
+    console.log('BROWSER_E2E_STEP=log out and prove the authenticated session cannot be restored');
+    await restartedAccountB.page.locator('#logoutBtn').click();
+    await restartedAccountB.page.locator('#auth').waitFor({ state: 'visible', timeout: 30000 });
+    await restartedAccountB.page.locator('#app').waitFor({ state: 'hidden', timeout: 15000 });
+    await restartedAccountB.page.reload({ waitUntil: 'domcontentloaded', timeout: 30000 });
+    await restartedAccountB.page.locator('#auth').waitFor({ state: 'visible', timeout: 30000 });
+    await restartedAccountB.page.locator('#app').waitFor({ state: 'hidden', timeout: 15000 });
+    assert.equal(await restartedAccountB.page.locator('#authSubmit').isVisible(), true,
+      'After logout and a further reload, the browser must remain on the login screen.');
+    console.log('BROWSER_E2E_LOGOUT=PASSED');
+    console.log('BROWSER_E2E_LOGOUT_SESSION_NOT_RESTORED=PASSED');
 
     assert.deepEqual(cloudSupabaseRequests, [], 'The browser attempted to reach a hosted Supabase endpoint; the request was blocked.');
     assert.deepEqual(productionRequests, [], 'The browser attempted to contact the production Supabase project.');
