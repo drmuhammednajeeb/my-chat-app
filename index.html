@@ -226,7 +226,14 @@
   <div class="auto-cleanup-notice" role="note" aria-label="سياسة الاحتفاظ بالرسائل"><i class="ph ph-timer" aria-hidden="true"></i><span>الرسائل والمرفقات تُحذف تلقائياً بعد 100 ساعة من إرسالها تعزيزاً للخصوصية وسرعة الأداء</span></div>
   <div id="chatSearchPanel" class="chat-search-panel hidden"><div class="chat-search-top"><input id="chatSearchInput" type="search" placeholder="ابحث في رسائل هذه المحادثة…" autocomplete="off"><button id="chatSearchClose" type="button" title="إغلاق البحث"><i class="ph ph-x"></i></button></div><div id="chatSearchResults" class="chat-search-results"><p>اكتب كلمة للبحث داخل المحادثة الحالية.</p></div></div>
   <div id="pinnedBanner" class="pinned-banner hidden" aria-live="polite"><button id="pinnedJump" type="button" class="pinned-jump"><i class="ph ph-push-pin"></i><span><small>رسالة مثبتة</small><strong id="pinnedText">—</strong></span></button><button id="pinnedUnpin" type="button" class="pinned-unpin" title="إلغاء التثبيت"><i class="ph ph-x"></i></button></div>
-  <aside id="diagnosticsPanel" hidden aria-live="polite"><h3>تشخيص مركزي ورحلة المستخدم — لا يعرض محتوى الرسائل أو بيانات الدخول</h3><p>يعرض المرحلة الحالية وسجل المراحل وملخص الأخطاء المصنفة. البيانات محلية لهذه الصفحة فقط.</p><button id="testComposerFocus" type="button" style="margin:0 0 9px;padding:7px 10px;border:0;border-radius:8px;background:#00a884;color:#fff;cursor:pointer">اختبار التركيز على حقل الكتابة</button><pre id="diagnosticsOutput">بانتظار بيانات التشغيل…</pre></aside>
+  <aside id="diagnosticsPanel" class="diagnostics-panel" hidden aria-live="polite" aria-label="مركز فحص التطبيق">
+  <div class="diagnostics-panel-heading">
+    <div><h3>فحص التطبيق</h3><p>ملخص مبسط لحالة التطبيق. لا يعرض الرسائل أو كلمات المرور أو بيانات الدخول.</p></div>
+    <span class="diagnostics-local-badge">فحص محلي</span>
+  </div>
+  <button id="testComposerFocus" type="button" class="diagnostics-focus-test">اختبار حقل الكتابة</button>
+  <pre id="diagnosticsOutput" role="status" aria-live="polite">جارٍ تجهيز ملخص حالة التطبيق…</pre>
+</aside>
   <section id="messages" class="messages"><div class="welcome"><div class="welcome-icon"><i class="ph ph-chats-circle"></i></div><h2>أهلاً بك في BizmindMakers Chat</h2><p>ابدأ محادثة خاصة أو أنشئ مجموعة جديدة. تواصلك أصبح في مساحة واحدة منظمة.</p></div></section>
   <button id="newMessagesJump" class="new-messages-jump hidden" type="button" aria-live="polite" aria-label="الانتقال إلى أحدث الرسائل"><i class="ph ph-arrow-down"></i><span id="newMessagesJumpText">رسائل جديدة</span></button>
   <div id="typing" class="typing"></div>
