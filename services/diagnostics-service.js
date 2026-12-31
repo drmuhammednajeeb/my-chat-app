@@ -60,7 +60,7 @@
         ? { function: cleanText(match[1] || "anonymous", 120), file: cleanText(match[2].split("?")[0], 220), line: Number(match[3]), column: Number(match[4]) }
         : { function: "anonymous", file: cleanText(match[1].split("?")[0], 220), line: Number(match[2]), column: Number(match[3]) };
       if (!fallback) fallback = candidate;
-      if (/(?:^|\\/)(?:index\.html|modules|services)\\//i.test(candidate.file)
+      if (candidate.file.includes("/modules/") || candidate.file.includes("/services/") || candidate.file.endsWith("/index.html")) return candidate;
         || /(?:^|\\/)index\.html(?::|$)/i.test(candidate.file)) return candidate;
     }
     return fallback || { function: "unknown", file: "unknown", line: null, column: null };
