@@ -276,6 +276,17 @@
         const endpoint = safeEndpoint(input);
         const method = String(init?.method || input?.method || "GET").toUpperCase();
         const category = classifyEndpoint(endpoint.path);
+        const journeyStage = category === "attachment" && method !== "GET"
+          ? "attachment_upload"
+          : category === "messages" && method === "POST"
+            ? "message_send"
+            : category === "rpc" && endpoint.path.endsWith("/rpc/edit_message_secure")
+              ? "message_send" : null;
+        const requestStage = journeyStage ? beginStage(journeyStage, {
+          category: journeyStage === "attachment_upload" ? "attachment" : "messages",
+          operation: journeyStage === "attachment_upload" ? "storage-upload" : "persist-message",
+          component: "supabase-fetch"
+        }) : null;
         const callsite = stackLocation(new Error().stack);
         const sourceContext = {
           sourceFile: callsite.file, sourceFunction: callsite.function,
@@ -286,28 +297,25 @@
           requestId = response?.headers?.get?.("x-request-id")
             || response?.headers?.get?.("sb-request-id") || null;
           if (response && !response.ok) {
-            capture(new Error("HTTP request failed with status " + response.status), {
-              category,
-              type: "http-response-error",
-              operation: "fetch",
-              method,
-              endpoint: endpoint.path,
-              status: response.status,
-              requestId,
-              ...sourceContext
-            });
-          }
+            const error = new Error("HTTP request failed with status " + response.status);
+            const context = {
+              category, type: "http-response-error", operation: "fetch", method,
+              endpoint: endpoint.path, status: response.status, requestId, ...sourceContext
+            };
+            if (requestStage) failStage(requestStage, error, context);
+            else capture(error, context);
+          } else if (requestStage) completeStage(requestStage);
           return response;
         }, error => {
-          if (error?.name !== "AbortError") {
-            capture(error, {
-              category,
-              type: "network-request-error",
-              operation: "fetch",
-              method,
-              endpoint: endpoint.path,
-              ...sourceContext
-            });
+          if (error?.name === "AbortError") {
+            if (requestStage) completeStage(requestStage);
+          } else {
+            const context = {
+              category, type: "network-request-error", operation: "fetch",
+              method, endpoint: endpoint.path, ...sourceContext
+            };
+            if (requestStage) failStage(requestStage, error, context);
+            else capture(error, context);
           }
           throw error;
         });
