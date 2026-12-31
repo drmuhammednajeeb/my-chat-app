@@ -285,3 +285,22 @@ test("browser entry and domain controllers instrument the critical journey bound
   assert.ok(realtimeControllerSource.includes("beginStage?.('realtime_connect'"), "Realtime controller must start a connection stage");
   assert.ok(controllerSource.includes("journey:diagnosticsService?.getJourneySnapshot?.()"), "diagnostics panel must expose journey history");
 });
+
+
+test("Supabase write requests are correlated with message and attachment journey stages", async () => {
+  const { window, service } = harness(async () => ({
+    ok: false, status: 503, headers: { get: () => "request-test-1" }
+  }));
+  service.init();
+  await window.fetch("https://project.supabase.co/rest/v1/chat_messages", { method: "POST" });
+  let record = service.getSnapshot(1)[0];
+  assert.equal(record.category, "messages");
+  assert.equal(record.journey.stage, "message_send");
+  assert.equal(record.context.requestId, "request-test-1");
+  service.clear();
+  await window.fetch("https://project.supabase.co/storage/v1/object/chat-media/example.bin", { method: "POST" });
+  record = service.getSnapshot(1)[0];
+  assert.equal(record.category, "attachment");
+  assert.equal(record.journey.stage, "attachment_upload");
+  assert.equal(service.getJourneySnapshot().byStatus.failed, 1);
+});
