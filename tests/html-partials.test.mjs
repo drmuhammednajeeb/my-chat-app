@@ -70,6 +70,11 @@ test("each extracted partial preserves its root or named fragment boundaries and
       }
     }
     for (const id of ids) assert.match(partial, new RegExp('\\bid="' + id + '"'));
+    if (name === "userDirectoryPanel") {
+      assert.match(partial, /<input id="directorySearchInput" type="search"/);
+      assert.match(partial, /aria-label="البحث في دليل المستخدمين"/);
+      assert.match(partial, /aria-describedby="directoryHelp"/);
+    }
   }
 });
 
