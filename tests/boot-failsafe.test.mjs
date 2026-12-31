@@ -20,7 +20,7 @@ function harness() {
   let nextTimer = 0;
   const html = { classList: classList(["auth-booting"]), dataset: {} };
   const boot = { hidden: false, attributes: {}, setAttribute(k, v) { this.attributes[k] = v; } };
-  const auth = { classList: classList() };
+  const auth = { classList: classList(["hidden"]) };
   const app = { classList: classList(["hidden"]) };
   const error = { textContent: "", classList: classList(["hidden"]) };
   const nodes = new Map([["boot-screen", boot], ["auth", auth], ["app", app], ["authError", error]]);
@@ -84,4 +84,16 @@ test("boot recovery does not reveal login over an already visible application", 
   assert.equal(h.boot.hidden, true);
   assert.equal(h.auth.classList.contains("hidden"), false);
   assert.equal(h.error.textContent, "");
+});
+
+test("unhandled startup promise rejections release the boot overlay", () => {
+  const h = harness();
+  bootFailsafe.install(h.doc, h.win, { delayMs: 15000 });
+  h.listeners.get("unhandledrejection")({ reason: new Error("workspace startup rejected") });
+
+  assert.equal(h.html.classList.contains("auth-booting"), false);
+  assert.equal(h.boot.hidden, true);
+  assert.equal(h.auth.classList.contains("hidden"), false);
+  assert.equal(h.html.dataset.bootFailsafe, "unhandled-rejection");
+  assert.equal(h.timers.size, 0);
 });
