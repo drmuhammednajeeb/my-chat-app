@@ -174,3 +174,14 @@ test("storage endpoint paths and identifiers are redacted from diagnostics", () 
   assert.equal(record.context.endpoint, "/storage/v1/object/sign/chat-files/:object");
   assert.doesNotMatch(record.message, /123e4567-e89b-12d3-a456-426614174000/);
 });
+
+test("diagnostics panel subscribers are notified for new records and detach cleanly", () => {
+  const { service } = harness();
+  let notifications = 0;
+  const unsubscribe = service.subscribe(() => { notifications += 1; });
+  service.capture(new Error("first"));
+  assert.equal(notifications, 1);
+  unsubscribe();
+  service.capture(new Error("second"));
+  assert.equal(notifications, 1);
+});
