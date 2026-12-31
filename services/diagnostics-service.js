@@ -15,6 +15,7 @@
     text = text.replace(/([?&](?:token|access_token|refresh_token|apikey|api_key|code|password)=)[^&#\s]*/gi, "$1[redacted]");
     text = text.replace(/\b(password|passwd|secret|authorization|access_token|refresh_token|apikey)\b\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]");
     text = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]");
+    text = text.replace(/\b[0-9a-f]{8}-[0-9a-f-]{27,}\b/gi, "[id]");
     text = text.replace(/https?:\/\/[^\s"'<>]+/gi, raw => {
       try { const url = new URL(raw); return url.origin + url.pathname; }
       catch (_) { return "[url]"; }
@@ -28,7 +29,8 @@
       const url = new URL(raw, root.location?.href || "https://local.invalid");
       const path = url.pathname
         .replace(/\/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "/:id")
-        .replace(/\/\d+(?=\/|$)/g, "/:id");
+        .replace(/\/\d+(?=\/|$)/g, "/:id")
+        .replace(/(\/storage\/v1\/object\/(?:sign\/)?[^/]+)\/.+$/i, "$1/:object");
       return { host: url.hostname, path: cleanText(path, 180) };
     } catch (_) {
       return { host: "", path: "[unknown]" };
@@ -83,7 +85,13 @@
 
     function capture(error, context = {}) {
       if (disposed) return null;
-      const err = error instanceof Error ? error : new Error(cleanText(error || "Unknown error"));
+      let err;
+      if (error instanceof Error) err = error;
+      else if (error && typeof error === "object") {
+        err = new Error(cleanText(error.message || error.error_description || error.details || error.hint || "Unknown error"));
+        err.name = cleanText(error.name || error.code || "Error", 80);
+        if (error.code != null) err.code = error.code;
+      } else err = new Error(cleanText(error || "Unknown error"));
       const stack = cleanText(err.stack || "", 2400);
       const location = stackLocation(err.stack);
       const endpoint = context.endpoint ? safeEndpoint(context.endpoint) : null;
