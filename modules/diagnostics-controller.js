@@ -13,7 +13,7 @@
  }
  function create({state,diagnosticsState,document,window,$,performanceSummary,renderIndex,diagnosticsService}){
   if(!diagnosticsState)throw new TypeError('DiagnosticsController requires diagnosticsState');
-  let initialized=false,observer=null,disposed=false;
+  let initialized=false,observer=null,disposed=false,unsubscribeDiagnostics=null;
   const listeners=[];
   function listen(target,type,handler,options){target?.addEventListener(type,handler,options);listeners.push(()=>target?.removeEventListener(type,handler,options))}
   function updateDiagnostics(){
