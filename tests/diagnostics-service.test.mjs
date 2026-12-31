@@ -1,0 +1,139 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+const source = await readFile(new URL("../modules/diagnostics-service.js", import.meta.url), "utf8");
+
+function harness(fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null } })) {
+  const listeners = new Map();
+  const window = {
+    location: { href: "https://app.example.test/" },
+    fetch: fetchImpl,
+    addEventListener(type, handler) {
+      const items = listeners.get(type) || [];
+      items.push(handler);
+      listeners.set(type, items);
+    },
+    removeEventListener(type, handler) {
+      listeners.set(type, (listeners.get(type) || []).filter(item => item !== handler));
+    }
+  };
+  const sandbox = { window, URL, Date, Error, Promise, Object, String, Number, Set, Map, Array, Math };
+  vm.runInNewContext(source, sandbox);
+  const service = window.BizmindDiagnosticsService.create({ window, document: {} });
+  return { window, service, listeners };
+}
+
+test("captures structured errors with file, function, line, category and safe context", () => {
+  const { service } = harness();
+  const record = service.capture(new Error("message rendering failed"), {
+    category: "messages", operation: "render", sourceFile: "modules/message-renderer.js",
+    sourceFunction: "renderMessage", line: 42, status: 500
+  });
+  assert.equal(record.category, "messages");
+  assert.equal(record.source.file, "modules/message-renderer.js");
+  assert.equal(record.source.function, "renderMessage");
+  assert.equal(record.source.line, 42);
+  assert.equal(record.context.operation, "render");
+  assert.equal(record.context.status, 500);
+});
+
+test("redacts credentials, email addresses, URL query strings and does not retain unknown context", () => {
+  const { service } = harness();
+  const record = service.capture(new Error(
+    "failed https://api.example.test/rest/v1/rpc/do?token=supersecret user@example.com password=hunter2"
+  ), {
+    category: "rpc", operation: "do", password: "hunter2", rawBody: "private message body"
+  });
+  assert.doesNotMatch(record.message, /supersecret|user@example\.com|hunter2|\?token=/);
+  assert.equal(Object.hasOwn(record.context, "password"), false);
+  assert.equal(Object.hasOwn(record.context, "rawBody"), false);
+});
+
+test("fetch wrapper classifies auth, RPC and storage errors without consuming response bodies", async () => {
+  const { service, window } = harness(async () => ({
+    ok: false, status: 503,
+    headers: { get: name => name === "x-request-id" ? "req-123" : null },
+    body: { untouched: true }
+  }));
+  service.init();
+  await window.fetch("https://project.supabase.co/auth/v1/token?grant_type=password", { method: "POST" });
+  await window.fetch("https://project.supabase.co/rest/v1/rpc/send_message", { method: "POST" });
+  await window.fetch("https://project.supabase.co/storage/v1/object/chat-files/a", { method: "POST" });
+  const records = service.getSnapshot();
+  assert.deepEqual(records.map(item => item.category), ["auth", "rpc", "attachment"]);
+  assert.ok(records.every(item => item.context.status === 503));
+  assert.ok(records.every(item => item.context.requestId === "req-123"));
+  assert.ok(records.every(item => !item.context.endpoint.includes("?")));
+  service.dispose();
+});
+
+test("network rejections are captured and rethrown; AbortError is ignored", async () => {
+  const { service, window } = harness(async () => { throw new TypeError("Failed to fetch"); });
+  service.init();
+  await assert.rejects(window.fetch("https://project.supabase.co/rest/v1/chat_messages"), /Failed to fetch/);
+  const abort = new Error("cancelled");
+  abort.name = "AbortError";
+  window.fetch = async () => { throw abort; };
+  await assert.rejects(window.fetch("https://project.supabase.co/rest/v1/chat_messages"), /cancelled/);
+  assert.equal(service.getSnapshot().length, 1);
+  assert.equal(service.getSnapshot()[0].category, "supabase");
+  service.dispose();
+});
+
+test("captures uncaught exceptions, unhandled rejections, resource failures and offline transitions", () => {
+  const { service, listeners } = harness();
+  service.init();
+  listeners.get("error")[0]({ message: "boom", filename: "https://app.example.test/modules/nav.js", lineno: 12, colno: 4 });
+  listeners.get("unhandledrejection")[0]({ reason: new Error("promise failed") });
+  listeners.get("error")[0]({ target: { tagName: "SCRIPT", src: "https://app.example.test/modules/lazy.js?v=secret" } });
+  listeners.get("offline")[0]();
+  listeners.get("online")[0]();
+  const records = service.getSnapshot();
+  assert.deepEqual(records.map(item => item.type), [
+    "uncaught-exception", "unhandled-rejection", "resource-error", "network-offline", "network-restored"
+  ]);
+  assert.equal(records[0].source.file, "https://app.example.test/modules/nav.js");
+  assert.equal(records[2].category, "module-load");
+  assert.doesNotMatch(JSON.stringify(records), /v=secret/);
+  service.dispose();
+});
+
+test("captures Supabase result errors and tracks rejected operations without swallowing failures", async () => {
+  const { service } = harness();
+  const result = { data: null, error: { message: "RPC denied", code: "42501" } };
+  assert.equal(service.captureResult(result, { category: "rpc", operation: "create_chat" }), result);
+  await assert.rejects(service.track(Promise.reject(new Error("session expired")), {
+    category: "auth", operation: "getSession"
+  }), /session expired/);
+  assert.deepEqual(service.getSnapshot().map(item => item.category), ["rpc", "auth"]);
+  assert.equal(service.getSnapshot()[0].code, "42501");
+});
+
+test("retains only the newest 100 errors and reports category counts", () => {
+  const { service } = harness();
+  for (let index = 0; index < 125; index += 1) {
+    service.capture(new Error("failure-" + index), { category: index % 2 ? "auth" : "messages" });
+  }
+  assert.equal(service.getSnapshot(200).length, 100);
+  assert.equal(service.getSnapshot(1)[0].message, "failure-124");
+  assert.equal(service.getStats().total, 125);
+  assert.equal(service.getStats().retained, 100);
+  assert.equal(service.getStats().byCategory.auth, 62);
+  assert.equal(service.getStats().byCategory.messages, 63);
+});
+
+test("initialization is idempotent, clear resets retained diagnostics, and dispose restores fetch", () => {
+  const originalFetch = async () => ({ ok: true, status: 200, headers: { get: () => null } });
+  const { service, window, listeners } = harness(originalFetch);
+  assert.equal(service.init(), true);
+  const wrapped = window.fetch;
+  assert.equal(service.init(), false);
+  service.capture(new Error("temporary"));
+  assert.equal(service.clear(), true);
+  assert.equal(service.getSnapshot().length, 0);
+  service.dispose();
+  assert.equal(window.fetch, originalFetch);
+  assert.equal((listeners.get("error") || []).length, 0);
+});
