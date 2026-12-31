@@ -273,10 +273,12 @@ test("journey history is bounded and diagnostics remain page-memory-only", () =>
 
 test("browser entry and domain controllers instrument the critical journey boundaries", () => {
   for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
-    for (const stage of ["conversation_open", "message_send", "attachment_upload"]) {
+    for (const stage of ["conversation_open"]) {
       assert.ok(html.includes("'" + stage + "'"), name + " is missing " + stage + " journey instrumentation");
     }
   }
+  assert.ok(source.includes('"attachment_upload"'), "central fetch boundary must start attachment upload stages");
+  assert.ok(source.includes('"message_send"'), "central fetch boundary must start message send stages");
   assert.ok(directorySource.includes("beginStage?.('user_directory_search'"), "directory controller must start a search stage");
   assert.ok(directorySource.includes("failStage?.(diagnosticStage"), "directory controller must record failed searches");
   assert.ok(messageLoaderSource.includes("beginStage?.('message_history_load'"), "message loader must start a history stage");
