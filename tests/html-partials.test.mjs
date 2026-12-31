@@ -52,7 +52,7 @@ test("each extracted partial preserves its root or named fragment boundaries and
       } else if (name === "diagnosticsPanel") {
         assert.match(partial, /^<aside id="diagnosticsPanel" class="diagnostics-panel" hidden aria-live="polite" aria-label="مركز فحص التطبيق">/);
         assert.match(partial, /<button id="testComposerFocus"/);
-        assert.match(partial, /<pre id="diagnosticsOutput">/);
+        assert.match(partial, /<pre id="diagnosticsOutput"[^>]*>/);
       } else if (name === "teamDashboard") {
         assert.match(partial, /aria-label="لوحة إدارة الفريق"/);
       } else if (name === "chatSearchPanel") {
