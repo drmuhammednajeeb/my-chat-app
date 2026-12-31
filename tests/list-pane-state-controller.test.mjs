@@ -68,6 +68,8 @@ test("List Pane state controller is injected and registered as an eager, offline
   assert.match(source, /ListPaneStateController requires/);
   assert.match(html, /modules\/list-pane-state-controller\.js/);
   assert.match(worker, /\.\/modules\/list-pane-state-controller\.js/);
+  assert.match(html, /id="directorySearchInput" type="search"/);
+  assert.match(html, /\$\('directorySearchInput'\)\.oninput/);
 });
 
 test("chat and group panes preserve independent query and custom-list selection", () => {
