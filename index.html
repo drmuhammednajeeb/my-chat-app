@@ -848,7 +848,7 @@ function normalizeDirectorySearch(value){return window.BizmindUserDirectoryData?
 function directoryMembershipDigits(value){return window.BizmindUserDirectoryData?.directoryMembershipDigits(value)||''}
 function formatDirectoryMembershipNumber(value){return window.BizmindUserDirectoryData?.formatDirectoryMembershipNumber(value)??String(value||'')}
 function buildDirectoryQuery(...args){return window.BizmindUserDirectoryData?.buildDirectoryQuery(...args)||null}
-function loadDirectory(reset=true){const diagnostics=window.BizmindDiagnostics;const operation=()=>window.BizmindUserDirectoryDataController?.loadDirectory(reset);return diagnostics?.runStage?diagnostics.runStage('user_directory_search',operation,{category:'navigation',operation:'directory-search',component:'user-directory'}):operation()}
+function loadDirectory(reset=true){const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;const operation=()=>window.BizmindUserDirectoryDataController?.loadDirectory(reset);return diagnostics?.runStage?diagnostics.runStage('user_directory_search',operation,{category:'navigation',operation:'directory-search',component:'user-directory'}):operation()}
 function renderDirectory(){return window.BizmindUserDirectoryViewController?.renderDirectory()}
 function startPresence(){return window.BizmindUserDirectoryViewController?.startPresence()}
 function stopPresence(){return window.BizmindUserDirectoryViewController?.stopPresence()}
@@ -1032,7 +1032,7 @@ async function performOpenConversation(c,lifecycle){
  $('messageInput').disabled=!canPost;$('messageInput').placeholder=c.type==='channel'&&!canPost?'النشر متاح لمشرفي القناة فقط':'اكتب رسالتك هنا…';updateConversationMenu();resizeComposer();
  recordPerf('conversation_open',performance.now()-conversationOpenStarted,{success:true,latestOnly:true});
  };
- const diagnostics=window.BizmindDiagnostics;
+ const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
  return diagnostics?.runStage
   ? diagnostics.runStage('conversation_open',operation,{category:'navigation',operation:'open-conversation',component:'conversation-lifecycle',failureWhenFalse:true})
   : operation();
@@ -1291,7 +1291,7 @@ async function loadMessages(){
   loadMessageReactions:(id,messages,requestId)=>messageReactions.load(id,messages,requestId),
   loadMessagePins,loadPrivateReplyContexts,renderMessage,markConversationReceipt,toast
  });
- const diagnostics=window.BizmindDiagnostics;
+ const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
  return diagnostics?.runStage
   ? diagnostics.runStage('message_history_load',operation,{category:'messages',operation:'load-message-history',component:'message-loader',failureWhenFalse:true})
   : operation();
@@ -1764,7 +1764,7 @@ function resolveChatAttachmentMime(file){
  return CHAT_ATTACHMENT_MIME_BY_EXTENSION[extension]||declared;
  };
  if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return operation();
- const diagnostics=window.BizmindDiagnostics;
+ const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
  return diagnostics?.runStage
   ? diagnostics.runStage('realtime_connect',operation,{category:'realtime',operation:'conversation-subscribe',component:'conversation-realtime',failureWhenFalse:true})
   : operation();
@@ -1780,7 +1780,7 @@ async function uploadAttachment(file,conversationId=state.active?.id,userId=stat
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
  const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
  };
- const diagnostics=window.BizmindDiagnostics;
+ const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
  return diagnostics?.runStage
   ? diagnostics.runStage('attachment_upload',operation,{category:'attachment',operation:'upload-attachment',component:'composer'})
   : operation();
@@ -1828,7 +1828,7 @@ async function sendMessage(){
  const activeConversation=state.active,draftValue=$('messageInput').value,content=stickerRenderer.getComposerContent($('messageInput')),file=attachmentDraft.getFile(),conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
  const activeRole=(activeConversation?.members||[]).find(m=>m.user_id===userId)?.role;if(activeConversation?.type==='channel'&&!['owner','admin'].includes(activeRole)){toast('النشر في هذه القناة مخصص للمشرفين');return}if(activeConversation?.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(activeRole)){toast('الإرسال متاح لمشرفي المجموعة فقط');return}
  if(!conversationId||!userId||(!content&&!file)||state.uploading)return;
- const diagnostics=window.BizmindDiagnostics;
+ const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
  const stage=diagnostics?.beginStage?.('message_send',{category:'messages',operation:'send-message',component:'composer'});
  const sendContext=captureMessageSendContext(conversationId,userId);
  const composerSnapshot={conversationId,draftValue,file,attachmentState:attachmentDraft.snapshot(),replyTo,editTargetId:editTarget?.id||null,privateReplySourceMessageId:privateContext?.sourceMessageId||null};
