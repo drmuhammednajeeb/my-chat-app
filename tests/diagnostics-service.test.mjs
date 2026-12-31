@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
-const source = await readFile(new URL("../modules/diagnostics-service.js", import.meta.url), "utf8");
+const source = await readFile(new URL("../services/diagnostics-service.js", import.meta.url), "utf8");
 
 function harness(fetchImpl = async () => ({ ok: true, status: 200, headers: { get: () => null } })) {
   const listeners = new Map();
@@ -145,7 +145,7 @@ const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-c
 
 test("central diagnostics is loaded before the controller in both HTML entry documents and the offline shell", () => {
   for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
-    const service = html.indexOf('src="./modules/diagnostics-service.js"');
+    const service = html.indexOf('src="./services/diagnostics-service.js"');
     const controller = html.indexOf('src="./modules/diagnostics-controller.js"');
     const bootstrap = html.indexOf("const diagnosticsService=window.BizmindDiagnosticsService.create");
     assert.ok(service >= 0 && controller > service && bootstrap > controller, name + " has an invalid diagnostics boot order");
@@ -153,10 +153,9 @@ test("central diagnostics is loaded before the controller in both HTML entry doc
     assert.ok(html.includes("diagnosticsService});"), name + " must inject central diagnostics into the panel controller");
   }
   assert.match(workerSource, /const CACHE_VERSION = ["']v121["']/);
-  assert.ok(workerSource.includes('new URL("./modules/diagnostics-service.js", base).href'));
-  const entry = contracts.modules.find(item => item.path === "modules/diagnostics-service.js");
+  assert.ok(workerSource.includes('new URL("./services/diagnostics-service.js", base).href'));
   const controllerEntry = contracts.modules.find(item => item.path === "modules/diagnostics-controller.js");
-  assert.ok(entry && controllerEntry && entry.loadOrder < controllerEntry.loadOrder);
+  assert.ok(controllerEntry?.dependsOn.includes("deps.diagnosticsService"));
 });
 
 test("diagnostics service keeps endpoint context sanitized and does not persist records", () => {
