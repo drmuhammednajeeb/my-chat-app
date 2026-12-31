@@ -57,10 +57,12 @@
                 replyCache.set(parent.id, parent);
               }
             } else if (result.error && typeof input.warn === "function") {
+              root.BizmindDiagnostics?.capture?.(result.error, { category: "messages", operation: "load-reply-parent", sourceFile: "modules/message-render-preparation.js", sourceFunction: "prepare" });
               input.warn("Reply parent could not be loaded:", result.error.message);
             }
           } catch (error) {
             if (!isCurrent()) return null;
+            root.BizmindDiagnostics?.capture?.(error, { category: "messages", operation: "load-reply-parent", sourceFile: "modules/message-render-preparation.js", sourceFunction: "prepare" });
             if (typeof input.warn === "function") {
               input.warn("Reply parent could not be loaded:", error && error.message || error);
             }
