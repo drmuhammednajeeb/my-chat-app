@@ -3,8 +3,8 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-/* v122 adds journey-correlated central diagnostics to the application shell. */
-const CACHE_VERSION = "v122";
+/* v123 refreshes shell styles for focused mobile conversation mode. */
+const CACHE_VERSION = "v123";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([

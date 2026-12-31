@@ -114,3 +114,15 @@ test("profile avatar has no camera overlay, theme stays in header and logout mov
  assert.doesNotMatch(overrides,/profile-avatar-edit:after|كاميرا/);
  assert.match(shellCss,/\.app-identity-profile #appThemeToggle\{[^}]*width:38px;[^}]*height:38px;/s);
 });
+
+
+test('mobile conversation shell contract follows the active conversation lifecycle', () => {
+ for (const source of [template, html]) {
+  assert.match(source, /function setConversationShellMode\(isOpen\)/);
+  assert.match(source, /setConversationShellMode\(true\)/);
+  assert.match(source, /setConversationShellMode\(false\)/);
+ }
+ assert.match(shellCss, /#app\.app\.is-conversation-open/);
+ assert.match(shellCss, /#app\.app\.is-conversation-open>#appNavigationRail/);
+ assert.match(shellCss, /#app\.app\.is-conversation-open>#sidebar/);
+});
