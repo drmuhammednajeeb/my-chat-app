@@ -253,12 +253,13 @@
 
 <script src="./modules/auth-error-messages.js"></script>
 <script src="./modules/auth-light.js"></script>
+<script src="./services/diagnostics-service.js"></script>
+<script>window.BizmindDiagnostics=window.BizmindDiagnosticsService.create({window,document});window.BizmindDiagnostics.init();</script>
 <script src="./modules/runtime-config.js"></script>
 <script src="./modules/password-strength.js"></script>
 <script src="./modules/signup-name-validation.js"></script>
 <script src="./lazy-module-loader.js"></script>
 <script src="./modules/performance-analytics.js"></script>
-<script src="./services/diagnostics-service.js"></script>
 <script src="./modules/diagnostics-controller.js"></script>
 <script src="./modules/notifications-controller.js"></script>
 <script src="./modules/message-render-preparation.js"></script>
@@ -494,9 +495,7 @@ function subscribeNotifications(){return notificationsController.subscribe()}
 async function markNotificationRead(id){return notificationsController.markRead(id)}
 async function markAllNotificationsRead(){return notificationsController.markAllRead()}
 async function openNotification(item){return notificationsController.open(item)}
-const diagnosticsService=window.BizmindDiagnosticsService.create({window,document});
-diagnosticsService.init();
-window.BizmindDiagnostics=diagnosticsService;
+const diagnosticsService=window.BizmindDiagnostics;
 const diagnosticsController=window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$,performanceSummary,renderIndex:messageRenderIndex,diagnosticsService});
 diagnosticsController.init();
 function diagLog(event,details={}){diagnosticsController.log(event,details)}
