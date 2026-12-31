@@ -36,7 +36,8 @@ test('event log is capped at 18 and diagnostic updates are hidden-panel guarded'
  assert.equal(h.state.diagnostics.events[0].event,'event-7');
  assert.equal(h.els.diagnosticsOutput.textContent,'');
  h.els.diagnosticsPanel.hidden=false;h.controller.update();
- assert.match(h.els.diagnosticsOutput.textContent,/حالة الفحص/);\n assert.doesNotMatch(h.els.diagnosticsOutput.textContent,/activeConversation|\\\"journey\\\"|\\\"errors\\\"/);
+ assert.match(h.els.diagnosticsOutput.textContent,/حالة الفحص/);
+ assert.doesNotMatch(h.els.diagnosticsOutput.textContent,/activeConversation|journey|errors/);
  h.controller.dispose();
 });
 test('controller init is idempotent and dispose removes listeners',()=>{
