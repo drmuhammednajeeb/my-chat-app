@@ -21,7 +21,7 @@
    const input=$('messageInput'),wrap=document.querySelector('.composer-wrap'),rect=input?.getBoundingClientRect();let hit=null;
    if(rect&&rect.width&&rect.height){const el=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);hit=el?{tag:el.tagName,id:el.id||'',className:typeof el.className==='string'?el.className:'',isComposer:!!wrap?.contains(el)}:null}
    diagnosticsState.lastHitTest={inputRect:rect?{x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)}:null,hit,computed:input?{display:window.getComputedStyle(input).display,visibility:window.getComputedStyle(input).visibility,pointerEvents:window.getComputedStyle(input).pointerEvents,zIndex:window.getComputedStyle(input).zIndex}:null};
-   const journey=diagnosticsService?.getJourneySnapshot?.()||null;
+   const out={journey:diagnosticsService?.getJourneySnapshot?.()||null};\n   const journey=out.journey;
    const errors=diagnosticsService?.getSnapshot?.(30)||[];
    const latestError=errors.length?errors[errors.length-1]:null;
    const categoryNames={javascript:'خلل داخلي في التطبيق',auth:'مشكلة في تسجيل الدخول أو الجلسة',rpc:'تعذر تنفيذ طلب داخلي',supabase:'مشكلة في الاتصال بقاعدة البيانات',attachment:'مشكلة في رفع أو تحميل مرفق',realtime:'انقطاع التحديثات الفورية',messages:'مشكلة في تحميل الرسائل أو إرسالها',navigation:'مشكلة في البحث أو التنقل','module-load':'تعذر تحميل جزء من التطبيق',network:'مشكلة في الاتصال بالإنترنت',ui:'مشكلة في عرض واجهة التطبيق'};
