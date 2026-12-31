@@ -331,6 +331,13 @@ function navigationHarness({ active = true, closeResult = true } = {}) {
   };
 }
 
+test("users navigation tolerates an uninitialized directory cache after session restoration", () => {
+  const harness = navigationHarness({ active: false });
+  delete harness.state.directoryUsers;
+  assert.doesNotThrow(() => harness.controller.setSidebarView("users"));
+  assert.equal(harness.state.sidebarView, "users");
+});
+
 test("switching sections closes the active conversation before changing the workspace", () => {
   const harness = navigationHarness();
   harness.controller.setSidebarView("channels");
