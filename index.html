@@ -1588,7 +1588,7 @@ function releaseConversationRealtimeChannels(userId=state.user?.id){
   realtimeService.release('profile:'+userId)
  ]);
 }
-async function subscribeConversation(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
+async function subscribeConversationCore(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
  const id=state.active?.id,userId=expectedUserId;
  state.channel=null;state.typingChannel=null;
  if(state.typingTimer){clearTimeout(state.typingTimer);state.typingTimer=null}
@@ -1689,6 +1689,20 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  }
  return true;
 }
+async function subscribeConversation(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
+ if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return subscribeConversationCore(openToken,expectedUserId);
+ const stage=diagnosticsService.beginStage('realtime_connect',{category:'realtime',operation:'conversation-subscribe',component:'conversation-realtime'});
+ try{
+  const result=await subscribeConversationCore(openToken,expectedUserId);
+  if(result)diagnosticsService.completeStage(stage);
+  else diagnosticsService.failStage(stage,new Error('Conversation Realtime subscription was not established'),{category:'realtime',operation:'conversation-subscribe'});
+  return result;
+ }catch(error){
+  diagnosticsService.failStage(stage,error,{category:'realtime',operation:'conversation-subscribe'});
+  throw error;
+ }
+}
+
 async function editMessage(m){beginEditMessage(m)}
 function canDeleteMessageForMe(message){return messageLifecycle.canDeleteForMe(message)}
 function canDeleteMessageForEveryone(message){return messageLifecycle.canDeleteForEveryone(message)}
@@ -1758,7 +1772,7 @@ function resolveChatAttachmentMime(file){
  const extension=String(file?.name||'').split('.').pop().toLowerCase();
  return CHAT_ATTACHMENT_MIME_BY_EXTENSION[extension]||declared;
 }
-async function uploadAttachment(file,conversationId=state.active?.id,userId=state.user?.id){
+async function uploadAttachmentCore(file,conversationId=state.active?.id,userId=state.user?.id){
  if(!conversationId||!userId)throw new Error('اختر محادثة أولاً');
  if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('الملف فارغ أو غير صالح');
  if(file.size>12*1024*1024)throw new Error('الحد الأقصى لحجم الملف 12 ميجابايت');
@@ -1767,6 +1781,12 @@ async function uploadAttachment(file,conversationId=state.active?.id,userId=stat
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
  const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
 }
+async function uploadAttachment(file,conversationId=state.active?.id,userId=state.user?.id){
+ return diagnosticsService.runStage('attachment_upload',()=>uploadAttachmentCore(file,conversationId,userId),{
+  category:'attachment',operation:'upload-attachment',component:'composer'
+ });
+}
+
 async function cleanupUncommittedAttachment(attachment,userId){
  if(!attachment?.path||!userId)return false;
  try{
