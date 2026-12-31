@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   source-contract-regression:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -31,7 +31,14 @@ jobs:
         run: node --test tests/environment-separation.test.mjs
       - name: Install isolated browser test dependency
         run: npm install --no-save --no-package-lock playwright
-      - name: Install Chromium
+      - name: Remove unavailable Microsoft apt feed from ephemeral runner
+        run: |
+          while IFS= read -r -d '' source; do
+            if sudo grep -q 'packages.microsoft.com' "$source"; then
+              sudo rm -f "$source"
+            fi
+          done < <(sudo find /etc/apt -type f \( -name '*.list' -o -name '*.sources' \) -print0)
+      - name: Install Chromium and its system dependencies
         run: npx playwright install --with-deps chromium
       - name: Run browser integration regression checks
         run: node --test tests/e2e/message-lifecycle.browser.test.mjs tests/e2e/theme-contrast.browser.test.mjs tests/e2e/list-pane-state.browser.test.mjs tests/e2e/workspace-host.browser.test.mjs tests/e2e/workspace-responsive.browser.test.mjs

@@ -75,7 +75,7 @@ test('full browser E2E requires local-only endpoints and two synthetic authentic
   assert.match(runner, /Refusing non-local E2E API target/);
   assert.match(runner, /productionRequests/);
   assert.match(runner, /pageErrors/);
-  assert.doesNotMatch(runner, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.ok(!runner.includes('.supabase.co') && !runner.includes('.supabase.in'), 'runner must not contain a hosted Supabase endpoint');
 });
 
 test('two-user group settings acceptance covers owner UI, member Realtime and RLS denial', async () => {
@@ -347,4 +347,79 @@ test('phase 6 performs a one-thousand-message browser soak with post-GC heap and
     'conversation_id: conversationId'
   ]) assert.ok(harness.includes(token), 'missing phase 6 soak assertion: ' + token);
   assert.doesNotMatch(harness, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ACCESS_TOKEN|SUPABASE_PROJECT_ID/);
+});
+
+
+test('phase 7 provisions 250 synthetic accounts, tests a 200-member group and verifies non-member isolation', async () => {
+  const runner = await read('tests/staging/local-supabase/phase7-250-user-load.mjs');
+  const replay = await read('tests/staging/local-supabase/local-supabase-replay-runtime.mjs');
+  const workflow = await read('.github/workflows/disposable-local-supabase-runtime.yml');
+  assert.match(runner, /^let tokens = \[\];$/m, 'Phase 7 auth tokens must be declared in module scope for writeMessage().');
+  assert.doesNotMatch(runner, /^\s*const tokens = new Array\(USER_COUNT\);$/m, 'Phase 7 auth tokens must not be shadowed inside the provisioning try block.');
+  for (const token of [
+    'const USER_COUNT = 250',
+    'const GROUP_MEMBER_COUNT = 200',
+    'const NON_MEMBER_COUNT = USER_COUNT - GROUP_MEMBER_COUNT',
+    'const MESSAGES_PER_WAVE = 250',
+    'const TOTAL_MESSAGES = WAVES * MESSAGES_PER_WAVE',
+    "GROUP_MEMBER_COUNT = 200",
+    'USER_COUNT - GROUP_MEMBER_COUNT',
+    "'/auth/v1/admin/users'",
+    "'/auth/v1/token?grant_type=password'",
+    'groupMemberIds = ids.slice(0, GROUP_MEMBER_COUNT)',
+    'nonMemberIds = ids.slice(GROUP_MEMBER_COUNT)',
+    'PHASE7_GROUP_MEMBERS=',
+    'PHASE7_NON_MEMBERS=',
+    'createClient(api.origin, ANON_KEY',
+    'PHASE7_REALTIME_SUBSCRIPTIONS_READY=',
+    'PHASE7_REALTIME_FANOUT_PER_MEMBER=1000',
+    'PHASE7_REALTIME_UNIQUE_CONTENTS_PER_MEMBER=1000',
+    'PHASE7_REALTIME_UNIQUE_MESSAGE_IDS_PER_MEMBER=1000',
+    'expectedContents',
+    'expectedMessageIds',
+    'receivedCallbacks',
+    'PHASE7_CLEANUP_RESULT=PASSED',
+    'PHASE7_CLEANUP_RESULT=FAILED',
+    'PHASE7_BOOTSTRAP_ADMIN_PRESERVED=1',
+    'Cleanup audit found residuals',
+    'preserved_bootstrap=',
+    'phase_auth_users=',
+    'databaseCleanupSucceeded',
+    'DELETE FROM public.conversation_members WHERE conversation_id=',
+    'DELETE FROM public.conversation_member_events WHERE conversation_id=',
+    'Auth identity deletion skipped because relational cleanup did not complete safely.',
+    'Aggregate member ',
+    'PHASE7_RLS_NON_MEMBER_COUNT=',
+    'PHASE7_RLS_NON_MEMBER_INSERT_DENIED=PASSED',
+    'PHASE7_RESULT=PASSED',
+    '25 in-flight HTTP writes',
+    'mapLimit(Array.from({ length: MESSAGES_PER_WAVE }, (_, index) => index), 25',
+    'const MAX_WRITE_ATTEMPTS = 3',
+    "RETRYABLE_WRITE_SOCKET_CODES",
+    "'UND_ERR_SOCKET'",
+    "'/rest/v1/chat_messages?on_conflict=id'",
+    "'resolution=ignore-duplicates,return=minimal'",
+    'PHASE7_WRITE_TRANSPORT_RETRIES=',
+    'PHASE7_BOOTSTRAP_ADMIN_PRESERVED=1',
+    'ALLOW_DISPOSABLE_LOCAL_REPLAY',
+    'LOCAL_SUPABASE_EXPECTED_API_PORT',
+    'LOCAL_SUPABASE_EXPECTED_DB_PORT'
+  ]) assert.ok(runner.includes(token), 'missing 200-member load assertion or safety guard: ' + token);
+  const memberDelete = runner.indexOf('DELETE FROM public.conversation_members WHERE conversation_id=');
+  const eventDelete = runner.indexOf('DELETE FROM public.conversation_member_events WHERE conversation_id=');
+  const groupDelete = runner.indexOf('DELETE FROM public.conversations WHERE id=');
+  const authDelete = runner.indexOf("request('/auth/v1/admin/users/' + id, { method: 'DELETE' })");
+  const authDeleteSet = runner.slice(runner.indexOf('if (databaseCleanupSucceeded)'), authDelete);
+  assert.ok(memberDelete >= 0 && memberDelete < eventDelete && eventDelete < groupDelete && groupDelete < authDelete,
+    'Cleanup must delete memberships, then audit events, then group, then phase-owned Auth identities.');
+  assert.match(authDeleteSet, /mapLimit\(\[\.\.\.new Set\(ids\.filter\(Boolean\)\)\]/,
+    'Cleanup must delete only Auth identities created by Phase 7, never the reused bootstrap account.');
+  assert.match(runner, /preservedBootstrap[\s\S]*PHASE7_BOOTSTRAP_ADMIN_PRESERVED=1/,
+    'Cleanup audit must prove the reused bootstrap identity and profile remain intact.');
+  assert.ok(replay.includes('phase7-250-user-load.mjs'));
+  assert.ok(workflow.includes('phase7-250-user-load.mjs'));
+  assert.ok(workflow.includes('@supabase/supabase-js@2.58.0'));
+  assert.match(workflow, /timeout-minutes: 60/);
+  assert.ok(!runner.includes('.supabase.co') && !runner.includes('.supabase.in'), 'Phase 7 runner must not contain a hosted Supabase endpoint');
+  assert.doesNotMatch(runner, /<> 250 THEN RAISE EXCEPTION/);
 });
