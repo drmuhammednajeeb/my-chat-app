@@ -276,7 +276,7 @@
         const endpoint = safeEndpoint(input);
         const method = String(init?.method || input?.method || "GET").toUpperCase();
         const category = classifyEndpoint(endpoint.path);
-        const journeyStage = category === "attachment" && method !== "GET"
+        const journeyStage = category === "attachment" && ["POST", "PUT"].includes(method)
           ? "attachment_upload"
           : category === "messages" && method === "POST"
             ? "message_send"
