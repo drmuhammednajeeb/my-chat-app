@@ -401,7 +401,7 @@ try {
       const host = document.createElement('div');
       host.id = 'keyboard-probe-controls';
       host.style.cssText = 'position:fixed;left:8px;top:8px;z-index:2147483647;background:white;padding:8px';
-      host.innerHTML = '<input id="keyboardProbeText" type="text"><input id="keyboardProbeSearch" type="search">';
+      host.innerHTML = '<input id="keyboardProbeText" type="text"><input id="keyboardProbeSearch" type="search"><input id="keyboardProbeSearchMode" type="search" inputmode="search" autocomplete="off" maxlength="60"><input id="keyboardProbeTextMode" type="text" inputmode="search" autocomplete="off" maxlength="60">';
       document.body.append(host);
     });
     const nativeTextProbe = accountA.page.locator('#keyboardProbeText');
@@ -428,6 +428,10 @@ try {
       'A plain text input must accept native Chromium keyboard text.');
     assert.equal(nativeInputComparison.search, 'NativeSearchProbe',
       'A native search input must accept native Chromium keyboard text.');
+    assert.equal(nativeInputComparison.searchMode, 'NativeSearchModeProbe',
+      'A search input with inputmode=search must accept native Chromium keyboard text.');
+    assert.equal(nativeInputComparison.textMode, 'NativeTextModeProbe',
+      'A text input with inputmode=search must accept native Chromium keyboard text.');
     await accountA.page.locator('#keyboard-probe-controls').evaluate(element => element.remove());
 
     console.log('BROWSER_E2E_STEP=verify keyboard text entry in the user directory search');
