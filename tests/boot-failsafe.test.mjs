@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
-const match = html.match(/<script id="bootFailsafeScript">([\\s\\S]*?)<\\/script>/);
+const match = html.match(/<script id="bootFailsafeScript">([\s\S]*?)<\/script>/);
 assert.ok(match, "the independent inline boot failsafe must exist in the entry document");
 const source = match[1];
 
