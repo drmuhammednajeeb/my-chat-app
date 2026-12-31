@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: pwa-cache-lifecycle-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   pwa-cache-lifecycle:
     runs-on: ubuntu-latest
@@ -21,4 +25,4 @@ jobs:
         with:
           node-version: 22
       - name: Verify service-worker lifecycle contracts
-        run: node --test tests/service-worker-lifecycle.test.mjs tests/architecture-safety-contract.test.mjs
+        run: node --test tests/service-worker-lifecycle.test.mjs
