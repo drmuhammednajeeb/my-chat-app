@@ -41,7 +41,8 @@ test("rail controls remain accessible and mobile layout respects safe areas and 
 
 test("backup and restore entry mounts inside the persistent identity header profile actions", () => {
  assert.ok(backupModule.includes("'#appIdentityHeader .profile'"));
- assert.ok(backupModule.includes("profileActions.insertBefore(button,logout)"));
+ assert.ok(backupModule.includes("logout?.parentElement===profileActions"));
+ assert.ok(backupModule.includes("else profileActions.append(button)"));
 });
 
 
