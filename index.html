@@ -1903,9 +1903,9 @@ $('messages').addEventListener('scroll',()=>{
 },{passive:true});
 $('sendBtn').onclick=()=>voiceRecorder.isActive()?voiceRecorder.send():sendMessage();
 $('search').oninput=()=>window.BizmindListPaneStateController?.handleSearchInput();
-$('search').onkeydown=e=>window.BizmindListPaneStateController?.handleSearchKeydown(e);
+$('search').onkeydown=e=>{window.BizmindListPaneStateController?.handleSearchKeydown(e);};
 $('directorySearchInput').oninput=()=>window.BizmindListPaneStateController?.handleSearchInput();
-$('directorySearchInput').onkeydown=e=>window.BizmindListPaneStateController?.handleSearchKeydown(e);
+$('directorySearchInput').onkeydown=e=>{window.BizmindListPaneStateController?.handleSearchKeydown(e);};
 $('refreshBtn').onclick=async()=>{
  $('refreshBtn').disabled=true;
  try{
