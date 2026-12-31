@@ -2,7 +2,7 @@
 
 ## Purpose
 
-`modules/diagnostics-service.js` is the in-memory diagnostics boundary for browser runtime failures. It complements, rather than replaces, the existing diagnostics panel/controller.
+`services/diagnostics-service.js` is the in-memory diagnostics boundary for browser runtime failures. It complements, rather than replaces, the existing diagnostics panel/controller.
 
 ## Captured categories
 
