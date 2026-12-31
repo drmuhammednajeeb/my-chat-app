@@ -137,3 +137,30 @@ test("initialization is idempotent, clear resets retained diagnostics, and dispo
   assert.equal(window.fetch, originalFetch);
   assert.equal((listeners.get("error") || []).length, 0);
 });
+
+const templateSource = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
+const assembledSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const workerSource = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
+const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
+
+test("central diagnostics is loaded before the controller in both HTML entry documents and the offline shell", () => {
+  for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
+    const service = html.indexOf('src="./modules/diagnostics-service.js"');
+    const controller = html.indexOf('src="./modules/diagnostics-controller.js"');
+    const bootstrap = html.indexOf("const diagnosticsService=window.BizmindDiagnosticsService.create");
+    assert.ok(service >= 0 && controller > service && bootstrap > controller, name + " has an invalid diagnostics boot order");
+    assert.ok(html.includes("diagnosticsService.init()"), name + " must initialize central diagnostics");
+    assert.ok(html.includes("diagnosticsService});"), name + " must inject central diagnostics into the panel controller");
+  }
+  assert.match(workerSource, /const CACHE_VERSION = ["']v121["']/);
+  assert.ok(workerSource.includes('new URL("./modules/diagnostics-service.js", base).href'));
+  const entry = contracts.modules.find(item => item.path === "modules/diagnostics-service.js");
+  const controllerEntry = contracts.modules.find(item => item.path === "modules/diagnostics-controller.js");
+  assert.ok(entry && controllerEntry && entry.loadOrder < controllerEntry.loadOrder);
+});
+
+test("diagnostics service keeps endpoint context sanitized and does not persist records", () => {
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|sendBeacon|fetch\(["']https?:/);
+  assert.match(source, /MAX_ERRORS = 100/);
+  assert.match(source, /SAFE_CONTEXT_KEYS/);
+});
