@@ -61,7 +61,6 @@
         : { function: "anonymous", file: cleanText(match[1].split("?")[0], 220), line: Number(match[2]), column: Number(match[3]) };
       if (!fallback) fallback = candidate;
       if (candidate.file.includes("/modules/") || candidate.file.includes("/services/") || candidate.file.endsWith("/index.html")) return candidate;
-        || /(?:^|\\/)index\.html(?::|$)/i.test(candidate.file)) return candidate;
     }
     return fallback || { function: "unknown", file: "unknown", line: null, column: null };
   }
