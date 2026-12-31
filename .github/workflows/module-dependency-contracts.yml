@@ -2,11 +2,16 @@ name: Module dependency contracts
 
 on:
   pull_request:
+    branches: [main]
   push:
     branches: [main]
 
 permissions:
   contents: read
+
+concurrency:
+  group: module-dependency-contracts-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   module-dependency-contracts:
