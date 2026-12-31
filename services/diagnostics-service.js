@@ -89,7 +89,7 @@
       if (error instanceof Error) err = error;
       else if (error && typeof error === "object") {
         err = new Error(cleanText(error.message || error.error_description || error.details || error.hint || "Unknown error"));
-        err.name = cleanText(error.name || error.code || "Error", 80);
+        err.name = cleanText(error.name || "Error", 80);
         if (error.code != null) err.code = error.code;
       } else err = new Error(cleanText(error || "Unknown error"));
       const stack = cleanText(err.stack || "", 2400);
