@@ -14,6 +14,7 @@ async function newPage() {
   const page = await browser.newPage();
   await page.setContent(`<!doctype html><html><body>
     <input id="search" type="search">
+    <input id="directorySearchInput" type="search">
     <input id="teamGroupSearch" type="search">
     <button class="chat-filter" data-filter="all" aria-pressed="false">All</button>
     <button class="chat-filter" data-filter="unread" aria-pressed="false">Unread</button>
@@ -95,22 +96,26 @@ test('browser: directory query and filter are restored while pending debounce is
   try {
     const result = await page.evaluate(async () => {
       const state = window.__state, controller = window.__controller;
-      const search = document.getElementById('search');
+      const chatSearch = document.getElementById('search');
+      const directorySearch = document.getElementById('directorySearchInput');
+      chatSearch.value = 'chat context';
       window.__switchPane('users');
-      search.value = '  Member  ';
+      directorySearch.value = '  Member  ';
       controller.handleSearchInput();
       controller.setFilter('directoryFilter', 'online');
       window.__switchPane('chats');
+      const preservedChatQuery = chatSearch.value;
       await new Promise(resolve => setTimeout(resolve, 300));
       window.__switchPane('users');
       return {
-        query: search.value, normalized: controller.getDirectoryCriteria().search, filter: controller.getDirectoryCriteria().filter,
+        query: directorySearch.value, normalized: controller.getDirectoryCriteria().search, filter: controller.getDirectoryCriteria().filter,
+        chatQuery: preservedChatQuery,
         activeFilter: document.querySelector('.directory-filter[data-directory-filter="online"]').classList.contains('active'),
         staleLoads: window.__calls.directory
       };
     });
     assert.deepEqual(result, {
-      query: '  Member  ', normalized: 'member', filter: 'online', activeFilter: true, staleLoads: 0
+      query: '  Member  ', normalized: 'member', filter: 'online', chatQuery: 'chat context', activeFilter: true, staleLoads: 0
     });
   } finally { await page.close(); }
 });
