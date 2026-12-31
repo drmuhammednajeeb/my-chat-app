@@ -282,6 +282,7 @@
             ? "message_send"
             : category === "rpc" && endpoint.path.endsWith("/rpc/edit_message_secure")
               ? "message_send" : null;
+        const diagnosticCategory = journeyStage === "message_send" ? "messages" : journeyStage === "attachment_upload" ? "attachment" : category;
         const requestStage = journeyStage ? beginStage(journeyStage, {
           category: journeyStage === "attachment_upload" ? "attachment" : "messages",
           operation: journeyStage === "attachment_upload" ? "storage-upload" : "persist-message",
@@ -299,7 +300,7 @@
           if (response && !response.ok) {
             const error = new Error("HTTP request failed with status " + response.status);
             const context = {
-              category, type: "http-response-error", operation: "fetch", method,
+              category: diagnosticCategory, type: "http-response-error", operation: "fetch", method,
               endpoint: endpoint.path, status: response.status, requestId, ...sourceContext
             };
             if (requestStage) failStage(requestStage, error, context);
@@ -311,7 +312,7 @@
             if (requestStage) completeStage(requestStage);
           } else {
             const context = {
-              category, type: "network-request-error", operation: "fetch",
+              category: diagnosticCategory, type: "network-request-error", operation: "fetch",
               method, endpoint: endpoint.path, ...sourceContext
             };
             if (requestStage) failStage(requestStage, error, context);
