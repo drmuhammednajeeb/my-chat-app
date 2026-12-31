@@ -1588,14 +1588,10 @@ function releaseConversationRealtimeChannels(userId=state.user?.id){
  ]);
 }
 async function subscribeConversation(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
- if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return false;
- const diagnostics=typeof window!=='undefined'&&window.BizmindDiagnostics;
- const stage=diagnostics?.beginStage?.('realtime_connect',{category:'realtime',operation:'conversation-subscribe'});
-
  const id=state.active?.id,userId=expectedUserId;
  state.channel=null;state.typingChannel=null;
  if(state.typingTimer){clearTimeout(state.typingTimer);state.typingTimer=null}
- if(!id||!userId||!isConversationSessionCurrent(openToken,id,userId)){diagnostics?.completeStage?.(stage);return false}
+ if(!id||!userId||!isConversationSessionCurrent(openToken,id,userId))return false;
  let channel=null;
  const isCurrent=()=>isConversationSessionCurrent(openToken,id,userId,channel);
  diagLog('realtime-subscribe',{conversationId:id,openToken});
@@ -1649,7 +1645,6 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   });
  }catch(error){
   state.realtimeStatus='CHANNEL_ERROR';
-  diagnostics?.failStage?.(stage,error);
   console.warn('Conversation realtime subscription failed:',error?.message||error);
   return false;
  }
@@ -1657,7 +1652,6 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  if(!conversationHandle||!isCurrent()){
   if(conversationHandle)await realtimeService.release(conversationHandle);
   if(state.channel===channel)state.channel=null;
-  diagnostics?.completeStage?.(stage);
   return false;
  }
  let typingChannel=null;
@@ -1692,7 +1686,6 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  }catch(error){
   console.warn('Typing realtime subscription failed:',error?.message||error);
  }
- diagnostics?.completeStage?.(stage);
  return true;
 }
 async function editMessage(m){beginEditMessage(m)}
