@@ -167,9 +167,10 @@ test('browser: mobile More menu opens, exposes secondary destinations, closes on
    const sections=document.createElement('div');sections.className='mobile-more-sections';sections.setAttribute('role','tablist');
    sections.append(document.querySelector('#channelsTab'),document.querySelector('#teamTab'));
    const actions=nav.querySelector('.app-rail-actions');
+   const logout=document.createElement('button');logout.id='logoutBtn';logout.type='button';logout.className='sidebar-tab mobile-more-logout';logout.textContent='تسجيل الخروج';
    const theme=document.createElement('button');theme.id='appThemeToggle';theme.type='button';theme.textContent='المظهر';
    const notifications=document.createElement('button');notifications.id='notificationBell';notifications.type='button';notifications.textContent='الإشعارات';
-   actions.prepend(theme,notifications);panel.append(sections,actions);
+   actions.prepend(theme,notifications);panel.append(sections,logout,actions);
    const toggle=document.createElement('button');toggle.id='mobileMoreToggle';toggle.type='button';toggle.className='sidebar-tab mobile-more-toggle';toggle.setAttribute('aria-controls','mobileMorePanel');toggle.setAttribute('aria-expanded','false');toggle.textContent='المزيد';
    tabs.append(toggle);nav.append(panel);
   });
@@ -179,6 +180,8 @@ test('browser: mobile More menu opens, exposes secondary destinations, closes on
   await page.addScriptTag({content:`window.$=id=>document.getElementById(id);window.setSidebarView=section=>{window.lastSidebarView=section};${templateSource.slice(scriptStart,scriptEnd)}document.querySelector('#channelsTab').onclick=()=>window.setSidebarView('channels');`});
   await page.locator('#mobileMoreToggle').click();
   assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'true');
+  const moreOrder=await page.locator('#mobileMorePanel').locator('button').evaluateAll(nodes=>nodes.map(node=>node.id));
+  assert.ok(moreOrder.indexOf('channelsTab')<moreOrder.indexOf('teamTab')&&moreOrder.indexOf('teamTab')<moreOrder.indexOf('logoutBtn'),'More menu order must be Channels, Team, then Logout');
   assert.equal(await page.locator('#mobileMorePanel').isVisible(),true);
   await page.locator('#channelsTab').click();
   assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'false');
