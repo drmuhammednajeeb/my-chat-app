@@ -401,8 +401,40 @@ try {
     const directorySearch = accountA.page.locator('#directorySearchInput');
     await directorySearch.waitFor({ state: 'visible', timeout: 15000 });
     await directorySearch.click();
+    await accountA.page.evaluate(() => {
+      const input = document.querySelector('#directorySearchInput');
+      window.__keyboardProbe = [];
+      for (const type of ['focusin', 'keydown', 'keypress', 'beforeinput', 'input', 'keyup', 'focusout']) {
+        document.addEventListener(type, event => {
+          if (event.target !== input) return;
+          window.__keyboardProbe.push({
+            type, key: event.key || null, inputType: event.inputType || null,
+            defaultPrevented: event.defaultPrevented, valueLength: input.value.length,
+            activeElement: document.activeElement?.id || document.activeElement?.tagName || null
+          });
+        }, true);
+      }
+    });
+    const directoryFocusBeforeTyping = await accountA.page.evaluate(() => {
+      const input = document.querySelector('#directorySearchInput');
+      const style = getComputedStyle(input);
+      return {
+        activeElement: document.activeElement?.id || document.activeElement?.tagName || null,
+        focused: document.activeElement === input, disabled: input.disabled, readOnly: input.readOnly,
+        parentHidden: input.parentElement?.classList.contains('hidden'),
+        pointerEvents: style.pointerEvents, visibility: style.visibility, display: style.display,
+        value: input.value
+      };
+    });
     await directorySearch.pressSequentially('KeyboardProbe');
-    assert.equal(await directorySearch.inputValue(), 'KeyboardProbe',
+    const directoryKeyboardProbe = await accountA.page.evaluate(() => ({
+      value: document.querySelector('#directorySearchInput')?.value ?? null,
+      events: window.__keyboardProbe || []
+    }));
+    console.log('BROWSER_E2E_DIRECTORY_KEYBOARD_DIAGNOSTIC=' + JSON.stringify({
+      before: directoryFocusBeforeTyping, after: directoryKeyboardProbe
+    }));
+    assert.equal(directoryKeyboardProbe.value, 'KeyboardProbe',
       'The real keyboard must enter text into the user-directory search field.');
     await accountA.page.locator('#chatsTab').click();
     console.log('BROWSER_E2E_KEYBOARD_TEXT_ENTRY=PASSED');
