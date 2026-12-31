@@ -12,7 +12,6 @@ on:
       - "service-worker.js"
       - "modules/auth-light.js"
       - "modules/auth-light.css"
-      - "modules/boot-failsafe.js"
       - "tests/auth-light.test.mjs"
       - "tests/boot-failsafe.test.mjs"
       - "tests/pages-build.test.mjs"
@@ -63,8 +62,6 @@ jobs:
         run: node --check scripts/build-pages.mjs
       - name: Validate smart login module syntax
         run: node --check modules/auth-light.js
-      - name: Validate boot failsafe module syntax
-        run: node --check modules/boot-failsafe.js
       - name: Run Pages artifact contract tests
         run: node --test tests/pages-build.test.mjs tests/runtime-config.test.mjs tests/runtime-config-deployment.test.mjs tests/auth-light.test.mjs tests/boot-failsafe.test.mjs
 
