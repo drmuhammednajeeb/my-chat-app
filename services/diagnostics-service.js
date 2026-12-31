@@ -47,16 +47,21 @@
 
   function stackLocation(stack) {
     const lines = String(stack || "").split("\n").slice(1);
+    let fallback = null;
     for (const line of lines) {
       if (/diagnostics-service\.js/.test(line)) continue;
       let match = line.match(/at\s+(.*?)\s+\((.*?):(\d+):(\d+)\)\s*$/);
-      if (match) return { function: cleanText(match[1], 120), file: cleanText(match[2].split("?")[0], 220), line: Number(match[3]), column: Number(match[4]) };
-      match = line.match(/at\s+(.*?):(\d+):(\d+)\s*$/);
-      if (match) return { function: "anonymous", file: cleanText(match[1].split("?")[0], 220), line: Number(match[2]), column: Number(match[3]) };
-      match = line.match(/^(.*?)@(.*?):(\d+):(\d+)\s*$/);
-      if (match) return { function: cleanText(match[1] || "anonymous", 120), file: cleanText(match[2].split("?")[0], 220), line: Number(match[3]), column: Number(match[4]) };
+      if (!match) match = line.match(/at\s+(.*?):(\d+):(\d+)\s*$/);
+      if (!match) match = line.match(/^(.*?)@(.*?):(\d+):(\d+)\s*$/);
+      if (!match) continue;
+      const candidate = match.length === 5
+        ? { function: cleanText(match[1] || "anonymous", 120), file: cleanText(match[2].split("?")[0], 220), line: Number(match[3]), column: Number(match[4]) }
+        : { function: "anonymous", file: cleanText(match[1].split("?")[0], 220), line: Number(match[2]), column: Number(match[3]) };
+      if (!fallback) fallback = candidate;
+      if (/(?:^|\\/)(?:index\.html|modules|services)\\//i.test(candidate.file)
+        || /(?:^|\\/)index\.html(?::|$)/i.test(candidate.file)) return candidate;
     }
-    return { function: "unknown", file: "unknown", line: null, column: null };
+    return fallback || { function: "unknown", file: "unknown", line: null, column: null };
   }
 
   function create(options = {}) {
@@ -166,6 +171,11 @@
         const endpoint = safeEndpoint(input);
         const method = String(init?.method || input?.method || "GET").toUpperCase();
         const category = classifyEndpoint(endpoint.path);
+        const callsite = stackLocation(new Error().stack);
+        const sourceContext = {
+          sourceFile: callsite.file, sourceFunction: callsite.function,
+          line: callsite.line, column: callsite.column
+        };
         let requestId = null;
         return callFetch(input, init).then(response => {
           requestId = response?.headers?.get?.("x-request-id")
@@ -178,7 +188,8 @@
               method,
               endpoint: endpoint.path,
               status: response.status,
-              requestId
+              requestId,
+              ...sourceContext
             });
           }
           return response;
@@ -189,7 +200,8 @@
               type: "network-request-error",
               operation: "fetch",
               method,
-              endpoint: endpoint.path
+              endpoint: endpoint.path,
+              ...sourceContext
             });
           }
           throw error;
