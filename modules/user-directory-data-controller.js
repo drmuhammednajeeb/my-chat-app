@@ -43,7 +43,7 @@
     }
     async function loadDirectory(resetPage = true) {
       if (!state.user || (!resetPage && loading)) return;
-      const diagnostics = root.BizmindDiagnostics;
+      const diagnostics = typeof window !== 'undefined' ? window.BizmindDiagnostics : null;
       const diagnosticStage = diagnostics?.beginStage?.('user_directory_search', { category: 'navigation', operation: 'directory-search', component: 'user-directory' });
       const userId = state.user.id;
       if (resetPage) { offset = 0; users = []; hasMore = false; requestId++; }
