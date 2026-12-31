@@ -266,14 +266,16 @@ async function assertApplicationShellLayout(page, mode) {
       chatPaddingBottom: chat ? parseFloat(getComputedStyle(chat).paddingBottom) : 0,
       navigationControlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab']
         .every(id => rail?.contains(document.getElementById(id))),
-      accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','appThemeToggle','logoutBtn']
+      accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','appThemeToggle']
         .every(id => header?.contains(document.getElementById(id))),
+      logoutControlInsideMore: !!rail?.querySelector('#mobileMorePanel')?.contains(document.getElementById('logoutBtn')),
+      logoutFollowsTeamInMore: (() => { const team=document.getElementById('teamTab'),logout=document.getElementById('logoutBtn'); return !!team&&!!logout&&team.parentElement===logout.parentElement&&!!(team.compareDocumentPosition(logout)&Node.DOCUMENT_POSITION_FOLLOWING); })(),
       listDoesNotOwnNavigation: !!rail && !!sidebar && rail.contains(document.getElementById('chatsTab'))
         && !sidebar.contains(document.getElementById('chatsTab'))
     };
   });
   assert.equal(metrics.appDisplay, 'grid', 'Application Shell must retain its explicit grid formatting context: ' + JSON.stringify({ display: metrics.appDisplay, columns: metrics.appGridTemplateColumns }));
-  for (const key of ['appVisible','headerVisible','railVisible','sidebarVisible','chatVisible','navigationControlsInsideRail','accountControlsInsideHeader','listDoesNotOwnNavigation']) {
+  for (const key of ['appVisible','headerVisible','railVisible','sidebarVisible','chatVisible','navigationControlsInsideRail','accountControlsInsideHeader','logoutControlInsideMore','logoutFollowsTeamInMore','listDoesNotOwnNavigation']) {
     assert.equal(metrics[key], true, 'Application Shell ' + mode + ': ' + key);
   }
   if (mode === 'desktop') {
