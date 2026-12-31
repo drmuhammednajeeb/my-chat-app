@@ -3,8 +3,8 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-/* v120 adds an independent startup-overlay failsafe to the application shell. */
-const CACHE_VERSION = "v120";
+/* v121 adds the central diagnostics service to the application shell. */
+const CACHE_VERSION = "v121";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([
@@ -31,6 +31,7 @@ self.addEventListener("install", event => {
       new URL("./lazy-module-loader.js", base).href,
       new URL("./modules/conversation-search.js", base).href,
       new URL("./modules/performance-analytics.js", base).href,
+      new URL("./modules/diagnostics-service.js", base).href,
       new URL("./modules/diagnostics-controller.js", base).href,
       new URL("./modules/notifications-controller.js", base).href,
       new URL("./modules/conversation-workspace.js", base).href,
