@@ -410,9 +410,17 @@ try {
     const nativeSearchProbe = accountA.page.locator('#keyboardProbeSearch');
     await nativeSearchProbe.click();
     await nativeSearchProbe.pressSequentially('NativeSearchProbe');
+    const nativeSearchModeProbe = accountA.page.locator('#keyboardProbeSearchMode');
+    await nativeSearchModeProbe.click();
+    await nativeSearchModeProbe.pressSequentially('NativeSearchModeProbe');
+    const nativeTextModeProbe = accountA.page.locator('#keyboardProbeTextMode');
+    await nativeTextModeProbe.click();
+    await nativeTextModeProbe.pressSequentially('NativeTextModeProbe');
     const nativeInputComparison = await accountA.page.evaluate(() => ({
       text: document.querySelector('#keyboardProbeText')?.value,
       search: document.querySelector('#keyboardProbeSearch')?.value,
+      searchMode: document.querySelector('#keyboardProbeSearchMode')?.value,
+      textMode: document.querySelector('#keyboardProbeTextMode')?.value,
       userAgent: navigator.userAgent
     }));
     console.log('BROWSER_E2E_NATIVE_INPUT_COMPARISON=' + JSON.stringify(nativeInputComparison));
@@ -420,7 +428,7 @@ try {
       'A plain text input must accept native Chromium keyboard text.');
     assert.equal(nativeInputComparison.search, 'NativeSearchProbe',
       'A native search input must accept native Chromium keyboard text.');
-    document.querySelector('#keyboard-probe-controls')?.remove();
+    await accountA.page.locator('#keyboard-probe-controls').evaluate(element => element.remove());
 
     console.log('BROWSER_E2E_STEP=verify keyboard text entry in the user directory search');
     await accountA.page.locator('#browseUsersBtn').click();
