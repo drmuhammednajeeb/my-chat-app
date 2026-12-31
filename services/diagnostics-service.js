@@ -72,6 +72,7 @@
     const errors = [];
     const counts = Object.create(null);
     const listeners = [];
+    const subscribers = new Set();
     let sequence = 0;
     let initialized = false;
     let disposed = false;
@@ -125,6 +126,7 @@
       errors.push(record);
       if (errors.length > MAX_ERRORS) errors.splice(0, errors.length - MAX_ERRORS);
       counts[category] = (counts[category] || 0) + 1;
+      for (const listener of subscribers) { try { listener(record); } catch (_) {} }
       return record;
     }
 
@@ -254,9 +256,16 @@
       });
     }
 
+    function subscribe(listener) {
+      if (typeof listener !== "function" || disposed) return () => {};
+      subscribers.add(listener);
+      return () => subscribers.delete(listener);
+    }
+
     function clear() {
       errors.length = 0;
       for (const key of Object.keys(counts)) delete counts[key];
+      for (const listener of subscribers) { try { listener(null); } catch (_) {} }
       return true;
     }
 
@@ -264,10 +273,11 @@
       if (disposed) return;
       disposed = true;
       listeners.splice(0).forEach(remove => { try { remove(); } catch (_) {} });
+      subscribers.clear();
       if (wrappedFetch && win.fetch === wrappedFetch && originalFetch) win.fetch = originalFetch;
     }
 
-    return Object.freeze({ init, capture, captureResult, track, getSnapshot, getStats, clear, dispose });
+    return Object.freeze({ init, capture, captureResult, track, subscribe, getSnapshot, getStats, clear, dispose });
   }
 
   root.BizmindDiagnosticsService = Object.freeze({ create });
