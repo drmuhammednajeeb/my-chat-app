@@ -36,7 +36,7 @@
     function warn(message, error) {
       try { logger.warn(message, error?.message || error || ""); } catch (_) {}
       try { root.BizmindDiagnostics?.capture?.(error || new Error(String(message)), {
-        category: "realtime", operation: "realtime-service"
+        category: "realtime", operation: "realtime-service", sourceFile: "services/realtime-service.js"
       }); } catch (_) {}
     }
 
