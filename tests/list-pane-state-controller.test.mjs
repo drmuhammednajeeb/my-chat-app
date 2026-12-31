@@ -271,8 +271,8 @@ test("conversation filter, list selection and workspace criteria are private to 
 
 test("directory search uses its dedicated input without changing the conversation search", () => {
   const h = harness();
-  h.go("users");
   h.search.value = "chat query";
+  h.go("users");
   h.directorySearch.value = "  ٩٧١١٢٣٤٥٦٧٨٩  ";
   h.controller.handleSearchInput();
   assert.equal(h.controller.getDirectoryCriteria().search, "٩٧١١٢٣٤٥٦٧٨٩");
