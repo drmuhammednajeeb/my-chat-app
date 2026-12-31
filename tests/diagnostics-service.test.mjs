@@ -147,10 +147,10 @@ test("central diagnostics is loaded before the controller in both HTML entry doc
   for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
     const service = html.indexOf('src="./services/diagnostics-service.js"');
     const controller = html.indexOf('src="./modules/diagnostics-controller.js"');
-    const bootstrap = html.indexOf("const diagnosticsService=window.BizmindDiagnosticsService.create");
-    assert.ok(service >= 0 && controller > service && bootstrap > controller, name + " has an invalid diagnostics boot order");
-    assert.ok(html.includes("diagnosticsService.init()"), name + " must initialize central diagnostics");
-    assert.ok(html.includes("diagnosticsService});"), name + " must inject central diagnostics into the panel controller");
+    const bootstrap = html.indexOf("window.BizmindDiagnostics=window.BizmindDiagnosticsService.create");
+    assert.ok(service >= 0 && bootstrap > service && controller > bootstrap, name + " has an invalid diagnostics boot order");
+    assert.ok(html.includes("window.BizmindDiagnostics.init()"), name + " must initialize central diagnostics before app startup");
+    assert.ok(html.includes("const diagnosticsService=window.BizmindDiagnostics;"), name + " must reuse the early diagnostics instance");
   }
   assert.match(workerSource, /const CACHE_VERSION = ["']v121["']/);
   assert.ok(workerSource.includes('new URL("./services/diagnostics-service.js", base).href'));
