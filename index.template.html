@@ -28,7 +28,73 @@
  window.__BIZMIND_THEME_PREFERENCE__=preference||'system';
 })();
 </script>
-<script src="./modules/boot-failsafe.js"></script>
+<script id="bootFailsafeScript">
+(function (root) {
+  "use strict";
+  const doc = root.document;
+  const FAILURE_MESSAGE = "تعذر إكمال تهيئة التطبيق تلقائياً. يمكنك إعادة تحميل الصفحة والمحاولة مجدداً.";
+  let finished = false;
+  let timer = null;
+
+  function cleanup() {
+    if (timer !== null) {
+      root.clearTimeout(timer);
+      timer = null;
+    }
+    root.removeEventListener("error", onError);
+    root.removeEventListener("unhandledrejection", onRejection);
+  }
+
+  function release(reason) {
+    if (finished) return false;
+    const html = doc && doc.documentElement;
+    if (!html || !html.classList || !html.classList.contains("auth-booting")) {
+      finished = true;
+      cleanup();
+      return false;
+    }
+
+    html.classList.remove("auth-booting");
+    if (html.dataset) html.dataset.bootFailsafe = reason || "unknown";
+
+    const bootScreen = doc.getElementById("boot-screen");
+    if (bootScreen) {
+      bootScreen.hidden = true;
+      bootScreen.setAttribute("aria-hidden", "true");
+    }
+
+    const auth = doc.getElementById("auth");
+    const app = doc.getElementById("app");
+    if (auth && (!app || app.classList.contains("hidden"))) {
+      auth.classList.remove("hidden");
+      const error = doc.getElementById("authError");
+      if (error && !String(error.textContent || "").trim()) {
+        error.textContent = FAILURE_MESSAGE;
+        error.classList.remove("hidden");
+      }
+    }
+
+    finished = true;
+    cleanup();
+    return true;
+  }
+
+  function onError(event) {
+    if (event && (event.error || typeof event.message === "string")) {
+      release("runtime-error");
+    }
+  }
+
+  function onRejection() {
+    release("unhandled-rejection");
+  }
+
+  root.addEventListener("error", onError);
+  root.addEventListener("unhandledrejection", onRejection);
+  timer = root.setTimeout(function () { release("timeout"); }, 15000);
+  root.__BIZMIND_BOOT_FAILSAFE__ = Object.freeze({ release: release });
+})(window);
+</script>
 <link rel="stylesheet" href="./modules/app-shell.css">
 
 <link rel="stylesheet" href="./modules/loading-diagnostics.css">
