@@ -454,6 +454,19 @@ try {
     await directoryClone.pressSequentially('DirectoryCloneProbe');
     const directoryCloneValue = await directoryClone.inputValue();
     console.log('BROWSER_E2E_DIRECTORY_CLONE_PROBE=' + JSON.stringify({ value: directoryCloneValue }));
+    await directorySearch.evaluate(input => {
+      input.__keyboardProbeParent = input.parentElement;
+      document.body.append(input);
+    });
+    await directorySearch.click();
+    await directorySearch.pressSequentially('MovedOriginalProbe');
+    const movedOriginalValue = await directorySearch.inputValue();
+    console.log('BROWSER_E2E_DIRECTORY_MOVED_ORIGINAL_PROBE=' + JSON.stringify({ value: movedOriginalValue }));
+    await directorySearch.evaluate(input => {
+      input.__keyboardProbeParent?.append(input);
+      delete input.__keyboardProbeParent;
+      input.value = '';
+    });
     await directorySearch.click();
     await accountA.page.evaluate(() => {
       const input = document.querySelector('#directorySearchInput');
