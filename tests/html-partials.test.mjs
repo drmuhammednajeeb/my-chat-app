@@ -34,7 +34,7 @@ test("each extracted partial preserves its root or named fragment boundaries and
     notificationsPanel: ["notificationsPanel","notificationsTitle","notificationUnreadTab","notificationAllTab","markAllNotificationsRead","closeNotifications","notificationList"],
     chatSearchPanel: ["chatSearchPanel","chatSearchInput","chatSearchClose","chatSearchResults"],
     pinnedBanner: ["pinnedBanner","pinnedJump","pinnedText","pinnedUnpin"],
-    userDirectoryPanel: ["directoryFilters","directoryHelp","directorySummary","directoryList","loadMoreUsers"],
+    userDirectoryPanel: ["directoryFilters","directorySearchInput","directoryHelp","directorySummary","directoryList","loadMoreUsers"],
     teamDashboard: ["teamDashboard","teamBackBtn","teamRefreshBtn","teamGeneratedAt","teamKpis","membershipAdminPanel","memberInviteEmails","createMembershipInvitesBtn","downloadMembershipInvitesBtn","membershipInviteResults","refreshMembershipAdminBtn","membershipPendingInvites","membershipMemberCount","membershipMembersList","teamDailyChart","teamMessageTotals","teamGroupSearch","teamGroupsList","teamGroupSelect","teamMemberSearch","teamActivityFilter","teamAddMemberSelect","teamAddMemberBtn","teamMembersList"],
     diagnosticsPanel: ["diagnosticsPanel","testComposerFocus","diagnosticsOutput"],
     statusPage: ["statusPage","statusPagePublish","statusPageBack","statusOwnHeading","statusOwnCard","statusFeedHeading","statusFeed","statusPageMessage"]
