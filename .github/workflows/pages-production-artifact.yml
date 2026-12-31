@@ -13,6 +13,7 @@ on:
       - "modules/auth-light.js"
       - "modules/auth-light.css"
       - "tests/auth-light.test.mjs"
+      - "tests/boot-failsafe.test.mjs"
       - "tests/pages-build.test.mjs"
       - ".github/workflows/pages-production-artifact.yml"
   push:
@@ -62,7 +63,7 @@ jobs:
       - name: Validate smart login module syntax
         run: node --check modules/auth-light.js
       - name: Run Pages artifact contract tests
-        run: node --test tests/pages-build.test.mjs tests/runtime-config.test.mjs tests/runtime-config-deployment.test.mjs tests/auth-light.test.mjs
+        run: node --test tests/pages-build.test.mjs tests/runtime-config.test.mjs tests/runtime-config-deployment.test.mjs tests/auth-light.test.mjs tests/boot-failsafe.test.mjs
 
   production-preflight:
     if: github.event_name == 'workflow_dispatch'

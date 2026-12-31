@@ -3,8 +3,8 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-/* v119 refreshes the shell after the conversation workspace classification UI update. */
-const CACHE_VERSION = "v119";
+/* v120 adds an independent startup-overlay failsafe to the application shell. */
+const CACHE_VERSION = "v120";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([

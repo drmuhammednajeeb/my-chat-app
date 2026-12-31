@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101a2a"><meta name="app-version" content="2026.12.19.1"><meta name="description" content="BizmindMakers Chat Pro — منصة محادثات حديثة وآمنة">
+<meta name="theme-color" content="#101a2a"><meta name="app-version" content="2026.12.31.1"><meta name="description" content="BizmindMakers Chat Pro — منصة محادثات حديثة وآمنة">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="./manifest.json"><link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png"><link rel="icon" type="image/png" sizes="1024x1024" href="./icon-1024.png"><link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
 <title>BizmindMakers Chat Pro</title>
@@ -27,6 +27,73 @@
  root.style.colorScheme=theme;
  window.__BIZMIND_THEME_PREFERENCE__=preference||'system';
 })();
+</script>
+<script id="bootFailsafeScript">
+(function (root) {
+  "use strict";
+  const doc = root.document;
+  const FAILURE_MESSAGE = "تعذر إكمال تهيئة التطبيق تلقائياً. يمكنك إعادة تحميل الصفحة والمحاولة مجدداً.";
+  let finished = false;
+  let timer = null;
+
+  function cleanup() {
+    if (timer !== null) {
+      root.clearTimeout(timer);
+      timer = null;
+    }
+    root.removeEventListener("error", onError);
+    root.removeEventListener("unhandledrejection", onRejection);
+  }
+
+  function release(reason) {
+    if (finished) return false;
+    const html = doc && doc.documentElement;
+    if (!html || !html.classList || !html.classList.contains("auth-booting")) {
+      finished = true;
+      cleanup();
+      return false;
+    }
+
+    html.classList.remove("auth-booting");
+    if (html.dataset) html.dataset.bootFailsafe = reason || "unknown";
+
+    const bootScreen = doc.getElementById("boot-screen");
+    if (bootScreen) {
+      bootScreen.hidden = true;
+      bootScreen.setAttribute("aria-hidden", "true");
+    }
+
+    const auth = doc.getElementById("auth");
+    const app = doc.getElementById("app");
+    if (auth && (!app || app.classList.contains("hidden"))) {
+      auth.classList.remove("hidden");
+      const error = doc.getElementById("authError");
+      if (error && !String(error.textContent || "").trim()) {
+        error.textContent = FAILURE_MESSAGE;
+        error.classList.remove("hidden");
+      }
+    }
+
+    finished = true;
+    cleanup();
+    return true;
+  }
+
+  function onError(event) {
+    if (event && (event.error || typeof event.message === "string")) {
+      release("runtime-error");
+    }
+  }
+
+  function onRejection() {
+    release("unhandled-rejection");
+  }
+
+  root.addEventListener("error", onError);
+  root.addEventListener("unhandledrejection", onRejection);
+  timer = root.setTimeout(function () { release("timeout"); }, 15000);
+  root.__BIZMIND_BOOT_FAILSAFE__ = Object.freeze({ release: release });
+})(window);
 </script>
 <link rel="stylesheet" href="./modules/app-shell.css">
 
