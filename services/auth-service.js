@@ -9,13 +9,26 @@
     for (const method of required) {
       if (typeof auth[method] !== 'function') throw new TypeError('AuthService requires auth.' + method);
     }
+    function invoke(method, args) {
+      return Promise.resolve().then(() => auth[method](...args)).then(result => {
+        if (result?.error) root.BizmindDiagnostics?.captureResult?.(result, {
+          category: 'auth', operation: method
+        });
+        return result;
+      }, error => {
+        root.BizmindDiagnostics?.capture?.(error, {
+          category: 'auth', operation: method, sourceFunction: 'AuthService.' + method
+        });
+        throw error;
+      });
+    }
     return Object.freeze({
-      getSession: (...args) => auth.getSession(...args),
-      signUp: (...args) => auth.signUp(...args),
-      signInWithPassword: (...args) => auth.signInWithPassword(...args),
-      signOut: (...args) => auth.signOut(...args),
-      resetPasswordForEmail: (...args) => auth.resetPasswordForEmail(...args),
-      resend: (...args) => auth.resend(...args),
+      getSession: (...args) => invoke('getSession', args),
+      signUp: (...args) => invoke('signUp', args),
+      signInWithPassword: (...args) => invoke('signInWithPassword', args),
+      signOut: (...args) => invoke('signOut', args),
+      resetPasswordForEmail: (...args) => invoke('resetPasswordForEmail', args),
+      resend: (...args) => invoke('resend', args),
       onAuthStateChange: (...args) => auth.onAuthStateChange(...args)
     });
   }
