@@ -916,6 +916,8 @@ function renderConversationStatus(title,description,loading=false){
 }
 
 async function performOpenConversation(c,lifecycle){
+ const d=typeof window!=='undefined'&&window.BizmindDiagnostics,s=d?.beginStage?.('conversation_open',{category:'navigation',operation:'open-conversation'});
+ try{
  if(!c?.id||!state.user?.id)return;
  const userId=state.user.id;
  const {openToken,isCurrentOpen}=lifecycle;
@@ -968,7 +970,9 @@ async function performOpenConversation(c,lifecycle){
  $('chatSub').textContent=isSelfConversation(c)?'مساحة شخصية · مراسلة نفسك':c.type==='group'?'مجموعة · '+(c.members||[]).length+' أعضاء':c.type==='channel'?'قناة إعلانات · '+(c.members||[]).length+' مشتركين':'محادثة خاصة';
  $('messageInput').disabled=!canPost;$('messageInput').placeholder=c.type==='channel'&&!canPost?'النشر متاح لمشرفي القناة فقط':'اكتب رسالتك هنا…';updateConversationMenu();resizeComposer();
  recordPerf('conversation_open',performance.now()-conversationOpenStarted,{success:true,latestOnly:true});
+ }catch(e){d?.failStage?.(s,e);throw e}finally{d?.completeStage?.(s)}
 }
+
 
 const CHAT_STICKERS=stickerRenderer.stickers;
 function encodeChatSticker(emoji){return stickerRenderer.encodeSticker(emoji)}
@@ -1225,6 +1229,7 @@ async function loadMessages(){
   markConversationReceipt,toast
  });
 }
+
 function compareMessagesChronologically(a,b){const timeDiff=new Date(a.created_at)-new Date(b.created_at);if(timeDiff)return timeDiff;const aid=String(a.id||''),bid=String(b.id||'');return aid<bid?-1:aid>bid?1:0}
 function rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds){
  if(state.active?.id!==conversationId)return false;
@@ -1690,6 +1695,7 @@ function resolveChatAttachmentMime(file){
  const extension=String(file?.name||'').split('.').pop().toLowerCase();
  return CHAT_ATTACHMENT_MIME_BY_EXTENSION[extension]||declared;
 }
+
 async function uploadAttachment(file,conversationId=state.active?.id,userId=state.user?.id){
  if(!conversationId||!userId)throw new Error('اختر محادثة أولاً');
  if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('الملف فارغ أو غير صالح');
@@ -1699,6 +1705,7 @@ async function uploadAttachment(file,conversationId=state.active?.id,userId=stat
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
  const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
 }
+
 async function cleanupUncommittedAttachment(attachment,userId){
  if(!attachment?.path||!userId)return false;
  try{
@@ -1821,6 +1828,7 @@ async function sendMessage(){
   }
  }finally{releaseMessageSendOwnership(sendContext)}
 }
+
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!attachmentDraft.getFile());updateDiagnostics()}
 $('messageInput').addEventListener('input',()=>{const input=$('messageInput');stickerRenderer.sanitizeComposerInput(input);resizeComposer();getConversationDraftController()?.saveCurrent(input.value,{userId:state.user?.id,conversationId:state.active?.id,enabled:!state.editTarget});if(input.value.trim())publishTyping(true);else publishTyping(false)});
 $('messageInput').addEventListener('blur',()=>{publishTyping(false);getConversationDraftController()?.flush({currentValue:$('messageInput').value,shouldCapture:()=>!state.editTarget})});

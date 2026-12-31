@@ -141,6 +141,10 @@ test("initialization is idempotent, clear resets retained diagnostics, and dispo
 
 const templateSource = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
 const assembledSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const controllerSource = await readFile(new URL("../modules/diagnostics-controller.js", import.meta.url), "utf8");
+const directorySource = await readFile(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
+const messageLoaderSource = await readFile(new URL("../modules/message-loader.js", import.meta.url), "utf8");
+const realtimeControllerSource = await readFile(new URL("../modules/conversation-realtime-controller.js", import.meta.url), "utf8");
 const workerSource = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 
@@ -153,7 +157,7 @@ test("central diagnostics is loaded before the controller in both HTML entry doc
     assert.ok(html.includes("window.BizmindDiagnostics.init()"), name + " must initialize central diagnostics before app startup");
     assert.ok(html.includes("const diagnosticsService=window.BizmindDiagnostics;"), name + " must reuse the early diagnostics instance");
   }
-  assert.match(workerSource, /const CACHE_VERSION = ["']v121["']/);
+  assert.match(workerSource, /const CACHE_VERSION = ["']v122["']/);
   assert.ok(workerSource.includes('new URL("./services/diagnostics-service.js", base).href'));
   const controllerEntry = contracts.modules.find(item => item.path === "modules/diagnostics-controller.js");
   assert.ok(controllerEntry?.dependsOn.includes("deps.diagnosticsService"));
@@ -205,4 +209,98 @@ test("zero snapshot limit returns an empty list", () => {
   const { service } = harness();
   service.capture(new Error("one"));
   assert.equal(service.getSnapshot(0).length, 0);
+});
+
+
+test("journey stages correlate failures with the active user-flow stage", async () => {
+  const { service } = harness();
+  const stage = service.beginStage("message_send", {
+    category: "messages", operation: "send-message", component: "composer"
+  });
+  const record = service.capture(new Error("send failed"), { category: "messages", operation: "insert-message" });
+  assert.equal(record.journey.stage, "message_send");
+  assert.equal(record.journey.stageId, stage.id);
+  assert.equal(record.journey.id, stage.journeyId);
+  const snapshot = service.getJourneySnapshot();
+  assert.equal(snapshot.activeStage.stage, "message_send");
+  assert.equal(snapshot.byStatus.running, 1);
+  service.completeStage(stage);
+  assert.equal(service.getJourneySnapshot().latest.status, "completed");
+  assert.equal(service.getJourneySnapshot().latest.durationMs >= 0, true);
+});
+
+test("failed stages create categorized errors with stage and operation attribution", () => {
+  const { service } = harness();
+  const stage = service.beginStage("realtime_connect", {
+    category: "realtime", operation: "conversation-subscribe"
+  });
+  const diagnostic = service.failStage(stage, new Error("channel timed out"));
+  assert.equal(diagnostic.category, "realtime");
+  assert.equal(diagnostic.journey.stage, "realtime_connect");
+  assert.equal(diagnostic.context.operation, "conversation-subscribe");
+  assert.equal(service.getJourneySnapshot().latest.status, "failed");
+  assert.equal(service.getJourneySnapshot().byStatus.failed, 1);
+});
+
+test("runStage preserves results and rejection semantics while recording outcomes", async () => {
+  const { service } = harness();
+  const result = await service.runStage("user_directory_search", async () => ({ data: ["safe"] }), {
+    category: "navigation", operation: "directory-search"
+  });
+  assert.deepEqual(result, { data: ["safe"] });
+  await assert.rejects(service.runStage("conversation_open", async () => {
+    throw new Error("conversation unavailable");
+  }, { category: "navigation", operation: "open-conversation" }), /conversation unavailable/);
+  const snapshot = service.getJourneySnapshot();
+  assert.equal(snapshot.byStatus.completed, 1);
+  assert.equal(snapshot.byStatus.failed, 1);
+  assert.equal(service.getSnapshot(1)[0].journey.stage, "conversation_open");
+});
+
+test("journey history is bounded and diagnostics remain page-memory-only", () => {
+  const { service } = harness();
+  for (let index = 0; index < 45; index += 1) {
+    const stage = service.beginStage("stage-" + index);
+    service.completeStage(stage);
+  }
+  const snapshot = service.getJourneySnapshot();
+  assert.equal(snapshot.stages.length, 40);
+  assert.equal(snapshot.stages[0].stage, "stage-5");
+  assert.equal(snapshot.byStatus.completed, 40);
+  assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|sendBeacon/);
+});
+
+
+test("browser entry and domain controllers instrument the critical journey boundaries", () => {
+  for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
+    for (const stage of ["conversation_open"]) {
+      assert.ok(html.includes("'" + stage + "'"), name + " is missing " + stage + " journey instrumentation");
+    }
+  }
+  assert.ok(source.includes('"attachment_upload"'), "central fetch boundary must start attachment upload stages");
+  assert.ok(source.includes('"message_send"'), "central fetch boundary must start message send stages");
+  assert.ok(directorySource.includes("beginStage?.('user_directory_search'"), "directory controller must start a search stage");
+  assert.ok(directorySource.includes("failStage?.(diagnosticStage"), "directory controller must record failed searches");
+  assert.ok(messageLoaderSource.includes("beginStage?.('message_history_load'"), "message loader must start a history stage");
+  assert.ok(realtimeControllerSource.includes("beginStage?.('realtime_connect'"), "Realtime controller must start a connection stage");
+  assert.ok(controllerSource.includes("journey:diagnosticsService?.getJourneySnapshot?.()"), "diagnostics panel must expose journey history");
+});
+
+
+test("Supabase write requests are correlated with message and attachment journey stages", async () => {
+  const { window, service } = harness(async () => ({
+    ok: false, status: 503, headers: { get: () => "request-test-1" }
+  }));
+  service.init();
+  await window.fetch("https://project.supabase.co/rest/v1/chat_messages", { method: "POST" });
+  let record = service.getSnapshot(1)[0];
+  assert.equal(record.category, "messages");
+  assert.equal(record.journey.stage, "message_send");
+  assert.equal(record.context.requestId, "request-test-1");
+  service.clear();
+  await window.fetch("https://project.supabase.co/storage/v1/object/chat-media/example.bin", { method: "POST" });
+  record = service.getSnapshot(1)[0];
+  assert.equal(record.category, "attachment");
+  assert.equal(record.journey.stage, "attachment_upload");
+  assert.equal(service.getJourneySnapshot().byStatus.failed, 1);
 });

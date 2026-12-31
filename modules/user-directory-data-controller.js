@@ -43,6 +43,8 @@
     }
     async function loadDirectory(resetPage = true) {
       if (!state.user || (!resetPage && loading)) return;
+      const diagnostics = typeof window !== 'undefined' ? window.BizmindDiagnostics : null;
+      const diagnosticStage = diagnostics?.beginStage?.('user_directory_search', { category: 'navigation', operation: 'directory-search', component: 'user-directory' });
       const userId = state.user.id;
       if (resetPage) { offset = 0; users = []; hasMore = false; requestId++; }
       const requestToken = requestId;
@@ -61,10 +63,11 @@
         }));
       } catch (caught) { error = caught; }
       recordPerf('directory_query', performanceRef.now() - started, { success: !error, rows: data?.length || 0 });
-      if (requestToken !== requestId) return;
-      if (state.user?.id !== userId) { loading = false; return; }
+      if (requestToken !== requestId) { diagnostics?.completeStage?.(diagnosticStage); return; }
+      if (state.user?.id !== userId) { loading = false; diagnostics?.completeStage?.(diagnosticStage); return; }
       loading = false;
       if (error) {
+        diagnostics?.failStage?.(diagnosticStage, error, { category: 'navigation', operation: 'directory-search' });
         consoleRef.error('Directory search failed:', error);
         if (resetPage) $('directoryList').replaceChildren();
         const box = documentRef.createElement('div');
@@ -85,6 +88,7 @@
       $('loadMoreUsers').classList.toggle('hidden', !hasMore || state.sidebarView !== 'users');
       $('loadMoreUsers').disabled = false;
       $('loadMoreUsers').textContent = 'عرض المزيد من المستخدمين';
+      diagnostics?.completeStage?.(diagnosticStage);
     }
     return Object.freeze({ loadDirectory, reset, mergeProfile, getSnapshot });
   }

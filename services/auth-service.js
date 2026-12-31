@@ -10,13 +10,26 @@
       if (typeof auth[method] !== 'function') throw new TypeError('AuthService requires auth.' + method);
     }
     function invoke(method, args) {
+      const diagnostics = root.BizmindDiagnostics;
+      const stageName = method === 'signInWithPassword' || method === 'signUp'
+        ? 'authentication'
+        : method === 'getSession'
+          ? 'session_restore'
+          : method === 'signOut'
+            ? 'logout'
+            : 'authentication';
+      const stage = diagnostics?.beginStage?.(stageName, {
+        category: 'auth', operation: method, component: 'AuthService'
+      });
       return Promise.resolve().then(() => auth[method](...args)).then(result => {
-        if (result?.error) root.BizmindDiagnostics?.captureResult?.(result, {
-          category: 'auth', operation: method
-        });
+        if (result?.error) {
+          if (stage) diagnostics.failStage(stage, result.error, { category: 'auth', operation: method });
+          else diagnostics?.captureResult?.(result, { category: 'auth', operation: method });
+        } else if (stage) diagnostics.completeStage(stage);
         return result;
       }, error => {
-        root.BizmindDiagnostics?.capture?.(error, {
+        if (stage) diagnostics.failStage(stage, error, { category: 'auth', operation: method });
+        else diagnostics?.capture?.(error, {
           category: 'auth', operation: method, sourceFile: 'services/auth-service.js', sourceFunction: 'AuthService.' + method
         });
         throw error;
