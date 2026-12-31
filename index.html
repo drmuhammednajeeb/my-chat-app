@@ -1022,12 +1022,22 @@ async function performOpenConversation(c,lifecycle){
   if(c.type==='group')await loadGroupSettings(c.id,openToken,userId);else state.groupSettings=null;
   if(!isCurrentOpen())return;
   await loadUserConversationSettings(c.id,openToken,userId);
+ })();
+ await Promise.all([messageLoadPromise,starredLoadPromise,settingsLoadPromise]);
+ if(!isCurrentOpen())return;
+ const myRole=(c.members||[]).find(m=>m.user_id===state.user.id)?.role;
+ const canPost=(c.type!=='channel'||myRole==='owner'||myRole==='admin')&&!(c.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(myRole));
+ $('shareChannelBtn').classList.toggle('hidden',c.type!=='channel'||!(c.created_by===state.user.id||myRole==='owner'||myRole==='admin'));
+ $('chatSub').textContent=isSelfConversation(c)?'مساحة شخصية · مراسلة نفسك':c.type==='group'?'مجموعة · '+(c.members||[]).length+' أعضاء':c.type==='channel'?'قناة إعلانات · '+(c.members||[]).length+' مشتركين':'محادثة خاصة';
+ $('messageInput').disabled=!canPost;$('messageInput').placeholder=c.type==='channel'&&!canPost?'النشر متاح لمشرفي القناة فقط':'اكتب رسالتك هنا…';updateConversationMenu();resizeComposer();
+ recordPerf('conversation_open',performance.now()-conversationOpenStarted,{success:true,latestOnly:true});
  };
  const diagnostics=window.BizmindDiagnostics;
  return diagnostics?.runStage
   ? diagnostics.runStage('conversation_open',operation,{category:'navigation',operation:'open-conversation',component:'conversation-lifecycle',failureWhenFalse:true})
   : operation();
 }
+
 
 const CHAT_STICKERS=stickerRenderer.stickers;
 function encodeChatSticker(emoji){return stickerRenderer.encodeSticker(emoji)}
@@ -1286,6 +1296,7 @@ async function loadMessages(){
   ? diagnostics.runStage('message_history_load',operation,{category:'messages',operation:'load-message-history',component:'message-loader',failureWhenFalse:true})
   : operation();
 }
+
 function compareMessagesChronologically(a,b){const timeDiff=new Date(a.created_at)-new Date(b.created_at);if(timeDiff)return timeDiff;const aid=String(a.id||''),bid=String(b.id||'');return aid<bid?-1:aid>bid?1:0}
 function rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds){
  if(state.active?.id!==conversationId)return false;
@@ -1582,7 +1593,6 @@ function releaseConversationRealtimeChannels(userId=state.user?.id){
  ]);
 }
 async function subscribeConversation(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
- if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return false;
  const operation=async()=>{
  const id=state.active?.id,userId=expectedUserId;
  state.channel=null;state.typingChannel=null;
@@ -1683,7 +1693,77 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   console.warn('Typing realtime subscription failed:',error?.message||error);
  }
  return true;
+}
+async function editMessage(m){beginEditMessage(m)}
+function canDeleteMessageForMe(message){return messageLifecycle.canDeleteForMe(message)}
+function canDeleteMessageForEveryone(message){return messageLifecycle.canDeleteForEveryone(message)}
+async function loadHiddenMessageIds(conversationId){return messageLifecycle.loadHiddenMessageIds(conversationId)}
+async function hideMessageForMe(message){
+ if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}
+ if(!message?.id||!message.conversation_id||!state.user?.id)return false;
+ try{
+  const hidden=await messageLifecycle.hideForMe(message);
+  if(!hidden)return false;
+  // Remove the hidden row from eve …
+  messageTimelineStore.remove(message.id,{conversationId:message.conversation_id});
+  messageRenderIndex.delete(message.id);state.renderingMessageIds?.delete(message.id);historyIndex.delete(message.id);
+  replyParentCache.delete(message.id);state.privateReplyContexts?.delete(message.id);
+  pinStore.delete(message.id);state.selectedMessageIds?.delete(message.id);state.starredMessageIds?.delete(message.id);
+  if(state.replyTarget?.id===message.id)state.replyTarget=null;
+  if(state.editTarget?.id===message.id)state.editTarget=null;
+  if(state.privateReplyPending?.sourceMessageId===message.id)state.privateReplyPending=null;
+  const row=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===message.id);row?.remove();
+  renderComposerContext();resizeComposer();reconcileMessageTimeline($('messages'));renderPinnedBanner();
+  toast('أُخفيت الرسالة من حسابك فقط');return true;
+ }catch(error){console.error('Hide message for me failed:',error);toast('تعذر إخفاء الرسالة. قد تحتاج إلى تحديث قاعدة البيانات');return false}
+}
+async function deleteMessageForEveryone(message){
+ if(!messageLifecycle.canDeleteForEveryone(message)){toast('حذف الرسالة لدى الجميع متاح لصاحبها خلال أول 15 دقيقة فقط');return false}
+ try{
+  const deleted=await messageLifecycle.deleteForEveryone(message);
+  if(!deleted)return false;
+  if(state.replyTarget?.id===message.id)cancelComposerContext();
+  handleMessageUpdateRealtime({new:deleted},deleted.conversation_id);return true;
+ }catch(error){console.error('Secure message delete failed:',error);toast(error?.message||'تعذر حذف الرسالة لدى الجميع');return false}
+}
+function deleteMessage(message){
+ if(!message||message.deleted_at)return;
+ const content=document.createElement('div');content.className='message-delete-choice';
+ const note=document.createElement('p');note.textContent='اختر مكان حذف الرسالة. حذفها لديك لا يؤثر على بقية المشاركين.';content.append(note);
+ const actions=document.createElement('div');actions.className='message-delete-choice-actions';
+ const local=document.createElement('button');local.type='button';local.className='message-delete-local';local.textContent='حذف لديّ';local.disabled=!canDeleteMessageForMe(message);
+ local.title=local.disabled?'الرسالة غير متاحة للإخفاء':'إخفاء الرسالة من حسابك فقط';
+ local.onclick=async()=>{document.querySelector('.message-detail-overlay')?.remove();await hideMessageForMe(message)};
+ const everyone=document.createElement('button');everyone.type='button';everyone.className='message-delete-everyone';everyone.textContent='حذف لدى الجميع';everyone.disabled=!canDeleteMessageForEveryone(message);
+ everyone.title=everyone.disabled?'متاح لصاحب الرسالة خلال 15 دقيقة من إرسالها':'حذف لدى جميع المشاركين';
+ everyone.onclick=async()=>{if(!confirm('سيتم حذف الرسالة لدى جميع المشاركين ولا يمكن التراجع. هل تريد المتابعة؟'))return;document.querySelector('.message-detail-overlay')?.remove();await deleteMessageForEveryone(message)};
+ actions.append(local,everyone);content.append(actions);showMessageDetailModal('حذف الرسالة',content);
+}
+function showAttachmentPreview(file,label){
+ const preview=$('attachmentPreview');preview.replaceChildren();
+ const text=document.createElement('span');text.textContent=label||('المرفق المحدد: '+file.name+' ('+Math.ceil(file.size/1024)+' كيلوبايت)');
+ preview.append(text);
+ const clear=document.createElement('button');clear.type='button';clear.textContent='إزالة';
+ clear.style.cssText='margin-inline-start:12px;border:0;background:transparent;color:#dc5555;cursor:pointer;font:inherit';
+ clear.onclick=()=>{if(!attachmentDraft.clear(file))return;$('fileInput').value='';preview.classList.add('hidden');preview.replaceChildren();resizeComposer()};
+ preview.append(clear);preview.classList.remove('hidden');
+}
+const CHAT_ATTACHMENT_MIME_BY_EXTENSION={
+ jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
+ pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',
+ doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+ xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+ ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+ txt:'text/plain',csv:'text/csv',m4a:'audio/mp4',mp3:'audio/mpeg',ogg:'audio/ogg',wav:'audio/wav',aac:'audio/aac'
+};
+const CHAT_ATTACHMENT_ALLOWED_MIME_TYPES=new Set([...Object.values(CHAT_ATTACHMENT_MIME_BY_EXTENSION),'audio/webm']);
+function resolveChatAttachmentMime(file){
+ const declared=String(file?.type||'').split(';')[0].trim().toLowerCase();
+ if(declared&&declared!=='application/octet-stream')return declared;
+ const extension=String(file?.name||'').split('.').pop().toLowerCase();
+ return CHAT_ATTACHMENT_MIME_BY_EXTENSION[extension]||declared;
  };
+ if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return operation();
  const diagnostics=window.BizmindDiagnostics;
  return diagnostics?.runStage
   ? diagnostics.runStage('realtime_connect',operation,{category:'realtime',operation:'conversation-subscribe',component:'conversation-realtime',failureWhenFalse:true})
@@ -1744,7 +1824,6 @@ function releaseMessageSendOwnership(context){
  state.uploading=false;state.uploadingSendGeneration=0;resizeComposer();return true;
 }
 async function sendMessage(){
-
  if(voiceRecorder.isActive()){toast('أرسل التسجيل أو ألغِه أولاً قبل إرسال رسالة أخرى');return}
  const activeConversation=state.active,draftValue=$('messageInput').value,content=stickerRenderer.getComposerContent($('messageInput')),file=attachmentDraft.getFile(),conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
  const activeRole=(activeConversation?.members||[]).find(m=>m.user_id===userId)?.role;if(activeConversation?.type==='channel'&&!['owner','admin'].includes(activeRole)){toast('النشر في هذه القناة مخصص للمشرفين');return}if(activeConversation?.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(activeRole)){toast('الإرسال متاح لمشرفي المجموعة فقط');return}
@@ -1831,8 +1910,7 @@ async function sendMessage(){
    }
    syncConversationPreview(savedMessage);
   }
- }finally{releaseMessageSendOwnership(sendContext)}
- diagnostics?.completeStage?.(stage);
+ }catch(error){diagnostics?.failStage?.(stage,error,{category:'messages',operation:'send-message',component:'composer'});throw error}finally{releaseMessageSendOwnership(sendContext);diagnostics?.completeStage?.(stage)}
 }
 
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!attachmentDraft.getFile());updateDiagnostics()}
