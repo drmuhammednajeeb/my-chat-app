@@ -21,7 +21,8 @@
    const input=$('messageInput'),wrap=document.querySelector('.composer-wrap'),rect=input?.getBoundingClientRect();let hit=null;
    if(rect&&rect.width&&rect.height){const el=document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2);hit=el?{tag:el.tagName,id:el.id||'',className:typeof el.className==='string'?el.className:'',isComposer:!!wrap?.contains(el)}:null}
    diagnosticsState.lastHitTest={inputRect:rect?{x:Math.round(rect.x),y:Math.round(rect.y),width:Math.round(rect.width),height:Math.round(rect.height)}:null,hit,computed:input?{display:window.getComputedStyle(input).display,visibility:window.getComputedStyle(input).visibility,pointerEvents:window.getComputedStyle(input).pointerEvents,zIndex:window.getComputedStyle(input).zIndex}:null};
-   const out={journey:diagnosticsService?.getJourneySnapshot?.()||null};\n   const journey=out.journey;
+   const out={journey:diagnosticsService?.getJourneySnapshot?.()||null};
+   const journey=out.journey;
    const errors=diagnosticsService?.getSnapshot?.(30)||[];
    const latestError=errors.length?errors[errors.length-1]:null;
    const categoryNames={javascript:'خلل داخلي في التطبيق',auth:'مشكلة في تسجيل الدخول أو الجلسة',rpc:'تعذر تنفيذ طلب داخلي',supabase:'مشكلة في الاتصال بقاعدة البيانات',attachment:'مشكلة في رفع أو تحميل مرفق',realtime:'انقطاع التحديثات الفورية',messages:'مشكلة في تحميل الرسائل أو إرسالها',navigation:'مشكلة في البحث أو التنقل','module-load':'تعذر تحميل جزء من التطبيق',network:'مشكلة في الاتصال بالإنترنت',ui:'مشكلة في عرض واجهة التطبيق'};
@@ -34,7 +35,7 @@
    const lines=['حالة الفحص','الحالة العامة: '+(errors.length?'تم رصد ملاحظات تحتاج إلى مراجعة':'لا توجد أخطاء مسجلة حالياً'),'عدد الأخطاء الحديثة: '+errors.length,'آخر مرحلة: '+stageLabel+' — '+stageStatus,'الاتصال والتحديث الفوري: '+realtimeLabel,'الرسائل الموجودة في المحادثة: '+(state.messages?.length||0),'حقل الكتابة: '+composerLabel];
    if(latestError){lines.push('آخر مشكلة: '+(categoryNames[latestError.category]||'مشكلة تقنية داخل التطبيق'));lines.push('ما الذي تفعله؟ جرّب تحديث التطبيق. إذا تكررت المشكلة، أرسل هذه الشاشة لفريق الدعم.');}
    else lines.push('لا يلزم إجراء الآن. إذا لاحظت خللاً، افتح الفحص مرة أخرى بعد حدوثه.');
-   const output=$('diagnosticsOutput');if(output)output.textContent=lines.join('\\n');
+   const output=$('diagnosticsOutput');if(output)output.textContent=lines.join('\n');
   }
   function log(event,details={}){if(disposed)return;const d=diagnosticsState;d.events.push({at:new Date().toLocaleTimeString('en-GB'),event,details});if(d.events.length>18)d.events.shift();updateDiagnostics()}
   function recordComposerInteraction(event){if($('diagnosticsPanel')?.hidden||disposed)return;const wrap=document.querySelector('.composer-wrap'),target=event.target;if(!wrap?.contains(target))return;const item={event:event.type,target:target?.id||target?.tagName||'unknown',at:new Date().toLocaleTimeString('en-GB'),activeElement:document.activeElement?.id||document.activeElement?.tagName||'unknown',keyCategory:event.type==='keydown'?classifyKey(event.key):undefined};diagnosticsState.composerInteractions.push(item);if(diagnosticsState.composerInteractions.length>20)diagnosticsState.composerInteractions.shift();updateDiagnostics()}
