@@ -978,123 +978,55 @@ function renderConversationStatus(title,description,loading=false){
 }
 
 async function performOpenConversation(c,lifecycle){
+ const operation=async()=>{
+ if(!c?.id||!state.user?.id)return;
+ const userId=state.user.id;
+ const {openToken,isCurrentOpen}=lifecycle;
+ closeGroupManagement();voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
+ const conversationOpenStarted=performance.now();
+ if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
+ if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
+ activateConversationDraft(c.id,userId);
+ state.active=c;state.groupSettings=null;$('messageInput').disabled=true;$('messageInput').placeholder='جارٍ تحميل المحادثة…';renderConversationStatus('جارٍ تحميل المحادثة','يرجى الانتظار حتى تكتمل تهيئة المحادثة.',true);state.hiddenMessageIds=new Set();state.hiddenMessageIdsReady=false;historyIndex.clear();messageReactions.reset();state.activeChatPreference=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
+ applyDirectChatTheme();messageTimelineStore.clear();state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;$('messages').style.overflowAnchor='';
+ state.messagePollCursor=null;state.messagePollLastCheckedAt=null;state.messagePollOffset=0;state.messagePollOffsetConversationId=c.id;state.newMessageCount=0;updateNewMessagesIndicator();
+ $('chatSearchPanel').classList.add('hidden');$('chatSearchInput').value='';
+ pinStore.clear();replyParentCache.clear();state.privateReplyContexts=new Map();
+ state.replyTarget=null;state.editTarget=null;renderComposerContext();renderPinnedBanner();
+ messageRenderIndex.clear();state.renderingMessageIds.clear();
+ diagLog('conversation-open',{id:c.id,openToken});renderConversations();$('chatTitle').textContent=convName(c);renderChatAvatar(c);
+ $('messages').scrollTop=$('messages').scrollHeight;
+ if(innerWidth<=760)$('sidebar').classList.add('closed');
+ // Load per-user visibility before …
+ void subscribeProfileUpdates(c).catch(error=>console.warn("Profile realtime subscription failed:",error));
+ let hiddenStateReady=false;
+ const messageLoadPromise=loadHiddenMessageIds(c.id).then(async loaded=>{
+  if(!isCurrentOpen())return false;
+  if(!loaded){if(isCurrentOpen()){renderConversationStatus('تعذر تحميل المحادثة','تعذر تحميل إعدادات الخصوصية. أعد فتح المحادثة للمحاولة.');toast('تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة للمحاولة مجدداً.')}return false;}
+  hiddenStateReady=true;
+  if(!isCurrentOpen())return false;
+  // The visibility gate above is mandatory. Once it succeeds, the initial
+  // message query and Realtime handshake can proceed concurrently: the channel
+  // handlers are now protected by the verified per-user hidden-message state.
+  const realtimeSubscriptionPromise=subscribeConversation(openToken,userId).catch(error=>{
+   console.warn('Conversation Realtime subscription failed:',error);
+   return false;
+  });
+  const initialMessagesPromise=loadMessages();
+  const [,messagesLoaded]=await Promise.all([realtimeSubscriptionPromise,initialMessagesPromise]);
+  if(!isCurrentOpen())return false;
+  return messagesLoaded;
+ }).finally(()=>{if(hiddenStateReady&&isCurrentOpen())startMessagePolling(c.id)});
+ const starredLoadPromise=loadStarredMessageIds(c.id,openToken,userId);
+ const settingsLoadPromise=(async()=>{
+  if(c.type==='group')await loadGroupSettings(c.id,openToken,userId);else state.groupSettings=null;
+  if(!isCurrentOpen())return;
+  await loadUserConversationSettings(c.id,openToken,userId);
+ };
  const diagnostics=window.BizmindDiagnostics;
- if(!diagnostics?.runStage)return (async()=>{
- if(!c?.id||!state.user?.id)return;
- const userId=state.user.id;
- const {openToken,isCurrentOpen}=lifecycle;
- closeGroupManagement();voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
- const conversationOpenStarted=performance.now();
- if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
- if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
- activateConversationDraft(c.id,userId);
- state.active=c;state.groupSettings=null;$('messageInput').disabled=true;$('messageInput').placeholder='جارٍ تحميل المحادثة…';renderConversationStatus('جارٍ تحميل المحادثة','يرجى الانتظار حتى تكتمل تهيئة المحادثة.',true);state.hiddenMessageIds=new Set();state.hiddenMessageIdsReady=false;historyIndex.clear();messageReactions.reset();state.activeChatPreference=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
- applyDirectChatTheme();messageTimelineStore.clear();state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;$('messages').style.overflowAnchor='';
- state.messagePollCursor=null;state.messagePollLastCheckedAt=null;state.messagePollOffset=0;state.messagePollOffsetConversationId=c.id;state.newMessageCount=0;updateNewMessagesIndicator();
- $('chatSearchPanel').classList.add('hidden');$('chatSearchInput').value='';
- pinStore.clear();replyParentCache.clear();state.privateReplyContexts=new Map();
- state.replyTarget=null;state.editTarget=null;renderComposerContext();renderPinnedBanner();
- messageRenderIndex.clear();state.renderingMessageIds.clear();
- diagLog('conversation-open',{id:c.id,openToken});renderConversations();$('chatTitle').textContent=convName(c);renderChatAvatar(c);
- $('messages').scrollTop=$('messages').scrollHeight;
- if(innerWidth<=760)$('sidebar').classList.add('closed');
- // Load per-user visibility before …
- void subscribeProfileUpdates(c).catch(error=>console.warn("Profile realtime subscription failed:",error));
- let hiddenStateReady=false;
- const messageLoadPromise=loadHiddenMessageIds(c.id).then(async loaded=>{
-  if(!isCurrentOpen())return false;
-  if(!loaded){if(isCurrentOpen()){renderConversationStatus('تعذر تحميل المحادثة','تعذر تحميل إعدادات الخصوصية. أعد فتح المحادثة للمحاولة.');toast('تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة للمحاولة مجدداً.')}return false;}
-  hiddenStateReady=true;
-  if(!isCurrentOpen())return false;
-  // The visibility gate above is mandatory. Once it succeeds, the initial
-  // message query and Realtime handshake can proceed concurrently: the channel
-  // handlers are now protected by the verified per-user hidden-message state.
-  const realtimeSubscriptionPromise=subscribeConversation(openToken,userId).catch(error=>{
-   console.warn('Conversation Realtime subscription failed:',error);
-   return false;
-  });
-  const initialMessagesPromise=loadMessages();
-  const [,messagesLoaded]=await Promise.all([realtimeSubscriptionPromise,initialMessagesPromise]);
-  if(!isCurrentOpen())return false;
-  return messagesLoaded;
- }).finally(()=>{if(hiddenStateReady&&isCurrentOpen())startMessagePolling(c.id)});
- const starredLoadPromise=loadStarredMessageIds(c.id,openToken,userId);
- const settingsLoadPromise=(async()=>{
-  if(c.type==='group')await loadGroupSettings(c.id,openToken,userId);else state.groupSettings=null;
-  if(!isCurrentOpen())return;
-  await loadUserConversationSettings(c.id,openToken,userId);
- })();
- await Promise.all([messageLoadPromise,starredLoadPromise,settingsLoadPromise]);
- if(!isCurrentOpen())return;
- const myRole=(c.members||[]).find(m=>m.user_id===state.user.id)?.role;
- const canPost=(c.type!=='channel'||myRole==='owner'||myRole==='admin')&&!(c.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(myRole));
- $('shareChannelBtn').classList.toggle('hidden',c.type!=='channel'||!(c.created_by===state.user.id||myRole==='owner'||myRole==='admin'));
- $('chatSub').textContent=isSelfConversation(c)?'مساحة شخصية · مراسلة نفسك':c.type==='group'?'مجموعة · '+(c.members||[]).length+' أعضاء':c.type==='channel'?'قناة إعلانات · '+(c.members||[]).length+' مشتركين':'محادثة خاصة';
- $('messageInput').disabled=!canPost;$('messageInput').placeholder=c.type==='channel'&&!canPost?'النشر متاح لمشرفي القناة فقط':'اكتب رسالتك هنا…';updateConversationMenu();resizeComposer();
- recordPerf('conversation_open',performance.now()-conversationOpenStarted,{success:true,latestOnly:true});
- })();
- return diagnostics.runStage('conversation_open',async()=>{
- if(!c?.id||!state.user?.id)return;
- const userId=state.user.id;
- const {openToken,isCurrentOpen}=lifecycle;
- closeGroupManagement();voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
- const conversationOpenStarted=performance.now();
- if(voiceRecorder.isActive()){voiceRecorder.cancel();toast('تم إلغاء التسجيل عند الانتقال إلى محادثة أخرى')}
- if(state.editTarget){$('messageInput').value='';attachmentDraft.clear();$('fileInput').value='';$('attachmentPreview').classList.add('hidden')}
- activateConversationDraft(c.id,userId);
- state.active=c;state.groupSettings=null;$('messageInput').disabled=true;$('messageInput').placeholder='جارٍ تحميل المحادثة…';renderConversationStatus('جارٍ تحميل المحادثة','يرجى الانتظار حتى تكتمل تهيئة المحادثة.',true);state.hiddenMessageIds=new Set();state.hiddenMessageIdsReady=false;historyIndex.clear();messageReactions.reset();state.activeChatPreference=state.chatPrefs.get(c.id)||{theme:'dark',cleared_before:null,is_shortcut:false,is_archived:false};
- applyDirectChatTheme();messageTimelineStore.clear();state.hasMoreMessages=false;state.loadingOlderMessages=false;state.loadingOlderRequestId=null;state.batchRenderingMessages=false;state.batchRenderingConversationId=null;$('messages').style.overflowAnchor='';
- state.messagePollCursor=null;state.messagePollLastCheckedAt=null;state.messagePollOffset=0;state.messagePollOffsetConversationId=c.id;state.newMessageCount=0;updateNewMessagesIndicator();
- $('chatSearchPanel').classList.add('hidden');$('chatSearchInput').value='';
- pinStore.clear();replyParentCache.clear();state.privateReplyContexts=new Map();
- state.replyTarget=null;state.editTarget=null;renderComposerContext();renderPinnedBanner();
- messageRenderIndex.clear();state.renderingMessageIds.clear();
- diagLog('conversation-open',{id:c.id,openToken});renderConversations();$('chatTitle').textContent=convName(c);renderChatAvatar(c);
- $('messages').scrollTop=$('messages').scrollHeight;
- if(innerWidth<=760)$('sidebar').classList.add('closed');
- // Load per-user visibility before …
- void subscribeProfileUpdates(c).catch(error=>console.warn("Profile realtime subscription failed:",error));
- let hiddenStateReady=false;
- const messageLoadPromise=loadHiddenMessageIds(c.id).then(async loaded=>{
-  if(!isCurrentOpen())return false;
-  if(!loaded){if(isCurrentOpen()){renderConversationStatus('تعذر تحميل المحادثة','تعذر تحميل إعدادات الخصوصية. أعد فتح المحادثة للمحاولة.');toast('تعذر تحميل إعدادات إخفاء الرسائل. أعد فتح المحادثة للمحاولة مجدداً.')}return false;}
-  hiddenStateReady=true;
-  if(!isCurrentOpen())return false;
-  // The visibility gate above is mandatory. Once it succeeds, the initial
-  // message query and Realtime handshake can proceed concurrently: the channel
-  // handlers are now protected by the verified per-user hidden-message state.
-  const realtimeSubscriptionPromise=subscribeConversation(openToken,userId).catch(error=>{
-   console.warn('Conversation Realtime subscription failed:',error);
-   return false;
-  });
-  const initialMessagesPromise=loadMessages();
-  const [,messagesLoaded]=await Promise.all([realtimeSubscriptionPromise,initialMessagesPromise]);
-  if(!isCurrentOpen())return false;
-  return messagesLoaded;
- }).finally(()=>{if(hiddenStateReady&&isCurrentOpen())startMessagePolling(c.id)});
- const starredLoadPromise=loadStarredMessageIds(c.id,openToken,userId);
- const settingsLoadPromise=(async()=>{
-  if(c.type==='group')await loadGroupSettings(c.id,openToken,userId);else state.groupSettings=null;
-  if(!isCurrentOpen())return;
-  await loadUserConversationSettings(c.id,openToken,userId);
- })();
- await Promise.all([messageLoadPromise,starredLoadPromise,settingsLoadPromise]);
- if(!isCurrentOpen())return;
- const myRole=(c.members||[]).find(m=>m.user_id===state.user.id)?.role;
- const canPost=(c.type!=='channel'||myRole==='owner'||myRole==='admin')&&!(c.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(myRole));
- $('shareChannelBtn').classList.toggle('hidden',c.type!=='channel'||!(c.created_by===state.user.id||myRole==='owner'||myRole==='admin'));
- $('chatSub').textContent=isSelfConversation(c)?'مساحة شخصية · مراسلة نفسك':c.type==='group'?'مجموعة · '+(c.members||[]).length+' أعضاء':c.type==='channel'?'قناة إعلانات · '+(c.members||[]).length+' مشتركين':'محادثة خاصة';
- $('messageInput').disabled=!canPost;$('messageInput').placeholder=c.type==='channel'&&!canPost?'النشر متاح لمشرفي القناة فقط':'اكتب رسالتك هنا…';updateConversationMenu();resizeComposer();
- recordPerf('conversation_open',performance.now()-conversationOpenStarted,{success:true,latestOnly:true});
- },{
-  category:'navigation',operation:'open-conversation',component:'conversation-lifecycle',failureWhenFalse:true
- });
-}
-
-async function performOpenConversation(c,lifecycle){
- return diagnosticsService.runStage('conversation_open',()=>performOpenConversationCore(c,lifecycle),{
-  category:'navigation',operation:'open-conversation',component:'conversation-lifecycle',failureWhenFalse:true
- });
+ return diagnostics?.runStage
+  ? diagnostics.runStage('conversation_open',operation,{category:'navigation',operation:'open-conversation',component:'conversation-lifecycle',failureWhenFalse:true})
+  : operation();
 }
 
 const CHAT_STICKERS=stickerRenderer.stickers;
@@ -1343,21 +1275,16 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
  }finally{state.renderingMessageIds.delete(m.id);recordPerf('message_render_item',performance.now()-messageRenderStarted)}
 }
 async function loadMessages(){
- const diagnostics=window.BizmindDiagnostics;
- if(!diagnostics?.runStage)return window.BizmindMessageLoader.loadMessages({
-  state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,historyIndex,supabaseClient,document,performance,
-  updateNewMessagesIndicator,diagLog,recordPerf,
-  compareMessagesChronologically,
-  loadMessageReactions:(id,messages,requestId)=>messageReactions.load(id,messages,requestId),
-  loadMessagePins,loadPrivateReplyContexts,renderMessage,
-  markConversationReceipt,toast
- });
- return diagnostics.runStage('message_history_load',()=>window.BizmindMessageLoader.loadMessages({
+ const operation=()=>window.BizmindMessageLoader.loadMessages({
   state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,historyIndex,supabaseClient,document,performance,
   updateNewMessagesIndicator,diagLog,recordPerf,compareMessagesChronologically,
   loadMessageReactions:(id,messages,requestId)=>messageReactions.load(id,messages,requestId),
   loadMessagePins,loadPrivateReplyContexts,renderMessage,markConversationReceipt,toast
- }),{category:'messages',operation:'load-message-history',component:'message-loader',failureWhenFalse:true});
+ });
+ const diagnostics=window.BizmindDiagnostics;
+ return diagnostics?.runStage
+  ? diagnostics.runStage('message_history_load',operation,{category:'messages',operation:'load-message-history',component:'message-loader',failureWhenFalse:true})
+  : operation();
 }
 function compareMessagesChronologically(a,b){const timeDiff=new Date(a.created_at)-new Date(b.created_at);if(timeDiff)return timeDiff;const aid=String(a.id||''),bid=String(b.id||'');return aid<bid?-1:aid>bid?1:0}
 function rollbackCancelledOlderHistory(state,conversationId,olderIds,renderedHistoryIds,area,requestId,originalMessageIdSet,requestRowsById,originalLoadedHistoryIds){
@@ -1656,8 +1583,7 @@ function releaseConversationRealtimeChannels(userId=state.user?.id){
 }
 async function subscribeConversation(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
  if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return false;
- const diagnostics=window.BizmindDiagnostics;
- if(!diagnostics?.runStage){
+ const operation=async()=>{
  const id=state.active?.id,userId=expectedUserId;
  state.channel=null;state.typingChannel=null;
  if(state.typingTimer){clearTimeout(state.typingTimer);state.typingTimer=null}
@@ -1757,223 +1683,27 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   console.warn('Typing realtime subscription failed:',error?.message||error);
  }
  return true;
- }
- return diagnostics.runStage('realtime_connect',async()=>{
- const id=state.active?.id,userId=expectedUserId;
- state.channel=null;state.typingChannel=null;
- if(state.typingTimer){clearTimeout(state.typingTimer);state.typingTimer=null}
- if(!id||!userId||!isConversationSessionCurrent(openToken,id,userId))return false;
- let channel=null;
- const isCurrent=()=>isConversationSessionCurrent(openToken,id,userId,channel);
- diagLog('realtime-subscribe',{conversationId:id,openToken});
- const realtimeSubscribeStartedAt=performance.now();
- let realtimeSubscribeRecorded=false;
- let channelHasSubscribed=false;
- let conversationHandle=null;
- try{
-  conversationHandle=await conversationRealtimeController.subscribe('conversation',{
-   key:'conversation:'+userId,
-   topic:'chat:'+id,
-   userId,conversationId:id,generation:openToken,
-   configure:nextChannel=>{
-    channel=nextChannel;state.channel=channel;
-     return conversationRealtimeEvents.registerPostgresChanges(channel,[
-       {filter:{event:'INSERT',schema:'public',table:'chat_messages'},handler:guardConversationRealtimeHandler(p=>{diagnosticsController.recordRealtimeReceived(p.new?.conversation_id||null);if(p.new?.conversation_id!==id||state.active?.id!==id)return;diagnosticsController.recordRealtimeApplied(new Date().toLocaleTimeString('en-GB'),id,'INSERT');diagLog('realtime-insert',{id:p.new?.id});const incoming=p.new;if(state.activeChatPreference?.cleared_before&&new Date(incoming.created_at)<=new Date(state.activeChatPreference.cleared_before))return;const index=state.messages.findIndex(m=>m.id===incoming.id);if(index>=0&&!isMessageRevisionNewer(incoming,state.messages[index]))return;syncConversationPreview(incoming);messageTimelineStore.upsert(incoming,{conversationId:id});const alreadyRendered=messageRenderIndex.has(incoming.id);const realtimeRenderStartedAt=performance.now();if(!alreadyRendered)renderMessage(incoming,id,state.messageLoadVersion).then(rendered=>recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:rendered!==false})).catch(error=>{recordPerf('realtime_message_render',performance.now()-realtimeRenderStartedAt,{success:false});console.error('Realtime message failed:',error)});if(incoming.sender_id!==state.user.id)markConversationReceipt(id,document.visibilityState==='visible'&&isMessagesNearBottom(),state.messageLoadVersion)},isCurrent)},
-       {filter:{event:'UPDATE',schema:'public',table:'chat_messages',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>handleMessageUpdateRealtime(p,id),isCurrent)},
-       {filter:{event:'DELETE',schema:'public',table:'chat_messages'},handler:guardConversationRealtimeHandler(p=>handleMessageDeleteRealtime(p,id),isCurrent)},
-       {filter:{event:'INSERT',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent)},
-       {filter:{event:'UPDATE',schema:'public',table:'message_reactions',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent)},
-       {filter:{event:'DELETE',schema:'public',table:'message_reactions'},handler:guardConversationRealtimeHandler(p=>messageReactions.handleRealtime(p,id),isCurrent)},
-       {filter:{event:'INSERT',schema:'public',table:'message_pins',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>handlePinRealtime(p,id),isCurrent)},
-       {filter:{event:'DELETE',schema:'public',table:'message_pins'},handler:guardConversationRealtimeHandler(p=>handlePinRealtime(p,id),isCurrent)},
-       {filter:{event:'UPDATE',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>handleMembershipRealtime(p,id),isCurrent)},
-       {filter:{event:'INSERT',schema:'public',table:'conversation_members',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(async()=>{if(!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent)},
-       {filter:{event:'DELETE',schema:'public',table:'conversation_members'},handler:guardConversationRealtimeHandler(async p=>{if(p.old?.conversation_id!==id||!isCurrent())return;await loadConversations();if(!isCurrent())return;if($('groupManagementModal')?.classList.contains('open')){await openGroupManagement();if(!isCurrent())return}},isCurrent)},
-       {filter:{event:'UPDATE',schema:'public',table:'conversation_group_settings',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;groupSettingsState.set(p.new);applyGroupTheme();updateGroupComposerPermission()},isCurrent)},
-       {filter:{event:'UPDATE',schema:'public',table:'conversations',filter:'id=eq.'+id},handler:guardConversationRealtimeHandler(p=>{if(state.active?.id!==id)return;Object.assign(state.active,p.new);$('chatTitle').textContent=convName(state.active);renderConversations()},isCurrent)},
-       {filter:{event:'*',schema:'public',table:'conversation_documents',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('conversationWorkspaceModal')?.classList.contains('open'))loadConversationDocuments(id)},isCurrent)},
-       {filter:{event:'INSERT',schema:'public',table:'private_reply_contexts',filter:'direct_conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(p=>applyPrivateReplyContextRealtime(p.new,isCurrent),isCurrent)},
-       {filter:{event:'INSERT',schema:'public',table:'conversation_member_events',filter:'conversation_id=eq.'+id},handler:guardConversationRealtimeHandler(()=>{if(state.active?.id===id&&$('groupManagementModal')?.classList.contains('open'))openGroupManagement()},isCurrent)}
-     ]);
-   },
-   onStatus:s=>{
-   // Removed subscriptions may sti …
-   if(!isCurrent())return;
-   const reconnected=channelHasSubscribed&&s==='SUBSCRIBED';
-   if(s==='SUBSCRIBED'){
-    channelHasSubscribed=true;
-    if(!realtimeSubscribeRecorded){recordPerf('realtime_subscribe',performance.now()-realtimeSubscribeStartedAt,{success:true});realtimeSubscribeRecorded=true}
-   }else if((s==='CHANNEL_ERROR'||s==='TIMED_OUT')&&!realtimeSubscribeRecorded){
-    recordPerf('realtime_subscribe',performance.now()-realtimeSubscribeStartedAt,{success:false,status:s});realtimeSubscribeRecorded=true;
-   }
-   state.realtimeStatus=s;diagLog('realtime-status',{status:s,reconnected});
-   if(state.active?.id===id&&(s==='SUBSCRIBED'||s==='CHANNEL_ERROR'||s==='TIMED_OUT')){
-    requestImmediateMessageReconciliation(s==='SUBSCRIBED'?'realtime-subscribed':'realtime-unavailable');
-   }else if(state.messagePollTimer)scheduleMessagePolling(id,state.messagePollGeneration);
-   // The immediate reconciliation …
-   $('connectionState').textContent=s==='SUBSCRIBED'?'متصل':s==='CHANNEL_ERROR'?'مشكلة اتصال — إعادة المحاولة':'إعادة الاتصال…';
-   }
-  });
- }catch(error){
-  state.realtimeStatus='CHANNEL_ERROR';
-  console.warn('Conversation realtime subscription failed:',error?.message||error);
-  return false;
- }
- if(conversationHandle){channel=conversationHandle.channel;state.channel=channel}
- if(!conversationHandle||!isCurrent()){
-  if(conversationHandle)await realtimeService.release(conversationHandle);
-  if(state.channel===channel)state.channel=null;
-  return false;
- }
- let typingChannel=null;
- try{
-  const typingHandle=await conversationRealtimeController.subscribe('typing',{
-   key:'typing:'+userId,
-   topic:'typing:'+id,
-   userId,conversationId:id,generation:openToken,
-   configure:nextChannel=>{
-    typingChannel=nextChannel;state.typingChannel=typingChannel;
-    return conversationRealtimeEvents.registerBroadcast(typingChannel,[{filter:{event:'typing'},handler:guardConversationRealtimeHandler(({payload})=>{
-     if(state.typingChannel!==typingChannel||state.active?.id!==id||payload?.user_id===state.user?.id)return;
-     $('typing').textContent=payload?.is_typing?(payload?.name||'عضو')+' يكتب الآن…':'';
-     clearTimeout(state.typingTimer);state.typingTimer=null;
-     if(payload?.is_typing)state.typingTimer=setTimeout(()=>{
-      if(state.typingChannel===typingChannel&&state.active?.id===id)$('typing').textContent='';
-     },2200);
-    },isCurrent)}]);
-   },
-   onStatus:status=>{
-    if(state.typingChannel!==typingChannel||state.active?.id!==id||state.user?.id!==userId)return;
-    if(status!=='SUBSCRIBED'){
-     clearTimeout(state.typingTimer);state.typingTimer=null;$('typing').textContent='';
-    }
-   }
-  });
-  if(typingHandle){typingChannel=typingHandle.channel;state.typingChannel=typingChannel}
-  if(!typingHandle||!isCurrent()){
-   if(typingHandle)await realtimeService.release(typingHandle);
-   if(state.typingChannel===typingChannel)state.typingChannel=null;
-  }
- }catch(error){
-  console.warn('Typing realtime subscription failed:',error?.message||error);
- }
- return true;
- },{
-  category:'realtime',operation:'conversation-subscribe',component:'conversation-realtime',failureWhenFalse:true
- });
-}
-
-async function subscribeConversation(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
- if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return subscribeConversationCore(openToken,expectedUserId);
- const stage=diagnosticsService.beginStage('realtime_connect',{category:'realtime',operation:'conversation-subscribe',component:'conversation-realtime'});
- try{
-  const result=await subscribeConversationCore(openToken,expectedUserId);
-  if(result)diagnosticsService.completeStage(stage);
-  else diagnosticsService.failStage(stage,new Error('Conversation Realtime subscription was not established'),{category:'realtime',operation:'conversation-subscribe'});
-  return result;
- }catch(error){
-  diagnosticsService.failStage(stage,error,{category:'realtime',operation:'conversation-subscribe'});
-  throw error;
- }
-}
-
-async function editMessage(m){beginEditMessage(m)}
-function canDeleteMessageForMe(message){return messageLifecycle.canDeleteForMe(message)}
-function canDeleteMessageForEveryone(message){return messageLifecycle.canDeleteForEveryone(message)}
-async function loadHiddenMessageIds(conversationId){return messageLifecycle.loadHiddenMessageIds(conversationId)}
-async function hideMessageForMe(message){
- if(!messageLifecycle.canDeleteForMe(message)){toast('لا يمكن إخفاء رسالة غير متاحة');return false}
- if(!message?.id||!message.conversation_id||!state.user?.id)return false;
- try{
-  const hidden=await messageLifecycle.hideForMe(message);
-  if(!hidden)return false;
-  // Remove the hidden row from eve …
-  messageTimelineStore.remove(message.id,{conversationId:message.conversation_id});
-  messageRenderIndex.delete(message.id);state.renderingMessageIds?.delete(message.id);historyIndex.delete(message.id);
-  replyParentCache.delete(message.id);state.privateReplyContexts?.delete(message.id);
-  pinStore.delete(message.id);state.selectedMessageIds?.delete(message.id);state.starredMessageIds?.delete(message.id);
-  if(state.replyTarget?.id===message.id)state.replyTarget=null;
-  if(state.editTarget?.id===message.id)state.editTarget=null;
-  if(state.privateReplyPending?.sourceMessageId===message.id)state.privateReplyPending=null;
-  const row=Array.from(document.querySelectorAll('.message')).find(item=>item.dataset.messageId===message.id);row?.remove();
-  renderComposerContext();resizeComposer();reconcileMessageTimeline($('messages'));renderPinnedBanner();
-  toast('أُخفيت الرسالة من حسابك فقط');return true;
- }catch(error){console.error('Hide message for me failed:',error);toast('تعذر إخفاء الرسالة. قد تحتاج إلى تحديث قاعدة البيانات');return false}
-}
-async function deleteMessageForEveryone(message){
- if(!messageLifecycle.canDeleteForEveryone(message)){toast('حذف الرسالة لدى الجميع متاح لصاحبها خلال أول 15 دقيقة فقط');return false}
- try{
-  const deleted=await messageLifecycle.deleteForEveryone(message);
-  if(!deleted)return false;
-  if(state.replyTarget?.id===message.id)cancelComposerContext();
-  handleMessageUpdateRealtime({new:deleted},deleted.conversation_id);return true;
- }catch(error){console.error('Secure message delete failed:',error);toast(error?.message||'تعذر حذف الرسالة لدى الجميع');return false}
-}
-function deleteMessage(message){
- if(!message||message.deleted_at)return;
- const content=document.createElement('div');content.className='message-delete-choice';
- const note=document.createElement('p');note.textContent='اختر مكان حذف الرسالة. حذفها لديك لا يؤثر على بقية المشاركين.';content.append(note);
- const actions=document.createElement('div');actions.className='message-delete-choice-actions';
- const local=document.createElement('button');local.type='button';local.className='message-delete-local';local.textContent='حذف لديّ';local.disabled=!canDeleteMessageForMe(message);
- local.title=local.disabled?'الرسالة غير متاحة للإخفاء':'إخفاء الرسالة من حسابك فقط';
- local.onclick=async()=>{document.querySelector('.message-detail-overlay')?.remove();await hideMessageForMe(message)};
- const everyone=document.createElement('button');everyone.type='button';everyone.className='message-delete-everyone';everyone.textContent='حذف لدى الجميع';everyone.disabled=!canDeleteMessageForEveryone(message);
- everyone.title=everyone.disabled?'متاح لصاحب الرسالة خلال 15 دقيقة من إرسالها':'حذف لدى جميع المشاركين';
- everyone.onclick=async()=>{if(!confirm('سيتم حذف الرسالة لدى جميع المشاركين ولا يمكن التراجع. هل تريد المتابعة؟'))return;document.querySelector('.message-detail-overlay')?.remove();await deleteMessageForEveryone(message)};
- actions.append(local,everyone);content.append(actions);showMessageDetailModal('حذف الرسالة',content);
-}
-function showAttachmentPreview(file,label){
- const preview=$('attachmentPreview');preview.replaceChildren();
- const text=document.createElement('span');text.textContent=label||('المرفق المحدد: '+file.name+' ('+Math.ceil(file.size/1024)+' كيلوبايت)');
- preview.append(text);
- const clear=document.createElement('button');clear.type='button';clear.textContent='إزالة';
- clear.style.cssText='margin-inline-start:12px;border:0;background:transparent;color:#dc5555;cursor:pointer;font:inherit';
- clear.onclick=()=>{if(!attachmentDraft.clear(file))return;$('fileInput').value='';preview.classList.add('hidden');preview.replaceChildren();resizeComposer()};
- preview.append(clear);preview.classList.remove('hidden');
-}
-const CHAT_ATTACHMENT_MIME_BY_EXTENSION={
- jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',
- pdf:'application/pdf',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',
- doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
- xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
- ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
- txt:'text/plain',csv:'text/csv',m4a:'audio/mp4',mp3:'audio/mpeg',ogg:'audio/ogg',wav:'audio/wav',aac:'audio/aac'
-};
-const CHAT_ATTACHMENT_ALLOWED_MIME_TYPES=new Set([...Object.values(CHAT_ATTACHMENT_MIME_BY_EXTENSION),'audio/webm']);
-function resolveChatAttachmentMime(file){
- const declared=String(file?.type||'').split(';')[0].trim().toLowerCase();
- if(declared&&declared!=='application/octet-stream')return declared;
- const extension=String(file?.name||'').split('.').pop().toLowerCase();
- return CHAT_ATTACHMENT_MIME_BY_EXTENSION[extension]||declared;
-}
-async function uploadAttachment(file,conversationId=state.active?.id,userId=state.user?.id){
+ };
  const diagnostics=window.BizmindDiagnostics;
- if(!diagnostics?.runStage){
- if(!conversationId||!userId)throw new Error('اختر محادثة أولاً');
- if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('الملف فارغ أو غير صالح');
- if(file.size>12*1024*1024)throw new Error('الحد الأقصى لحجم الملف 12 ميجابايت');
- const type=resolveChatAttachmentMime(file);
- if(!CHAT_ATTACHMENT_ALLOWED_MIME_TYPES.has(type))throw new Error('نوع الملف غير مدعوم. استخدم صورة أو PDF أو مستند Office أو فيديو MP4/WebM/MOV أو ملف صوتي مسجل من التطبيق.');
- const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
- const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
- }
- return diagnostics.runStage('attachment_upload',async()=>{
- if(!conversationId||!userId)throw new Error('اختر محادثة أولاً');
- if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('الملف فارغ أو غير صالح');
- if(file.size>12*1024*1024)throw new Error('الحد الأقصى لحجم الملف 12 ميجابايت');
- const type=resolveChatAttachmentMime(file);
- if(!CHAT_ATTACHMENT_ALLOWED_MIME_TYPES.has(type))throw new Error('نوع الملف غير مدعوم. استخدم صورة أو PDF أو مستند Office أو فيديو MP4/WebM/MOV أو ملف صوتي مسجل من التطبيق.');
- const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
- const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
- },{
-  category:'attachment',operation:'upload-attachment',component:'composer'
- });
+ return diagnostics?.runStage
+  ? diagnostics.runStage('realtime_connect',operation,{category:'realtime',operation:'conversation-subscribe',component:'conversation-realtime',failureWhenFalse:true})
+  : operation();
 }
 
 async function uploadAttachment(file,conversationId=state.active?.id,userId=state.user?.id){
- return diagnosticsService.runStage('attachment_upload',()=>uploadAttachmentCore(file,conversationId,userId),{
-  category:'attachment',operation:'upload-attachment',component:'composer'
- });
+ const operation=async()=>{
+ if(!conversationId||!userId)throw new Error('اختر محادثة أولاً');
+ if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('الملف فارغ أو غير صالح');
+ if(file.size>12*1024*1024)throw new Error('الحد الأقصى لحجم الملف 12 ميجابايت');
+ const type=resolveChatAttachmentMime(file);
+ if(!CHAT_ATTACHMENT_ALLOWED_MIME_TYPES.has(type))throw new Error('نوع الملف غير مدعوم. استخدم صورة أو PDF أو مستند Office أو فيديو MP4/WebM/MOV أو ملف صوتي مسجل من التطبيق.');
+ const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
+ const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
+ };
+ const diagnostics=window.BizmindDiagnostics;
+ return diagnostics?.runStage
+  ? diagnostics.runStage('attachment_upload',operation,{category:'attachment',operation:'upload-attachment',component:'composer'})
+  : operation();
 }
 
 async function cleanupUncommittedAttachment(attachment,userId){
