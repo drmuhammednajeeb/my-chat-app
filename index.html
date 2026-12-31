@@ -978,7 +978,8 @@ function renderConversationStatus(title,description,loading=false){
 }
 
 async function performOpenConversation(c,lifecycle){
- const operation=async()=>{
+ const d=typeof window!=='undefined'&&window.BizmindDiagnostics,s=d?.beginStage?.('conversation_open',{category:'navigation',operation:'open-conversation'});
+ try{
  if(!c?.id||!state.user?.id)return;
  const userId=state.user.id;
  const {openToken,isCurrentOpen}=lifecycle;
@@ -1031,11 +1032,7 @@ async function performOpenConversation(c,lifecycle){
  $('chatSub').textContent=isSelfConversation(c)?'مساحة شخصية · مراسلة نفسك':c.type==='group'?'مجموعة · '+(c.members||[]).length+' أعضاء':c.type==='channel'?'قناة إعلانات · '+(c.members||[]).length+' مشتركين':'محادثة خاصة';
  $('messageInput').disabled=!canPost;$('messageInput').placeholder=c.type==='channel'&&!canPost?'النشر متاح لمشرفي القناة فقط':'اكتب رسالتك هنا…';updateConversationMenu();resizeComposer();
  recordPerf('conversation_open',performance.now()-conversationOpenStarted,{success:true,latestOnly:true});
- };
- const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
- return diagnostics?.runStage
-  ? diagnostics.runStage('conversation_open',operation,{category:'navigation',operation:'open-conversation',component:'conversation-lifecycle',failureWhenFalse:true})
-  : operation();
+ }catch(e){d?.failStage?.(s,e);throw e}finally{d?.completeStage?.(s)}
 }
 
 
@@ -1285,16 +1282,14 @@ async function renderMessageInternal(m,conversationId=state.active?.id,requestId
  }finally{state.renderingMessageIds.delete(m.id);recordPerf('message_render_item',performance.now()-messageRenderStarted)}
 }
 async function loadMessages(){
- const operation=()=>window.BizmindMessageLoader.loadMessages({
+ return window.BizmindMessageLoader.loadMessages({
   state,$,timelineStore:messageTimelineStore,renderIndex:messageRenderIndex,replyParentCache,historyIndex,supabaseClient,document,performance,
-  updateNewMessagesIndicator,diagLog,recordPerf,compareMessagesChronologically,
+  updateNewMessagesIndicator,diagLog,recordPerf,
+  compareMessagesChronologically,
   loadMessageReactions:(id,messages,requestId)=>messageReactions.load(id,messages,requestId),
-  loadMessagePins,loadPrivateReplyContexts,renderMessage,markConversationReceipt,toast
+  loadMessagePins,loadPrivateReplyContexts,renderMessage,
+  markConversationReceipt,toast
  });
- const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
- return diagnostics?.runStage
-  ? diagnostics.runStage('message_history_load',operation,{category:'messages',operation:'load-message-history',component:'message-loader',failureWhenFalse:true})
-  : operation();
 }
 
 function compareMessagesChronologically(a,b){const timeDiff=new Date(a.created_at)-new Date(b.created_at);if(timeDiff)return timeDiff;const aid=String(a.id||''),bid=String(b.id||'');return aid<bid?-1:aid>bid?1:0}
@@ -1593,11 +1588,14 @@ function releaseConversationRealtimeChannels(userId=state.user?.id){
  ]);
 }
 async function subscribeConversation(openToken=state.conversationOpenVersion,expectedUserId=state.user?.id){
- const operation=async()=>{
+ if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return false;
+ const diagnostics=typeof window!=='undefined'&&window.BizmindDiagnostics;
+ const stage=diagnostics?.beginStage?.('realtime_connect',{category:'realtime',operation:'conversation-subscribe'});
+
  const id=state.active?.id,userId=expectedUserId;
  state.channel=null;state.typingChannel=null;
  if(state.typingTimer){clearTimeout(state.typingTimer);state.typingTimer=null}
- if(!id||!userId||!isConversationSessionCurrent(openToken,id,userId))return false;
+ if(!id||!userId||!isConversationSessionCurrent(openToken,id,userId)){diagnostics?.completeStage?.(stage);return false}
  let channel=null;
  const isCurrent=()=>isConversationSessionCurrent(openToken,id,userId,channel);
  diagLog('realtime-subscribe',{conversationId:id,openToken});
@@ -1651,6 +1649,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
   });
  }catch(error){
   state.realtimeStatus='CHANNEL_ERROR';
+  diagnostics?.failStage?.(stage,error);
   console.warn('Conversation realtime subscription failed:',error?.message||error);
   return false;
  }
@@ -1658,6 +1657,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  if(!conversationHandle||!isCurrent()){
   if(conversationHandle)await realtimeService.release(conversationHandle);
   if(state.channel===channel)state.channel=null;
+  diagnostics?.completeStage?.(stage);
   return false;
  }
  let typingChannel=null;
@@ -1692,6 +1692,7 @@ async function subscribeConversation(openToken=state.conversationOpenVersion,exp
  }catch(error){
   console.warn('Typing realtime subscription failed:',error?.message||error);
  }
+ diagnostics?.completeStage?.(stage);
  return true;
 }
 async function editMessage(m){beginEditMessage(m)}
@@ -1762,16 +1763,12 @@ function resolveChatAttachmentMime(file){
  if(declared&&declared!=='application/octet-stream')return declared;
  const extension=String(file?.name||'').split('.').pop().toLowerCase();
  return CHAT_ATTACHMENT_MIME_BY_EXTENSION[extension]||declared;
- };
- if(!state.active?.id||!expectedUserId||!isConversationSessionCurrent(openToken,state.active.id,expectedUserId))return operation();
- const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
- return diagnostics?.runStage
-  ? diagnostics.runStage('realtime_connect',operation,{category:'realtime',operation:'conversation-subscribe',component:'conversation-realtime',failureWhenFalse:true})
-  : operation();
 }
 
 async function uploadAttachment(file,conversationId=state.active?.id,userId=state.user?.id){
- const operation=async()=>{
+ const diagnostics=typeof window!=='undefined'&&window.BizmindDiagnostics;
+ const stage=diagnostics?.beginStage?.('attachment_upload',{category:'attachment',operation:'upload-attachment'});
+ try{
  if(!conversationId||!userId)throw new Error('اختر محادثة أولاً');
  if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('الملف فارغ أو غير صالح');
  if(file.size>12*1024*1024)throw new Error('الحد الأقصى لحجم الملف 12 ميجابايت');
@@ -1779,11 +1776,7 @@ async function uploadAttachment(file,conversationId=state.active?.id,userId=stat
  if(!CHAT_ATTACHMENT_ALLOWED_MIME_TYPES.has(type))throw new Error('نوع الملف غير مدعوم. استخدم صورة أو PDF أو مستند Office أو فيديو MP4/WebM/MOV أو ملف صوتي مسجل من التطبيق.');
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
  const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
- };
- const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
- return diagnostics?.runStage
-  ? diagnostics.runStage('attachment_upload',operation,{category:'attachment',operation:'upload-attachment',component:'composer'})
-  : operation();
+ }catch(error){diagnostics?.failStage?.(stage,error);throw error}finally{diagnostics?.completeStage?.(stage)}
 }
 
 async function cleanupUncommittedAttachment(attachment,userId){
@@ -1878,7 +1871,7 @@ async function sendMessage(){
    if(privateContext){assertCurrentMessageSend(sendContext);const {error:ctxError}=await supabaseClient.from('private_reply_contexts').insert({direct_message_id:savedMessage.id,direct_conversation_id:conversationId,sender_id:userId,source_conversation_id:privateContext.sourceConversationId,source_message_id:privateContext.sourceMessageId,quoted_content:privateContext.quotedContent,quoted_sender_id:privateContext.quotedSenderId});assertCurrentMessageSend(sendContext);if(ctxError){console.warn(ctxError);toast('أُرسلت الرسالة الخاصة دون اقتباس المجموعة')}else state.privateReplyContexts.set(savedMessage.id,{quoted_content:privateContext.quotedContent});if(state.privateReplyPending?.sourceMessageId===privateContext.sourceMessageId)state.privateReplyPending=null}}
  }catch(error){
   if(error?.code==='STALE_MESSAGE_SEND'||!isMessageSendContextCurrent(sendContext)){diagnostics?.completeStage?.(stage);releaseMessageSendOwnership(sendContext);return}
-  diagnostics?.failStage?.(stage,error,{category:'messages',operation:'send-message',component:'composer'});
+  diagnostics?.failStage?.(stage,error);
   console.error('Message persistence failed:',error);
   if(file&&String(file.type||'').startsWith('audio/')&&attachmentDraft.getFile()===file){
    showAttachmentPreview(file,'تعذر إرسال الرسالة الصوتية · '+window.BizmindVoiceRecorder.formatDuration(attachmentDraft.getDuration?.()||0)+' · '+Math.ceil(file.size/1024)+' كيلوبايت');
