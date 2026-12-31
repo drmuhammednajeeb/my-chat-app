@@ -133,9 +133,13 @@ test('global theme switch is mounted in the persistent profile header, not More,
   const headerStart = html.indexOf('<header id="appIdentityHeader"');
   const headerEnd = html.indexOf('</header>', headerStart);
   const toggleStart = html.indexOf('id="appThemeToggle"');
+  const moreStart = html.indexOf('id="mobileMorePanel"');
+  const teamEnd = html.indexOf("</button>", html.indexOf('id="teamTab"'));
   const logoutStart = html.indexOf('id="logoutBtn"');
-  assert.ok(headerStart >= 0 && headerEnd > headerStart && toggleStart > headerStart && toggleStart < headerEnd && toggleStart < logoutStart,
-    'theme switch must live in the persistent profile header immediately before logout');
+  assert.ok(headerStart >= 0 && headerEnd > headerStart && toggleStart > headerStart && toggleStart < headerEnd,
+    'theme switch must live in the persistent profile header');
+  assert.ok(logoutStart > teamEnd && logoutStart < html.indexOf("</nav>", moreStart),
+    'logout must follow Team inside the More menu');
   assert.equal([...html.matchAll(/id="appThemeToggle"/g)].length, 1,
     'the application must expose exactly one global theme switch');
   const railStart = html.indexOf('<nav id="appNavigationRail"');
