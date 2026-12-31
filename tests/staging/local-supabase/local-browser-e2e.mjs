@@ -192,7 +192,8 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
   const authVisible = await page.locator('#auth').isVisible();
   const appVisible = await page.locator('#app').isVisible();
   if (storageState && (!appVisible || authVisible)) {
-    throw new Error('Persisted authenticated browser session did not recover after process restart.');
+    const recovery = await page.evaluate(() => ({ url: location.href, bootClass: document.documentElement.className, authClass: document.getElementById('auth')?.className || null, appClass: document.getElementById('app')?.className || null, authError: document.getElementById('authError')?.textContent || null, bootStatus: document.getElementById('bootStatus')?.textContent || null, localStorageKeys: Object.keys(localStorage) })).catch(error => ({ evaluationError: error.message }));
+    throw new Error('Persisted authenticated browser session did not recover after process restart: ' + JSON.stringify({ authVisible, appVisible, recovery, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-20) }));
   }
   if (!storageState && !authVisible && appVisible) {
     const startup = await page.evaluate(() => ({
