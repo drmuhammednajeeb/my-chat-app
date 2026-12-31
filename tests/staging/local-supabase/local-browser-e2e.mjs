@@ -269,7 +269,7 @@ async function assertApplicationShellLayout(page, mode) {
       accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','appThemeToggle']
         .every(id => header?.contains(document.getElementById(id))),
       logoutControlInsideMore: !!rail?.querySelector('#mobileMorePanel')?.contains(document.getElementById('logoutBtn')),
-      logoutFollowsTeamInMore: (() => { const team=document.getElementById('teamTab'),logout=document.getElementById('logoutBtn'); return !!team&&!!logout&&team.parentElement===logout.parentElement&&!!(team.compareDocumentPosition(logout)&Node.DOCUMENT_POSITION_FOLLOWING); })(),
+      logoutFollowsTeamInMore: (() => { const more=rail?.querySelector('#mobileMorePanel'),team=document.getElementById('teamTab'),logout=document.getElementById('logoutBtn'); return !!more&&!!team&&!!logout&&more.contains(team)&&more.contains(logout)&&!!(team.compareDocumentPosition(logout)&Node.DOCUMENT_POSITION_FOLLOWING); })(),
       listDoesNotOwnNavigation: !!rail && !!sidebar && rail.contains(document.getElementById('chatsTab'))
         && !sidebar.contains(document.getElementById('chatsTab'))
     };
