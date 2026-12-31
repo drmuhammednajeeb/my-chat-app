@@ -141,6 +141,8 @@ test("initialization is idempotent, clear resets retained diagnostics, and dispo
 
 const templateSource = await readFile(new URL("../index.template.html", import.meta.url), "utf8");
 const assembledSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
+const controllerSource = await readFile(new URL("../modules/diagnostics-controller.js", import.meta.url), "utf8");
+const directorySource = await readFile(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
 const workerSource = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 
@@ -267,14 +269,16 @@ test("journey history is bounded and diagnostics remain page-memory-only", () =>
 });
 
 
-test("browser entry documents instrument the critical journey boundaries", () => {
+test("browser entry and domain controllers instrument the critical journey boundaries", () => {
   for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
     for (const stage of [
       "conversation_open", "message_history_load", "message_send",
-      "attachment_upload", "realtime_connect", "user_directory_search"
+      "attachment_upload", "realtime_connect"
     ]) {
       assert.ok(html.includes("'" + stage + "'"), name + " is missing " + stage + " journey instrumentation");
     }
-    assert.ok(html.includes("journey:diagnosticsService?.getJourneySnapshot?.()"), name + " diagnostics panel must expose journey history");
   }
+  assert.ok(directorySource.includes("beginStage?.('user_directory_search'"), "directory controller must start a search stage");
+  assert.ok(directorySource.includes("failStage?.(diagnosticStage"), "directory controller must record failed searches");
+  assert.ok(controllerSource.includes("journey:diagnosticsService?.getJourneySnapshot?.()"), "diagnostics panel must expose journey history");
 });
