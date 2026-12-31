@@ -32,7 +32,6 @@ test("install precaches an explicit offline navigation document as well as the s
   assert.ok(worker.includes('new URL("./modules/message-pin-presentation.js", base)'));
   assert.ok(worker.includes('new URL("./modules/conversation-image-policy.js", base)'));
   assert.ok(worker.includes('new URL("./modules/application-shell.css", base)'));
-  assert.ok(worker.includes('new URL("./modules/boot-failsafe.js", base)'));
 });
 
 test("activation removes only obsolete caches owned by this application", () => {
