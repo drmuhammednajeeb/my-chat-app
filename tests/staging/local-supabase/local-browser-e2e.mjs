@@ -192,7 +192,8 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
   const authVisible = await page.locator('#auth').isVisible();
   const appVisible = await page.locator('#app').isVisible();
   if (storageState && (!appVisible || authVisible)) {
-    throw new Error('Persisted authenticated browser session did not recover after process restart.');
+    const recovery = await page.evaluate(() => ({ url: location.href, bootClass: document.documentElement.className, authClass: document.getElementById('auth')?.className || null, appClass: document.getElementById('app')?.className || null, authError: document.getElementById('authError')?.textContent || null, bootStatus: document.getElementById('bootStatus')?.textContent || null, localStorageKeys: Object.keys(localStorage) })).catch(error => ({ evaluationError: error.message }));
+    throw new Error('Persisted authenticated browser session did not recover after process restart: ' + JSON.stringify({ authVisible, appVisible, recovery, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-20) }));
   }
   if (!storageState && !authVisible && appVisible) {
     const startup = await page.evaluate(() => ({
@@ -266,14 +267,16 @@ async function assertApplicationShellLayout(page, mode) {
       chatPaddingBottom: chat ? parseFloat(getComputedStyle(chat).paddingBottom) : 0,
       navigationControlsInsideRail: ['chatsTab','statusTab','groupsTab','channelsTab','teamTab']
         .every(id => rail?.contains(document.getElementById(id))),
-      accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','appThemeToggle','logoutBtn']
+      accountControlsInsideHeader: ['myAvatar','avatarInput','myName','myHandle','notificationBell','notificationBadge','appThemeToggle']
         .every(id => header?.contains(document.getElementById(id))),
+      logoutControlInsideMore: !!rail?.querySelector('#mobileMorePanel')?.contains(document.getElementById('logoutBtn')),
+      logoutFollowsTeamInMore: (() => { const more=rail?.querySelector('#mobileMorePanel'),team=document.getElementById('teamTab'),logout=document.getElementById('logoutBtn'); return !!more&&!!team&&!!logout&&more.contains(team)&&more.contains(logout)&&!!(team.compareDocumentPosition(logout)&Node.DOCUMENT_POSITION_FOLLOWING); })(),
       listDoesNotOwnNavigation: !!rail && !!sidebar && rail.contains(document.getElementById('chatsTab'))
         && !sidebar.contains(document.getElementById('chatsTab'))
     };
   });
   assert.equal(metrics.appDisplay, 'grid', 'Application Shell must retain its explicit grid formatting context: ' + JSON.stringify({ display: metrics.appDisplay, columns: metrics.appGridTemplateColumns }));
-  for (const key of ['appVisible','headerVisible','railVisible','sidebarVisible','chatVisible','navigationControlsInsideRail','accountControlsInsideHeader','listDoesNotOwnNavigation']) {
+  for (const key of ['appVisible','headerVisible','railVisible','sidebarVisible','chatVisible','navigationControlsInsideRail','accountControlsInsideHeader','logoutControlInsideMore','logoutFollowsTeamInMore','listDoesNotOwnNavigation']) {
     assert.equal(metrics[key], true, 'Application Shell ' + mode + ': ' + key);
   }
   if (mode === 'desktop') {

@@ -277,3 +277,9 @@
 .app-identity-profile #appThemeToggle i{font-size:18px;color:inherit}
 @media(max-width:760px){.app-identity-profile #appThemeToggle{width:30px;height:30px;flex-basis:30px;border-radius:8px}}
 @media(max-width:380px){.app-identity-profile #appThemeToggle{width:28px;height:28px;flex-basis:28px}}
+
+
+/* Sign-out is the final action in the More menu, after Channels and Team. */
+#mobileMorePanel .mobile-more-logout{color:var(--danger)}
+#mobileMorePanel .mobile-more-logout i{color:inherit}
+#mobileMorePanel .mobile-more-logout:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
