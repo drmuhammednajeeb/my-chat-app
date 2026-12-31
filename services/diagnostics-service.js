@@ -154,11 +154,12 @@
       if (target && target !== win && (target.src || target.href)) {
         const source = target.src || target.href;
         const endpoint = safeEndpoint(source);
+        const tagName = String(target.tagName || "resource").toUpperCase();
         capture(new Error("A browser resource failed to load"), {
-          category: "module-load",
+          category: tagName === "SCRIPT" || tagName === "LINK" ? "module-load" : "resource",
           type: "resource-error",
           sourceFile: endpoint.path,
-          operation: String(target.tagName || "resource").toLowerCase(),
+          operation: tagName.toLowerCase(),
           endpoint: endpoint.path
         });
         return;
@@ -241,7 +242,9 @@
     }
 
     function getSnapshot(limit = 50) {
-      return errors.slice(-Math.max(0, Number(limit) || 0)).map(item => ({
+      const count = Math.max(0, Number(limit) || 0);
+      if (!count) return [];
+      return errors.slice(-count).map(item => ({
         ...item, source: { ...item.source }, context: { ...item.context }
       }));
     }
