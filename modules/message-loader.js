@@ -105,15 +105,30 @@
     // Serialize commits to the same timeline. A newer request invalidates the
     // active request immediately, then starts only after its rollback completes.
     const previous = state.messageLoadPromise;
+    const diagnostics = deps?.diagnostics || root.BizmindDiagnostics;
+    const stage = diagnostics?.beginStage?.('message_history_load', {
+      category: 'messages', operation: 'load-message-history', component: 'message-loader'
+    });
     const operation = Promise.resolve(previous)
       .catch(() => false)
       .then(() => {
         if (state.messageLoadVersion !== requestId || state.active?.id !== requestedConversationId) return false;
         return runLoadMessages(deps, requestId, requestedConversationId);
       });
-    state.messageLoadPromise = operation;
-    return operation.finally(() => {
-      if (state.messageLoadPromise === operation) state.messageLoadPromise = null;
+    const trackedOperation = operation.then(result => {
+      if (result === false && state.messageLoadVersion === requestId && state.active?.id === requestedConversationId) {
+        diagnostics?.failStage?.(stage, new Error('Message history load did not complete'));
+      } else {
+        diagnostics?.completeStage?.(stage);
+      }
+      return result;
+    }, error => {
+      diagnostics?.failStage?.(stage, error);
+      throw error;
+    });
+    state.messageLoadPromise = trackedOperation;
+    return trackedOperation.finally(() => {
+      if (state.messageLoadPromise === trackedOperation) state.messageLoadPromise = null;
     });
   }
 
