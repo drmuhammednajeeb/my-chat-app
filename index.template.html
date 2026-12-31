@@ -1773,11 +1773,6 @@ async function sendMessage(){
  diagnostics?.completeStage?.(stage);
 }
 
-async function sendMessage(){
- const stage=diagnosticsService.beginStage('message_send',{category:'messages',operation:'send-message',component:'composer'});
- try{const result=await sendMessageCore(stage);diagnosticsService.completeStage(stage);return result}
- catch(error){diagnosticsService.failStage(stage,error,{category:'messages',operation:'send-message',component:'composer'});throw error}
-}
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!attachmentDraft.getFile());updateDiagnostics()}
 $('messageInput').addEventListener('input',()=>{const input=$('messageInput');stickerRenderer.sanitizeComposerInput(input);resizeComposer();getConversationDraftController()?.saveCurrent(input.value,{userId:state.user?.id,conversationId:state.active?.id,enabled:!state.editTarget});if(input.value.trim())publishTyping(true);else publishTyping(false)});
 $('messageInput').addEventListener('blur',()=>{publishTyping(false);getConversationDraftController()?.flush({currentValue:$('messageInput').value,shouldCapture:()=>!state.editTarget})});
