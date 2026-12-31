@@ -1697,9 +1697,6 @@ function resolveChatAttachmentMime(file){
 }
 
 async function uploadAttachment(file,conversationId=state.active?.id,userId=state.user?.id){
- const diagnostics=typeof window!=='undefined'&&window.BizmindDiagnostics;
- const stage=diagnostics?.beginStage?.('attachment_upload',{category:'attachment',operation:'upload-attachment'});
- try{
  if(!conversationId||!userId)throw new Error('اختر محادثة أولاً');
  if(!file||!Number.isFinite(file.size)||file.size<=0)throw new Error('الملف فارغ أو غير صالح');
  if(file.size>12*1024*1024)throw new Error('الحد الأقصى لحجم الملف 12 ميجابايت');
@@ -1707,7 +1704,6 @@ async function uploadAttachment(file,conversationId=state.active?.id,userId=stat
  if(!CHAT_ATTACHMENT_ALLOWED_MIME_TYPES.has(type))throw new Error('نوع الملف غير مدعوم. استخدم صورة أو PDF أو مستند Office أو فيديو MP4/WebM/MOV أو ملف صوتي مسجل من التطبيق.');
  const safe=file.name.replace(/[^a-zA-Z0-9._-]/g,'_'),path=conversationId+'/'+userId+'/'+crypto.randomUUID()+'_'+safe;
  const {error}=await supabaseClient.storage.from('chat-media').upload(path,file,{upsert:false,contentType:type});if(error)throw error;return {path,type};
- }catch(error){diagnostics?.failStage?.(stage,error);throw error}finally{diagnostics?.completeStage?.(stage)}
 }
 
 async function cleanupUncommittedAttachment(attachment,userId){
@@ -1752,8 +1748,6 @@ async function sendMessage(){
  const activeConversation=state.active,draftValue=$('messageInput').value,content=stickerRenderer.getComposerContent($('messageInput')),file=attachmentDraft.getFile(),conversationId=activeConversation?.id,userId=state.user?.id,editTarget=state.editTarget,editing=!!editTarget,replyTo=state.replyTarget?.id||null,privateContext=state.privateReplyPending?{...state.privateReplyPending}:null;
  const activeRole=(activeConversation?.members||[]).find(m=>m.user_id===userId)?.role;if(activeConversation?.type==='channel'&&!['owner','admin'].includes(activeRole)){toast('النشر في هذه القناة مخصص للمشرفين');return}if(activeConversation?.type==='group'&&state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(activeRole)){toast('الإرسال متاح لمشرفي المجموعة فقط');return}
  if(!conversationId||!userId||(!content&&!file)||state.uploading)return;
- const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;
- const stage=diagnostics?.beginStage?.('message_send',{category:'messages',operation:'send-message',component:'composer'});
  const sendContext=captureMessageSendContext(conversationId,userId);
  const composerSnapshot={conversationId,draftValue,file,attachmentState:attachmentDraft.snapshot(),replyTo,editTargetId:editTarget?.id||null,privateReplySourceMessageId:privateContext?.sourceMessageId||null};
  const pendingKey=conversationId+':'+userId;
@@ -1801,8 +1795,7 @@ async function sendMessage(){
    if(!editing)getConversationDraftController()?.clearConversation({userId,conversationId,expectedText:draftValue});
    if(privateContext){assertCurrentMessageSend(sendContext);const {error:ctxError}=await supabaseClient.from('private_reply_contexts').insert({direct_message_id:savedMessage.id,direct_conversation_id:conversationId,sender_id:userId,source_conversation_id:privateContext.sourceConversationId,source_message_id:privateContext.sourceMessageId,quoted_content:privateContext.quotedContent,quoted_sender_id:privateContext.quotedSenderId});assertCurrentMessageSend(sendContext);if(ctxError){console.warn(ctxError);toast('أُرسلت الرسالة الخاصة دون اقتباس المجموعة')}else state.privateReplyContexts.set(savedMessage.id,{quoted_content:privateContext.quotedContent});if(state.privateReplyPending?.sourceMessageId===privateContext.sourceMessageId)state.privateReplyPending=null}}
  }catch(error){
-  if(error?.code==='STALE_MESSAGE_SEND'||!isMessageSendContextCurrent(sendContext)){diagnostics?.completeStage?.(stage);releaseMessageSendOwnership(sendContext);return}
-  diagnostics?.failStage?.(stage,error);
+  if(error?.code==='STALE_MESSAGE_SEND'||!isMessageSendContextCurrent(sendContext)){releaseMessageSendOwnership(sendContext);return}
   console.error('Message persistence failed:',error);
   if(file&&String(file.type||'').startsWith('audio/')&&attachmentDraft.getFile()===file){
    showAttachmentPreview(file,'تعذر إرسال الرسالة الصوتية · '+window.BizmindVoiceRecorder.formatDuration(attachmentDraft.getDuration?.()||0)+' · '+Math.ceil(file.size/1024)+' كيلوبايت');
@@ -1813,7 +1806,6 @@ async function sendMessage(){
  try{
   if(state.messageHardDeletedIds?.get(conversationId)?.has(savedMessage.id)){
    toast('حُذفت الرسالة أثناء الحفظ؛ لم نُعد إدراجها في المحادثة.');
-   diagnostics?.completeStage?.(stage);
    return;
   }
   // Clear the submitted draft only …
@@ -1834,8 +1826,7 @@ async function sendMessage(){
    }
    syncConversationPreview(savedMessage);
   }
- }catch(error){diagnostics?.failStage?.(stage,error,{category:'messages',operation:'send-message',component:'composer'});throw error}finally{releaseMessageSendOwnership(sendContext)}
- diagnostics?.completeStage?.(stage);
+ }finally{releaseMessageSendOwnership(sendContext)}
 }
 
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!attachmentDraft.getFile());updateDiagnostics()}
