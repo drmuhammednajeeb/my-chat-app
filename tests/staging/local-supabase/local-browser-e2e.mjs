@@ -396,6 +396,32 @@ try {
       openDirectChat(accountB.page, 'Direct Test A')
     ]);
 
+    console.log('BROWSER_E2E_STEP=compare native keyboard insertion across input types');
+    await accountA.page.evaluate(() => {
+      const host = document.createElement('div');
+      host.id = 'keyboard-probe-controls';
+      host.style.cssText = 'position:fixed;left:8px;top:8px;z-index:2147483647;background:white;padding:8px';
+      host.innerHTML = '<input id="keyboardProbeText" type="text"><input id="keyboardProbeSearch" type="search">';
+      document.body.append(host);
+    });
+    const nativeTextProbe = accountA.page.locator('#keyboardProbeText');
+    await nativeTextProbe.click();
+    await nativeTextProbe.pressSequentially('NativeTextProbe');
+    const nativeSearchProbe = accountA.page.locator('#keyboardProbeSearch');
+    await nativeSearchProbe.click();
+    await nativeSearchProbe.pressSequentially('NativeSearchProbe');
+    const nativeInputComparison = await accountA.page.evaluate(() => ({
+      text: document.querySelector('#keyboardProbeText')?.value,
+      search: document.querySelector('#keyboardProbeSearch')?.value,
+      userAgent: navigator.userAgent
+    }));
+    console.log('BROWSER_E2E_NATIVE_INPUT_COMPARISON=' + JSON.stringify(nativeInputComparison));
+    assert.equal(nativeInputComparison.text, 'NativeTextProbe',
+      'A plain text input must accept native Chromium keyboard text.');
+    assert.equal(nativeInputComparison.search, 'NativeSearchProbe',
+      'A native search input must accept native Chromium keyboard text.');
+    document.querySelector('#keyboard-probe-controls')?.remove();
+
     console.log('BROWSER_E2E_STEP=verify keyboard text entry in the user directory search');
     await accountA.page.locator('#browseUsersBtn').click();
     const directorySearch = accountA.page.locator('#directorySearchInput');
