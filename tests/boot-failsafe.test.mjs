@@ -71,7 +71,7 @@ test("a completed normal boot is never overridden by the failsafe", () => {
   h.fireTimer();
 
   assert.equal(h.boot.hidden, false);
-  assert.equal(h.auth.classList.contains("hidden"), false);
+  assert.equal(h.auth.classList.contains("hidden"), true);
   assert.equal(h.html.dataset.bootFailsafe, undefined);
 });
 
@@ -82,7 +82,7 @@ test("boot recovery does not reveal login over an already visible application", 
 
   assert.equal(h.html.classList.contains("auth-booting"), false);
   assert.equal(h.boot.hidden, true);
-  assert.equal(h.auth.classList.contains("hidden"), false);
+  assert.equal(h.auth.classList.contains("hidden"), true);
   assert.equal(h.error.textContent, "");
 });
 
