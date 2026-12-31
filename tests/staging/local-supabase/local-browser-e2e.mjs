@@ -440,6 +440,22 @@ try {
     await directorySearch.waitFor({ state: 'visible', timeout: 15000 });
     await directorySearch.click();
     await accountA.page.evaluate(() => {
+      const original = document.querySelector('#directorySearchInput');
+      const cloneLabel = original.parentElement.cloneNode(true);
+      cloneLabel.classList.remove('hidden');
+      cloneLabel.htmlFor = 'directorySearchClone';
+      const clone = cloneLabel.querySelector('input');
+      clone.id = 'directorySearchClone';
+      clone.value = '';
+      document.body.append(cloneLabel);
+    });
+    const directoryClone = accountA.page.locator('#directorySearchClone');
+    await directoryClone.click();
+    await directoryClone.pressSequentially('DirectoryCloneProbe');
+    const directoryCloneValue = await directoryClone.inputValue();
+    console.log('BROWSER_E2E_DIRECTORY_CLONE_PROBE=' + JSON.stringify({ value: directoryCloneValue }));
+    await directorySearch.click();
+    await accountA.page.evaluate(() => {
       const input = document.querySelector('#directorySearchInput');
       window.__keyboardProbe = [];
       for (const type of ['focusin', 'keydown', 'keypress', 'beforeinput', 'input', 'keyup', 'focusout']) {
