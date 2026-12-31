@@ -147,6 +147,7 @@
         if (opened) toast('تم فتح المحادثة الخاصة');
         return opened;
       } catch (error) {
+        root.BizmindDiagnostics?.capture?.(error, { category: "navigation", operation: "open-direct-conversation", sourceFile: "modules/conversation-lifecycle-controller.js", sourceFunction: "openDirectConversation" });
         logger.error('Direct conversation failed:', error);
         toast(error?.message || 'تعذر بدء المحادثة. تحقق من صلاحيات إنشاء المحادثات وإضافة الأعضاء.');
         return false;

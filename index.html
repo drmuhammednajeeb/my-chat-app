@@ -315,6 +315,8 @@
 
 <script src="./modules/auth-error-messages.js"></script>
 <script src="./modules/auth-light.js"></script>
+<script src="./services/diagnostics-service.js"></script>
+<script>window.BizmindDiagnostics=window.BizmindDiagnosticsService.create({window,document});window.BizmindDiagnostics.init();</script>
 <script src="./modules/runtime-config.js"></script>
 <script src="./modules/password-strength.js"></script>
 <script src="./modules/signup-name-validation.js"></script>
@@ -555,7 +557,8 @@ function subscribeNotifications(){return notificationsController.subscribe()}
 async function markNotificationRead(id){return notificationsController.markRead(id)}
 async function markAllNotificationsRead(){return notificationsController.markAllRead()}
 async function openNotification(item){return notificationsController.open(item)}
-const diagnosticsController=window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$,performanceSummary,renderIndex:messageRenderIndex});
+const diagnosticsService=window.BizmindDiagnostics;
+const diagnosticsController=window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$,performanceSummary,renderIndex:messageRenderIndex,diagnosticsService});
 diagnosticsController.init();
 function diagLog(event,details={}){diagnosticsController.log(event,details)}
 function updateDiagnostics(){diagnosticsController.update()}

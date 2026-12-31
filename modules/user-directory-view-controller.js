@@ -106,8 +106,8 @@
               try {
                 const { error } = await channel.track({ user_id: userId, online_at: new Date().toISOString() });
                 if (!isCurrent()) return;
-                if (error) consoleRef.warn('Presence tracking unavailable:', error);
-              } catch (error) { if (isCurrent()) consoleRef.warn('Presence tracking unavailable:', error); }
+                if (error) { root.BizmindDiagnostics?.capture?.(error, { category: "realtime", operation: "presence-track", sourceFile: "modules/user-directory-view-controller.js", sourceFunction: "trackPresence" }); consoleRef.warn('Presence tracking unavailable:', error); }
+              } catch (error) { if (isCurrent()) { root.BizmindDiagnostics?.capture?.(error, { category: "realtime", operation: "presence-track", sourceFile: "modules/user-directory-view-controller.js", sourceFunction: "trackPresence" }); consoleRef.warn('Presence tracking unavailable:', error); } }
             } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
               if (!isCurrent()) return;
               onlineUserIds = new Set(); renderPresence();

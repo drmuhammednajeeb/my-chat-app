@@ -157,6 +157,7 @@
         return true;
       } catch (error) {
         if (!disposed && requestGeneration === generation) {
+          root.BizmindDiagnostics?.capture?.(error, { category: "ui", operation: "load-notifications", sourceFile: "modules/notifications-controller.js", sourceFunction: "load" });
           console.warn('Notification loading failed:', error?.message || error);
           const list = $('notificationList');
           if (list) {
@@ -264,6 +265,7 @@
         .update({ read_at: stamp }).eq('id', id).eq('recipient_id', userId);
       if (!isCurrentUserRequest(userId, requestGeneration)) return false;
       if (error) {
+        root.BizmindDiagnostics?.capture?.(error, { category: "ui", operation: "mark-notification-read", sourceFile: "modules/notifications-controller.js", sourceFunction: "markRead" });
         console.warn('Mark notification read failed:', error.message);
         return false;
       }
@@ -293,6 +295,7 @@
         return true;
       } catch (error) {
         if (!isCurrentUserRequest(userId, requestGeneration)) return false;
+        root.BizmindDiagnostics?.capture?.(error, { category: "ui", operation: "mark-all-notifications-read", sourceFile: "modules/notifications-controller.js", sourceFunction: "markAllRead" });
         console.error('Mark all notifications read failed:', error);
         toast('تعذر تحديث حالة الإشعارات. حاول مرة أخرى');
         renderBadge();

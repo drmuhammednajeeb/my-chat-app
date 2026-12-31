@@ -101,10 +101,11 @@ test("initial Supabase session restoration starts immediately after client creat
 test("diagnostics domain state is created by its owning controller and injected explicitly",()=>{
  const source=read("../modules/diagnostics-controller.js");
  assert.match(source,/function createState\(\)/);
- assert.match(source,/create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex\}\)/);
+ assert.match(source,/create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex,diagnosticsService\}\)/);
  assert.doesNotMatch(source,/state\.diagnostics/);
  assert.match(html,/diagnostics:window\.BizmindDiagnosticsController\.createState\(\)/);
- assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex:messageRenderIndex\}\)/);
+ assert.match(html,/window\.BizmindDiagnostics=window\.BizmindDiagnosticsService\.create\(\{window,document\}\)/);
+ assert.match(html,/BizmindDiagnosticsController\.create\(\{state,diagnosticsState,document,window,\$,performanceSummary,renderIndex:messageRenderIndex,diagnosticsService\}\)/);
 });
 
 test("active message collection mutations are owned by the timeline store", () => {

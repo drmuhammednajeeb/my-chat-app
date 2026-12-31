@@ -55,3 +55,23 @@ test("service preserves Supabase result objects and callback arguments without p
   const service = api.create({ supabaseClient: { auth } });
   assert.equal(await service.signInWithPassword({ email: "member@example.test" }), expected);
 });
+
+test("Auth boundary reports Supabase result errors and rejected Auth calls centrally", async () => {
+  const context = vm.createContext({});
+  vm.runInContext(source, context);
+  const captured = [];
+  context.BizmindDiagnostics = {
+    captureResult: (result, details) => captured.push({ kind: "result", result, details }),
+    capture: (error, details) => captured.push({ kind: "throw", error, details })
+  };
+  const auth = makeAuth().auth;
+  auth.signInWithPassword = async () => ({ data: null, error: { message: "Invalid login", code: "AUTH_INVALID" } });
+  auth.getSession = async () => { throw new Error("session transport failed"); };
+  const service = context.BizmindAuthService.create({ supabaseClient: { auth } });
+  await service.signInWithPassword({ email: "member@example.test" });
+  await assert.rejects(service.getSession(), /session transport failed/);
+  assert.deepEqual(captured.map(item => item.kind), ["result", "throw"]);
+  assert.equal(captured[0].details.category, "auth");
+  assert.equal(captured[0].details.operation, "signInWithPassword");
+  assert.equal(captured[1].details.operation, "getSession");
+});

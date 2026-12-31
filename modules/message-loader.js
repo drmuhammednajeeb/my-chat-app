@@ -390,6 +390,7 @@
     } catch (error) {
       recordPerf('message_load_total', performanceRef.now() - startedAt, { success: false });
       logger.error('Message loading failed:', error);
+      root.BizmindDiagnostics?.capture?.(error, { category: 'messages', operation: 'loadMessages', sourceFile: 'modules/message-loader.js', sourceFunction: 'runLoadMessages' });
       rollbackOwnedRender();
       if (isCurrent()) {
         state.isLoadingMessages = false;
@@ -635,6 +636,7 @@
     } catch (error) {
       if (isCurrent()) state.isLoadingMessages = false;
       logger.error('Jump to message failed:', error);
+      root.BizmindDiagnostics?.capture?.(error, { category: 'messages', operation: 'jumpToMessage', sourceFile: 'modules/message-loader.js', sourceFunction: 'jumpToMessage' });
       if (isCurrent()) toast('تعذر تحميل الرسائل المحيطة بالرسالة المطلوبة');
       return false;
     }

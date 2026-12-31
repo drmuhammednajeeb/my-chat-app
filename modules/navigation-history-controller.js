@@ -93,6 +93,7 @@
           try {
             restored = await restoreSnapshot({ ...target.snapshot });
           } catch (error) {
+            root.BizmindDiagnostics?.capture?.(error, { category: "navigation", operation: "restore-history", sourceFile: "modules/navigation-history-controller.js", sourceFunction: "restoreSnapshot" });
             deps?.onRestoreError?.(error);
           }
 

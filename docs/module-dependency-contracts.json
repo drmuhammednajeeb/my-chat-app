@@ -155,7 +155,8 @@
         "deps.$",
         "deps.performanceSummary",
         "deps.diagnosticsState",
-        "deps.renderIndex"
+        "deps.renderIndex",
+        "deps.diagnosticsService"
       ],
       "dependencyMode": "injected"
     },
