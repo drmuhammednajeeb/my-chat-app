@@ -70,6 +70,9 @@ test("List Pane state controller is injected and registered as an eager, offline
   assert.match(worker, /\.\/modules\/list-pane-state-controller\.js/);
   assert.match(html, /id="directorySearchInput" type="search"/);
   assert.match(html, /\$\('directorySearchInput'\)\.oninput/);
+  assert.match(html, /\$\('search'\)\.onkeydown=e=>\{window\.BizmindListPaneStateController\?\.handleSearchKeydown\(e\);\};/);
+  assert.match(html, /\$\('directorySearchInput'\)\.onkeydown=e=>\{window\.BizmindListPaneStateController\?\.handleSearchKeydown\(e\);\};/);
+  assert.doesNotMatch(html, /\.onkeydown=e=>window\.BizmindListPaneStateController\?\.handleSearchKeydown\(e\)/);
 });
 
 test("chat and group panes preserve independent query and custom-list selection", () => {
