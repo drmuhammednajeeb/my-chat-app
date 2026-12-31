@@ -848,7 +848,7 @@ function normalizeDirectorySearch(value){return window.BizmindUserDirectoryData?
 function directoryMembershipDigits(value){return window.BizmindUserDirectoryData?.directoryMembershipDigits(value)||''}
 function formatDirectoryMembershipNumber(value){return window.BizmindUserDirectoryData?.formatDirectoryMembershipNumber(value)??String(value||'')}
 function buildDirectoryQuery(...args){return window.BizmindUserDirectoryData?.buildDirectoryQuery(...args)||null}
-function loadDirectory(reset=true){const diagnostics=typeof window!=='undefined'?window.BizmindDiagnostics:null;const operation=()=>window.BizmindUserDirectoryDataController?.loadDirectory(reset);return diagnostics?.runStage?diagnostics.runStage('user_directory_search',operation,{category:'navigation',operation:'directory-search',component:'user-directory'}):operation()}
+function loadDirectory(reset=true){return window.BizmindUserDirectoryDataController?.loadDirectory(reset)}
 function renderDirectory(){return window.BizmindUserDirectoryViewController?.renderDirectory()}
 function startPresence(){return window.BizmindUserDirectoryViewController?.startPresence()}
 function stopPresence(){return window.BizmindUserDirectoryViewController?.stopPresence()}
@@ -1910,7 +1910,8 @@ async function sendMessage(){
    }
    syncConversationPreview(savedMessage);
   }
- }catch(error){diagnostics?.failStage?.(stage,error,{category:'messages',operation:'send-message',component:'composer'});throw error}finally{releaseMessageSendOwnership(sendContext);diagnostics?.completeStage?.(stage)}
+ }catch(error){diagnostics?.failStage?.(stage,error,{category:'messages',operation:'send-message',component:'composer'});throw error}finally{releaseMessageSendOwnership(sendContext)}
+ diagnostics?.completeStage?.(stage);
 }
 
 function resizeComposer(){const n=$('messageInput');n.style.height='auto';n.style.height=Math.min(n.scrollHeight,130)+'px';const role=(state.active?.members||[]).find(m=>m.user_id===state.user?.id)?.role,channelBlocked=state.active?.type==='channel'&&!['owner','admin'].includes(role),groupBlocked=state.active?.type==='group'&&!!state.groupSettings?.only_admins_can_send&&!['owner','admin'].includes(role);$('sendBtn').disabled=state.uploading||!state.active||channelBlocked||groupBlocked||(!n.value.trim()&&!attachmentDraft.getFile());updateDiagnostics()}
