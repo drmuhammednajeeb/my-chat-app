@@ -215,8 +215,14 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
       + JSON.stringify({ startup, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-30) }));
   }
   if (!storageState) {
-    await page.locator('#email').fill(email);
-    await page.locator('#password').fill(password);
+    await page.locator('#email').click();
+    await page.locator('#email').pressSequentially(email);
+    assert.equal(await page.locator('#email').inputValue(), email,
+      'The real keyboard must enter text into the authentication email field.');
+    await page.locator('#password').click();
+    await page.locator('#password').pressSequentially(password);
+    assert.equal(await page.locator('#password').inputValue(), password,
+      'The real keyboard must enter text into the authentication password field.');
     await page.locator('#authSubmit').click();
     await page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
     await page.locator('#auth').waitFor({ state: 'hidden', timeout: 10000 });
@@ -390,6 +396,125 @@ try {
       openDirectChat(accountB.page, 'Direct Test A')
     ]);
 
+    console.log('BROWSER_E2E_STEP=compare native keyboard insertion across input types');
+    await accountA.page.evaluate(() => {
+      const host = document.createElement('div');
+      host.id = 'keyboard-probe-controls';
+      host.style.cssText = 'position:fixed;left:8px;top:8px;z-index:2147483647;background:white;padding:8px';
+      host.innerHTML = '<input id="keyboardProbeText" type="text"><input id="keyboardProbeSearch" type="search"><input id="keyboardProbeSearchMode" type="search" inputmode="search" autocomplete="off" maxlength="60"><input id="keyboardProbeTextMode" type="text" inputmode="search" autocomplete="off" maxlength="60">';
+      document.body.append(host);
+    });
+    const nativeTextProbe = accountA.page.locator('#keyboardProbeText');
+    await nativeTextProbe.click();
+    await nativeTextProbe.pressSequentially('NativeTextProbe');
+    const nativeSearchProbe = accountA.page.locator('#keyboardProbeSearch');
+    await nativeSearchProbe.click();
+    await nativeSearchProbe.pressSequentially('NativeSearchProbe');
+    const nativeSearchModeProbe = accountA.page.locator('#keyboardProbeSearchMode');
+    await nativeSearchModeProbe.click();
+    await nativeSearchModeProbe.pressSequentially('NativeSearchModeProbe');
+    const nativeTextModeProbe = accountA.page.locator('#keyboardProbeTextMode');
+    await nativeTextModeProbe.click();
+    await nativeTextModeProbe.pressSequentially('NativeTextModeProbe');
+    const nativeInputComparison = await accountA.page.evaluate(() => ({
+      text: document.querySelector('#keyboardProbeText')?.value,
+      search: document.querySelector('#keyboardProbeSearch')?.value,
+      searchMode: document.querySelector('#keyboardProbeSearchMode')?.value,
+      textMode: document.querySelector('#keyboardProbeTextMode')?.value,
+      userAgent: navigator.userAgent
+    }));
+    console.log('BROWSER_E2E_NATIVE_INPUT_COMPARISON=' + JSON.stringify(nativeInputComparison));
+    assert.equal(nativeInputComparison.text, 'NativeTextProbe',
+      'A plain text input must accept native Chromium keyboard text.');
+    assert.equal(nativeInputComparison.search, 'NativeSearchProbe',
+      'A native search input must accept native Chromium keyboard text.');
+    assert.equal(nativeInputComparison.searchMode, 'NativeSearchModeProbe',
+      'A search input with inputmode=search must accept native Chromium keyboard text.');
+    assert.equal(nativeInputComparison.textMode, 'NativeTextModeProbe',
+      'A text input with inputmode=search must accept native Chromium keyboard text.');
+    await accountA.page.locator('#keyboard-probe-controls').evaluate(element => element.remove());
+
+    console.log('BROWSER_E2E_STEP=verify keyboard text entry in the user directory search');
+    await accountA.page.locator('#browseUsersBtn').click();
+    const directorySearch = accountA.page.locator('#directorySearchInput');
+    await directorySearch.waitFor({ state: 'visible', timeout: 15000 });
+    await directorySearch.click();
+    await accountA.page.evaluate(() => {
+      const original = document.querySelector('#directorySearchInput');
+      const cloneLabel = original.parentElement.cloneNode(true);
+      cloneLabel.classList.remove('hidden');
+      cloneLabel.htmlFor = 'directorySearchClone';
+      const clone = cloneLabel.querySelector('input');
+      clone.id = 'directorySearchClone';
+      clone.value = '';
+      document.body.append(cloneLabel);
+    });
+    const directoryClone = accountA.page.locator('#directorySearchClone');
+    await directoryClone.click();
+    await directoryClone.pressSequentially('DirectoryCloneProbe');
+    const directoryCloneValue = await directoryClone.inputValue();
+    console.log('BROWSER_E2E_DIRECTORY_CLONE_PROBE=' + JSON.stringify({ value: directoryCloneValue }));
+    await directorySearch.evaluate(input => {
+      input.__keyboardProbeParent = input.parentElement;
+      document.body.append(input);
+    });
+    await directorySearch.click();
+    await directorySearch.pressSequentially('MovedOriginalProbe');
+    const movedOriginalValue = await directorySearch.inputValue();
+    console.log('BROWSER_E2E_DIRECTORY_MOVED_ORIGINAL_PROBE=' + JSON.stringify({ value: movedOriginalValue }));
+    await directorySearch.evaluate(input => {
+      input.__keyboardProbeParent?.append(input);
+      delete input.__keyboardProbeParent;
+      input.value = '';
+    });
+    await directorySearch.click();
+    await accountA.page.evaluate(() => {
+      const input = document.querySelector('#directorySearchInput');
+      window.__keyboardProbe = [];
+      for (const type of ['focusin', 'keydown', 'keypress', 'beforeinput', 'input', 'keyup', 'focusout']) {
+        document.addEventListener(type, event => {
+          if (event.target !== input) return;
+          window.__keyboardProbe.push({
+            type, key: event.key || null, inputType: event.inputType || null,
+            defaultPrevented: event.defaultPrevented, valueLength: input.value.length,
+            activeElement: document.activeElement?.id || document.activeElement?.tagName || null
+          });
+        }, true);
+      }
+    });
+    const directoryFocusBeforeTyping = await accountA.page.evaluate(() => {
+      const input = document.querySelector('#directorySearchInput');
+      const style = getComputedStyle(input);
+      return {
+        activeElement: document.activeElement?.id || document.activeElement?.tagName || null,
+        focused: document.activeElement === input, disabled: input.disabled, readOnly: input.readOnly,
+        parentHidden: input.parentElement?.classList.contains('hidden'),
+        pointerEvents: style.pointerEvents, visibility: style.visibility, display: style.display,
+        value: input.value
+      };
+    });
+    await directorySearch.pressSequentially('KeyboardProbe');
+    const directoryKeyboardProbe = await accountA.page.evaluate(() => ({
+      value: document.querySelector('#directorySearchInput')?.value ?? null,
+      events: window.__keyboardProbe || []
+    }));
+    console.log('BROWSER_E2E_DIRECTORY_KEYBOARD_DIAGNOSTIC=' + JSON.stringify({
+      before: directoryFocusBeforeTyping, after: directoryKeyboardProbe
+    }));
+    assert.equal(directoryKeyboardProbe.value, 'KeyboardProbe',
+      'The real keyboard must enter text into the user-directory search field.');
+    await directorySearch.pressSequentially('بحث١٢٣');
+    assert.equal(await directorySearch.inputValue(), 'KeyboardProbeبحث١٢٣',
+      'The directory search must accept Arabic letters and Arabic-Indic digits.');
+    await directorySearch.press('Backspace');
+    assert.equal(await directorySearch.inputValue(), 'KeyboardProbeبحث١٢',
+      'Backspace must delete text in the directory search.');
+    await directorySearch.press('Escape');
+    assert.equal(await directorySearch.inputValue(), '',
+      'Escape must clear the directory search without cancelling ordinary typing.');
+    await accountA.page.locator('#chatsTab').click();
+    console.log('BROWSER_E2E_KEYBOARD_TEXT_ENTRY=PASSED');
+
     console.log('BROWSER_E2E_STEP=provision a two-user group with an owner and ordinary member');
     const groupSettingsConversation = randomUUID();
     const groupSettingsTitle = 'Group Settings E2E ' + groupSettingsConversation.slice(0, 8);
@@ -546,7 +671,10 @@ try {
 
     const message = 'Local staging E2E ' + Date.now() + ' ' + Math.random().toString(36).slice(2, 10);
     console.log('BROWSER_E2E_STEP=send a message from account A through the real composer');
-    await accountA.page.locator('#messageInput').fill(message);
+    await accountA.page.locator('#messageInput').click();
+    await accountA.page.locator('#messageInput').pressSequentially(message);
+    assert.equal(await accountA.page.locator('#messageInput').inputValue(), message,
+      'The real keyboard must enter text into the message composer.');
     await accountA.page.locator('#sendBtn').click();
     await accountA.page.locator('#messages .message').filter({ hasText: message }).waitFor({ state: 'visible', timeout: 20000 });
 
@@ -586,7 +714,10 @@ try {
     await accountB.page.locator('#chatSearchBtn').waitFor({ state: 'visible' });
     await accountB.page.locator('#chatSearchBtn').click();
     await accountB.page.locator('#chatSearchPanel').waitFor({ state: 'visible' });
-    await accountB.page.locator('#chatSearchInput').fill(message);
+    await accountB.page.locator('#chatSearchInput').click();
+    await accountB.page.locator('#chatSearchInput').pressSequentially(message);
+    assert.equal(await accountB.page.locator('#chatSearchInput').inputValue(), message,
+      'The real keyboard must enter text into the active-conversation search field.');
     const searchResult = accountB.page.locator('#chatSearchResults .chat-search-result')
       .filter({ hasText: message });
     await searchResult.waitFor({ state: 'visible', timeout: 20000 });

@@ -57,6 +57,9 @@
     const archiveConversation = deps.archiveConversation || (() => {});
     const renderDirectory = deps.renderDirectory || (() => {});
     const loadDirectory = deps.loadDirectory || (() => {});
+    const getDirectorySnapshot = typeof deps.getDirectorySnapshot === 'function'
+      ? deps.getDirectorySnapshot
+      : () => root.BizmindUserDirectoryDataController?.getSnapshot?.() || { users: [], loading: false };
     const renderMyChannels = deps.renderMyChannels || (() => {});
     const renderTeamDashboard = deps.renderTeamDashboard || (() => {});
     const showTeamDashboardSkeleton = deps.showTeamDashboardSkeleton || (() => {});
@@ -210,7 +213,7 @@ function setSidebarView(view){
  $('teamDashboard').classList.toggle('hidden',!team);$('chat').classList.toggle('team-mode',team);
  if(status){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');window.BizmindStatusWorkspace?.open?.()}
  else if(team){$('diagnosticsPanel').hidden=true;if(window.innerWidth<=760)$('sidebar').classList.add('closed');if(teamStateController?.getDashboard())renderTeamDashboard();else showTeamDashboardSkeleton();if(!teamStateController?.isDashboardLoading?.()&&!teamStateController?.getDashboard())loadTeamDashboard(true)}
- else if(users){renderDirectory();if(!state.directoryUsers.length&&!state.directoryLoading)loadDirectory()}
+ else if(users){renderDirectory();const directorySnapshot=getDirectorySnapshot()||{};const directoryUsers=Array.isArray(directorySnapshot.users)?directorySnapshot.users:[];if(!directoryUsers.length&&!directorySnapshot.loading)loadDirectory()}
  else if(channels){renderMyChannels()}else renderConversations();
  window.BizmindNavigationHistoryController?.record({view:navigationState.sidebarView,userId:state.user?.id||null,conversationId:null,sidebarOpen:!$('sidebar').classList.contains('closed')});
  window.updateNavigationBackButton?.();
@@ -262,6 +265,7 @@ function setSidebarView(view){
       archiveConversation,
       renderDirectory,
       loadDirectory,
+      getDirectorySnapshot: () => root.BizmindUserDirectoryDataController?.getSnapshot?.() || { users: [], loading: false },
       renderMyChannels,
       renderTeamDashboard,
       showTeamDashboardSkeleton,
