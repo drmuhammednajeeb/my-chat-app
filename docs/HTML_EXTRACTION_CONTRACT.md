@@ -31,7 +31,7 @@ The assembler replaces exactly one explicit marker per partial and writes the as
 - No runtime fetch, XHR, iframe, custom-element registration, or asynchronous fragment insertion is introduced.
 - Each extracted root remains at the same document position, with its original root tag and stable DOM IDs.
 - The notification panel retains its existing non-modal dialog semantics (`aria-modal="false"`) and controller bindings.
-- Directory fragments preserve their original positions and stable IDs (`directoryFilters`, `directoryHelp`, `directorySummary`, `directoryList`, `loadMoreUsers`); shared search, section-header, back, browse, and refresh controls remain in the template.
+- Directory fragments preserve their original positions and stable IDs (`directoryFilters`, `directorySearchInput`, `directoryHelp`, `directorySummary`, `directoryList`, `loadMoreUsers`); shared search, section-header, back, browse, and refresh controls remain in the template.
 - Directory data/view controllers, search normalization, Supabase query contract, presence subscription, and direct-message action remain unchanged.
 - The profile dialog root ID, child IDs, roles, labels, and attributes are preserved.
 - Existing inline controller code and event wiring remain unchanged.

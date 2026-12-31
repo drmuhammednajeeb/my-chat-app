@@ -14,7 +14,7 @@ export const HTML_PARTIALS = Object.freeze({
   statusPage: { token: "<!-- @html-partial:status-page -->", root: '<section id="statusPage"', end: "</section>" },
   userDirectoryPanel: { fragments: [
     { name: "filters", token: "<!-- @html-partial:user-directory-panel:filters -->", root: '<nav id="directoryFilters"', end: "</nav>" },
-    { name: "results", token: "<!-- @html-partial:user-directory-panel:results -->", root: '<div id="directoryHelp"', end: "</button>" }
+    { name: "results", token: "<!-- @html-partial:user-directory-panel:results -->", root: '<label class="directory-searchbox hidden"', end: "</button>" }
   ] }
 });
 

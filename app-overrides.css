@@ -467,3 +467,10 @@ html body{font-weight:500}
  .conversation-filters-toggle{width:100%;justify-content:space-between;min-height:38px}
  .conversation-filters-menu{width:100%;max-height:min(55vh,400px)}
 }
+
+/* Dedicated, keyboard-accessible search field for the registered users directory. */
+.directory-searchbox{position:relative;display:block;flex:0 0 auto;margin:10px 12px 8px}
+.directory-searchbox i{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.directory-searchbox input{display:block;width:100%;min-height:42px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);color:var(--text);padding:10px 40px 10px 12px;outline:none;direction:rtl;appearance:none;-webkit-appearance:none;touch-action:manipulation;pointer-events:auto}
+.directory-searchbox input:focus{border-color:var(--focus-ring);box-shadow:0 0 0 2px color-mix(in srgb,var(--focus-ring) 22%,transparent)}
+.directory-searchbox input::-webkit-search-cancel-button{cursor:pointer}

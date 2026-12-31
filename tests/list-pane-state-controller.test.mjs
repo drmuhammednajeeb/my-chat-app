@@ -26,7 +26,7 @@ function element() {
 }
 
 function harness() {
-  const search = element(); let teamSearch = element();
+  const search = element(), directorySearch = element(); let teamSearch = element();
   const buttons = [];
   for (const [key, value] of [["filter","all"],["filter","unread"],["directoryFilter","all"],["directoryFilter","online"],["workspaceCategory","all"],["workspaceCategory","work"]]) {
     const button = element(); button.dataset[key] = value; if (key === "filter") button.selector = ".chat-filter";
@@ -47,7 +47,7 @@ function harness() {
   vm.runInContext(teamSearchOwnerSource, ownerContext);
   const teamSearchStateController = ownerContext.BizmindTeamSearchState.create();
   const controller = apiContext.BizmindListPaneState.create({
-    state, teamSearchStateController, document, $: id => id === "search" ? search : id === "teamGroupSearch" ? teamSearch : null,
+    state, teamSearchStateController, document, $: id => id === "search" ? search : id === "directorySearchInput" ? directorySearch : id === "teamGroupSearch" ? teamSearch : null,
     normalizeDirectorySearch: value => String(value).trim().toLowerCase(),
     loadDirectory: () => { calls.directory++; },
     renderTeamDashboard: () => { calls.team++; },
@@ -61,13 +61,15 @@ function harness() {
   controller.setFilter("workspaceCategory", "work");
   controller.setFilter("workspaceActiveLabelId", "label-a");
   const go = view => { controller.activate(view); state.sidebarView = view; };
-  return { state, search, teamSearch, teamSearchStateController, setTeamSearch: value => { teamSearch = value; }, controller, calls, buttons, timers, go };
+  return { state, search, directorySearch, teamSearch, teamSearchStateController, setTeamSearch: value => { teamSearch = value; }, controller, calls, buttons, timers, go };
 }
 
 test("List Pane state controller is injected and registered as an eager, offline-safe module", () => {
   assert.match(source, /ListPaneStateController requires/);
   assert.match(html, /modules\/list-pane-state-controller\.js/);
   assert.match(worker, /\.\/modules\/list-pane-state-controller\.js/);
+  assert.match(html, /id="directorySearchInput" type="search"/);
+  assert.match(html, /\$\('directorySearchInput'\)\.oninput/);
 });
 
 test("chat and group panes preserve independent query and custom-list selection", () => {
@@ -98,14 +100,14 @@ test("chat and group panes preserve independent query and custom-list selection"
 test("directory search and online filter survive navigation away and back", () => {
   const h = harness();
   h.go("users");
-  h.search.value = "  MEMBER  ";
+  h.directorySearch.value = "  MEMBER  ";
   h.controller.handleSearchInput();
   h.controller.setFilter("directoryFilter", "online");
   h.go("channels");
   h.search.value = "announcements";
   h.controller.handleSearchInput();
   h.go("users");
-  assert.equal(h.search.value, "  MEMBER  ");
+  assert.equal(h.directorySearch.value, "  MEMBER  ");
   assert.equal(h.controller.getDirectoryCriteria().search, "member");
   assert.equal(h.controller.getDirectoryCriteria().filter, "online");
   assert.equal(h.buttons.find(x => x.dataset.directoryFilter === "online").classList.contains("active"), true);
@@ -145,9 +147,9 @@ test("section search handlers dispatch only to the active section and Escape cle
 test("directory debounce is cancelled on repeated input and does not fire after leaving the section", () => {
   const h = harness();
   h.go("users");
-  h.search.value = "one";
+  h.directorySearch.value = "one";
   h.controller.handleSearchInput();
-  h.search.value = "two";
+  h.directorySearch.value = "two";
   h.controller.handleSearchInput();
   assert.equal(h.timers.size, 1);
   h.go("groups");
@@ -159,11 +161,11 @@ test("directory debounce is cancelled on repeated input and does not fire after 
 test("Escape in the directory clears immediately and cancels the pending debounce", () => {
   const h = harness();
   h.go("users");
-  h.search.value = "member";
+  h.directorySearch.value = "member";
   h.controller.handleSearchInput();
   assert.equal(h.timers.size, 1);
   assert.equal(h.controller.handleSearchKeydown({ key: "Escape" }), true);
-  assert.equal(h.search.value, "");
+  assert.equal(h.directorySearch.value, "");
   assert.equal(h.controller.getDirectoryCriteria().search, "");
   assert.equal(h.timers.size, 0);
   assert.equal(h.calls.directory, 1);
@@ -173,7 +175,7 @@ test("Escape in the directory clears immediately and cancels the pending debounc
 test("session reset clears every section snapshot, search value, filter and pending debounce", () => {
   const h = harness();
   h.go("users");
-  h.search.value = "private member";
+  h.directorySearch.value = "private member";
   h.controller.handleSearchInput();
   assert.equal(h.timers.size, 1);
   h.controller.setFilter("directoryFilter", "online");
@@ -188,6 +190,7 @@ test("session reset clears every section snapshot, search value, filter and pend
   assert.equal(h.timers.size, 0);
   assert.equal(h.state.sidebarView, "chats");
   assert.equal(h.search.value, "");
+  assert.equal(h.directorySearch.value, "");
   assert.equal(h.teamSearch.value, "");
   assert.equal(h.controller.getDirectoryCriteria().search, "");
   assert.equal(h.controller.getDirectoryCriteria().filter, "all");
@@ -263,4 +266,18 @@ test("conversation filter, list selection and workspace criteria are private to 
   assert.deepEqual(plain(h.controller.getConversationCriteria()), { conversationFilter: "all", activeListId: null, workspaceCategory: "all", workspaceActiveLabelId: null });
   assert.equal(Object.hasOwn(h.state, "conversationFilter"), false);
   for (const key of ["activeListId", "workspaceCategory", "workspaceActiveLabelId"]) assert.equal(Object.hasOwn(h.state, key), false);
+});
+
+
+test("directory search uses its dedicated input without changing the conversation search", () => {
+  const h = harness();
+  h.search.value = "chat query";
+  h.go("users");
+  h.directorySearch.value = "  ٩٧١١٢٣٤٥٦٧٨٩  ";
+  h.controller.handleSearchInput();
+  assert.equal(h.controller.getDirectoryCriteria().search, "٩٧١١٢٣٤٥٦٧٨٩");
+  assert.equal(h.search.value, "chat query");
+  h.go("chats");
+  assert.equal(h.search.value, "chat query");
+  assert.equal(h.directorySearch.value, "  ٩٧١١٢٣٤٥٦٧٨٩  ");
 });

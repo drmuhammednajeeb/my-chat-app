@@ -47,7 +47,7 @@
     for (const section of SECTIONS) snapshots.set(section, initialSnapshot(section));
 
     function capture(section) {
-      const search = $('search');
+      const search = section === 'users' ? $('directorySearchInput') : $('search');
       const query = search ? String(search.value || '') : '';
       if (section === 'users') {
         return { query, directorySearch: directorySearch || normalizeDirectorySearch(query),
@@ -73,7 +73,7 @@
 
     function restore(section) {
       const snapshot = snapshots.get(section) || initialSnapshot(section);
-      const search = $('search');
+      const search = section === 'users' ? $('directorySearchInput') : $('search');
       if (search) search.value = snapshot.query || '';
       if (section !== 'chats') {
         workspaceCategory = 'all';
@@ -155,7 +155,7 @@
 
     function handleSearchInput() {
       const section = normalizeSection(state.sidebarView);
-      const search = $('search');
+      const search = section === 'users' ? $('directorySearchInput') : $('search');
       const raw = String(search?.value || '');
       if (section === 'users') {
         directorySearch = normalizeDirectorySearch(raw);
@@ -188,10 +188,10 @@
 
     function handleSearchKeydown(event) {
       if (event?.key !== 'Escape') return false;
-      const search = $('search');
+      const section = normalizeSection(state.sidebarView);
+      const search = section === 'users' ? $('directorySearchInput') : $('search');
       if (!search) return false;
       search.value = '';
-      const section = normalizeSection(state.sidebarView);
       if (section === 'users') {
         directorySearch = '';
         cancelDirectorySearch();
@@ -213,7 +213,9 @@
       workspaceCategory = 'all';
       workspaceActiveLabelId = null;
       const search = $('search');
+      const directorySearchInput = $('directorySearchInput');
       if (search) search.value = '';
+      if (directorySearchInput) directorySearchInput.value = '';
       const teamSearch = $('teamGroupSearch');
       if (teamSearch) teamSearch.value = '';
       setPressed('.chat-filter', 'filter', 'all');
