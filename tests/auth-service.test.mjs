@@ -75,3 +75,24 @@ test("Auth boundary reports Supabase result errors and rejected Auth calls centr
   assert.equal(captured[0].details.operation, "signInWithPassword");
   assert.equal(captured[1].details.operation, "getSession");
 });
+
+
+test("Auth boundary records authentication, session restoration, and logout journey stages", async () => {
+  const context = vm.createContext({});
+  vm.runInContext(source, context);
+  const stages = [];
+  context.BizmindDiagnostics = {
+    beginStage: (name, details) => { const stage = { name, details }; stages.push({ stage, outcome: "running" }); return stage; },
+    completeStage: stage => { stages.find(item => item.stage === stage).outcome = "completed"; },
+    failStage: (stage, error) => { stages.find(item => item.stage === stage).outcome = "failed"; }
+  };
+  const auth = makeAuth().auth;
+  auth.signOut = async () => ({ data: null, error: { message: "logout rejected", code: "AUTH_LOGOUT" } });
+  const service = context.BizmindAuthService.create({ supabaseClient: { auth } });
+  await service.signInWithPassword({ email: "member@example.test" });
+  await service.getSession();
+  await service.signOut({ scope: "local" });
+  assert.deepEqual(stages.map(item => item.stage.name), ["authentication", "session_restore", "logout"]);
+  assert.deepEqual(stages.map(item => item.outcome), ["completed", "completed", "failed"]);
+  assert.equal(stages[2].stage.details.category, "auth");
+});
