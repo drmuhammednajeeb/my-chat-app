@@ -3,9 +3,11 @@
   "use strict";
 
   const MAX_ERRORS = 100;
+  const MAX_STAGES = 40;
   const SAFE_CONTEXT_KEYS = new Set([
     "operation", "module", "phase", "method", "endpoint", "rpc",
-    "status", "code", "severity", "retryable", "requestId", "source"
+    "status", "code", "severity", "retryable", "requestId", "source",
+    "stage", "stageId", "journeyId", "flow", "component", "attempt"
   ]);
 
   function cleanText(value, limit = 500) {
@@ -77,6 +79,10 @@
     let disposed = false;
     let originalFetch = null;
     let wrappedFetch = null;
+    let stageSequence = 0;
+    const journeyId = "journey-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+    const journeyStages = [];
+    const activeStages = [];
 
     function listen(target, type, handler, capture = false) {
       target?.addEventListener?.(type, handler, capture);
@@ -92,6 +98,12 @@
         err.name = cleanText(error.name || "Error", 80);
         if (error.code != null) err.code = error.code;
       } else err = new Error(cleanText(error || "Unknown error"));
+      const activeStage = activeStages.length ? activeStages[activeStages.length - 1] : null;
+      const journey = Object.freeze({
+        id: cleanText(context.journeyId || activeStage?.journeyId || journeyId, 80),
+        stage: cleanText(context.stage || activeStage?.stage || "", 80) || null,
+        stageId: context.stageId == null ? (activeStage?.id ?? null) : Number(context.stageId)
+      });
       const stack = cleanText(err.stack || "", 2400);
       const location = stackLocation(err.stack);
       const endpoint = context.endpoint ? safeEndpoint(context.endpoint) : null;
@@ -120,6 +132,7 @@
           column: context.column == null ? location.column : Number(context.column)
         }),
         context: Object.freeze(safeContext),
+        journey,
         stack: stack ? stack.split("\n").slice(0, 8).join("\n") : ""
       });
       errors.push(record);
@@ -127,6 +140,88 @@
       counts[category] = (counts[category] || 0) + 1;
       for (const listener of subscribers) { try { listener(record); } catch (_) {} }
       return record;
+    }
+
+    function notifyStage(stage) {
+      for (const listener of subscribers) { try { listener({ type: "journey-stage", stage }); } catch (_) {} }
+    }
+
+    function beginStage(stage, context = {}) {
+      if (disposed) return null;
+      const name = cleanText(stage || "unknown", 80);
+      const startedAt = Date.now();
+      const record = {
+        id: ++stageSequence, journeyId, stage: name,
+        status: "running", startedAt: new Date(startedAt).toISOString(),
+        durationMs: null, category: cleanText(context.category || "ui", 40),
+        operation: cleanText(context.operation || name, 100),
+        component: cleanText(context.component || "", 80) || null
+      };
+      journeyStages.push(record);
+      if (journeyStages.length > MAX_STAGES) journeyStages.splice(0, journeyStages.length - MAX_STAGES);
+      activeStages.push(record);
+      notifyStage(record);
+      return Object.freeze({ id: record.id, journeyId, stage: name });
+    }
+
+    function finishStage(handle, status, error, context = {}) {
+      if (!handle || disposed) return null;
+      const record = journeyStages.find(item => item.id === handle.id && item.journeyId === handle.journeyId);
+      if (!record || record.status !== "running") return null;
+      const endedAt = Date.now();
+      record.status = status;
+      record.endedAt = new Date(endedAt).toISOString();
+      record.durationMs = Math.max(0, endedAt - Date.parse(record.startedAt));
+      const activeIndex = activeStages.findIndex(item => item.id === record.id);
+      if (activeIndex >= 0) activeStages.splice(activeIndex, 1);
+      let diagnostic = null;
+      if (status === "failed") {
+        diagnostic = capture(error || new Error("Journey stage failed"), {
+          category: context.category || record.category,
+          operation: context.operation || record.operation,
+          component: context.component || record.component,
+          stage: record.stage, stageId: record.id, journeyId: record.journeyId,
+          severity: context.severity || "error"
+        });
+        record.errorId = diagnostic?.id || null;
+      }
+      notifyStage(record);
+      return diagnostic || Object.freeze({ ...record });
+    }
+
+    function completeStage(handle, context = {}) { return finishStage(handle, "completed", null, context); }
+    function failStage(handle, error, context = {}) { return finishStage(handle, "failed", error, context); }
+
+    async function runStage(stage, operation, context = {}) {
+      if (typeof operation !== "function") throw new TypeError("runStage requires an operation function");
+      const handle = beginStage(stage, context);
+      try {
+        const result = await operation();
+        if (result === false && context.failureWhenFalse) {
+          failStage(handle, new Error(context.failureMessage || "Journey stage returned an unsuccessful result"), context);
+        } else if (result?.error) {
+          failStage(handle, result.error, context);
+        } else {
+          completeStage(handle, context);
+        }
+        return result;
+      } catch (error) {
+        failStage(handle, error, context);
+        throw error;
+      }
+    }
+
+    function getJourneySnapshot() {
+      const byStatus = { running: 0, completed: 0, failed: 0 };
+      for (const stage of journeyStages) byStatus[stage.status] = (byStatus[stage.status] || 0) + 1;
+      const latest = journeyStages.length ? journeyStages[journeyStages.length - 1] : null;
+      return Object.freeze({
+        id: journeyId,
+        activeStage: activeStages.length ? Object.freeze({ ...activeStages[activeStages.length - 1] }) : null,
+        latest: latest ? Object.freeze({ ...latest }) : null,
+        byStatus: Object.freeze(byStatus),
+        stages: Object.freeze(journeyStages.slice(-MAX_STAGES).map(item => Object.freeze({ ...item })))
+      });
     }
 
     function captureResult(result, context = {}) {
@@ -267,6 +362,7 @@
     function clear() {
       errors.length = 0;
       for (const key of Object.keys(counts)) delete counts[key];
+      journeyStages.length = 0;
       for (const listener of subscribers) { try { listener(null); } catch (_) {} }
       return true;
     }
@@ -276,10 +372,11 @@
       disposed = true;
       listeners.splice(0).forEach(remove => { try { remove(); } catch (_) {} });
       subscribers.clear();
+      activeStages.length = 0;
       if (wrappedFetch && win.fetch === wrappedFetch && originalFetch) win.fetch = originalFetch;
     }
 
-    return Object.freeze({ init, capture, captureResult, track, subscribe, getSnapshot, getStats, clear, dispose });
+    return Object.freeze({ init, capture, captureResult, track, subscribe, getSnapshot, getStats, getJourneySnapshot, beginStage, completeStage, failStage, runStage, clear, dispose });
   }
 
   root.BizmindDiagnosticsService = Object.freeze({ create });
