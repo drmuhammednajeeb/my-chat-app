@@ -320,6 +320,7 @@
 <script src="./modules/signup-name-validation.js"></script>
 <script src="./lazy-module-loader.js"></script>
 <script src="./modules/performance-analytics.js"></script>
+<script src="./modules/diagnostics-service.js"></script>
 <script src="./modules/diagnostics-controller.js"></script>
 <script src="./modules/notifications-controller.js"></script>
 <script src="./modules/message-render-preparation.js"></script>
@@ -555,7 +556,10 @@ function subscribeNotifications(){return notificationsController.subscribe()}
 async function markNotificationRead(id){return notificationsController.markRead(id)}
 async function markAllNotificationsRead(){return notificationsController.markAllRead()}
 async function openNotification(item){return notificationsController.open(item)}
-const diagnosticsController=window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$,performanceSummary,renderIndex:messageRenderIndex});
+const diagnosticsService=window.BizmindDiagnosticsService.create({window,document});
+diagnosticsService.init();
+window.BizmindDiagnostics=diagnosticsService;
+const diagnosticsController=window.BizmindDiagnosticsController.create({state,diagnosticsState,document,window,$,performanceSummary,renderIndex:messageRenderIndex,diagnosticsService});
 diagnosticsController.init();
 function diagLog(event,details={}){diagnosticsController.log(event,details)}
 function updateDiagnostics(){diagnosticsController.update()}
