@@ -11,7 +11,7 @@ const [styles, hostSource, templateSource] = await Promise.all([
 ]);
 const fixture = [
 '<!doctype html><html lang="ar" dir="rtl" class="light" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"></head><body>',
-'<div id="app" class="app"><nav id="appNavigationRail" class="app-navigation-rail" aria-label="التنقل الرئيسي">',
+'<div id="app" class="app"><header id="appIdentityHeader" class="app-identity-header"><div class="app-identity-brand"><strong>BizmindMakers Chat Pro</strong><span>مساحة تواصلك الذكية</span></div><div class="app-identity-profile"><strong>مستخدم تجريبي</strong></div></header><nav id="appNavigationRail" class="app-navigation-rail" aria-label="التنقل الرئيسي">',
 '<div class="sidebar-tabs" role="tablist" aria-label="مساحات التطبيق">',
 '<button id="chatsTab" class="sidebar-tab active" type="button" role="tab" aria-label="المحادثات" aria-selected="true">المحادثات</button>',
 '<button id="statusTab" class="sidebar-tab" type="button" role="tab" aria-label="الحالة" aria-selected="false">الحالة</button>',
@@ -160,7 +160,7 @@ test('browser: mobile More menu opens, exposes secondary destinations, closes on
  const page = await createPage(390);
  try {
   await page.setContent(fixture);
-  await page.addStyleTag({content:styles[4]});
+  await page.addStyleTag({content:styles[4]+'\n#appIdentityHeader{display:none!important}'});
   await page.evaluate(() => {
    const nav=document.querySelector('#appNavigationRail'),tabs=nav.querySelector('.sidebar-tabs');
    const panel=document.createElement('div');panel.id='mobileMorePanel';panel.className='mobile-more-panel';
@@ -193,4 +193,30 @@ test('browser: mobile More menu opens, exposes secondary destinations, closes on
   await page.locator('#chatsTab').click();
   assert.equal(await page.locator('#mobileMoreToggle').getAttribute('aria-expanded'),'false');
  } finally { await page.close(); }
+});
+
+test('browser: mobile conversation mode hides the global shell and restores it on back', async () => {
+ const page=await createPage(390);
+ try {
+  const start=templateSource.indexOf('function setConversationShellMode(isOpen){');
+  const end=templateSource.indexOf('\nasync function performOpenConversation',start);
+  assert.ok(start>=0&&end>start,'production shell mode helper exists');
+  await page.addScriptTag({content:'window.$=id=>document.getElementById(id);\n'+templateSource.slice(start,end)});
+  const home=await page.evaluate(()=>({header:getComputedStyle(document.querySelector('#appIdentityHeader')).display,rail:getComputedStyle(document.querySelector('#appNavigationRail')).display,sidebar:getComputedStyle(document.querySelector('#sidebar')).display,top:document.querySelector('#chat').getBoundingClientRect().top}));
+  assert.notEqual(home.header,'none'); assert.notEqual(home.rail,'none'); assert.notEqual(home.sidebar,'none'); assert.ok(home.top>=69);
+  await page.evaluate(()=>window.setConversationShellMode(true));
+  const active=await page.evaluate(()=>{const chat=document.querySelector('#chat'),r=chat.getBoundingClientRect();return {header:getComputedStyle(document.querySelector('#appIdentityHeader')).display,rail:getComputedStyle(document.querySelector('#appNavigationRail')).display,sidebar:getComputedStyle(document.querySelector('#sidebar')).display,top:r.top,bottom:r.bottom,height:innerHeight,padding:getComputedStyle(chat).paddingBottom}});
+  assert.equal(active.header,'none'); assert.equal(active.rail,'none'); assert.equal(active.sidebar,'none'); assert.ok(active.top<=1); assert.ok(Math.abs(active.bottom-active.height)<=1); assert.equal(active.padding,'0px');
+  await page.evaluate(()=>window.setConversationShellMode(false));
+  const restored=await page.evaluate(()=>({header:getComputedStyle(document.querySelector('#appIdentityHeader')).display,rail:getComputedStyle(document.querySelector('#appNavigationRail')).display,sidebar:getComputedStyle(document.querySelector('#sidebar')).display,top:document.querySelector('#chat').getBoundingClientRect().top,padding:getComputedStyle(document.querySelector('#chat')).paddingBottom}));
+  assert.notEqual(restored.header,'none'); assert.notEqual(restored.rail,'none'); assert.notEqual(restored.sidebar,'none'); assert.ok(restored.top>=69); assert.ok(parseFloat(restored.padding)>=64);
+ } finally { await page.close(); }
+ const desktop=await createPage(1024);
+ try {
+  const start=templateSource.indexOf('function setConversationShellMode(isOpen){'),end=templateSource.indexOf('\nasync function performOpenConversation',start);
+  await desktop.addScriptTag({content:'window.$=id=>document.getElementById(id);\n'+templateSource.slice(start,end)});
+  await desktop.evaluate(()=>window.setConversationShellMode(true));
+  const layout=await desktop.evaluate(()=>({header:getComputedStyle(document.querySelector('#appIdentityHeader')).display,rail:getComputedStyle(document.querySelector('#appNavigationRail')).display}));
+  assert.notEqual(layout.header,'none'); assert.notEqual(layout.rail,'none');
+ } finally { await desktop.close(); }
 });

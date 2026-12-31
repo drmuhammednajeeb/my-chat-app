@@ -283,3 +283,10 @@
 #mobileMorePanel .mobile-more-logout{color:var(--danger)}
 #mobileMorePanel .mobile-more-logout i{color:inherit}
 #mobileMorePanel .mobile-more-logout:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+
+/* Focused mobile conversation hides global shell chrome but preserves chat controls. */
+@media(max-width:760px){
+#app.app.is-conversation-open{grid-template-rows:minmax(0,1fr)!important}
+#app.app.is-conversation-open>.app-identity-header,#app.app.is-conversation-open>#appNavigationRail,#app.app.is-conversation-open>#sidebar{display:none!important}
+#app.app.is-conversation-open>#chat.chat{grid-column:1;grid-row:1;min-height:0;padding-bottom:0!important}
+}

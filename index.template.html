@@ -642,6 +642,7 @@ async function enterAppInternal(user,lifecycleVersion){
  stopMessagePolling();
  getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  void releaseConversationRealtimeChannels();if(window.BizmindConversationLifecycleController?.resetActiveConversation)window.BizmindConversationLifecycleController.resetActiveConversation();else{state.conversationOpenVersion=(Number(state.conversationOpenVersion)||0)+1;state.messageLoadVersion++;state.active=null;state.activeChatPreference=null;}
+ setConversationShellMode(false);
  messageTimelineStore.clear();messageRenderIndex.clear();state.renderingMessageIds.clear();
  pinStore.clear();replyParentCache.clear();
  state.replyTarget=null;state.editTarget=null;state.groupSettings=null;
@@ -915,10 +916,18 @@ function renderConversationStatus(title,description,loading=false){
  box.append(heading,detail);area.replaceChildren(box);
 }
 
+function setConversationShellMode(isOpen){
+ const app=$('app');
+ if(!app)return false;
+ app.classList.toggle('is-conversation-open',Boolean(isOpen));
+ return true;
+}
+
 async function performOpenConversation(c,lifecycle){
  const d=typeof window!=='undefined'&&window.BizmindDiagnostics,s=d?.beginStage?.('conversation_open',{category:'navigation',operation:'open-conversation'});
  try{
  if(!c?.id||!state.user?.id)return;
+ setConversationShellMode(true);
  const userId=state.user.id;
  const {openToken,isCurrentOpen}=lifecycle;
  closeGroupManagement();voiceMessagePlayer.stopAll();closeConversationWorkspace();state.messageLoadVersion++;stopMessagePolling();
@@ -2605,6 +2614,7 @@ async function clearActiveConversation(){
  messageTimelineStore.clear();messageRenderIndex.clear();$('messages').innerHTML='<div class="welcome"><h2>تم مسح الدردشة من طرفك</h2><p>يمكنك متابعة المحادثة من هنا.</p></div>';renderPinnedBanner();toast('تم مسح الدردشة من طرفك فقط');
 }
 function performCloseActiveConversation(){
+ setConversationShellMode(false);
  closeGroupManagement();
  getConversationDraftController()?.deactivate({currentValue:$('messageInput')?.value||'',shouldCapture:()=>!state.editTarget});
  closeChatHeaderMenu();stopMessagePolling();void releaseConversationRealtimeChannels();
