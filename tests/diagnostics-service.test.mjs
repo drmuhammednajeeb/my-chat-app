@@ -109,6 +109,7 @@ test("captures Supabase result errors and tracks rejected operations without swa
   }), /session expired/);
   assert.deepEqual(service.getSnapshot().map(item => item.category), ["rpc", "auth"]);
   assert.equal(service.getSnapshot()[0].code, "42501");
+  assert.equal(service.getSnapshot()[0].message, "RPC denied");
 });
 
 test("retains only the newest 100 errors and reports category counts", () => {
@@ -162,4 +163,14 @@ test("diagnostics service keeps endpoint context sanitized and does not persist 
   assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|sendBeacon|fetch\(["']https?:/);
   assert.match(source, /MAX_ERRORS = 100/);
   assert.match(source, /SAFE_CONTEXT_KEYS/);
+});
+
+test("storage endpoint paths and identifiers are redacted from diagnostics", () => {
+  const { service } = harness();
+  const record = service.capture(new Error("object 123e4567-e89b-12d3-a456-426614174000 failed"), {
+    category: "attachment",
+    endpoint: "https://project.supabase.co/storage/v1/object/sign/chat-files/user-123/private-photo.png"
+  });
+  assert.equal(record.context.endpoint, "/storage/v1/object/sign/chat-files/:object");
+  assert.doesNotMatch(record.message, /123e4567-e89b-12d3-a456-426614174000/);
 });
