@@ -185,3 +185,24 @@ test("diagnostics panel subscribers are notified for new records and detach clea
   service.capture(new Error("second"));
   assert.equal(notifications, 1);
 });
+
+test("stack attribution prefers the originating application frame over vendor internals", () => {
+  const { service } = harness();
+  const error = new Error("rpc rejected");
+  error.stack = [
+    "Error: rpc rejected",
+    "    at capture (https://app.example.test/services/diagnostics-service.js:90:3)",
+    "    at fetchWithAuth (https://cdn.example.test/supabase.js:120:5)",
+    "    at sendMessage (https://app.example.test/modules/message-loader.js:91:7)"
+  ].join("\n");
+  const record = service.capture(error, { category: "rpc" });
+  assert.equal(record.source.file, "https://app.example.test/modules/message-loader.js");
+  assert.equal(record.source.function, "sendMessage");
+  assert.equal(record.source.line, 91);
+});
+
+test("zero snapshot limit returns an empty list", () => {
+  const { service } = harness();
+  service.capture(new Error("one"));
+  assert.equal(service.getSnapshot(0).length, 0);
+});
