@@ -17,7 +17,7 @@
         return result;
       }, error => {
         root.BizmindDiagnostics?.capture?.(error, {
-          category: 'auth', operation: method, sourceFunction: 'AuthService.' + method
+          category: 'auth', operation: method, sourceFile: 'services/auth-service.js', sourceFunction: 'AuthService.' + method
         });
         throw error;
       });
