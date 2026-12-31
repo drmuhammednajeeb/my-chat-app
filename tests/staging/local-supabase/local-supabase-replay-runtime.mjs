@@ -265,6 +265,17 @@ run(process.execPath, [
 }, 'message-auto-cleanup-storage-runtime');
 
 run(process.execPath, [
+  path.join(ROOT, 'tests/staging/local-supabase/message-cleanup-mixed-retry-runtime.mjs')
+], {
+  ...env,
+  LOCAL_SUPABASE_URL: process.env.LOCAL_SUPABASE_URL ?? '',
+  LOCAL_SUPABASE_SERVICE_ROLE_KEY: process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ?? '',
+  LOCAL_SUPABASE_DB_URL: raw,
+  LOCAL_SUPABASE_EXPECTED_API_PORT: expectedApiPort,
+  LOCAL_SUPABASE_EXPECTED_DB_PORT: expectedDbPort
+}, 'message-cleanup-mixed-retry-runtime');
+
+run(process.execPath, [
   path.join(ROOT, 'tests/staging/local-supabase/local-browser-e2e.mjs')
 ], {
   ...env,
