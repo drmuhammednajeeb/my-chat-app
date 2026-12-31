@@ -143,6 +143,8 @@ const templateSource = await readFile(new URL("../index.template.html", import.m
 const assembledSource = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const controllerSource = await readFile(new URL("../modules/diagnostics-controller.js", import.meta.url), "utf8");
 const directorySource = await readFile(new URL("../modules/user-directory-data-controller.js", import.meta.url), "utf8");
+const messageLoaderSource = await readFile(new URL("../modules/message-loader.js", import.meta.url), "utf8");
+const realtimeControllerSource = await readFile(new URL("../modules/conversation-realtime-controller.js", import.meta.url), "utf8");
 const workerSource = await readFile(new URL("../service-worker.js", import.meta.url), "utf8");
 const contracts = JSON.parse(await readFile(new URL("../docs/module-dependency-contracts.json", import.meta.url), "utf8"));
 
@@ -271,14 +273,13 @@ test("journey history is bounded and diagnostics remain page-memory-only", () =>
 
 test("browser entry and domain controllers instrument the critical journey boundaries", () => {
   for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
-    for (const stage of [
-      "conversation_open", "message_history_load", "message_send",
-      "attachment_upload", "realtime_connect"
-    ]) {
+    for (const stage of ["conversation_open", "message_send", "attachment_upload"]) {
       assert.ok(html.includes("'" + stage + "'"), name + " is missing " + stage + " journey instrumentation");
     }
   }
   assert.ok(directorySource.includes("beginStage?.('user_directory_search'"), "directory controller must start a search stage");
   assert.ok(directorySource.includes("failStage?.(diagnosticStage"), "directory controller must record failed searches");
+  assert.ok(messageLoaderSource.includes("beginStage?.('message_history_load'"), "message loader must start a history stage");
+  assert.ok(realtimeControllerSource.includes("beginStage?.('realtime_connect'"), "Realtime controller must start a connection stage");
   assert.ok(controllerSource.includes("journey:diagnosticsService?.getJourneySnapshot?.()"), "diagnostics panel must expose journey history");
 });
