@@ -26,7 +26,6 @@ self.addEventListener("install", event => {
       new URL("./services/realtime-service.js", base).href,
       new URL("./manifest.json", base).href,
       new URL("./modules/runtime-config.js", base).href,
-      new URL("./modules/boot-failsafe.js", base).href,
       new URL("./modules/password-strength.js", base).href,
       new URL("./modules/signup-name-validation.js", base).href,
       new URL("./lazy-module-loader.js", base).href,
