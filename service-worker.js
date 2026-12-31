@@ -4,7 +4,7 @@
  */
 const CACHE_PREFIX = "ultra-chat-pro";
 /* v119 refreshes the shell after the conversation workspace classification UI update. */
-const CACHE_VERSION = "v119";
+const CACHE_VERSION = "v120";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([
@@ -26,6 +26,7 @@ self.addEventListener("install", event => {
       new URL("./services/realtime-service.js", base).href,
       new URL("./manifest.json", base).href,
       new URL("./modules/runtime-config.js", base).href,
+      new URL("./modules/boot-failsafe.js", base).href,
       new URL("./modules/password-strength.js", base).href,
       new URL("./modules/signup-name-validation.js", base).href,
       new URL("./lazy-module-loader.js", base).href,
