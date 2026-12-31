@@ -215,8 +215,14 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
       + JSON.stringify({ startup, pageErrors, browserConsoleErrors: browserConsoleErrors.slice(-30) }));
   }
   if (!storageState) {
-    await page.locator('#email').fill(email);
-    await page.locator('#password').fill(password);
+    await page.locator('#email').click();
+    await page.locator('#email').pressSequentially(email);
+    assert.equal(await page.locator('#email').inputValue(), email,
+      'The real keyboard must enter text into the authentication email field.');
+    await page.locator('#password').click();
+    await page.locator('#password').pressSequentially(password);
+    assert.equal(await page.locator('#password').inputValue(), password,
+      'The real keyboard must enter text into the authentication password field.');
     await page.locator('#authSubmit').click();
     await page.locator('#app:not(.hidden)').waitFor({ state: 'visible', timeout: 45000 });
     await page.locator('#auth').waitFor({ state: 'hidden', timeout: 10000 });
@@ -390,6 +396,17 @@ try {
       openDirectChat(accountB.page, 'Direct Test A')
     ]);
 
+    console.log('BROWSER_E2E_STEP=verify keyboard text entry in the user directory search');
+    await accountA.page.locator('#browseUsersBtn').click();
+    const directorySearch = accountA.page.locator('#directorySearchInput');
+    await directorySearch.waitFor({ state: 'visible', timeout: 15000 });
+    await directorySearch.click();
+    await directorySearch.pressSequentially('KeyboardProbe');
+    assert.equal(await directorySearch.inputValue(), 'KeyboardProbe',
+      'The real keyboard must enter text into the user-directory search field.');
+    await accountA.page.locator('#chatsTab').click();
+    console.log('BROWSER_E2E_KEYBOARD_TEXT_ENTRY=PASSED');
+
     console.log('BROWSER_E2E_STEP=provision a two-user group with an owner and ordinary member');
     const groupSettingsConversation = randomUUID();
     const groupSettingsTitle = 'Group Settings E2E ' + groupSettingsConversation.slice(0, 8);
@@ -546,7 +563,10 @@ try {
 
     const message = 'Local staging E2E ' + Date.now() + ' ' + Math.random().toString(36).slice(2, 10);
     console.log('BROWSER_E2E_STEP=send a message from account A through the real composer');
-    await accountA.page.locator('#messageInput').fill(message);
+    await accountA.page.locator('#messageInput').click();
+    await accountA.page.locator('#messageInput').pressSequentially(message);
+    assert.equal(await accountA.page.locator('#messageInput').inputValue(), message,
+      'The real keyboard must enter text into the message composer.');
     await accountA.page.locator('#sendBtn').click();
     await accountA.page.locator('#messages .message').filter({ hasText: message }).waitFor({ state: 'visible', timeout: 20000 });
 
@@ -586,7 +606,10 @@ try {
     await accountB.page.locator('#chatSearchBtn').waitFor({ state: 'visible' });
     await accountB.page.locator('#chatSearchBtn').click();
     await accountB.page.locator('#chatSearchPanel').waitFor({ state: 'visible' });
-    await accountB.page.locator('#chatSearchInput').fill(message);
+    await accountB.page.locator('#chatSearchInput').click();
+    await accountB.page.locator('#chatSearchInput').pressSequentially(message);
+    assert.equal(await accountB.page.locator('#chatSearchInput').inputValue(), message,
+      'The real keyboard must enter text into the active-conversation search field.');
     const searchResult = accountB.page.locator('#chatSearchResults .chat-search-result')
       .filter({ hasText: message });
     await searchResult.waitFor({ state: 'visible', timeout: 20000 });
