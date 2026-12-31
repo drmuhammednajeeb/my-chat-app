@@ -265,3 +265,16 @@ test("journey history is bounded and diagnostics remain page-memory-only", () =>
   assert.equal(snapshot.byStatus.completed, 40);
   assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB|sendBeacon/);
 });
+
+
+test("browser entry documents instrument the critical journey boundaries", () => {
+  for (const [name, html] of [["template", templateSource], ["assembled", assembledSource]]) {
+    for (const stage of [
+      "conversation_open", "message_history_load", "message_send",
+      "attachment_upload", "realtime_connect", "user_directory_search"
+    ]) {
+      assert.ok(html.includes("'" + stage + "'"), name + " is missing " + stage + " journey instrumentation");
+    }
+    assert.ok(html.includes("journey:diagnosticsService?.getJourneySnapshot?.()"), name + " diagnostics panel must expose journey history");
+  }
+});
