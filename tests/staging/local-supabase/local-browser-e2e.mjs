@@ -503,6 +503,15 @@ try {
     }));
     assert.equal(directoryKeyboardProbe.value, 'KeyboardProbe',
       'The real keyboard must enter text into the user-directory search field.');
+    await directorySearch.pressSequentially('بحث١٢٣');
+    assert.equal(await directorySearch.inputValue(), 'KeyboardProbeبحث١٢٣',
+      'The directory search must accept Arabic letters and Arabic-Indic digits.');
+    await directorySearch.press('Backspace');
+    assert.equal(await directorySearch.inputValue(), 'KeyboardProbeبحث١٢',
+      'Backspace must delete text in the directory search.');
+    await directorySearch.press('Escape');
+    assert.equal(await directorySearch.inputValue(), '',
+      'Escape must clear the directory search without cancelling ordinary typing.');
     await accountA.page.locator('#chatsTab').click();
     console.log('BROWSER_E2E_KEYBOARD_TEXT_ENTRY=PASSED');
 
