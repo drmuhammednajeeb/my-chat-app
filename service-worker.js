@@ -31,7 +31,7 @@ self.addEventListener("install", event => {
       new URL("./lazy-module-loader.js", base).href,
       new URL("./modules/conversation-search.js", base).href,
       new URL("./modules/performance-analytics.js", base).href,
-      new URL("./modules/diagnostics-service.js", base).href,
+      new URL("./services/diagnostics-service.js", base).href,
       new URL("./modules/diagnostics-controller.js", base).href,
       new URL("./modules/notifications-controller.js", base).href,
       new URL("./modules/conversation-workspace.js", base).href,
