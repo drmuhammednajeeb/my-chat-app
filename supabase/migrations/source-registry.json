@@ -16,10 +16,10 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 84,
+    "canonicalCliMigrationFiles": 85,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
-    "testOnlyFixtureCount": 30,
+    "testOnlyFixtureCount": 31,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -50,9 +50,10 @@
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
     ],
-    "forwardReconciliationMigrations": 18,
+    "forwardReconciliationMigrations": 19,
     "unresolvedProductionEntries": 0,
     "stage3RemediationMigrationCount": 1,
     "alternateVersionProductionEntries": 5,
@@ -2214,12 +2215,24 @@
       "localRuntimeEvidence": "Latest full 112-file disposable Supabase replay passed, including rollback-only security probes, two-user Chromium browser E2E, Realtime partition recovery, message-send chaos, 1,000-message soak, backup/restore and teardown. Zero production/cloud Supabase requests.",
       "localRuntimeCompletedAt": "2027-01-01T21:46:44Z",
       "localRuntimeSqlFilesExecuted": 112
+    },
+    {
+      "version": "20270102100000",
+      "name": "index_profile_status_views_viewer_id",
+      "path": "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
+      "gitBlobSha": "PENDING_BLOB_SHA",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Add the missing btree index on public.profile_status_views(viewer_id) to cover the viewer_id foreign key and avoid unindexed parent-row maintenance.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "The live production ledger contains 70 entries: 65 exact-version canonical mappings and 5 alternate-version mappings. All five alternate-version SQL bodies were recovered from the ledger and compared with their canonical Git sources (four exact blob matches and one trailing-LF-normalized match). Eighteen canonical forward candidates remain absent under their exact canonical versions; five are already applied under alternate ledger versions, leaving 13 unapplied candidates. No historical source-recovery gaps remain.",
+    "description": "The live production ledger contains 70 entries: 65 exact-version canonical mappings and 5 alternate-version mappings. All five alternate-version SQL bodies were recovered from the ledger and compared with their canonical Git sources (four exact blob matches and one trailing-LF-normalized match). Nineteen canonical forward candidates remain absent under their exact canonical versions; five are already applied under alternate ledger versions, leaving 14 unapplied candidates. No historical source-recovery gaps remain.",
     "productionLedgerCount": 70,
-    "pendingForwardCount": 13,
+    "pendingForwardCount": 14,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
@@ -2227,9 +2240,11 @@
     "localRuntimeCommit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
     "localRuntimeCompletedAt": "2027-01-01T21:46:44Z",
     "localRuntimeSqlFilesExecuted": 112,
-    "pendingCurrentMainlineValidation": [],
+    "pendingCurrentMainlineValidation": [
+      "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
+    ],
     "mappedProductionSourceCount": 65,
-    "forwardCandidateCount": 18,
+    "forwardCandidateCount": 19,
     "appliedAlternateVersionCount": 5,
     "unresolvedHistoricalSourceGaps": 0
   },
