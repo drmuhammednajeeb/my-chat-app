@@ -162,7 +162,7 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   page.on('console', message => { if (message.type() === 'error') browserConsoleErrors.push(message.text()); });
   page.on('response', response => {
-    if (response.status() >= 400 && /\\/realtime\\//i.test(response.url())) {
+    if (response.status() >= 400 && /\/realtime\//i.test(response.url())) {
       const entry = { status: response.status(), url: response.url() };
       response.text().then(body => browserNetworkErrors.push({ ...entry, body: String(body).slice(0, 1200) }))
         .catch(() => browserNetworkErrors.push(entry));
