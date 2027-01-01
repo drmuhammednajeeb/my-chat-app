@@ -98,6 +98,19 @@ test("Pages build rejects a non-production Supabase project before output creati
   }
 });
 
+test("Pages build refuses to clean directories outside the dedicated dist root", async () => {
+  const root = await createFixture();
+  try {
+    await assert.rejects(
+      buildPagesOutput({ rootDirectory: root, outputDirectory: join(root, "docs"), env: validEnv() }),
+      /contained inside the dedicated dist directory/
+    );
+    assert.equal(await readFile(join(root, "docs", "private-notes.md"), "utf8"), "source only");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("Pages build rejects missing commit provenance and invalid browser keys", async () => {
   const root = await createFixture();
   try {
