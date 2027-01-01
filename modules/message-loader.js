@@ -38,6 +38,26 @@
     return Promise.race([Promise.resolve(value), timeout]).finally(() => root.clearTimeout(timer));
   }
 
+  function isTransientHistoryError(error) {
+    const status = Number(error?.status || error?.statusCode || error?.response?.status);
+    return Number.isFinite(status) && status >= 500 && status <= 599;
+  }
+
+  async function fetchLatestPageWithRetry(repository, options, timeoutMs, retryDelayMs = 250) {
+    let lastResult = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const result = await withTimeout(
+        repository.fetchLatestPage(options),
+        timeoutMs,
+        'Message history fetch'
+      );
+      lastResult = result;
+      if (!result?.error || !isTransientHistoryError(result.error) || attempt === 1) return result;
+      await new Promise(resolve => root.setTimeout(resolve, retryDelayMs));
+    }
+    return lastResult;
+  }
+
   function isAfterClear(message, clearedBefore) {
     if (!clearedBefore) return true;
     const created = Date.parse(message.created_at);
@@ -216,7 +236,14 @@
     try {
       const fetchStartedAt = performanceRef.now();
       const clearedBefore = state.activeChatPreference?.cleared_before;
-      const result = await repository.fetchLatestPage({ conversationId, clearedBefore, limit: 50 });
+      const historyTimeoutMs = Number.isFinite(Number(deps?.messageHistoryTimeoutMs))
+        ? Math.max(1000, Math.min(30000, Number(deps.messageHistoryTimeoutMs)))
+        : 12000;
+      const result = await fetchLatestPageWithRetry(
+        repository,
+        { conversationId, clearedBefore, limit: 50 },
+        historyTimeoutMs
+      );
 
       recordPerf('message_fetch', performanceRef.now() - fetchStartedAt, {
         success: !result?.error,
