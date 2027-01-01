@@ -525,7 +525,10 @@ test('nineteen forward migrations remain outside the production ledger with expl
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20270102100000_index_profile_status_views_viewer_id.sql') {
-      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.localRuntimeRunId, 53208678209);
+      assert.equal(forward?.localRuntimeCommit, 'ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791');
+      assert.equal(forward?.localRuntimeSqlFilesExecuted, 114);
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else {
@@ -563,8 +566,8 @@ test('post-forward runtime assertions are ordered after their matching security 
     'tests/staging/local-supabase/fixtures/forward-hardening-postconditions.assert.sql',
     'tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql'
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
-  assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 30);
-  assert.equal(manifest.sourceCoverage.executedSqlFiles, 112);
+  assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 31);
+  assert.equal(manifest.sourceCoverage.executedSqlFiles, 114);
   assert.equal(manifest.sourceCoverage.candidateSqlFiles, 114);
   assert.ok(dag.nodes.some(node => node.id === 'chat.auto-cleanup-100h' && node.source.includes('supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql')));
   assert.ok(dag.nodes.some(node => node.id === 'test-fixture.message-auto-cleanup' && node.source.includes('tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql')));
@@ -848,7 +851,10 @@ test('nineteen forward migrations remain outside the production ledger and recor
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else if (name === '20270102100000_index_profile_status_views_viewer_id.sql') {
-      assert.equal(forward?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(forward?.localRuntimeRunId, 53208678209);
+      assert.equal(forward?.localRuntimeCommit, 'ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791');
+      assert.equal(forward?.localRuntimeSqlFilesExecuted, 114);
       assert.equal(forward?.productionApplied, false);
       assert.equal(forward?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
     } else {
@@ -876,8 +882,8 @@ test('post-forward runtime assertions are ordered after their matching security 
     'tests/staging/local-supabase/fixtures/forward-hardening-postconditions.assert.sql',
     'tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql'
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
-  assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 30);
-  assert.equal(manifest.sourceCoverage.executedSqlFiles, 112);
+  assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 31);
+  assert.equal(manifest.sourceCoverage.executedSqlFiles, 114);
   assert.equal(manifest.sourceCoverage.candidateSqlFiles, 114);
 });
 
@@ -923,7 +929,7 @@ test('latest visible conversation previews are production-applied and caller-RLS
   assert.equal(applied?.name, 'latest_visible_conversation_previews');
   assert.equal(applied?.path, node.source[0]);
   assert.equal(applied?.mappingStatus, 'APPLIED_VIA_SUPABASE_MCP');
-  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 112);
+  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 114);
 });
 
 
@@ -945,14 +951,14 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 5);
   assert.equal(dag.safety.forwardReconciliationMigrations, 19);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
-  assert.equal(dag.runtimeEvidence.workflowRunId, 53203709371);
-  assert.equal(dag.runtimeEvidence.commit, 'b2d625ea0da2afc895faeca48419d6e7b51845f7');
-  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 112);
+  assert.equal(dag.runtimeEvidence.workflowRunId, 53208678209);
+  assert.equal(dag.runtimeEvidence.commit, 'ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791');
+  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 114);
   assert.equal(manifest.validationEvidence.runtime.workflowRunId, dag.runtimeEvidence.workflowRunId);
   assert.equal(manifest.validationEvidence.runtime.commit, dag.runtimeEvidence.commit);
   assert.equal(manifest.validationEvidence.runtime.completedAt, dag.runtimeEvidence.completedAt);
   assert.equal(manifest.validationEvidence.runtime.sqlFilesExecuted, dag.runtimeEvidence.sqlFilesExecuted);
-  assert.equal(manifest.sourceCoverage.executedSqlFiles, 112);
+  assert.equal(manifest.sourceCoverage.executedSqlFiles, 114);
   assert.equal(manifest.sourceCoverage.candidateSqlFiles, 114);
   assert.equal(dag.nodes.find(node => node.id === 'chat.message-visibility-foreign-key-indexes')?.status, 'PRODUCTION_APPLIED_RUNTIME_PASSED');
   const runtimeEvidenceText = JSON.stringify(dag.runtimeEvidence.checks) + JSON.stringify(manifest.validationEvidence.runtime.checks);
@@ -974,8 +980,8 @@ test('self-chat RLS repair is sequenced after active-membership policy and conve
   assert.equal(repair.status, 'LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION');
   assert.equal(runtime.status, 'TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PASSED_DISPOSABLE_LOCAL_SUPABASE');
   assert.equal(dag.blockers.find(item => item.id === 'DAG-021')?.status, 'LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION');
-  assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 30);
-  assert.equal(manifest.sourceCoverage.executedSqlFiles, 112);
+  assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 31);
+  assert.equal(manifest.sourceCoverage.executedSqlFiles, 114);
   const order = manifest.candidateNodeOrder.map(node => node.nodeId);
   assert.ok(order.indexOf(repair.id) > order.indexOf('security.active-membership-rls-forward'));
   assert.ok(order.indexOf(repair.id) > order.indexOf('chat.latest-visible-conversation-previews'));
