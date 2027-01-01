@@ -11,8 +11,8 @@
   },
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
-    "migrationCount": 70,
-    "migrationHistorySource": "The live ledger contains 70 rows. All 70 rows have one stored SQL statement in supabase_migrations.schema_migrations.statements. The 65 exact-version mappings remain distinct from five alternate-version mappings; all five alternate bodies were compared with their canonical Git source (four exact blob matches and one match after removal of a single trailing LF)."
+    "migrationCount": 71,
+    "migrationHistorySource": "The live ledger contains 71 rows. All 71 rows have one stored SQL statement in supabase_migrations.schema_migrations.statements. The 65 exact-version mappings remain distinct from six alternate-version mappings; all six alternate bodies were compared with their canonical Git sources (four exact blob matches, one trailing-LF-normalized match, and one extra-blank-line-normalized match)."
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
@@ -56,10 +56,10 @@
     "forwardReconciliationMigrations": 19,
     "unresolvedProductionEntries": 0,
     "stage3RemediationMigrationCount": 1,
-    "alternateVersionProductionEntries": 5,
-    "actualProductionLedgerEntries": 70,
+    "alternateVersionProductionEntries": 6,
+    "actualProductionLedgerEntries": 71,
     "mappedProductionLedgerMigrations": 65,
-    "pendingForwardMigrations": 14
+    "pendingForwardMigrations": 13
   },
   "rules": [
     "Only supabase/migrations/ is the canonical Supabase CLI migration stream.",
@@ -1843,14 +1843,14 @@
     },
     {
       "id": "DAG-019",
-      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
-      "issue": "Production Edge Function logs show 274 HTTP 200 cleanup invocations in the last 24 hours with average execution around 3.2 seconds and maximum around 4.9 seconds, while pg_net records three 5-second timeouts. The forward migration raises the timeout used by future scheduling to 10 seconds without changing the active cron job; verify the scheduler definition in disposable local runtime and retain the separate production reconfiguration approval gate.",
+      "severity": "PRODUCTION_APPLIED_POST_CHANGE_MONITORING_PENDING",
+      "issue": "The cleanup worker previously used pg_net's 2-second default timeout; the live response cache contained 72 recent records, split between 36 HTTP 200 responses and 36 timeouts/errors. The 10-second timeout migration was applied under production ledger version 20270101230714 (canonical source 20261119130000; body matches after one extra blank-line normalization), and the active five-minute cron job was replaced with job 3 using timeout_milliseconds := 10000. Verify post-change responses before marking fully resolved. pg_net relocation and v1.0.0 upgrade remain separate gated work.",
       "evidence": [
         "supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql",
         "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql",
         "docs/MESSAGE_CLEANUP_CRON_PGNET_AUDIT_2026-11-19.md"
       ],
-      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
+      "status": "PRODUCTION_TIMEOUT_RECONFIGURED_POST_CHANGE_MONITORING_PENDING"
     },
     {
       "id": "DAG-020",
@@ -1896,18 +1896,33 @@
     "pr139Merged": true,
     "currentAudit": {
       "capturedAt": "2027-01-02",
-      "mainHead": "bb8c3824e5e02a9a53d999f9d47f227bdcb31295",
-      "productionLedgerReadOnly": true,
+      "mainHead": "533449533def3453cd9736ca8aeb0cc5d25cd270",
+      "productionLedgerReadOnly": false,
       "productionReadOnlyQueriesExecuted": true,
-      "productionWriteSqlExecuted": false,
-      "productionSchemaChanged": false,
-      "productionDataChanged": false,
-      "productionLedgerStatementEntries": 70,
+      "productionWriteSqlExecuted": true,
+      "productionSchemaChanged": true,
+      "productionDataChanged": true,
+      "productionLedgerStatementEntries": 71,
       "productionLedgerStatementEntriesWithoutBody": 0,
-      "recoveredAlternateVersionSources": 5,
+      "recoveredAlternateVersionSources": 6,
       "exactGitBlobMatches": 4,
       "trailingLfNormalizedMatches": 1,
-      "unresolvedHistoricalSourceGaps": 0
+      "unresolvedHistoricalSourceGaps": 0,
+      "extraBlankLineNormalizedMatches": 1,
+      "lastProductionChange": {
+        "migrationVersion": "20270101230714",
+        "canonicalMigrationVersion": "20261119130000",
+        "operation": "Updated the cleanup scheduler function to use a 10-second pg_net timeout and rescheduled the existing five-minute worker.",
+        "cronJobId": 3,
+        "previousCronJobId": 2,
+        "schedule": "*/5 * * * *",
+        "timeoutMilliseconds": 10000,
+        "productionQueuePendingRequests": 0,
+        "preChangeResponseCount": 72,
+        "preChangeSuccessfulResponses": 36,
+        "preChangeTimedOutOrErrorResponses": 36,
+        "note": "Response rows were retained. Post-change HTTP response verification remains pending."
+      }
     }
   },
   "forwardMigrations": [
@@ -2058,7 +2073,16 @@
       "productionApplied": false,
       "localRuntimeRunId": 44680577210,
       "localRuntimeCommit": "70ab8157d11e55fa1453a81d1595088f95dd5361",
-      "localRuntimeCompletedAt": "2026-11-20T05:24:10Z"
+      "localRuntimeCompletedAt": "2026-11-20T05:24:10Z",
+      "productionAppliedUnderAlternateVersion": true,
+      "alternateProductionVersion": "20270101230714",
+      "alternateVersionReconciliationRequired": false,
+      "sourceBodyMatch": "MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION",
+      "productionStatementCount": 1,
+      "productionStatementChars": 3103,
+      "productionStatementGitBlobSha": "f8e2bbd92de0ac91513016077f0d81aad47b2222",
+      "canonicalGitBlobSha": "44b5926b988533da72234b7b79202ba7c06815f5",
+      "canonicalSourceChars": 3105
     },
     {
       "version": "20261121120000",
@@ -2233,9 +2257,9 @@
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "The live production ledger contains 70 entries: 65 exact-version canonical mappings and 5 alternate-version mappings. All five alternate-version SQL bodies were recovered from the ledger and compared with their canonical Git sources (four exact blob matches and one trailing-LF-normalized match). Nineteen canonical forward candidates remain absent under their exact canonical versions; five are already applied under alternate ledger versions, leaving 14 unapplied candidates. No historical source-recovery gaps remain.",
-    "productionLedgerCount": 70,
-    "pendingForwardCount": 14,
+    "description": "The live production ledger contains 71 entries: 65 exact-version canonical mappings and 6 alternate-version mappings. All six alternate-version SQL bodies were compared with their canonical Git sources (four exact blob matches, one trailing-LF-normalized match, and one extra-blank-line-normalized match). Nineteen canonical forward candidates remain absent under their exact canonical versions; six are already applied under alternate ledger versions, leaving 13 unapplied candidates. No historical source-recovery gaps remain.",
+    "productionLedgerCount": 71,
+    "pendingForwardCount": 13,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
@@ -2248,7 +2272,7 @@
     ],
     "mappedProductionSourceCount": 65,
     "forwardCandidateCount": 19,
-    "appliedAlternateVersionCount": 5,
+    "appliedAlternateVersionCount": 6,
     "unresolvedHistoricalSourceGaps": 0
   },
   "validationEvidence": {
@@ -2488,6 +2512,20 @@
       "sourceBodyMatch": "MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION",
       "note": "Production statement is byte-identical to the canonical source after removing exactly one final LF; no SQL token or statement content differs.",
       "canonicalSourceChars": 1028
+    },
+    {
+      "productionVersion": "20270101230714",
+      "name": "increase_message_cleanup_http_timeout",
+      "canonicalVersion": "20261119130000",
+      "canonicalSourcePath": "supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql",
+      "status": "APPLIED_BODY_MATCH_AFTER_EXTRA_BLANK_LINE_NORMALIZATION",
+      "productionStatementCount": 1,
+      "productionStatementChars": 3103,
+      "productionStatementGitBlobSha": "f8e2bbd92de0ac91513016077f0d81aad47b2222",
+      "canonicalGitBlobSha": "44b5926b988533da72234b7b79202ba7c06815f5",
+      "sourceBodyMatch": "MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION",
+      "canonicalSourceChars": 3105,
+      "note": "The stored production statement differs from the canonical source only by one additional blank line in the canonical file after the Vault URL update call. No SQL token or executable statement differs. The production migration was applied under this alternate ledger version; do not replay the canonical version."
     }
   ]
 }
