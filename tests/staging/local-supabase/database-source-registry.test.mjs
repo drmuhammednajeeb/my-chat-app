@@ -131,7 +131,7 @@ test('production registry records applied PR165 migrations and seventeen pending
       assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(migration.productionApplied, false);
       assert.equal(migration.productionAppliedUnderAlternateVersion, true);
-      assert.match(migration.alternateProductionVersion, /^\\d{14}$/);
+      assert.match(migration.alternateProductionVersion, /^\d{14}$/);
       assert.equal(migration.alternateVersionReconciliationRequired, true);
       assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
       assert.deepEqual(migration.blockedBy, []);
@@ -152,8 +152,8 @@ test('production registry records applied PR165 migrations and seventeen pending
   }
 
   for (const alias of registry.alternateVersionProductionEntries) {
-    assert.match(alias.productionVersion, /^\\d{14}$/);
-    assert.match(alias.canonicalVersion, /^\\d{14}$/);
+    assert.match(alias.productionVersion, /^\d{14}$/);
+    assert.match(alias.canonicalVersion, /^\d{14}$/);
     assert.ok(alias.name && alias.note);
     assert.equal(alias.status, 'APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED');
     const migration = registry.forwardMigrations.find(item => item.version === alias.canonicalVersion);
