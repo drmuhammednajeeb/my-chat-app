@@ -70,3 +70,7 @@ Those local paths are not accessible to this repository audit. To finish exact s
 ## Acceptance gate
 
 This phase is not complete while either historical entry lacks defensible source provenance and catalog parity. The PR may merge only the corrected inventory, fail-closed safety metadata, and evidence documentation. It must not alter production or mark either unresolved entry as a proven historical source.
+
+## Test coverage
+
+The registry test asserts the live 70-entry ledger count separately from the 65 mapped canonical source count, verifies the three alternate versions and two unresolved entries, and fails if the top-level execution flags become permissive. The disposable runtime and SQL audit workflows remain required PR gates.
