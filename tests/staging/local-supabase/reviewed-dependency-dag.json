@@ -3272,7 +3272,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 17,
+    "forwardReconciliationMigrations": 18,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
