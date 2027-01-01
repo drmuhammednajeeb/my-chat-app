@@ -40,8 +40,8 @@ test('production registry reconciles 70 production ledger entries and thirteen u
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
   assert.equal(registry.sourceFiles.length, 65);
-  assert.equal(registry.sourceSets.testOnlyFixtureCount, 30);
-  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 30);
+  assert.equal(registry.sourceSets.testOnlyFixtureCount, 31);
+  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 31);
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql'));
