@@ -36,6 +36,15 @@ BEGIN
 END;
 $seed_critical_conversations$;
 
+-- The attachment-path guard requires a real chat-media object.
+INSERT INTO storage.objects(bucket_id,name,metadata)
+VALUES (
+  'chat-media',
+  current_setting('app.test.critical_group_id') || '/'
+    || current_setting('app.test.critical_user_b') || '/quote-only.png',
+  '{}'::jsonb
+);
+
 -- Seed authoritative group source messages as their actual sender.
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub',current_setting('app.test.critical_user_b'),true);
