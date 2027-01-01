@@ -3,11 +3,11 @@
   "mode": "DESIGN_ONLY",
   "status": "BLOCKED",
   "sourceCoverage": {
-    "sqlFiles": 84,
-    "mappedSources": 84,
+    "sqlFiles": 85,
+    "mappedSources": 85,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
-    "testOnlySqlFixtures": 30,
+    "testOnlySqlFixtures": 31,
     "testOnlySqlFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -38,16 +38,17 @@
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
     "executedMappedSources": 82,
     "executedTestOnlySqlFixtures": 30,
     "executedSqlFiles": 112,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
-    "candidateMappedSources": 82,
-    "candidateTestOnlySqlFixtures": 30,
-    "candidateSqlFiles": 112,
+    "candidateMappedSources": 83,
+    "candidateTestOnlySqlFixtures": 31,
+    "candidateSqlFiles": 114,
     "localRuntimeRunId": 53203709371,
     "localRuntimeCommit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
     "testOnlyFixtureCount": 30,
@@ -951,6 +952,25 @@
       ],
       "blockedBy": [],
       "parityNote": "Rollback-only authenticated probes verify distinct-viewer idempotency, self-view exclusion, owner-only enumeration, direct-table denial, and authenticated-only RPC ACLs."
+    },
+    {
+      "nodeId": "performance.profile-status-viewer-fk-index",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Additive viewer_id FK index; no production changes."
+    },
+    {
+      "nodeId": "test-fixture.profile-status-viewer-fk-index",
+      "status": "TEST_ONLY_POST_FORWARD_INDEX_ASSERTIONS_PENDING",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Read-only postcondition checks index validity and exact key coverage."
     },
     {
       "nodeId": "security.profile-status-audience-forward",
