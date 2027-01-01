@@ -896,10 +896,10 @@ test('production migration ledger and disposable replay evidence remain internal
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   const manifest = JSON.parse(await readFile(path.join(root, 'tests/staging/local-supabase/replay-manifest.json'), 'utf8'));
-  assert.equal(registry.productionDatabase.migrationCount, 67);
+  assert.equal(registry.productionDatabase.migrationCount, 70);
   assert.equal(registry.productionMigrations.length, 65);
   assert.equal(registry.unresolvedProductionEntries.length, 2);
-  assert.equal(registry.productionDatabase.migrationCount, registry.productionMigrations.length + registry.unresolvedProductionEntries.length);
+  assert.equal(registry.productionDatabase.migrationCount, registry.productionMigrations.length + registry.alternateVersionProductionEntries.length + registry.unresolvedProductionEntries.length);
   assert.equal(registry.sourceSets.productionLedgerMigrations, registry.productionMigrations.length);
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, registry.productionMigrations.length + registry.forwardMigrations.length + registry.stage3RemediationMigrations.length);
   assert.ok(registry.rules.some(rule => rule.includes('Each of the 65 mapped production ledger versions')));

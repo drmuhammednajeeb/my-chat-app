@@ -137,6 +137,32 @@ test('never-settling optional metadata cannot block the authoritative message ti
   assert.equal(h.state.isLoadingMessages, false);
 });
 
+test('transient server errors retry the authoritative history read once', async () => {
+  const rows = [{ id: 'm1', conversation_id: 'conversation-1', created_at: '2026-01-01T00:00:00Z' }];
+  const h = harness({ rows });
+  let attempts = 0;
+  h.deps.repository = {
+    async fetchLatestPage() {
+      attempts += 1;
+      if (attempts === 1) return { data: null, error: { status: 503, message: 'temporary service unavailable' } };
+      return { data: rows, error: null };
+    }
+  };
+  assert.equal(await loadMessages(h.deps), true);
+  assert.equal(attempts, 2);
+  assert.deepEqual(h.calls.render, ['m1']);
+});
+
+test('never-settling authoritative history fetch is bounded and releases loading state', async () => {
+  const h = harness();
+  h.deps.repository = { fetchLatestPage: () => new Promise(() => {}) };
+  h.deps.messageHistoryTimeoutMs = 1000;
+  assert.equal(await loadMessages(h.deps), false);
+  assert.equal(h.state.isLoadingMessages, false);
+  assert.match(h.state.diagnostics.lastFetchError, /timed out/);
+  assert.equal(h.area.children[0], h.oldNode);
+});
+
 test('same-conversation fetch failure preserves the rendered timeline and message state', async () => {
   const h = harness({ error: new Error('network unavailable') });
   const beforeMessages = h.state.messages;

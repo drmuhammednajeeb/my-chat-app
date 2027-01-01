@@ -70,3 +70,13 @@ test('runtime workflow uses an isolated temporary project and pinned local CLI o
   ]) assert.ok(workflow.includes(token), 'missing isolated runtime workflow contract: ' + token);
   assert.doesNotMatch(workflow, /supabase link|--remote|--linked|SUPABASE_ACCESS_TOKEN/i);
 });
+
+test('Stage 3 default ACL reconciliation is limited to the application-owned migration role', async () => {
+  const migration = await readFile(path.join(root, 'supabase/migrations/20261126110000_stage3_acl_reconciliation.sql'), 'utf8');
+  const assertions = await readFile(path.join(root, 'supabase/tests/stage3_acl_assertions.sql'), 'utf8');
+  assert.match(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public/);
+  assert.match(migration, /REVOKE MAINTAIN ON TABLES FROM anon, authenticated, PUBLIC/);
+  assert.match(assertions, /d\.defaclrole = 'postgres'::regrole/);
+  assert.doesNotMatch(migration, /ALTER DEFAULT PRIVILEGES FOR ROLE supabase_admin/);
+  assert.doesNotMatch(assertions, /d\.defaclrole IN \('postgres'::regrole, 'supabase_admin'::regrole\)/);
+});

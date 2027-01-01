@@ -5,6 +5,14 @@ BEGIN;
 
 REVOKE TRUNCATE, REFERENCES, TRIGGER ON ALL TABLES IN SCHEMA public FROM anon, authenticated, PUBLIC;
 
+-- Prevent the same control privileges from reappearing on tables created later.
+-- Reconcile defaults owned by the application migration role. The hosted
+-- Supabase postgres role is not a member of supabase_admin (a platform-owned
+-- superuser), so changing that role's defaults from an application migration
+-- is not permitted and must remain a platform-owner action.
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
+  REVOKE TRUNCATE, REFERENCES, TRIGGER ON TABLES FROM anon, authenticated, PUBLIC;
+
 DO $maintain_revoke$
 BEGIN
   IF current_setting('server_version_num')::integer >= 170000 THEN
@@ -13,10 +21,33 @@ BEGIN
 END;
 $maintain_revoke$;
 
+DO $maintain_default_revoke$
+BEGIN
+  IF current_setting('server_version_num')::integer >= 170000 THEN
+    EXECUTE 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE MAINTAIN ON TABLES FROM anon, authenticated, PUBLIC';
+  END IF;
+END;
+$maintain_default_revoke$;
+
 DO $assert_privileges$
 DECLARE
   r record;
 BEGIN
+  -- Default ACLs are part of the boundary: future public tables must not
+  -- regain destructive/control privileges through owner defaults.
+  IF EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
+    WHERE d.defaclnamespace = 'public'::regnamespace
+      AND d.defaclobjtype = 'r'
+      AND d.defaclrole = 'postgres'::regrole
+      AND acl.grantee IN (0, 'anon'::regrole::oid, 'authenticated'::regrole::oid)
+      AND acl.privilege_type IN ('TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN')
+  ) THEN
+    RAISE EXCEPTION 'public default table ACLs still grant control privileges to API roles or PUBLIC';
+  END IF;
+
   FOR r IN
     SELECT c.oid, c.relname
     FROM pg_class c

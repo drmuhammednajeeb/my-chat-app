@@ -41,6 +41,38 @@ BEGIN
 END;
 $assert_maintain$;
 
+-- Future tables created by the supported schema owners must inherit no
+-- TRUNCATE/REFERENCES/TRIGGER/MAINTAIN grants for API roles or PUBLIC.
+DO $assert_default_table_acl$
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
+    WHERE d.defaclnamespace = 'public'::regnamespace
+      AND d.defaclobjtype = 'r'
+      AND d.defaclrole = 'postgres'::regrole
+      AND acl.grantee IN (0, 'anon'::regrole::oid, 'authenticated'::regrole::oid)
+      AND acl.privilege_type IN ('TRUNCATE', 'REFERENCES', 'TRIGGER')
+  ) THEN
+    RAISE EXCEPTION 'public default ACLs retain table control privileges for API roles or PUBLIC';
+  END IF;
+
+  IF current_setting('server_version_num')::integer >= 170000 AND EXISTS (
+    SELECT 1
+    FROM pg_default_acl d
+    CROSS JOIN LATERAL aclexplode(d.defaclacl) acl
+    WHERE d.defaclnamespace = 'public'::regnamespace
+      AND d.defaclobjtype = 'r'
+      AND d.defaclrole = 'postgres'::regrole
+      AND acl.grantee IN (0, 'anon'::regrole::oid, 'authenticated'::regrole::oid)
+      AND acl.privilege_type = 'MAINTAIN'
+  ) THEN
+    RAISE EXCEPTION 'public default ACLs retain MAINTAIN for API roles or PUBLIC';
+  END IF;
+END;
+$assert_default_table_acl$;
+
 -- Keep the reviewed delete RPC EXECUTE grant: it enforces author-only,
 -- active-membership and the DB-clock 15-minute deletion contract.
 -- Keep app_private.message_cleanup_queue worker-only; do not add a client RLS policy.

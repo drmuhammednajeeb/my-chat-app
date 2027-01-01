@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDeploymentConfig, renderDeploymentConfig, PRODUCTION_SUPABASE_HOST } from "./generate-deployment-config.mjs";
@@ -77,18 +77,46 @@ export async function verifyPagesOutput(outputDirectory) {
   return { outputDirectory: root, sourceCommit: metadata.sourceCommit, deploymentTarget: metadata.deploymentTarget };
 }
 
+async function assertSafeOutputPath(rootDirectory, outputDirectory, label) {
+  const approvedRoot = resolve(rootDirectory, "dist");
+  if (outputDirectory === approvedRoot || !outputDirectory.startsWith(approvedRoot + sep)) {
+    throw new Error(label + " output must be contained inside the dedicated dist directory.");
+  }
+
+  // Reject existing symlink ancestors before any recursive cleanup can follow them.
+  const relativeOutput = relative(approvedRoot, outputDirectory);
+  let current = approvedRoot;
+  for (const segment of relativeOutput.split(sep).filter(Boolean)) {
+    try {
+      const info = await lstat(current);
+      if (info.isSymbolicLink()) throw new Error(label + " output path must not traverse symbolic links.");
+      if (!info.isDirectory()) throw new Error(label + " output path ancestors must be directories.");
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    current = join(current, segment);
+  }
+  try {
+    const info = await lstat(current);
+    if (info.isSymbolicLink()) throw new Error(label + " output directory must not be a symbolic link.");
+    if (!info.isDirectory()) throw new Error(label + " output path must be a directory.");
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+}
+
 export async function buildPagesOutput(options = {}) {
   const env = options.env || process.env;
-  const rootDirectory = resolve(options.rootDirectory || process.cwd());
+  const requestedRoot = resolve(options.rootDirectory || process.cwd());
+  const rootDirectory = await realpath(requestedRoot);
+  if (rootDirectory !== requestedRoot) throw new Error("Pages source workspace must not be a symbolic link.");
   const outputDirectory = resolve(options.outputDirectory || join(rootDirectory, "dist", "pages-static"));
   const sourceCommit = String(env.RELEASE_COMMIT_SHA || env.GITHUB_SHA || "").toLowerCase();
 
   if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
     throw new Error("RELEASE_COMMIT_SHA or GITHUB_SHA must be an exact 40-character commit SHA.");
   }
-  if (outputDirectory === rootDirectory || !outputDirectory.startsWith(rootDirectory + sep)) {
-    throw new Error("Pages output must be a child directory of the source workspace.");
-  }
+  await assertSafeOutputPath(rootDirectory, outputDirectory, "Pages");
 
   // Validate the production endpoint and browser-safe key before creating deployable output.
   const config = buildDeploymentConfig({ ...env, BIZMIND_DEPLOYMENT_TARGET: "pages-production" });
