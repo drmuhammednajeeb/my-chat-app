@@ -42,17 +42,17 @@
       "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
-    "executedMappedSources": 82,
-    "executedTestOnlySqlFixtures": 30,
-    "executedSqlFiles": 112,
+    "executedMappedSources": 83,
+    "executedTestOnlySqlFixtures": 31,
+    "executedSqlFiles": 114,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "candidateMappedSources": 83,
     "candidateTestOnlySqlFixtures": 31,
     "candidateSqlFiles": 114,
-    "localRuntimeRunId": 53203709371,
-    "localRuntimeCommit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
+    "localRuntimeRunId": 53208678209,
+    "localRuntimeCommit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
     "testOnlyFixtureCount": 31,
-    "localRuntimeCompletedAt": "2027-01-01T21:46:44Z"
+    "localRuntimeCompletedAt": "2027-01-01T22:29:19Z"
   },
   "execution": {
     "enabled": false,
@@ -964,7 +964,7 @@
     },
     {
       "nodeId": "performance.profile-status-viewer-fk-index",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "FORWARD_RECONCILIATION_RUNTIME_PASSED_NOT_APPLIED",
       "testSources": [
         "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
       ],
@@ -991,7 +991,7 @@
     },
     {
       "nodeId": "test-fixture.profile-status-viewer-fk-index",
-      "status": "TEST_ONLY_POST_FORWARD_INDEX_ASSERTIONS_PENDING",
+      "status": "TEST_ONLY_POST_FORWARD_INDEX_ASSERTIONS_PASSED",
       "testSources": [
         "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
       ],
@@ -1399,24 +1399,31 @@
       "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "blockedBy": [],
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "localRuntimeRunId": 53208678209,
+      "localRuntimeCommit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
+      "localRuntimeSqlFilesExecuted": 114
     }
   ],
   "validationEvidence": {
     "runtime": {
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "workflow": "Disposable local Supabase runtime verification",
-      "workflowRunId": 53203709371,
-      "commit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
-      "completedAt": "2027-01-01T21:46:44Z",
+      "workflowRunId": 53208678209,
+      "commit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
+      "completedAt": "2027-01-01T22:29:19Z",
       "localOnly": true,
-      "sqlFilesExecuted": 112,
+      "sqlFilesExecuted": 114,
       "checks": [
-        "All 112 candidate SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
-        "Two synthetic authenticated browser sessions passed keyboard entry, directory search, group settings, direct RLS denial, message delivery, logout and session recovery.",
-        "Forty concurrent messages persisted and recovered after reload; three Realtime network-partition cycles recovered without duplicate delivery.",
-        "The 1,000-message browser soak passed; post-GC heap growth was 782,672 bytes against a 201,326,592-byte budget.",
-        "Encrypted backup/restore, cross-account isolation, tamper rejection, rollback compensation and idempotency passed.",
-        "The run recorded zero production requests and zero cloud Supabase requests; the disposable local stack was stopped."
+        "All 114 reviewed SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+        "The new profile_status_views.viewer_id index migration executed successfully in the disposable database.",
+        "The read-only post-forward fixture confirmed the index is valid, ready, non-partial, and covers viewer_id as its sole key column.",
+        "The disposable Supabase stack was stopped and destroyed; no production database or cloud Supabase project was modified."
       ]
     },
     "audit": {
