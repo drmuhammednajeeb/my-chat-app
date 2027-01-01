@@ -7,7 +7,7 @@
     "baseBranch": "main",
     "baseCommit": "bb8c3824e5e02a9a53d999f9d47f227bdcb31295",
     "workingBranch": "audit/migration-history-reconciliation-20270102",
-    "workingHead": "bb8c3824e5e02a9a53d999f9d47f227bdcb31295"
+    "workingHead": "49151d551cd2de9be3458a82bdec2dabec0fad4b"
   },
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
