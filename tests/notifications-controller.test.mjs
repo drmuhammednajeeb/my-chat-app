@@ -41,6 +41,12 @@ function harness() {
       channels.push(channel); return channel;
     },
     removeChannel(channel) { channel.removed = true; return Promise.resolve('ok'); },
+    auth: {
+      async getSession() {
+        return { data: { session: { access_token: 'synthetic-' + state.user.id, user: { id: state.user.id } } }, error: null };
+      }
+    },
+    realtime: { async setAuth() {} },
     from(table) {
       const query = { table, filters: [], select() { return this; }, eq(...args) { this.filters.push(args); return this; },
         is(...args) { this.filters.push(args); return this; }, order() { return this; }, limit() { return this; },
