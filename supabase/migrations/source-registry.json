@@ -1,7 +1,7 @@
 {
   "schemaVersion": 3,
   "registryStatus": "CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED",
-  "generatedAt": "2026-12-07",
+  "generatedAt": "2027-01-01",
   "repository": {
     "fullName": "drmuhammednajeeb/my-chat-app",
     "baseBranch": "main",
@@ -11,8 +11,8 @@
   },
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
-    "migrationCount": 67,
-    "migrationHistorySource": "Supabase production ledger currently records 67 versions: 65 mapped to canonical source files and 2 historical applied versions retained as explicit source-recovery gaps."
+    "migrationCount": 70,
+    "migrationHistorySource": "Supabase production ledger currently records 70 versions: 65 mapped to canonical versioned source files, 3 name-matched entries applied under alternate ledger versions pending canonical version reconciliation, and 2 historical applied versions retained as explicit source-recovery gaps."
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
@@ -53,7 +53,8 @@
     ],
     "forwardReconciliationMigrations": 17,
     "unresolvedProductionEntries": 2,
-    "stage3RemediationMigrationCount": 1
+    "stage3RemediationMigrationCount": 1,
+    "alternateVersionProductionEntries": 3
   },
   "rules": [
     "Only supabase/migrations/ is the canonical Supabase CLI migration stream.",
@@ -2110,7 +2111,10 @@
       "purpose": "Record one distinct view per active profile status and expose its viewer identities only to the active status owner through authenticated-only SECURITY DEFINER RPCs. Direct table access remains revoked and RLS enabled.",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
-      "productionApplied": false
+      "productionApplied": false,
+      "productionAppliedUnderAlternateVersion": true,
+      "alternateProductionVersion": "20261207213221",
+      "alternateVersionReconciliationRequired": true
     },
     {
       "version": "20261207100000",
@@ -2122,7 +2126,10 @@
       "purpose": "Add per-status all-active-members or selected-member audience control. Enforce row visibility and private Storage access through a SECURITY DEFINER audience predicate; atomically create statuses and recipient rows; revoke direct INSERT and direct audience-table access; prevent forged view events for statuses outside the caller's audience.",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
-      "productionApplied": false
+      "productionApplied": false,
+      "productionAppliedUnderAlternateVersion": true,
+      "alternateProductionVersion": "20261207213227",
+      "alternateVersionReconciliationRequired": true
     },
     {
       "version": "20261212000000",
@@ -2134,7 +2141,10 @@
       "purpose": "Allow an authenticated active conversation member to hide any non-deleted message from their own account without a time limit. Preserve auth.uid ownership, active membership, conversation membership, and keep author-only global deletion within 15 minutes.",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
-      "productionApplied": false
+      "productionApplied": false,
+      "productionAppliedUnderAlternateVersion": true,
+      "alternateProductionVersion": "20261212021340",
+      "alternateVersionReconciliationRequired": true
     },
     {
       "version": "20261219090000",
@@ -2150,7 +2160,7 @@
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Sixteen forward-only migrations remain pending after the PR165 activation; the RLS-invoker conversation-preview RPC is applied and validated. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Seventeen canonical forward migration versions remain unapplied. Three corresponding feature migrations are already present in the production ledger under alternate version numbers and require source/version reconciliation before any replay. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
     "pendingForwardCount": 17,
     "executionAuthorized": false,
@@ -2322,6 +2332,32 @@
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "productionApplied": false,
       "note": "Isolated Stage 3 ACL remediation; must pass disposable local replay and ACL assertions before merge."
+    }
+  ],
+  "alternateVersionProductionEntries": [
+    {
+      "productionVersion": "20261207213221",
+      "name": "profile_status_viewers_secure_tracking",
+      "canonicalVersion": "20261207090000",
+      "canonicalSourcePath": "supabase/migrations/20261207090000_profile_status_viewers_secure_tracking.sql",
+      "status": "APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED",
+      "note": "Production ledger contains this exact migration name under version 20261207213221. Current catalog confirms profile_status_views columns, primary key, status/viewed index and RLS. Original migration body is not stored in the production ledger; canonical source is not claimed byte-identical."
+    },
+    {
+      "productionVersion": "20261207213227",
+      "name": "profile_status_audience_privacy",
+      "canonicalVersion": "20261207100000",
+      "canonicalSourcePath": "supabase/migrations/20261207100000_profile_status_audience_privacy.sql",
+      "status": "APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED",
+      "note": "Production ledger contains this exact migration name under version 20261207213227. Current catalog confirms profile_status_audience schema/index/RLS, status audience RLS and the final audience-aware SECURITY DEFINER implementations. Original migration body is not stored in the production ledger; canonical source is not claimed byte-identical."
+    },
+    {
+      "productionVersion": "20261212021340",
+      "name": "unlimited_per_user_message_hiding",
+      "canonicalVersion": "20261212000000",
+      "canonicalSourcePath": "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
+      "status": "APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED",
+      "note": "Production ledger contains this exact migration name under version 20261212021340. Current user_hidden_messages INSERT policy matches the source's active-member, own-user, conversation-member and non-deleted-message guards, without a time limit. Original migration body is not stored in the production ledger; canonical source is not claimed byte-identical."
     }
   ]
 }
