@@ -299,7 +299,7 @@ test("protected application topics are always created as private Realtime channe
     await service.subscribe(options({
       key: "private-" + index,
       topic,
-      channelConfig: { config: { broadcast: { self: true } } }
+      channelConfig: { config: { private: false, broadcast: { self: true } } }
     }));
     assert.equal(fake.channels[index].config.config.private, true, topic + " must be private");
     assert.deepEqual(fake.channels[index].config.config.broadcast, { self: true });
@@ -307,8 +307,10 @@ test("protected application topics are always created as private Realtime channe
   await service.subscribe(options({
     key: "presence:user-1",
     topic: "online-users",
-    channelConfig: { config: { presence: { key: "user-1" } } }
+    channelConfig: { config: { private: false, presence: { key: "user-1" } } }
   }));
   assert.equal(fake.channels.at(-1).config.config.private, true, "shared presence must be private to active members");
+  await service.subscribe(options({ key: "public-lobby", topic: "public-lobby", channelConfig: { config: { broadcast: { self: true } } } }));
+  assert.equal(fake.channels.at(-1).config.config.private, undefined, "unclassified public topics retain their configured access mode");
   await service.destroy();
 });
