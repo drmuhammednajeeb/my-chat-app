@@ -7,6 +7,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 test("critical SECURITY DEFINER RPCs are moved behind private implementations and invoker wrappers", async () => {
   const migration = await read("../supabase/migrations/20270101180000_harden_critical_security_paths.sql");
   const lockMigration = await read("../supabase/migrations/20261119113000_harden_privileged_rpc_active_membership.sql");
+  const directMigration = await read("../supabase/migrations/20261112160000_harden_direct_conversation_eligibility.sql");
   const signatures = [
     "record_profile_status_view(uuid)",
     "get_profile_status_viewers(uuid)",
@@ -22,9 +23,15 @@ test("critical SECURITY DEFINER RPCs are moved behind private implementations an
   }
   assert.ok((migration.match(/SECURITY INVOKER/g) || []).length >= 5);
   assert.match(migration, /app_private\.lock_active_member\(\)/);
+  assert.match(migration, /CREATE OR REPLACE FUNCTION app_private\.can_manage_conversation/);
+  assert.match(migration, /app_private\.is_active_verified_member\(\)[\s\S]*?cm\.role IN \(\x27owner\x27,\x27admin\x27\)/);
+  assert.match(directMigration, /FOR SHARE OF p, u/);
+  assert.match(directMigration, /v_eligible_count <> 2/);
   assert.match(migration, /ALTER FUNCTION app_private\.transfer_group_ownership_impl\(uuid,uuid\) OWNER TO postgres/);
   assert.match(lockMigration, /FOR SHARE OF p, u/);
   assert.match(lockMigration, /FOR UPDATE/);
+  assert.match(lockMigration, /CREATE OR REPLACE FUNCTION app_private\.join_channel_by_invite/);
+  assert.match(lockMigration, /p\.membership_number_verified IS TRUE/);
   assert.match(migration, /REVOKE ALL ON FUNCTION app_private\.delete_message_secure_impl\(uuid\) FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION app_private\.delete_message_secure_impl\(uuid\) TO authenticated/);
 });
