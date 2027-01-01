@@ -117,7 +117,10 @@ test('production registry reconciles 70 production ledger entries and thirteen u
       assert.equal(migration.sourceBodyMatch, 'EXACT_GIT_BLOB_MATCH');
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261201120000') {
-      assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeRunId, 53203709371);
+      assert.equal(migration.localRuntimeCommit, 'b2d625ea0da2afc895faeca48419d6e7b51845f7');
+      assert.equal(migration.localRuntimeSqlFilesExecuted, 112);
       assert.equal(migration.productionApplied, false);
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261203060000') {
@@ -161,7 +164,10 @@ test('production registry reconciles 70 production ledger entries and thirteen u
       assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261219090000') {
-      assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeRunId, 53203709371);
+      assert.equal(migration.localRuntimeCommit, 'b2d625ea0da2afc895faeca48419d6e7b51845f7');
+      assert.equal(migration.localRuntimeSqlFilesExecuted, 112);
       assert.equal(migration.productionApplied, false);
       assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
       assert.deepEqual(migration.blockedBy, []);
