@@ -18,7 +18,15 @@ AS $function$
     WHERE p.id = (SELECT auth.uid())
       AND p.membership_status = 'active'
       AND p.membership_number_verified IS TRUE
-      AND p.membership_number ~ '^971[0-9]{9} Preserve their
+      AND p.membership_number ~ ('^971[0-9]{9}' || chr(36))
+      AND u.email_confirmed_at IS NOT NULL
+  );
+$function$;
+ALTER FUNCTION app_private.is_active_verified_member() OWNER TO postgres;
+REVOKE ALL ON FUNCTION app_private.is_active_verified_member() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.is_active_verified_member() TO authenticated;
+
+-- Keep privileged implementations in the non-exposed schema. Preserve their
 -- existing bodies and OIDs/dependencies while making the public API invoker-only.
 ALTER FUNCTION public.record_profile_status_view(uuid) SET SCHEMA app_private;
 ALTER FUNCTION app_private.record_profile_status_view(uuid) RENAME TO record_profile_status_view_impl;
