@@ -6,6 +6,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
 test("critical SECURITY DEFINER RPCs are moved behind private implementations and invoker wrappers", async () => {
   const migration = await read("../supabase/migrations/20270101180000_harden_critical_security_paths.sql");
+  const lockMigration = await read("../supabase/migrations/20261119113000_harden_privileged_rpc_active_membership.sql");
   for (const signature of [
     "record_profile_status_view(uuid)",
     "get_profile_status_viewers(uuid)",
@@ -18,8 +19,8 @@ test("critical SECURITY DEFINER RPCs are moved behind private implementations an
   }
   assert.match(migration, /app_private\.lock_active_member\(\)/);
   assert.match(migration, /ALTER FUNCTION app_private\.transfer_group_ownership_impl\(uuid,uuid\) OWNER TO postgres/);
-  assert.match(migration, /FOR SHARE OF p, u/);
-  assert.match(migration, /FOR UPDATE/);
+  assert.match(lockMigration, /FOR SHARE OF p, u/);
+  assert.match(lockMigration, /FOR UPDATE/);
   assert.match(migration, /REVOKE ALL ON FUNCTION app_private\.delete_message_secure_impl\(uuid\) FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION app_private\.delete_message_secure_impl\(uuid\) TO authenticated/);
 });
