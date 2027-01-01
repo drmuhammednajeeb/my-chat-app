@@ -337,9 +337,19 @@ async function openDirectChat(page, otherName) {
       null,
       { timeout: 30000 }
     );
-  } catch {
+  } catch (error) {
     const connection = await page.locator('#connectionState').textContent().catch(() => 'missing');
-    throw new Error('Supabase Realtime did not reach SUBSCRIBED state; connection indicator: ' + connection);
+    const diagnostic = await page.evaluate(() => {
+      const channel = typeof state !== 'undefined' ? state.channel : null;
+      const typing = typeof state !== 'undefined' ? state.typingChannel : null;
+      return {
+        realtimeStatus: typeof state !== 'undefined' ? state.realtimeStatus : null,
+        appChannel: channel ? { topic: channel.topic, state: channel.state, private: channel.params?.config?.private, joined: channel.isJoined?.() } : null,
+        typingChannel: typing ? { topic: typing.topic, state: typing.state, private: typing.params?.config?.private, joined: typing.isJoined?.() } : null,
+        diagnostics: typeof state !== 'undefined' ? state.diagnostics?.events?.slice(-20) : null
+      };
+    }).catch(() => ({ evaluation: 'unavailable' }));
+    throw new Error('Supabase Realtime did not reach SUBSCRIBED state; ' + JSON.stringify({ connection, diagnostic, browserConsoleErrors: browserConsoleErrors.slice(-30), pageErrors: pageErrors.slice(-10), cause: error.message }));
   }
 }
 
