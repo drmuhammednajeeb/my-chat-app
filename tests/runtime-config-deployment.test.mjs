@@ -108,6 +108,22 @@ test("Vercel output replaces the checked-in production config and excludes sourc
   }
 });
 
+test("Vercel build refuses to clean directories outside the dedicated dist root", async () => {
+  const root = await mkdtemp(join(tmpdir(), "bizmind-vercel-unsafe-output-"));
+  const protectedFile = join(root, "docs", "keep.txt");
+  try {
+    await mkdir(join(root, "docs"), { recursive: true });
+    await writeFile(protectedFile, "must survive");
+    await assert.rejects(
+      buildVercelOutput({ env: previewEnv, rootDirectory: root, outputDirectory: join(root, "docs") }),
+      /contained inside the dedicated dist directory/
+    );
+    assert.equal(await readFile(protectedFile, "utf8"), "must survive");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("Vercel ignore gate skips Preview without isolated credentials and Production without main authorization", async () => {
   const { shouldBuildVercelDeployment } = await import("../scripts/ignore-vercel-deployment.mjs");
   assert.equal(shouldBuildVercelDeployment({ VERCEL_ENV: "preview" }), false);
