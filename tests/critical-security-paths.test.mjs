@@ -70,6 +70,7 @@ test("private Realtime authorization is scoped to verified members and topic own
   assert.match(migration, /ON realtime\.messages AS RESTRICTIVE FOR INSERT TO authenticated/);
   assert.match(migration, /app_private\.is_active_verified_member/);
   assert.match(migration, /app_private\.is_conversation_member/);
+  assert.match(migration, /split_part\(\(SELECT realtime\.topic\(\)\),':',1\) IN \('chat','typing'\)/);
   assert.match(migration, /realtime\.topic\(\)/);
   assert.match(migration, /ON realtime\.messages AS RESTRICTIVE FOR SELECT TO anon/);
   assert.match(migration, /ON realtime\.messages AS RESTRICTIVE FOR INSERT TO anon/);
