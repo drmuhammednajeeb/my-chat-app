@@ -28,7 +28,9 @@
 
     async function ensurePrivateChannelAuth(topic, identity) {
       if (!/^(?:chat:|typing:|profile-updates:|personal-chat-data:|user-notifications:|conversation-images:|status-workspace:|online-users$)/.test(topic)) return;
-      if (!client.auth) return;
+      if (!client.auth) {
+        throw new Error("Private Realtime channels require an authenticated Supabase Auth client");
+      }
       if (typeof client.auth.getSession !== "function"
         || typeof client.realtime?.setAuth !== "function") {
         throw new Error("Private Realtime channels require Supabase Auth session and Realtime setAuth support");
