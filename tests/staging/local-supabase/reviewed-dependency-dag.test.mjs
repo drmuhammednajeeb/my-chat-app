@@ -937,7 +937,7 @@ test('production migration ledger and disposable replay evidence remain internal
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   const manifest = JSON.parse(await readFile(path.join(root, 'tests/staging/local-supabase/replay-manifest.json'), 'utf8'));
-  assert.equal(registry.productionDatabase.migrationCount, 70);
+  assert.equal(registry.productionDatabase.migrationCount, 71);
   assert.equal(registry.productionMigrations.length, 65);
   assert.equal(registry.unresolvedProductionEntries.length, 0);
   assert.equal(registry.productionDatabase.migrationCount, registry.productionMigrations.length + registry.alternateVersionProductionEntries.length + registry.unresolvedProductionEntries.length);
@@ -945,10 +945,10 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, registry.productionMigrations.length + registry.forwardMigrations.length + registry.stage3RemediationMigrations.length);
   assert.ok(registry.rules.some(rule => rule.includes('65 exact-version production mappings')));
   assert.equal(registry.forwardMigrations.length, 19);
-  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 70);
+  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 71);
   assert.equal(registry.forwardMigrationPolicy.mappedProductionSourceCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 14);
-  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 5);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
+  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 6);
   assert.equal(dag.safety.forwardReconciliationMigrations, 19);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 53208678209);
