@@ -182,7 +182,10 @@ test('production registry reconciles 70 production ledger entries and thirteen u
       assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20270102100000') {
-      assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.localRuntimeRunId, 53208678209);
+      assert.equal(migration.localRuntimeCommit, 'ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791');
+      assert.equal(migration.localRuntimeSqlFilesExecuted, 114);
       assert.equal(migration.productionApplied, false);
       assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
       assert.deepEqual(migration.blockedBy, []);
