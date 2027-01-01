@@ -18,7 +18,7 @@ The `private_reply_contexts` INSERT policy compares `quoted_content` with `app_p
 
 ## 13. Private Realtime channels
 
-The central Realtime service forces `config.private = true` for conversation, typing, profile-update, personal-data, notification, conversation-image, status-workspace and online-presence topics. The migration adds topic-scoped `realtime.messages` SELECT/INSERT policies for active, verified members. Conversation and typing topics require conversation membership; personal topics require the topic user to equal `auth.uid()`; shared online presence is limited to eligible members.
+The central Realtime service forces `config.private = true` for conversation, typing, profile-update, personal-data, notification, conversation-image, status-workspace and online-presence topics. The migration adds topic-scoped `realtime.messages` SELECT/INSERT policies for active, verified members. The scope policies are `AS RESTRICTIVE`, paired with narrow authenticated permissive policies, and explicit anonymous deny policies so an unrelated permissive policy cannot widen access. Conversation and typing topics require conversation membership; personal topics require the topic user to equal `auth.uid()`; shared online presence is limited to eligible members.
 
 Postgres Changes payloads continue to be constrained by the RLS policies on the underlying tables. Realtime's `realtime.messages` policies govern Broadcast and Presence authorization.
 
