@@ -132,8 +132,6 @@ BEGIN
 
   -- Status expiry is server-derived and direct INSERT/UPDATE are unavailable.
   v_status_a := public.create_profile_status('Expiry invariant probe',NULL,NULL,'all','{}'::uuid[]);
-  SELECT created_at, expires_at INTO STRICT v_expiry, v_expiry
-  FROM public.profile_statuses WHERE id=v_status_a;
   IF NOT EXISTS (
     SELECT 1 FROM public.profile_statuses
     WHERE id=v_status_a AND expires_at = created_at + interval '24 hours'
