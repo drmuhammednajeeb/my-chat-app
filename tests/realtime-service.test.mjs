@@ -253,11 +253,11 @@ test("service rejects unscoped subscriptions and duplicate topics", async () => 
 test("a failed configuration fences its topic until cleanup finishes", async () => {
   const fake = fakeClient();
   const removal = deferred();
-  fake.client.removeChannel = channel => { fake.removed.push(channel); return removal.promise; };
+  const removalStarted = deferred();
+  fake.client.removeChannel = channel => { fake.removed.push(channel); removalStarted.resolve(); return removal.promise; };
   const service = RealtimeService.create({ supabaseClient: fake.client });
   const failed = service.subscribe(options({ configure() { throw new Error("configuration failed"); } }));
-  await Promise.resolve();
-  await Promise.resolve();
+  await removalStarted.promise;
   const replacement = service.subscribe(options({ key: "conversation:replacement", conversationId: "replacement" }));
   await Promise.resolve();
   await Promise.resolve();
