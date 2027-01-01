@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
@@ -117,6 +117,25 @@ test("Vercel build refuses to clean directories outside the dedicated dist root"
     await assert.rejects(
       buildVercelOutput({ env: previewEnv, rootDirectory: root, outputDirectory: join(root, "docs") }),
       /contained inside the dedicated dist directory/
+    );
+    assert.equal(await readFile(protectedFile, "utf8"), "must survive");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("Vercel build rejects symlinked dist and output ancestors without touching their targets", async () => {
+  const root = await mkdtemp(join(tmpdir(), "bizmind-vercel-symlink-output-"));
+  const protectedDirectory = join(root, "docs");
+  const protectedFile = join(protectedDirectory, "keep.txt");
+  try {
+    await mkdir(protectedDirectory, { recursive: true });
+    await writeFile(protectedFile, "must survive");
+    await symlink(protectedDirectory, join(root, "dist"));
+    await assert.rejects(
+      buildVercelOutput({ env: previewEnv, rootDirectory: root, outputDirectory: join(root, "dist", "vercel-static") }),
+      /symbolic links/
     );
     assert.equal(await readFile(protectedFile, "utf8"), "must survive");
   } finally {
