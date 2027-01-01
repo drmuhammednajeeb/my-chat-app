@@ -429,8 +429,8 @@ test('nineteen forward migrations remain outside the production ledger with expl
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
-    ['20261112160002_revoke_unsafe_public_default_privileges.sql', ['DAG-016']],
-    ['20261112160003_enforce_active_membership_rls.sql', ['DAG-016']],
+    ['20261112160002_revoke_unsafe_public_default_privileges.sql', []],
+    ['20261112160003_enforce_active_membership_rls.sql', []],
     ['20261113060002_fix_conversation_image_extension_validation.sql', []],
     ['20261117130000_message_auto_cleanup_100h_storage.sql', []],
     ['20261119113000_harden_privileged_rpc_active_membership.sql', []],
@@ -770,8 +770,8 @@ test('nineteen forward migrations remain outside the production ledger and recor
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
-    ['20261112160002_revoke_unsafe_public_default_privileges.sql', ['DAG-016']],
-    ['20261112160003_enforce_active_membership_rls.sql', ['DAG-016']],
+    ['20261112160002_revoke_unsafe_public_default_privileges.sql', []],
+    ['20261112160003_enforce_active_membership_rls.sql', []],
     ['20261113060002_fix_conversation_image_extension_validation.sql', []],
     ['20261117130000_message_auto_cleanup_100h_storage.sql', []],
     ['20261119113000_harden_privileged_rpc_active_membership.sql', []],
