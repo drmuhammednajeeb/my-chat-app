@@ -41,17 +41,17 @@
       "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
-    "executedMappedSources": 77,
-    "executedTestOnlySqlFixtures": 25,
-    "executedSqlFiles": 102,
+    "executedMappedSources": 82,
+    "executedTestOnlySqlFixtures": 30,
+    "executedSqlFiles": 112,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "candidateMappedSources": 82,
     "candidateTestOnlySqlFixtures": 30,
     "candidateSqlFiles": 112,
-    "localRuntimeRunId": 47042923622,
-    "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
+    "localRuntimeRunId": 53203709371,
+    "localRuntimeCommit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
     "testOnlyFixtureCount": 30,
-    "localRuntimeCompletedAt": "2026-12-03T05:31:53Z"
+    "localRuntimeCompletedAt": "2027-01-01T21:46:44Z"
   },
   "execution": {
     "enabled": false,
@@ -972,12 +972,12 @@
     },
     {
       "nodeId": "security.critical-paths-9-10-11-13-forward",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
       "testSources": [
         "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Forward-only hardening for critical paths 9/10/11/13. Public RPCs become invoker wrappers over postgres-owned private implementations; status writes lock verified membership; expiry and deletion ACLs are server-enforced; private reply previews are server-derived; protected Realtime topics are private and scoped. Production remains unchanged."
+      "parityNote": "Latest full 112-file disposable local Supabase replay and critical-security browser/runtime fixtures passed. Production remains unchanged and execution is not authorized."
     },
     {
       "nodeId": "test-fixture.critical-security-paths-runtime",
@@ -1386,18 +1386,18 @@
     "runtime": {
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "workflow": "Disposable local Supabase runtime verification",
-      "workflowRunId": 47042923622,
-      "commit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
-      "completedAt": "2026-12-03T05:31:53Z",
+      "workflowRunId": 53203709371,
+      "commit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
+      "completedAt": "2027-01-01T21:46:44Z",
       "localOnly": true,
-      "sqlFilesExecuted": 102,
+      "sqlFilesExecuted": 112,
       "checks": [
-        "All 102 selected SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
-        "The STABILITY-4.4 backup_restore_atomic(jsonb) migration executed successfully as a forward-only source; no production migration ledger was changed.",
-        "The browser E2E forced a late UUID decoding failure in the notes section and verified that earlier classification-rule and profile writes rolled back.",
-        "Encrypted backup restore passed exact-byte verification for a message attachment and profile avatar; a definitive RPC failure removed the newly uploaded unreferenced avatar while preserving message-referenced media.",
-        "Cross-account restore rejection, tampered encrypted backup rejection, merge-only behavior, and repeat-restore idempotency passed.",
-        "The disposable Supabase stack was stopped and destroyed. No production database or hosted Storage was accessed or modified."
+        "All 112 candidate SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+        "Two synthetic authenticated browser sessions passed keyboard entry, directory search, group settings, direct RLS denial, message delivery, logout and session recovery.",
+        "Forty concurrent messages persisted and recovered after reload; three Realtime network-partition cycles recovered without duplicate delivery.",
+        "The 1,000-message browser soak passed; post-GC heap growth was 782,672 bytes against a 201,326,592-byte budget.",
+        "Encrypted backup/restore, cross-account isolation, tamper rejection, rollback compensation and idempotency passed.",
+        "The run recorded zero production requests and zero cloud Supabase requests; the disposable local stack was stopped."
       ]
     },
     "audit": {
