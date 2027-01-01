@@ -1549,18 +1549,31 @@
       "requires": [
         "chat.auto-cleanup-100h"
       ],
-      "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
+      "status": "PRODUCTION_APPLIED_TIMEOUT_RECONFIGURED_MONITORING_PENDING",
       "testSource": [
         "supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql"
       ],
       "blockedBy": [],
-      "note": "The owner-only scheduler function passed disposable-local runtime checks for a 10-second pg_net timeout. The migration does not reschedule the active production cron job; a separate owner-approved configure_message_auto_cleanup call remains required after production migration approval.",
+      "note": "Production applied the canonical timeout change under alternate ledger version 20270101230714; the stored statement differs only by one extra blank line from the canonical Git source. The existing five-minute worker was reconfigured as cron job 3 with timeout_milliseconds := 10000. All 72 pre-change response records were retained; post-change response verification remains pending. pg_net extension relocation and the future 1.0.0 upgrade are separate gated tasks.",
       "runtimeEvidence": {
         "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
         "workflowRunId": 44680577210,
         "commit": "70ab8157d11e55fa1453a81d1595088f95dd5361",
         "completedAt": "2026-11-20T05:24:10Z",
         "sqlFilesExecuted": 89
+      },
+      "productionEvidence": {
+        "productionVersion": "20270101230714",
+        "canonicalVersion": "20261119130000",
+        "sourceBodyMatch": "MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION",
+        "productionStatementGitBlobSha": "f8e2bbd92de0ac91513016077f0d81aad47b2222",
+        "canonicalGitBlobSha": "44b5926b988533da72234b7b79202ba7c06815f5",
+        "cronJobId": 3,
+        "previousCronJobId": 2,
+        "schedule": "*/5 * * * *",
+        "timeoutMilliseconds": 10000,
+        "pendingQueueRequestsAtChange": 0,
+        "preChangeResponsesRetained": 72
       }
     },
     {
@@ -3265,14 +3278,14 @@
     },
     {
       "id": "DAG-019",
-      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
-      "issue": "Production Edge Function logs show 274 HTTP 200 cleanup invocations in the last 24 hours with average execution around 3.2 seconds and maximum around 4.9 seconds, while pg_net records three 5-second timeouts. The forward migration raises the timeout used by future scheduling to 10 seconds without changing the active cron job; verify the scheduler definition in disposable local runtime and retain the separate production reconfiguration approval gate.",
+      "severity": "PRODUCTION_APPLIED_POST_CHANGE_MONITORING_PENDING",
+      "issue": "The active cleanup worker previously used pg_net's 2-second default timeout; the live response cache contained 72 recent records, split between 36 HTTP 200 responses and 36 timeouts/errors. The 10-second timeout migration was applied under production ledger version 20270101230714 (canonical source 20261119130000; body matches after one extra blank-line normalization), and the active five-minute cron job was replaced with job 3 using timeout_milliseconds := 10000. Verify post-change responses before marking fully resolved. pg_net relocation and v1.0.0 upgrade remain separate gated work.",
       "evidence": [
         "supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql",
         "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql",
         "docs/MESSAGE_CLEANUP_CRON_PGNET_AUDIT_2026-11-19.md"
       ],
-      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
+      "status": "PRODUCTION_TIMEOUT_RECONFIGURED_POST_CHANGE_MONITORING_PENDING"
     },
     {
       "id": "DAG-020",
