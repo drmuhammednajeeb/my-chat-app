@@ -302,4 +302,47 @@ WITH CHECK (
   )
 );
 
+-- Private Realtime authorization. Supabase already enables RLS on
+-- realtime.messages; do not ALTER TABLE it (the platform owns that table).
+DROP POLICY IF EXISTS "Bizmind private channel readers" ON realtime.messages;
+CREATE POLICY "Bizmind private channel readers"
+ON realtime.messages FOR SELECT TO authenticated
+USING (
+  (SELECT app_private.is_active_member())
+  AND realtime.messages.extension IN ('broadcast','presence')
+  AND CASE
+    WHEN (SELECT realtime.topic()) = 'online-users' THEN true
+    WHEN split_part((SELECT realtime.topic()),':',1) = 'chat'
+      THEN split_part((SELECT realtime.topic()),':',2) ~* '^[0-9a-f-]{36}
+        AND app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
+    WHEN split_part((SELECT realtime.topic()),':',1) = 'typing'
+      THEN split_part((SELECT realtime.topic()),':',2) ~* '^[0-9a-f-]{36}
+        AND app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
+    WHEN split_part((SELECT realtime.topic()),':',1) = 'profile-updates' THEN true
+    WHEN split_part((SELECT realtime.topic()),':',1) IN (
+      'personal-chat-data','user-notifications','conversation-images','status-workspace'
+    ) THEN split_part((SELECT realtime.topic()),':',2) = (SELECT auth.uid())::text
+    ELSE false
+  END
+);
+
+DROP POLICY IF EXISTS "Bizmind private channel senders" ON realtime.messages;
+CREATE POLICY "Bizmind private channel senders"
+ON realtime.messages FOR INSERT TO authenticated
+WITH CHECK (
+  (SELECT app_private.is_active_member())
+  AND (
+    (
+      realtime.messages.extension = 'broadcast'
+      AND split_part((SELECT realtime.topic()),':',1) = 'typing'
+      AND split_part((SELECT realtime.topic()),':',2) ~* '^[0-9a-f-]{36}
+      AND app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
+    )
+    OR (
+      realtime.messages.extension = 'presence'
+      AND (SELECT realtime.topic()) = 'online-users'
+    )
+  )
+);
+
 COMMIT;
