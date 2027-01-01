@@ -74,3 +74,5 @@ This phase is not complete while either historical entry lacks defensible source
 ## Test coverage
 
 The registry test asserts the live 70-entry ledger count separately from the 65 mapped canonical source count, verifies the three alternate versions and two unresolved entries, and fails if the top-level execution flags become permissive. The disposable runtime and SQL audit workflows remain required PR gates.
+
+The registry's `repository.workingHead` field records the commit that introduced this reconciliation snapshot (`49151d551cd2de9be3458a82bdec2dabec0fad4b`); subsequent test-only and documentation commits do not change that provenance anchor.
