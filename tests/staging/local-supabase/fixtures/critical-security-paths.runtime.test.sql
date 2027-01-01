@@ -3,17 +3,13 @@
 BEGIN;
 SELECT set_config('app.test.critical_user_a', :'direct_a_id', true);
 SELECT set_config('app.test.critical_user_b', :'direct_b_id', true);
+SELECT set_config('app.test.critical_user_suspended', :'direct_suspended_id', true);
+SELECT set_config('app.test.critical_user_unverified', :'direct_unverified_id', true);
+SELECT set_config('app.test.critical_user_unconfirmed', :'direct_unconfirmed_id', true);
 SET LOCAL statement_timeout = '30s';
 SET LOCAL lock_timeout = '10s';
 
--- Promote only disposable synthetic identities through the existing admin RPC.
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-SELECT public.admin_set_member_official_number(
-  current_setting('app.test.critical_user_a')::uuid, '971001000012');
-SELECT public.admin_set_member_official_number(
-  current_setting('app.test.critical_user_b')::uuid, '971001000013');
-RESET ROLE;
+-- Reuse the already-promoted synthetic identities from the direct-chat runtime fixture.
 SELECT set_config('request.jwt.claim.sub', '', true);
 
 DO $seed_critical_conversations$
@@ -105,6 +101,19 @@ BEGIN
   IF NOT app_private.is_active_verified_member() THEN
     RAISE EXCEPTION 'synthetic test user must satisfy strict verified membership';
   END IF;
+  PERFORM set_config('request.jwt.claim.sub',current_setting('app.test.critical_user_unverified'),true);
+  IF app_private.is_active_verified_member() THEN
+    RAISE EXCEPTION 'unverified synthetic member passed strict eligibility';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',current_setting('app.test.critical_user_unconfirmed'),true);
+  IF app_private.is_active_verified_member() THEN
+    RAISE EXCEPTION 'unconfirmed synthetic member passed strict eligibility';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',current_setting('app.test.critical_user_suspended'),true);
+  IF app_private.is_active_verified_member() THEN
+    RAISE EXCEPTION 'suspended synthetic member passed strict eligibility';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',v_a::text,true);
 
   -- All five public RPC entry points are invoker wrappers; their private
   -- implementations remain SECURITY DEFINER and owned by postgres.
