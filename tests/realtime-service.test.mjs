@@ -281,3 +281,34 @@ test("destroy permanently closes the service and releases all channels", async (
   await assert.rejects(service.subscribe(options()), /disposed/);
   assert.equal(fake.removed.length, 1);
 });
+
+
+test("protected application topics are always created as private Realtime channels", async () => {
+  const fake = fakeClient();
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  const topics = [
+    "chat:conversation-1",
+    "typing:conversation-1",
+    "profile-updates:user-1",
+    "personal-chat-data:user-1",
+    "notifications:user-1",
+    "conversation-images:user-1",
+    "status-workspace:user-1"
+  ];
+  for (const [index, topic] of topics.entries()) {
+    await service.subscribe(options({
+      key: "private-" + index,
+      topic,
+      channelConfig: { config: { broadcast: { self: true } } }
+    }));
+    assert.equal(fake.channels[index].config.config.private, true, topic + " must be private");
+    assert.deepEqual(fake.channels[index].config.config.broadcast, { self: true });
+  }
+  await service.subscribe(options({
+    key: "presence:user-1",
+    topic: "online-users",
+    channelConfig: { config: { presence: { key: "user-1" } } }
+  }));
+  assert.equal(fake.channels.at(-1).config.config.private, undefined, "public presence topic must preserve its existing policy");
+  await service.destroy();
+});
