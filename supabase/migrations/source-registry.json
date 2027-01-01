@@ -5,9 +5,9 @@
   "repository": {
     "fullName": "drmuhammednajeeb/my-chat-app",
     "baseBranch": "main",
-    "baseCommit": "bb8c3824e5e02a9a53d999f9d47f227bdcb31295",
-    "workingBranch": "audit/migration-history-reconciliation-20270102",
-    "workingHead": "49151d551cd2de9be3458a82bdec2dabec0fad4b"
+    "baseCommit": "cf70c52ca390e9bbf0b8f3c55ecbb2435c54b38d",
+    "workingBranch": "fix/profile-status-viewer-fk-index-20270102-v2",
+    "workingHead": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791"
   },
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
@@ -59,7 +59,7 @@
     "alternateVersionProductionEntries": 5,
     "actualProductionLedgerEntries": 70,
     "mappedProductionLedgerMigrations": 65,
-    "pendingForwardMigrations": 13
+    "pendingForwardMigrations": 14
   },
   "rules": [
     "Only supabase/migrations/ is the canonical Supabase CLI migration stream.",
@@ -2225,8 +2225,11 @@
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Add the missing btree index on public.profile_status_views(viewer_id) to cover the viewer_id foreign key and avoid unindexed parent-row maintenance.",
       "blockedBy": [],
-      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
-      "productionApplied": false
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false,
+      "localRuntimeRunId": 53208678209,
+      "localRuntimeCommit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
+      "localRuntimeSqlFilesExecuted": 114
     }
   ],
   "forwardMigrationPolicy": {
@@ -2252,18 +2255,16 @@
     "runtime": {
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "workflow": "Disposable local Supabase runtime verification",
-      "workflowRunId": 53203709371,
-      "commit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
-      "completedAt": "2027-01-01T21:46:44Z",
+      "workflowRunId": 53208678209,
+      "commit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
+      "completedAt": "2027-01-01T22:29:19Z",
       "localOnly": true,
-      "sqlFilesExecuted": 112,
+      "sqlFilesExecuted": 114,
       "checks": [
-        "All 112 candidate SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
-        "Two synthetic authenticated browser sessions passed keyboard entry, directory search, group settings, direct RLS denial, message delivery, logout and session recovery.",
-        "Forty concurrent messages persisted and recovered after reload; three Realtime network-partition cycles recovered without duplicate delivery.",
-        "The 1,000-message browser soak passed; post-GC heap growth was 782,672 bytes against a 201,326,592-byte budget.",
-        "Encrypted backup/restore, cross-account isolation, tamper rejection, rollback compensation and idempotency passed.",
-        "The run recorded zero production requests and zero cloud Supabase requests; the disposable local stack was stopped."
+        "All 114 reviewed SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+        "The new profile_status_views.viewer_id index migration executed successfully in the disposable database.",
+        "The read-only post-forward fixture confirmed the index is valid, ready, non-partial, and covers viewer_id as its sole key column.",
+        "The disposable Supabase stack was stopped and destroyed; no production database or cloud Supabase project was modified."
       ]
     },
     "audit": {
