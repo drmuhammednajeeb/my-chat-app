@@ -204,7 +204,7 @@ test('production registry records applied PR165 migrations and eighteen pending 
   assert.equal(registry.safety.mainModified, false);
   assert.equal(registry.safety.productionModified, true);
   assert.equal(registry.safety.sqlExecuted, true);
-  assert.equal(registry.safety.pr139Merged, false);
+  assert.equal(registry.safety.pr139Merged, true);
   for (const id of ['DAG-014', 'DAG-015', 'DAG-016', 'DAG-017', 'DAG-018', 'DAG-019']) {
     assert.ok(registry.knownReplayBlockers.some(item => item.id === id));
   }
@@ -249,7 +249,8 @@ test('archive manifest is provenance-only and excluded from Supabase CLI discove
     const bytes = await readFile(path.join(root, file.path));
     assert.equal(blobSha(bytes), file.gitBlobSha, 'archive blob mismatch: ' + file.path);
   }
-  assert.equal(registry.safety.executionAuthorized, true);
+  assert.equal(registry.safety.executionAuthorized, false);
+  assert.equal(registry.safety.productionChangesAllowed, false);
 });
 
 
