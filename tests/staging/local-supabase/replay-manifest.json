@@ -972,12 +972,12 @@
     },
     {
       "nodeId": "security.critical-paths-9-10-11-13-forward",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
       "testSources": [
         "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Forward-only hardening for critical paths 9/10/11/13. Public RPCs become invoker wrappers over postgres-owned private implementations; status writes lock verified membership; expiry and deletion ACLs are server-enforced; private reply previews are server-derived; protected Realtime topics are private and scoped. Production remains unchanged."
+      "parityNote": "Latest full 112-file disposable local Supabase replay and critical-security browser/runtime fixtures passed. Production remains unchanged and execution is not authorized."
     },
     {
       "nodeId": "test-fixture.critical-security-paths-runtime",
