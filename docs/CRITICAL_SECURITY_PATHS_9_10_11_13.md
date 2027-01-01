@@ -6,7 +6,7 @@ This change is a forward-only security candidate. It is validated against dispos
 
 Five existing public RPC implementations are moved into the non-exposed `app_private` schema and renamed `*_impl`. The public signatures remain available as `SECURITY INVOKER` wrappers. The private implementations are explicitly owned by `postgres`, and execute privileges are revoked from `PUBLIC` and `anon`; only `authenticated` receives the execute permission needed by the wrappers.
 
-Write operations first call `app_private.lock_active_member()`, which serializes against membership revocation and verifies active membership, verified membership number and confirmed email. The group ownership transfer implementation remains postgres-owned and its caller/target and ownership rows are locked before transfer.
+Write operations first call `app_private.lock_active_member()`, which serializes against membership revocation and verifies active membership, verified membership number and confirmed email. The group ownership transfer implementation remains postgres-owned and its caller/target and ownership rows are locked before transfer. The shared `can_manage_conversation` predicate also requires strict verified-member eligibility, so an unverified account cannot manage a group merely because its membership row says `admin` or `owner`. Existing direct-conversation creation locks and validates both participants; invite acceptance locks the caller's eligibility rows and the invite row.
 
 ## 10. Status expiry and deletion eligibility
 
