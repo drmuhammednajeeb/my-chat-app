@@ -2220,7 +2220,7 @@
       "version": "20270102100000",
       "name": "index_profile_status_views_viewer_id",
       "path": "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
-      "gitBlobSha": "PENDING_BLOB_SHA",
+      "gitBlobSha": "826bc4b8ebb96b0466075fd7d63a16060e407a35",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Add the missing btree index on public.profile_status_views(viewer_id) to cover the viewer_id foreign key and avoid unindexed parent-row maintenance.",
