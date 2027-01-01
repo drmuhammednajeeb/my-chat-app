@@ -243,18 +243,33 @@ test('production registry reconciles 71 production ledger entries and thirteen u
   assert.equal(registry.safety.pr139Merged, true);
   assert.deepEqual(registry.safety.currentAudit, {
     capturedAt: '2027-01-02',
-    mainHead: 'bb8c3824e5e02a9a53d999f9d47f227bdcb31295',
-    productionLedgerReadOnly: true,
+    mainHead: '533449533def3453cd9736ca8aeb0cc5d25cd270',
+    productionLedgerReadOnly: false,
     productionReadOnlyQueriesExecuted: true,
-    productionWriteSqlExecuted: false,
-    productionSchemaChanged: false,
-    productionDataChanged: false,
-    productionLedgerStatementEntries: 70,
+    productionWriteSqlExecuted: true,
+    productionSchemaChanged: true,
+    productionDataChanged: true,
+    productionLedgerStatementEntries: 71,
     productionLedgerStatementEntriesWithoutBody: 0,
-    recoveredAlternateVersionSources: 5,
+    recoveredAlternateVersionSources: 6,
     exactGitBlobMatches: 4,
     trailingLfNormalizedMatches: 1,
-    unresolvedHistoricalSourceGaps: 0
+    unresolvedHistoricalSourceGaps: 0,
+    extraBlankLineNormalizedMatches: 1,
+    lastProductionChange: {
+      migrationVersion: '20270101230714',
+      canonicalMigrationVersion: '20261119130000',
+      operation: 'Updated the cleanup scheduler function to use a 10-second pg_net timeout and rescheduled the existing five-minute worker.',
+      cronJobId: 3,
+      previousCronJobId: 2,
+      schedule: '*/5 * * * *',
+      timeoutMilliseconds: 10000,
+      productionQueuePendingRequests: 0,
+      preChangeResponseCount: 72,
+      preChangeSuccessfulResponses: 36,
+      preChangeTimedOutOrErrorResponses: 36,
+      note: 'Response rows were retained. Post-change HTTP response verification remains pending.'
+    }
   });
   assert.equal(registry.safety.localReplayEnabled, true);
   assert.equal(registry.safety.mainModified, false);
