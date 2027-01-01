@@ -86,8 +86,9 @@ export async function buildPagesOutput(options = {}) {
   if (!/^[0-9a-f]{40}$/.test(sourceCommit)) {
     throw new Error("RELEASE_COMMIT_SHA or GITHUB_SHA must be an exact 40-character commit SHA.");
   }
-  if (outputDirectory === rootDirectory || !outputDirectory.startsWith(rootDirectory + sep)) {
-    throw new Error("Pages output must be a child directory of the source workspace.");
+  const approvedOutputRoot = resolve(rootDirectory, "dist");
+  if (outputDirectory === approvedOutputRoot || !outputDirectory.startsWith(approvedOutputRoot + sep)) {
+    throw new Error("Pages output must be contained inside the dedicated dist directory.");
   }
 
   // Validate the production endpoint and browser-safe key before creating deployable output.
