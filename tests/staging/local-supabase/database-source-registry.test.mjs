@@ -37,6 +37,9 @@ test('production registry reconciles 71 production ledger entries and thirteen u
   assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 6);
   assert.equal(registry.forwardMigrationPolicy.unresolvedHistoricalSourceGaps, 0);
   assert.equal(registry.forwardMigrationPolicy.executionAuthorized, false);
+  assert.equal(registry.sourceSets.pendingForwardMigrations, 13);
+  assert.equal(registry.safety.currentAudit.productionWriteSqlExecuted, true);
+  assert.equal(registry.safety.currentAudit.lastProductionChange.cronJobId, 3);
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
   assert.equal(registry.sourceFiles.length, 65);
@@ -331,7 +334,7 @@ test('public conversation-image SECURITY DEFINER RPC is intentional and enforces
 test('all six alternate production ledger versions recover and match canonical SQL bodies', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.unresolvedProductionEntries.length, 0);
-  assert.equal(registry.alternateVersionProductionEntries.length, 5);
+  assert.equal(registry.alternateVersionProductionEntries.length, 6);
   const byVersion = new Map(registry.alternateVersionProductionEntries.map(item => [item.productionVersion, item]));
   for (const version of ['20261117083059', '20261117103144', '20261207213221', '20261207213227']) {
     const item = byVersion.get(version);
