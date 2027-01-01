@@ -1806,7 +1806,7 @@
     {
       "id": "DAG-016",
       "severity": "EXTERNAL_PLATFORM_CONFIGURATION_REVIEW_REQUIRED",
-      "issue": "Forward migrations 20261112160002 and 20261112160003 passed disposable-local least-privilege, restrictive active-membership RLS, and rollback-only CRUD/RPC tests. Production postgres-owned defaults are addressed by the migration. Supabase-managed supabase_admin defaults remain broad and cannot be changed by postgres because it is not a member of that superuser role; read-only production inspection found zero public relations/functions owned by supabase_admin. Keep production deployment gated on Supabase-level review of this external default-ACL residual.",
+      "issue": "Supabase-managed supabase_admin default ACL residual remains platform-managed and is not alterable by postgres. The current production catalog has zero public relations/functions owned by supabase_admin. Forward migration 20261112160002 does not attempt to alter supabase_admin defaults; it modifies postgres-owned defaults and fails closed if any public relations/functions are owned by supabase_admin. Therefore DAG-016 remains an external platform hygiene review item, but it no longer blocks the scoped postgres-owned migrations 20261112160002 and 20261112160003. Re-check the ownership guard immediately before any production application.",
       "evidence": [
         "tests/staging/local-supabase/fixtures/rls-least-privilege-overlay.test-only.sql",
         "tests/staging/local-supabase/fixtures/rls-least-privilege.assert.sql",
@@ -1817,7 +1817,7 @@
         "supabase/migrations/20261112160003_enforce_active_membership_rls.sql",
         "tests/staging/local-supabase/fixtures/forward-hardening-postconditions.assert.sql"
       ],
-      "status": "LOCAL_RUNTIME_PASSED_SUPABASE_MANAGED_ROLE_RESIDUAL_REMAINS"
+      "status": "EXTERNAL_PLATFORM_RESIDUAL_REMAINS_SCOPED_MIGRATIONS_CLEARED"
     },
     {
       "id": "DAG-017",
@@ -1962,13 +1962,12 @@
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Remove unsafe default and direct API-role privileges while preserving reviewed application CRUD and RPC contracts.",
-      "blockedBy": [
-        "DAG-016"
-      ],
+      "blockedBy": [],
       "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "localRuntimeRunId": 43260183037,
       "localRuntimeCommit": "ae991c046f7f3d328c31d2d9fae5e07ec9084f2a",
-      "productionApplied": false
+      "productionApplied": false,
+      "scopedDAG016Clearance": "CURRENT_PRODUCTION_HAS_ZERO_PUBLIC_RELATIONS_OR_FUNCTIONS_OWNED_BY_SUPABASE_ADMIN; MIGRATION DOES_NOT ALTER MANAGED DEFAULT ACLS AND FAILS CLOSED IF SUCH OBJECTS APPEAR"
     },
     {
       "version": "20261112160003",
@@ -1978,13 +1977,12 @@
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Add restrictive active-membership gates to RLS-enabled public tables and Storage objects.",
-      "blockedBy": [
-        "DAG-016"
-      ],
+      "blockedBy": [],
       "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "localRuntimeRunId": 43260183037,
       "localRuntimeCommit": "ae991c046f7f3d328c31d2d9fae5e07ec9084f2a",
-      "productionApplied": false
+      "productionApplied": false,
+      "scopedDAG016Clearance": "CURRENT_PRODUCTION_HAS_ZERO_PUBLIC_RELATIONS_OR_FUNCTIONS_OWNED_BY_SUPABASE_ADMIN; MIGRATION DOES_NOT ALTER MANAGED DEFAULT ACLS AND FAILS CLOSED IF SUCH OBJECTS APPEAR"
     },
     {
       "version": "20261113060002",
