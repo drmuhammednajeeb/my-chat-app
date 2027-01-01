@@ -2163,7 +2163,7 @@
       "version": "20270101180000",
       "name": "harden_critical_security_paths",
       "path": "supabase/migrations/20270101180000_harden_critical_security_paths.sql",
-      "gitBlobSha": "baaf4e8a0897721c5588e6454320366683d28910",
+      "gitBlobSha": "d41f0115ee0e0a5a2929d758bd9760b019d84bba",
       "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Move five privileged public RPC implementations into app_private behind SECURITY INVOKER wrappers and locked membership checks; enforce profile-status expiry/deletion ACLs, validate private reply previews server-side, and scope private Realtime authorization to active members and topic owners.",
