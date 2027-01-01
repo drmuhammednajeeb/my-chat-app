@@ -2168,8 +2168,12 @@
       "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
       "purpose": "Move five privileged public RPC implementations into app_private behind SECURITY INVOKER wrappers and locked membership checks; enforce profile-status expiry/deletion ACLs, validate private reply previews server-side, and scope private Realtime authorization to active members and topic owners.",
       "blockedBy": [],
-      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
-      "productionApplied": false
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false,
+      "localRuntimeRunId": 53193462746,
+      "localRuntimeCommit": "0c8f40761ee75e2f06b97b859d342907665384d1",
+      "localRuntimeJobId": 164723938440,
+      "localRuntimeEvidence": "Reviewed forward migration replay, rollback-only security probes, Chromium browser E2E, Realtime network partition recovery, message-send chaos, soak, and teardown all passed."
     }
   ],
   "forwardMigrationPolicy": {
