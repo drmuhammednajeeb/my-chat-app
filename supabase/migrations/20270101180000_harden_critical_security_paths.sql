@@ -246,7 +246,127 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  value_text := btrim(coalesce(source_row.content, ''));
+  value_text := regexp_replace(coalesce(source_row.content, ''), '^[[:space:]]+|[[:space:]]+
+
+  IF left(value_text, char_length(current_prefix)) = current_prefix
+     AND right(value_text, 2) = ']]' THEN
+    sticker_emoji := substring(
+      value_text FROM char_length(current_prefix) + 1
+      FOR char_length(value_text) - char_length(current_prefix) - 2
+    );
+  ELSIF left(value_text, 2) = '[[' AND right(value_text, char_length(legacy_suffix)) = legacy_suffix THEN
+    sticker_emoji := substring(
+      value_text FROM 3
+      FOR char_length(value_text) - 2 - char_length(legacy_suffix)
+    );
+  END IF;
+
+  IF sticker_emoji = ANY(supported_stickers) THEN
+    RETURN 'ملصق ' || sticker_emoji;
+  END IF;
+
+  IF (left(value_text, char_length(current_prefix)) = current_prefix AND right(value_text, 2) = ']]')
+     OR (left(value_text, 2) = '[[' AND right(value_text, char_length(legacy_suffix)) = legacy_suffix) THEN
+    RETURN '[ملصق]';
+  END IF;
+
+  RETURN left(
+    CASE
+      WHEN source_row.content IS NOT NULL AND source_row.content <> '' THEN source_row.content
+      WHEN source_row.attachment_path IS NOT NULL THEN 'مرفق'
+      ELSE 'رسالة'
+    END,
+    180
+  );
+END;
+$function$;
+ALTER FUNCTION app_private.private_reply_quote_preview(uuid,uuid,uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION app_private.private_reply_quote_preview(uuid,uuid,uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION app_private.private_reply_quote_preview(uuid,uuid,uuid) TO authenticated;
+
+DROP POLICY IF EXISTS "Sender inserts private reply context" ON public.private_reply_contexts;
+CREATE POLICY "Sender inserts private reply context"
+ON public.private_reply_contexts FOR INSERT TO authenticated
+WITH CHECK (
+  sender_id = (SELECT auth.uid())
+  AND app_private.is_active_verified_member()
+  AND app_private.is_conversation_member(direct_conversation_id)
+  AND app_private.is_conversation_member(source_conversation_id)
+  AND EXISTS (
+    SELECT 1 FROM public.conversations dc
+    WHERE dc.id = direct_conversation_id AND dc.type = 'direct'
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.conversations sc
+    WHERE sc.id = source_conversation_id AND sc.type = 'group'
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.conversation_members recipient
+    WHERE recipient.conversation_id = direct_conversation_id
+      AND recipient.user_id = quoted_sender_id
+  )
+  AND EXISTS (
+    SELECT 1 FROM public.chat_messages dm
+    WHERE dm.id = direct_message_id
+      AND dm.conversation_id = direct_conversation_id
+      AND dm.sender_id = (SELECT auth.uid())
+      AND dm.deleted_at IS NULL
+  )
+  AND quoted_content = app_private.private_reply_quote_preview(
+    source_message_id, source_conversation_id, quoted_sender_id
+  )
+);
+
+-- Private Realtime authorization. Supabase already enables RLS on
+-- realtime.messages; do not ALTER TABLE it (the platform owns that table).
+DROP POLICY IF EXISTS "Bizmind private channel readers" ON realtime.messages;
+CREATE POLICY "Bizmind private channel readers"
+ON realtime.messages FOR SELECT TO authenticated
+USING (
+  (SELECT app_private.is_active_verified_member())
+  AND realtime.messages.extension IN ('broadcast','presence')
+  AND CASE
+    WHEN (SELECT realtime.topic()) = 'online-users' THEN true
+    WHEN split_part((SELECT realtime.topic()),':',1) = 'chat' THEN
+      CASE
+        WHEN split_part((SELECT realtime.topic()),':',2) ~* ('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || chr(36))
+        THEN app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
+        ELSE false
+      END
+    WHEN split_part((SELECT realtime.topic()),':',1) = 'typing' THEN
+      CASE
+        WHEN split_part((SELECT realtime.topic()),':',2) ~* ('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || chr(36))
+        THEN app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
+        ELSE false
+      END
+    WHEN split_part((SELECT realtime.topic()),':',1) = 'profile-updates' THEN true
+    WHEN split_part((SELECT realtime.topic()),':',1) IN (
+      'personal-chat-data','user-notifications','conversation-images','status-workspace'
+    ) THEN split_part((SELECT realtime.topic()),':',2) = (SELECT auth.uid())::text
+    ELSE false
+  END
+);
+
+DROP POLICY IF EXISTS "Bizmind private channel senders" ON realtime.messages;
+CREATE POLICY "Bizmind private channel senders"
+ON realtime.messages FOR INSERT TO authenticated
+WITH CHECK (
+  (SELECT app_private.is_active_verified_member())
+  AND CASE
+    WHEN realtime.messages.extension = 'broadcast'
+      AND split_part((SELECT realtime.topic()),':',1) = 'typing' THEN
+      CASE
+        WHEN split_part((SELECT realtime.topic()),':',2) ~* ('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || chr(36))
+        THEN app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
+        ELSE false
+      END
+    WHEN realtime.messages.extension = 'presence' AND (SELECT realtime.topic()) = 'online-users' THEN true
+    ELSE false
+  END
+);
+
+COMMIT;
+, '', 'g');
 
   IF left(value_text, char_length(current_prefix)) = current_prefix
      AND right(value_text, 2) = ']]' THEN
