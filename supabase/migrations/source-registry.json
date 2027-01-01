@@ -5,9 +5,9 @@
   "repository": {
     "fullName": "drmuhammednajeeb/my-chat-app",
     "baseBranch": "main",
-    "baseCommit": "bb8c3824e5e02a9a53d999f9d47f227bdcb31295",
-    "workingBranch": "audit/migration-history-reconciliation-20270102",
-    "workingHead": "49151d551cd2de9be3458a82bdec2dabec0fad4b"
+    "baseCommit": "cf70c52ca390e9bbf0b8f3c55ecbb2435c54b38d",
+    "workingBranch": "fix/profile-status-viewer-fk-index-20270102-v2",
+    "workingHead": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791"
   },
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
@@ -16,10 +16,10 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 84,
+    "canonicalCliMigrationFiles": 85,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
-    "testOnlyFixtureCount": 30,
+    "testOnlyFixtureCount": 31,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -50,15 +50,16 @@
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
     ],
-    "forwardReconciliationMigrations": 18,
+    "forwardReconciliationMigrations": 19,
     "unresolvedProductionEntries": 0,
     "stage3RemediationMigrationCount": 1,
     "alternateVersionProductionEntries": 5,
     "actualProductionLedgerEntries": 70,
     "mappedProductionLedgerMigrations": 65,
-    "pendingForwardMigrations": 13
+    "pendingForwardMigrations": 14
   },
   "rules": [
     "Only supabase/migrations/ is the canonical Supabase CLI migration stream.",
@@ -2214,12 +2215,27 @@
       "localRuntimeEvidence": "Latest full 112-file disposable Supabase replay passed, including rollback-only security probes, two-user Chromium browser E2E, Realtime partition recovery, message-send chaos, 1,000-message soak, backup/restore and teardown. Zero production/cloud Supabase requests.",
       "localRuntimeCompletedAt": "2027-01-01T21:46:44Z",
       "localRuntimeSqlFilesExecuted": 112
+    },
+    {
+      "version": "20270102100000",
+      "name": "index_profile_status_views_viewer_id",
+      "path": "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
+      "gitBlobSha": "826bc4b8ebb96b0466075fd7d63a16060e407a35",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Add the missing btree index on public.profile_status_views(viewer_id) to cover the viewer_id foreign key and avoid unindexed parent-row maintenance.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false,
+      "localRuntimeRunId": 53208678209,
+      "localRuntimeCommit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
+      "localRuntimeSqlFilesExecuted": 114
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "The live production ledger contains 70 entries: 65 exact-version canonical mappings and 5 alternate-version mappings. All five alternate-version SQL bodies were recovered from the ledger and compared with their canonical Git sources (four exact blob matches and one trailing-LF-normalized match). Eighteen canonical forward candidates remain absent under their exact canonical versions; five are already applied under alternate ledger versions, leaving 13 unapplied candidates. No historical source-recovery gaps remain.",
+    "description": "The live production ledger contains 70 entries: 65 exact-version canonical mappings and 5 alternate-version mappings. All five alternate-version SQL bodies were recovered from the ledger and compared with their canonical Git sources (four exact blob matches and one trailing-LF-normalized match). Nineteen canonical forward candidates remain absent under their exact canonical versions; five are already applied under alternate ledger versions, leaving 14 unapplied candidates. No historical source-recovery gaps remain.",
     "productionLedgerCount": 70,
-    "pendingForwardCount": 13,
+    "pendingForwardCount": 14,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
@@ -2227,9 +2243,11 @@
     "localRuntimeCommit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
     "localRuntimeCompletedAt": "2027-01-01T21:46:44Z",
     "localRuntimeSqlFilesExecuted": 112,
-    "pendingCurrentMainlineValidation": [],
+    "pendingCurrentMainlineValidation": [
+      "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
+    ],
     "mappedProductionSourceCount": 65,
-    "forwardCandidateCount": 18,
+    "forwardCandidateCount": 19,
     "appliedAlternateVersionCount": 5,
     "unresolvedHistoricalSourceGaps": 0
   },
@@ -2237,18 +2255,16 @@
     "runtime": {
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "workflow": "Disposable local Supabase runtime verification",
-      "workflowRunId": 53203709371,
-      "commit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
-      "completedAt": "2027-01-01T21:46:44Z",
+      "workflowRunId": 53208678209,
+      "commit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
+      "completedAt": "2027-01-01T22:29:19Z",
       "localOnly": true,
-      "sqlFilesExecuted": 112,
+      "sqlFilesExecuted": 114,
       "checks": [
-        "All 112 candidate SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
-        "Two synthetic authenticated browser sessions passed keyboard entry, directory search, group settings, direct RLS denial, message delivery, logout and session recovery.",
-        "Forty concurrent messages persisted and recovered after reload; three Realtime network-partition cycles recovered without duplicate delivery.",
-        "The 1,000-message browser soak passed; post-GC heap growth was 782,672 bytes against a 201,326,592-byte budget.",
-        "Encrypted backup/restore, cross-account isolation, tamper rejection, rollback compensation and idempotency passed.",
-        "The run recorded zero production requests and zero cloud Supabase requests; the disposable local stack was stopped."
+        "All 114 reviewed SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+        "The new profile_status_views.viewer_id index migration executed successfully in the disposable database.",
+        "The read-only post-forward fixture confirmed the index is valid, ready, non-partial, and covers viewer_id as its sole key column.",
+        "The disposable Supabase stack was stopped and destroyed; no production database or cloud Supabase project was modified."
       ]
     },
     "audit": {

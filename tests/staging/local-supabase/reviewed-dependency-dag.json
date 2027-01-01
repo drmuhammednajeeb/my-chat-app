@@ -14,9 +14,9 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 18,
-    "canonicalCliMigrationFiles": 84,
-    "testOnlyFixtureCount": 30,
+    "forwardReconciliationMigrations": 19,
+    "canonicalCliMigrationFiles": 85,
+    "testOnlyFixtureCount": 31,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
@@ -24,7 +24,8 @@
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
     ],
     "stage3RemediationMigrationCount": 1
   },
@@ -1812,6 +1813,39 @@
       "blockedBy": []
     },
     {
+      "id": "performance.profile-status-viewer-fk-index",
+      "source": [
+        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
+      ],
+      "provides": [
+        "public.profile_status_views(viewer_id) btree foreign-key covering index"
+      ],
+      "requires": [
+        "security.profile-status-viewers-forward"
+      ],
+      "status": "FORWARD_RECONCILIATION_RUNTIME_PASSED_NOT_APPLIED",
+      "testSource": [
+        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
+      ],
+      "blockedBy": [],
+      "note": "Additive btree index for the viewer_id foreign key. The live advisor identified this FK as unindexed; no existing index has viewer_id as its leading key. Production remains unchanged pending disposable-local replay and separate approval."
+    },
+    {
+      "id": "test-fixture.profile-status-viewer-fk-index",
+      "source": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "requires": [
+        "performance.profile-status-viewer-fk-index"
+      ],
+      "status": "TEST_ONLY_POST_FORWARD_INDEX_ASSERTIONS_PASSED",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "blockedBy": [],
+      "note": "Read-only catalog assertion verifies the viewer_id index is valid, ready, non-partial, and has viewer_id as its sole key."
+    },
+    {
       "id": "security.profile-status-audience-forward",
       "source": [
         "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
@@ -3014,6 +3048,14 @@
     [
       "test-fixture.profile-status-audience-runtime",
       "test-fixture.critical-security-paths-runtime"
+    ],
+    [
+      "security.profile-status-viewers-forward",
+      "performance.profile-status-viewer-fk-index"
+    ],
+    [
+      "performance.profile-status-viewer-fk-index",
+      "test-fixture.profile-status-viewer-fk-index"
     ]
   ],
   "blockers": [
@@ -3272,7 +3314,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 18,
+    "forwardReconciliationMigrations": 19,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
@@ -3340,20 +3382,17 @@
   "runtimeEvidence": {
     "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "workflow": "Disposable local Supabase runtime verification",
-    "workflowRunId": 53203709371,
-    "commit": "b2d625ea0da2afc895faeca48419d6e7b51845f7",
-    "completedAt": "2027-01-01T21:46:44Z",
+    "workflowRunId": 53208678209,
+    "commit": "ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791",
+    "completedAt": "2027-01-01T22:29:19Z",
     "localOnly": true,
-    "sqlFilesExecuted": 112,
+    "sqlFilesExecuted": 114,
     "checks": [
-      "All 112 candidate SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
-      "Two synthetic authenticated browser sessions passed keyboard entry, directory search, group settings, direct RLS denial, message delivery, logout and session recovery.",
-      "Forty concurrent messages persisted and recovered after reload; three Realtime network-partition cycles recovered without duplicate delivery.",
-      "The 1,000-message browser soak passed; post-GC heap growth was 782,672 bytes against a 201,326,592-byte budget.",
-      "Encrypted backup/restore, cross-account isolation, tamper rejection, rollback compensation and idempotency passed.",
-      "The run recorded zero production requests and zero cloud Supabase requests; the disposable local stack was stopped."
-    ],
-    "result": "PASSED_DISPOSABLE_LOCAL_SUPABASE"
+      "All 114 reviewed SQL migration and test-fixture sources replayed successfully in an isolated disposable local Supabase stack.",
+      "The new profile_status_views.viewer_id index migration executed successfully in the disposable database.",
+      "The read-only post-forward fixture confirmed the index is valid, ready, non-partial, and covers viewer_id as its sole key column.",
+      "The disposable Supabase stack was stopped and destroyed; no production database or cloud Supabase project was modified."
+    ]
   },
   "auditEvidence": {
     "status": "PASSED",
