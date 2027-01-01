@@ -966,8 +966,7 @@
       "nodeId": "performance.profile-status-viewer-fk-index",
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSources": [
-        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
-        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
       ],
       "blockedBy": [],
       "parityNote": "Additive viewer_id FK index; no production changes."
