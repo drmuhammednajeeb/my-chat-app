@@ -133,6 +133,7 @@ const productionRequests = [];
 const cloudSupabaseRequests = [];
 const pageErrors = [];
 const browserConsoleErrors = [];
+const browserNetworkErrors = [];
 
 async function createUserPage(email, { storageState = null, viewport = { width: 1365, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...(storageState ? { storageState } : {}) });
@@ -160,6 +161,13 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
   const page = await context.newPage();
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   page.on('console', message => { if (message.type() === 'error') browserConsoleErrors.push(message.text()); });
+  page.on('response', response => {
+    if (response.status() >= 400 && /\\/realtime\\//i.test(response.url())) {
+      const entry = { status: response.status(), url: response.url() };
+      response.text().then(body => browserNetworkErrors.push({ ...entry, body: String(body).slice(0, 1200) }))
+        .catch(() => browserNetworkErrors.push(entry));
+    }
+  });
   await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
   try {
     await page.waitForFunction(() => {
@@ -339,17 +347,18 @@ async function openDirectChat(page, otherName) {
     );
   } catch (error) {
     const connection = await page.locator('#connectionState').textContent().catch(() => 'missing');
-    const diagnostic = await page.evaluate(() => {
+    const diagnostic = await page.evaluate(async () => {
       const channel = typeof state !== 'undefined' ? state.channel : null;
       const typing = typeof state !== 'undefined' ? state.typingChannel : null;
       return {
         realtimeStatus: typeof state !== 'undefined' ? state.realtimeStatus : null,
+        realtimeAuth: await (async () => { const client = eval('supabaseClient'); const result = await client.auth.getSession(); return { sessionUserId: result.data?.session?.user?.id || null, sessionHasToken: !!result.data?.session?.access_token, realtimeHasToken: !!client.realtime?.accessTokenValue }; })(),
         appChannel: channel ? { topic: channel.topic, state: channel.state, private: channel.params?.config?.private, joined: channel.isJoined?.() } : null,
         typingChannel: typing ? { topic: typing.topic, state: typing.state, private: typing.params?.config?.private, joined: typing.isJoined?.() } : null,
         diagnostics: typeof state !== 'undefined' ? state.diagnostics?.events?.slice(-20) : null
       };
     }).catch(() => ({ evaluation: 'unavailable' }));
-    throw new Error('Supabase Realtime did not reach SUBSCRIBED state; ' + JSON.stringify({ connection, diagnostic, browserConsoleErrors: browserConsoleErrors.slice(-30), pageErrors: pageErrors.slice(-10), cause: error.message }));
+    throw new Error('Supabase Realtime did not reach SUBSCRIBED state; ' + JSON.stringify({ connection, diagnostic, browserConsoleErrors: browserConsoleErrors.slice(-30), browserNetworkErrors: browserNetworkErrors.slice(-30), pageErrors: pageErrors.slice(-10), cause: error.message }));
   }
 }
 
