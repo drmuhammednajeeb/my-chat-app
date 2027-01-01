@@ -1,4 +1,4 @@
-import { cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, lstat, mkdir, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildDeploymentConfig, renderDeploymentConfig } from "./generate-deployment-config.mjs";
@@ -40,14 +40,41 @@ function shouldCopyStaticFile(source, rootDirectory) {
   return true;
 }
 
+async function assertSafeOutputPath(rootDirectory, outputDirectory, label) {
+  const approvedRoot = resolve(rootDirectory, "dist");
+  if (outputDirectory === approvedRoot || !outputDirectory.startsWith(approvedRoot + sep)) {
+    throw new Error(label + " output must be contained inside the dedicated dist directory.");
+  }
+
+  // Reject existing symlink ancestors before any recursive cleanup can follow them.
+  const relativeOutput = relative(approvedRoot, outputDirectory);
+  let current = approvedRoot;
+  for (const segment of relativeOutput.split(sep).filter(Boolean)) {
+    try {
+      const info = await lstat(current);
+      if (info.isSymbolicLink()) throw new Error(label + " output path must not traverse symbolic links.");
+      if (!info.isDirectory()) throw new Error(label + " output path ancestors must be directories.");
+    } catch (error) {
+      if (error?.code !== "ENOENT") throw error;
+    }
+    current = join(current, segment);
+  }
+  try {
+    const info = await lstat(current);
+    if (info.isSymbolicLink()) throw new Error(label + " output directory must not be a symbolic link.");
+    if (!info.isDirectory()) throw new Error(label + " output path must be a directory.");
+  } catch (error) {
+    if (error?.code !== "ENOENT") throw error;
+  }
+}
+
 export async function buildVercelOutput(options = {}) {
   const env = options.env || process.env;
-  const rootDirectory = resolve(options.rootDirectory || process.cwd());
+  const requestedRoot = resolve(options.rootDirectory || process.cwd());
+  const rootDirectory = await realpath(requestedRoot);
+  if (rootDirectory !== requestedRoot) throw new Error("Vercel source workspace must not be a symbolic link.");
   const outputDirectory = resolve(options.outputDirectory || join(rootDirectory, "dist", "vercel-static"));
-  const approvedOutputRoot = resolve(rootDirectory, "dist");
-  if (outputDirectory === approvedOutputRoot || !outputDirectory.startsWith(approvedOutputRoot + sep)) {
-    throw new Error("Vercel output must be contained inside the dedicated dist directory.");
-  }
+  await assertSafeOutputPath(rootDirectory, outputDirectory, "Vercel");
 
   // Validate before creating output: invalid or missing environment never produces deployable output.
   const config = resolveVercelDeploymentConfig(env);
