@@ -18,6 +18,14 @@
     const retiringTopics = new Map();
     let disposed = false;
 
+    function channelConfigFor(topic, supplied) {
+      const protectedTopic = /^(?:chat:|typing:|profile-updates:|personal-chat-data:|notifications:|conversation-images:|status-workspace:)/.test(topic);
+      if (!protectedTopic) return supplied;
+      const current = supplied && typeof supplied === "object" ? supplied : {};
+      const config = current.config && typeof current.config === "object" ? current.config : {};
+      return { ...current, config: { ...config, private: true } };
+    }
+
     function identityOf(options) {
       return {
         userId: String(options.userId),
@@ -125,7 +133,7 @@
 
         let channel;
         try {
-          channel = client.channel(topic, options.channelConfig);
+          channel = client.channel(topic, channelConfigFor(topic, options.channelConfig));
           request.channel = channel;
           const entry = {
             key, topic, identity, channel, pending: false,
