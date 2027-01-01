@@ -254,7 +254,7 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  value_text := regexp_replace(coalesce(source_row.content, ''), '^[[:space:]]+|[[:space:]]+
+  value_text := regexp_replace(coalesce(source_row.content, ''), '^[[:space:]]+|[[:space:]]+' || chr(36), '', 'g');
 
   IF left(value_text, char_length(current_prefix)) = current_prefix
      AND right(value_text, 2) = ']]' THEN
