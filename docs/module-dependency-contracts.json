@@ -366,11 +366,13 @@
         "deps.renderTeamDashboard",
         "deps.showTeamDashboardSkeleton",
         "deps.loadTeamDashboard",
-        "deps.getConversationFilter"
+        "deps.getConversationFilter",
+        "deps.getDirectorySnapshot"
       ],
       "dependencyMode": "injected",
       "moduleDependencies": [
-        "modules/status-workspace.js"
+        "modules/status-workspace.js",
+        "modules/user-directory-data-controller.js"
       ]
     },
     {
