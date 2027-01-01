@@ -1065,3 +1065,21 @@ test('critical security paths are included in the reviewed local replay graph', 
   assert.ok(manifest.candidateNodeOrder.findIndex(item => item.nodeId === runtime.id) > manifest.candidateNodeOrder.findIndex(item => item.nodeId === security.id));
   assert.equal(manifest.execution.productionAllowed, false);
 });
+
+
+test('pg_net timeout production application and post-change monitoring gate are recorded', async () => {
+  const dag = JSON.parse(await readFile(dagPath, 'utf8'));
+  const manifest = JSON.parse(await readFile(path.join(root, 'tests/staging/local-supabase/replay-manifest.json'), 'utf8'));
+  const node = dag.nodes.find(item => item.id === 'security.message-cleanup-http-timeout-forward');
+  const blocker = dag.blockers.find(item => item.id === 'DAG-019');
+  const migration = manifest.forwardReconciliationMigrations.find(item => item.path === 'supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql');
+  assert.equal(node.status, 'PRODUCTION_APPLIED_TIMEOUT_RECONFIGURED_MONITORING_PENDING');
+  assert.equal(node.productionEvidence.productionVersion, '20270101230714');
+  assert.equal(node.productionEvidence.cronJobId, 3);
+  assert.equal(node.productionEvidence.timeoutMilliseconds, 10000);
+  assert.equal(blocker.status, 'PRODUCTION_TIMEOUT_RECONFIGURED_POST_CHANGE_MONITORING_PENDING');
+  assert.equal(migration.productionVersion, '20270101230714');
+  assert.equal(migration.productionCronJobId, 3);
+  assert.equal(migration.productionTimeoutMilliseconds, 10000);
+  assert.equal(migration.postChangeVerification, 'PENDING');
+});
