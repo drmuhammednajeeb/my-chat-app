@@ -9,15 +9,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const registryPath = path.join(root, 'supabase/migrations/source-registry.json');
 const blobSha = buffer => createHash('sha1').update(`blob ${buffer.length}\0`).update(buffer).digest('hex');
 
-test('production registry records applied PR165 migrations and seventeen pending forward migrations', async () => {
+test('production registry records applied PR165 migrations and eighteen pending forward migrations', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.schemaVersion, 3);
   assert.equal(registry.registryStatus, 'CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED');
   assert.equal(registry.productionDatabase.migrationCount, 70);
   assert.equal(registry.productionMigrations.length, 65);
   assert.equal(registry.sourceSets.productionLedgerMigrations, 65);
-  assert.equal(registry.sourceSets.canonicalCliMigrationFiles, 83);
-  assert.equal(registry.sourceSets.forwardReconciliationMigrations, 17);
+  assert.equal(registry.sourceSets.canonicalCliMigrationFiles, 84);
+  assert.equal(registry.sourceSets.forwardReconciliationMigrations, 18);
   assert.equal(registry.sourceSets.stage3RemediationMigrationCount, 1);
   assert.equal(registry.stage3RemediationMigrations.length, 1);
   const stage3 = registry.stage3RemediationMigrations[0];
@@ -25,17 +25,17 @@ test('production registry records applied PR165 migrations and seventeen pending
   assert.equal(stage3.status, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
   const stage3Bytes = await readFile(path.join(root, stage3.path));
   assert.equal(blobSha(stage3Bytes), stage3.gitBlobSha, 'Stage 3 remediation blob mismatch');
-  assert.equal(registry.forwardMigrations.length, 17);
+  assert.equal(registry.forwardMigrations.length, 18);
   assert.equal(registry.alternateVersionProductionEntries.length, 3);
   assert.deepEqual(registry.alternateVersionProductionEntries.map(item => item.productionVersion), ['20261207213221', '20261207213227', '20261212021340']);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 17);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 18);
   assert.equal(registry.forwardMigrationPolicy.executionAuthorized, false);
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
   assert.equal(registry.sourceFiles.length, 65);
-  assert.equal(registry.sourceSets.testOnlyFixtureCount, 29);
-  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 29);
+  assert.equal(registry.sourceSets.testOnlyFixtureCount, 30);
+  assert.equal(registry.sourceSets.testOnlyFixturePaths.length, 30);
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql'));
@@ -51,7 +51,7 @@ test('production registry records applied PR165 migrations and seventeen pending
   assert.deepEqual(new Set(registry.sourceFiles.map(item => item.path)), new Set(paths));
 
   const migrationDirectory = await readdir(path.join(root, 'supabase/migrations'));
-  assert.equal(migrationDirectory.filter(name => name.endsWith('.sql')).length, 83);
+  assert.equal(migrationDirectory.filter(name => name.endsWith('.sql')).length, 84);
   for (const migration of registry.productionMigrations) {
     assert.match(migration.version, /^\d{14}$/);
     assert.equal(migration.path, `supabase/migrations/${migration.version}_${migration.name}.sql`);
