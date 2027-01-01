@@ -329,7 +329,7 @@ WITH CHECK (
 -- realtime.messages; do not ALTER TABLE it (the platform owns that table).
 DROP POLICY IF EXISTS "Bizmind private channel readers" ON realtime.messages;
 CREATE POLICY "Bizmind private channel readers"
-ON realtime.messages FOR SELECT TO authenticated
+ON realtime.messages AS RESTRICTIVE FOR SELECT TO authenticated
 USING (
   (SELECT app_private.is_active_verified_member())
   AND realtime.messages.extension IN ('broadcast','presence')
@@ -357,7 +357,7 @@ USING (
 
 DROP POLICY IF EXISTS "Bizmind private channel senders" ON realtime.messages;
 CREATE POLICY "Bizmind private channel senders"
-ON realtime.messages FOR INSERT TO authenticated
+ON realtime.messages AS RESTRICTIVE FOR INSERT TO authenticated
 WITH CHECK (
   (SELECT app_private.is_active_verified_member())
   AND CASE
@@ -372,5 +372,34 @@ WITH CHECK (
     ELSE false
   END
 );
+
+-- Explicit permissive grants are paired with restrictive scope policies above.
+-- This makes the scope guard effective even if another permissive policy exists.
+DROP POLICY IF EXISTS "Bizmind private channel readers allow" ON realtime.messages;
+CREATE POLICY "Bizmind private channel readers allow"
+ON realtime.messages AS PERMISSIVE FOR SELECT TO authenticated
+USING (
+  (SELECT app_private.is_active_verified_member())
+  AND realtime.messages.extension IN ('broadcast','presence')
+);
+
+DROP POLICY IF EXISTS "Bizmind private channel senders allow" ON realtime.messages;
+CREATE POLICY "Bizmind private channel senders allow"
+ON realtime.messages AS PERMISSIVE FOR INSERT TO authenticated
+WITH CHECK (
+  (SELECT app_private.is_active_verified_member())
+  AND realtime.messages.extension IN ('broadcast','presence')
+);
+
+-- Anonymous access is denied even if a legacy PUBLIC policy is present.
+DROP POLICY IF EXISTS "Bizmind private channel anonymous reader deny" ON realtime.messages;
+CREATE POLICY "Bizmind private channel anonymous reader deny"
+ON realtime.messages AS RESTRICTIVE FOR SELECT TO anon
+USING (false);
+
+DROP POLICY IF EXISTS "Bizmind private channel anonymous sender deny" ON realtime.messages;
+CREATE POLICY "Bizmind private channel anonymous sender deny"
+ON realtime.messages AS RESTRICTIVE FOR INSERT TO anon
+WITH CHECK (false);
 
 COMMIT;
