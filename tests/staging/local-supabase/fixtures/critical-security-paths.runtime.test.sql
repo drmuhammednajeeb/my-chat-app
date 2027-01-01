@@ -95,6 +95,10 @@ DECLARE
   v_security_definer boolean;
   v_function_owner text;
 BEGIN
+  IF NOT app_private.is_active_verified_member() THEN
+    RAISE EXCEPTION 'synthetic test user must satisfy strict verified membership';
+  END IF;
+
   -- All five public RPC entry points are invoker wrappers; their private
   -- implementations remain SECURITY DEFINER and owned by postgres.
   SELECT p.prosecdef, pg_get_userbyid(p.proowner)
@@ -112,7 +116,9 @@ BEGIN
   IF NOT (SELECT prosecdef FROM pg_proc WHERE oid='app_private.delete_message_secure_impl(uuid)'::regprocedure) THEN
     RAISE EXCEPTION 'private delete_message implementation must remain SECURITY DEFINER';
   END IF;
-  IF has_function_privilege('anon','public.create_profile_status(text,text,text,text,uuid[])','EXECUTE')
+  IF has_function_privilege('anon','app_private.is_active_verified_member()','EXECUTE')
+     OR NOT has_function_privilege('authenticated','app_private.is_active_verified_member()','EXECUTE')
+     OR has_function_privilege('anon','public.create_profile_status(text,text,text,text,uuid[])','EXECUTE')
      OR has_function_privilege('anon','app_private.create_profile_status_impl(text,text,text,text,uuid[])','EXECUTE')
      OR NOT has_function_privilege('authenticated','public.create_profile_status(text,text,text,text,uuid[])','EXECUTE')
      OR NOT has_function_privilege('authenticated','app_private.create_profile_status_impl(text,text,text,text,uuid[])','EXECUTE') THEN
