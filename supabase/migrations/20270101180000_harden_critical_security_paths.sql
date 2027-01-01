@@ -564,7 +564,7 @@ CREATE POLICY "Users delete own profile statuses"
 ON public.profile_statuses FOR DELETE TO authenticated
 USING (
   user_id = (SELECT auth.uid())
-  AND (SELECT app_private.is_active_member())
+  AND (SELECT app_private.is_active_verified_member())
 );
 
 -- The client sends the same preview it displays (plain text, supported sticker,
@@ -645,7 +645,7 @@ CREATE POLICY "Sender inserts private reply context"
 ON public.private_reply_contexts FOR INSERT TO authenticated
 WITH CHECK (
   sender_id = (SELECT auth.uid())
-  AND app_private.is_active_member()
+  AND app_private.is_active_verified_member()
   AND app_private.is_conversation_member(direct_conversation_id)
   AND app_private.is_conversation_member(source_conversation_id)
   AND EXISTS (
@@ -679,7 +679,7 @@ DROP POLICY IF EXISTS "Bizmind private channel readers" ON realtime.messages;
 CREATE POLICY "Bizmind private channel readers"
 ON realtime.messages FOR SELECT TO authenticated
 USING (
-  (SELECT app_private.is_active_member())
+  (SELECT app_private.is_active_verified_member())
   AND realtime.messages.extension IN ('broadcast','presence')
   AND CASE
     WHEN (SELECT realtime.topic()) = 'online-users' THEN true
@@ -701,7 +701,7 @@ DROP POLICY IF EXISTS "Bizmind private channel senders" ON realtime.messages;
 CREATE POLICY "Bizmind private channel senders"
 ON realtime.messages FOR INSERT TO authenticated
 WITH CHECK (
-  (SELECT app_private.is_active_member())
+  (SELECT app_private.is_active_verified_member())
   AND (
     (
       realtime.messages.extension = 'broadcast'
