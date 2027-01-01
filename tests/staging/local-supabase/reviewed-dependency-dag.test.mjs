@@ -936,7 +936,7 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 53203709371);
   assert.equal(dag.runtimeEvidence.commit, 'b2d625ea0da2afc895faeca48419d6e7b51845f7');
-  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 102);
+  assert.equal(dag.runtimeEvidence.sqlFilesExecuted, 112);
   assert.equal(manifest.validationEvidence.runtime.workflowRunId, dag.runtimeEvidence.workflowRunId);
   assert.equal(manifest.validationEvidence.runtime.commit, dag.runtimeEvidence.commit);
   assert.equal(manifest.validationEvidence.runtime.completedAt, dag.runtimeEvidence.completedAt);
