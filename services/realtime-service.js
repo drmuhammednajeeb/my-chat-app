@@ -213,6 +213,8 @@
           });
           return handle;
         } catch (error) {
+          try { root.BizmindDiagnostics?.capture?.(error, { category: "realtime", operation: "subscribe", topic }); } catch (_) {}
+          try { root.console?.error?.("[Realtime] channel setup failed", topic, error?.message || error); } catch (_) {}
           if (subscriptions.get(key) === request) subscriptions.delete(key);
           if (channel) await removeTrackedChannel(channel, key, topic);
           throw error;
