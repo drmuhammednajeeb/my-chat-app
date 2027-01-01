@@ -148,11 +148,11 @@ function inspect(file) {
   const functions = matches(sql, /\bcreate\s+(?:or\s+replace\s+)?function\s+((?:[a-z_]\w*\.)?[a-z_]\w*)\s*\(([\s\S]*?)\)\s*returns\b/gi,
     m => ({ name: m[1].toLowerCase(), signature: m[2].replace(/\s+/g, ' ').trim() }));
   const movedPublicFunctions = matches(sql,
-    /\\balter\\s+function\\s+public\\.([a-z_]\\w*)\\s*\\(([^)]*)\\)\\s+set\\s+schema\\s+app_private/gi,
-    m => ({ name: m[1].toLowerCase(), signature: m[2].replace(/\\s+/g, ' ').trim() }));
+    /\balter\s+function\s+public\.([a-z_]\w*)\s*\(([^)]*)\)\s+set\s+schema\s+app_private/gi,
+    m => ({ name: m[1].toLowerCase(), signature: m[2].replace(/\s+/g, ' ').trim() }));
   const renamedPrivateFunctions = matches(sql,
-    /\\balter\\s+function\\s+app_private\\.([a-z_]\\w*)\\s*\\(([^)]*)\\)\\s+rename\\s+to\\s+([a-z_]\\w*)/gi,
-    m => ({ from: m[1].toLowerCase(), signature: m[2].replace(/\\s+/g, ' ').trim(), name: m[3].toLowerCase() }));
+    /\balter\s+function\s+app_private\.([a-z_]\w*)\s*\(([^)]*)\)\s+rename\s+to\s+([a-z_]\w*)/gi,
+    m => ({ from: m[1].toLowerCase(), signature: m[2].replace(/\s+/g, ' ').trim(), name: m[3].toLowerCase() }));
   const movedNames = new Set(movedPublicFunctions.map(fn => fn.name));
   functions.push(...renamedPrivateFunctions.filter(fn => movedNames.has(fn.from))
     .map(fn => ({ name: 'app_private.' + fn.name, signature: fn.signature })));
@@ -173,7 +173,7 @@ function inspect(file) {
   const constraints = matches(sql, /\badd\s+constraint\s+([a-z_]\w*)/gi, m => m[1].toLowerCase());
   const relationsReferenced = [...new Set(matches(sql, /\b(?:from|join|update|into|references)\s+((?:public|app_private|auth|storage|cron|extensions)\s*\.\s*[a-z_]\w*)/gi, m => m[1].replace(/\s+/g, '').toLowerCase()))].sort();
   const internalFunctionsReferenced = [...new Set([...sql.matchAll(/\bapp_private\s*\.\s*([a-z_]\w*)\s*\(/gi)]
-    .filter(m => !/\b(?:into|from|join|update|references|table)\s*$/i.test(sql.slice(Math.max(0, m.index - 32), m.index)))
+    .filter(m => !/\b(?:into|from|join|update|references|table|function)\s*$/i.test(sql.slice(Math.max(0, m.index - 32), m.index)))
     .map(m => m[1].toLowerCase()))].sort();
   const extensionCreates = matches(sql, /\bcreate\s+extension\s+(?:if\s+not\s+exists\s+)?(?:with\s+schema\s+([a-z_]\w*)\s+)?([a-z_]\w*)/gi, m => ({ name: m[2].toLowerCase(), schema: m[1]?.toLowerCase() ?? null }));
   const storageBucketIds = matches(sql, /\binsert\s+into\s+storage\.buckets[\s\S]{0,300}?\bvalues\s*\(\s*'([^']+)'/gi, m => m[1]);
