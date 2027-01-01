@@ -1332,10 +1332,8 @@
       "testSource": [
         "supabase/migrations/20261112160002_revoke_unsafe_public_default_privileges.sql"
       ],
-      "blockedBy": [
-        "DAG-016"
-      ],
-      "note": "New post-ledger migration; API-role table/sequence/function ACLs and legitimate CRUD/RPC compatibility must pass disposable-local runtime tests."
+      "blockedBy": [],
+      "note": "Production catalog review confirms zero public relations/functions owned by supabase_admin. This migration only changes postgres-owned default ACLs and has an explicit fail-closed guard if managed-role-owned public objects appear. DAG-016 remains an external platform residual but does not block this scoped migration. Production remains unchanged pending separate approval."
     },
     {
       "id": "security.active-membership-rls-forward",
@@ -1353,10 +1351,8 @@
       "testSource": [
         "supabase/migrations/20261112160003_enforce_active_membership_rls.sql"
       ],
-      "blockedBy": [
-        "DAG-016"
-      ],
-      "note": "New post-ledger migration; verify restrictive-policy composition and legitimate CRUD/RPC behavior under authenticated roles."
+      "blockedBy": [],
+      "note": "Depends on security.public-default-privileges-forward, whose managed-role boundary was scoped clear by read-only production catalog evidence: zero supabase_admin-owned public relations/functions and an explicit fail-closed guard. Disposable-local restrictive RLS and rollback-only CRUD/RPC tests passed. Production remains unchanged pending separate approval."
     },
     {
       "id": "test-fixture.forward-direct-conversation-eligibility",
@@ -1549,18 +1545,31 @@
       "requires": [
         "chat.auto-cleanup-100h"
       ],
-      "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
+      "status": "PRODUCTION_APPLIED_TIMEOUT_RECONFIGURED_MONITORING_PENDING",
       "testSource": [
         "supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql"
       ],
       "blockedBy": [],
-      "note": "The owner-only scheduler function passed disposable-local runtime checks for a 10-second pg_net timeout. The migration does not reschedule the active production cron job; a separate owner-approved configure_message_auto_cleanup call remains required after production migration approval.",
+      "note": "Production applied the canonical timeout change under alternate ledger version 20270101230714; the stored statement differs only by one extra blank line from the canonical Git source. The existing five-minute worker was reconfigured as cron job 3 with timeout_milliseconds := 10000. All 72 pre-change response records were retained; post-change response verification remains pending. pg_net extension relocation and the future 1.0.0 upgrade are separate gated tasks.",
       "runtimeEvidence": {
         "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
         "workflowRunId": 44680577210,
         "commit": "70ab8157d11e55fa1453a81d1595088f95dd5361",
         "completedAt": "2026-11-20T05:24:10Z",
         "sqlFilesExecuted": 89
+      },
+      "productionEvidence": {
+        "productionVersion": "20270101230714",
+        "canonicalVersion": "20261119130000",
+        "sourceBodyMatch": "MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION",
+        "productionStatementGitBlobSha": "f8e2bbd92de0ac91513016077f0d81aad47b2222",
+        "canonicalGitBlobSha": "44b5926b988533da72234b7b79202ba7c06815f5",
+        "cronJobId": 3,
+        "previousCronJobId": 2,
+        "schedule": "*/5 * * * *",
+        "timeoutMilliseconds": 10000,
+        "pendingQueueRequestsAtChange": 0,
+        "preChangeResponsesRetained": 72
       }
     },
     {
@@ -3238,8 +3247,8 @@
         "supabase/migrations/20261112160003_enforce_active_membership_rls.sql",
         "tests/staging/local-supabase/fixtures/forward-hardening-postconditions.assert.sql"
       ],
-      "issue": "Forward migrations 20261112160002 and 20261112160003 passed disposable-local least-privilege, restrictive active-membership RLS, and rollback-only CRUD/RPC tests. Production postgres-owned defaults are addressed by the migration. Supabase-managed supabase_admin defaults remain broad and cannot be changed by postgres because it is not a member of that superuser role; read-only production inspection found zero public relations/functions owned by supabase_admin. Keep production deployment gated on Supabase-level review of this external default-ACL residual.",
-      "status": "LOCAL_RUNTIME_PASSED_SUPABASE_MANAGED_ROLE_RESIDUAL_REMAINS"
+      "issue": "Supabase-managed supabase_admin default ACL residual remains platform-managed and is not alterable by postgres. The current production catalog has zero public relations/functions owned by supabase_admin. Forward migration 20261112160002 does not attempt to alter supabase_admin defaults; it modifies postgres-owned defaults and fails closed if any public relations/functions are owned by supabase_admin. Therefore DAG-016 remains an external platform hygiene review item, but it no longer blocks the scoped postgres-owned migrations 20261112160002 and 20261112160003. Re-check the ownership guard immediately before any production application.",
+      "status": "EXTERNAL_PLATFORM_RESIDUAL_REMAINS_SCOPED_MIGRATIONS_CLEARED"
     },
     {
       "id": "DAG-017",
@@ -3265,14 +3274,14 @@
     },
     {
       "id": "DAG-019",
-      "severity": "FORWARD_RECONCILIATION_RUNTIME_PENDING",
-      "issue": "Production Edge Function logs show 274 HTTP 200 cleanup invocations in the last 24 hours with average execution around 3.2 seconds and maximum around 4.9 seconds, while pg_net records three 5-second timeouts. The forward migration raises the timeout used by future scheduling to 10 seconds without changing the active cron job; verify the scheduler definition in disposable local runtime and retain the separate production reconfiguration approval gate.",
+      "severity": "PRODUCTION_APPLIED_POST_CHANGE_MONITORING_PENDING",
+      "issue": "The active cleanup worker previously used pg_net's 2-second default timeout; the live response cache contained 72 recent records, split between 36 HTTP 200 responses and 36 timeouts/errors. The 10-second timeout migration was applied under production ledger version 20270101230714 (canonical source 20261119130000; body matches after one extra blank-line normalization), and the active five-minute cron job was replaced with job 3 using timeout_milliseconds := 10000. Verify post-change responses before marking fully resolved. pg_net relocation and v1.0.0 upgrade remain separate gated work.",
       "evidence": [
         "supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql",
         "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql",
         "docs/MESSAGE_CLEANUP_CRON_PGNET_AUDIT_2026-11-19.md"
       ],
-      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION"
+      "status": "PRODUCTION_TIMEOUT_RECONFIGURED_POST_CHANGE_MONITORING_PENDING"
     },
     {
       "id": "DAG-020",

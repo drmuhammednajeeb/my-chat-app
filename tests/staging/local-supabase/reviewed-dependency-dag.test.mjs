@@ -429,8 +429,8 @@ test('nineteen forward migrations remain outside the production ledger with expl
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
-    ['20261112160002_revoke_unsafe_public_default_privileges.sql', ['DAG-016']],
-    ['20261112160003_enforce_active_membership_rls.sql', ['DAG-016']],
+    ['20261112160002_revoke_unsafe_public_default_privileges.sql', []],
+    ['20261112160003_enforce_active_membership_rls.sql', []],
     ['20261113060002_fix_conversation_image_extension_validation.sql', []],
     ['20261117130000_message_auto_cleanup_100h_storage.sql', []],
     ['20261119113000_harden_privileged_rpc_active_membership.sql', []],
@@ -770,8 +770,8 @@ test('nineteen forward migrations remain outside the production ledger and recor
   const expected = new Map([
     ['20261112160000_harden_direct_conversation_eligibility.sql', []],
     ['20261112160001_harden_chat_media_upload_ownership.sql', []],
-    ['20261112160002_revoke_unsafe_public_default_privileges.sql', ['DAG-016']],
-    ['20261112160003_enforce_active_membership_rls.sql', ['DAG-016']],
+    ['20261112160002_revoke_unsafe_public_default_privileges.sql', []],
+    ['20261112160003_enforce_active_membership_rls.sql', []],
     ['20261113060002_fix_conversation_image_extension_validation.sql', []],
     ['20261117130000_message_auto_cleanup_100h_storage.sql', []],
     ['20261119113000_harden_privileged_rpc_active_membership.sql', []],
@@ -937,7 +937,7 @@ test('production migration ledger and disposable replay evidence remain internal
   const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
   const dag = JSON.parse(await readFile(dagPath, 'utf8'));
   const manifest = JSON.parse(await readFile(path.join(root, 'tests/staging/local-supabase/replay-manifest.json'), 'utf8'));
-  assert.equal(registry.productionDatabase.migrationCount, 70);
+  assert.equal(registry.productionDatabase.migrationCount, 71);
   assert.equal(registry.productionMigrations.length, 65);
   assert.equal(registry.unresolvedProductionEntries.length, 0);
   assert.equal(registry.productionDatabase.migrationCount, registry.productionMigrations.length + registry.alternateVersionProductionEntries.length + registry.unresolvedProductionEntries.length);
@@ -945,10 +945,10 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, registry.productionMigrations.length + registry.forwardMigrations.length + registry.stage3RemediationMigrations.length);
   assert.ok(registry.rules.some(rule => rule.includes('65 exact-version production mappings')));
   assert.equal(registry.forwardMigrations.length, 19);
-  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 70);
+  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 71);
   assert.equal(registry.forwardMigrationPolicy.mappedProductionSourceCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 14);
-  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 5);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
+  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 6);
   assert.equal(dag.safety.forwardReconciliationMigrations, 19);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 53208678209);
@@ -1064,4 +1064,51 @@ test('critical security paths are included in the reviewed local replay graph', 
   assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(fixture));
   assert.ok(manifest.candidateNodeOrder.findIndex(item => item.nodeId === runtime.id) > manifest.candidateNodeOrder.findIndex(item => item.nodeId === security.id));
   assert.equal(manifest.execution.productionAllowed, false);
+});
+
+
+test('pg_net timeout production application and post-change monitoring gate are recorded', async () => {
+  const dag = JSON.parse(await readFile(dagPath, 'utf8'));
+  const manifest = JSON.parse(await readFile(path.join(root, 'tests/staging/local-supabase/replay-manifest.json'), 'utf8'));
+  const node = dag.nodes.find(item => item.id === 'security.message-cleanup-http-timeout-forward');
+  const blocker = dag.blockers.find(item => item.id === 'DAG-019');
+  const migration = manifest.forwardReconciliationMigrations.find(item => item.path === 'supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql');
+  assert.equal(node.status, 'PRODUCTION_APPLIED_TIMEOUT_RECONFIGURED_MONITORING_PENDING');
+  assert.equal(node.productionEvidence.productionVersion, '20270101230714');
+  assert.equal(node.productionEvidence.cronJobId, 3);
+  assert.equal(node.productionEvidence.timeoutMilliseconds, 10000);
+  assert.equal(blocker.status, 'PRODUCTION_TIMEOUT_RECONFIGURED_POST_CHANGE_MONITORING_PENDING');
+  assert.equal(migration.productionVersion, '20270101230714');
+  assert.equal(migration.productionCronJobId, 3);
+  assert.equal(migration.productionTimeoutMilliseconds, 10000);
+  assert.equal(migration.postChangeVerification, 'PENDING');
+});
+
+
+test('pg_net production follow-up preserves the response cache and defers extension relocation', async () => {
+  const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
+  const runbook = await readFile(path.join(root, 'docs/PG_NET_PRODUCTION_REMEDIATION_2027-01-02.md'), 'utf8');
+  const migration = registry.forwardMigrations.find(item => item.version === '20261119130000');
+  assert.equal(migration.productionAppliedUnderAlternateVersion, true);
+  assert.equal(migration.alternateProductionVersion, '20270101230714');
+  assert.equal(migration.sourceBodyMatch, 'MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION');
+  assert.match(runbook, /CREATE EXTENSION pg_net WITH SCHEMA extensions/);
+  assert.match(runbook, /0\.20\.4/);
+  assert.match(runbook, /2027-01-25/);
+  assert.match(runbook, /No extension drop\/recreate/);
+});
+
+
+test('DAG-016 platform residual does not block guarded postgres-owned privilege and RLS migrations', async () => {
+  const dag = JSON.parse(await readFile(dagPath, 'utf8'));
+  const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
+  const blocker = dag.blockers.find(item => item.id === 'DAG-016');
+  assert.equal(blocker.status, 'EXTERNAL_PLATFORM_RESIDUAL_REMAINS_SCOPED_MIGRATIONS_CLEARED');
+  for (const version of ['20261112160002', '20261112160003']) {
+    const migration = registry.forwardMigrations.find(item => item.version === version);
+    assert.deepEqual(migration.blockedBy, []);
+    assert.match(migration.scopedDAG016Clearance, /zero public relations or functions/i);
+  }
+  assert.equal(dag.nodes.find(item => item.id === 'security.public-default-privileges-forward').blockedBy.length, 0);
+  assert.equal(dag.nodes.find(item => item.id === 'security.active-membership-rls-forward').blockedBy.length, 0);
 });

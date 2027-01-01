@@ -9,14 +9,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const registryPath = path.join(root, 'supabase/migrations/source-registry.json');
 const blobSha = buffer => createHash('sha1').update(`blob ${buffer.length}\0`).update(buffer).digest('hex');
 
-test('production registry reconciles 70 production ledger entries and thirteen unapplied forward candidates', async () => {
+test('production registry reconciles 71 production ledger entries and thirteen unapplied forward candidates', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.schemaVersion, 3);
   assert.equal(registry.registryStatus, 'CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED');
-  assert.equal(registry.productionDatabase.migrationCount, 70);
+  assert.equal(registry.productionDatabase.migrationCount, 71);
   assert.equal(registry.productionMigrations.length, 65);
   assert.equal(registry.sourceSets.productionLedgerMigrations, 65);
-  assert.equal(registry.sourceSets.actualProductionLedgerEntries, 70);
+  assert.equal(registry.sourceSets.actualProductionLedgerEntries, 71);
   assert.equal(registry.sourceSets.mappedProductionLedgerMigrations, 65);
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, 85);
   assert.equal(registry.sourceSets.forwardReconciliationMigrations, 19);
@@ -28,15 +28,18 @@ test('production registry reconciles 70 production ledger entries and thirteen u
   const stage3Bytes = await readFile(path.join(root, stage3.path));
   assert.equal(blobSha(stage3Bytes), stage3.gitBlobSha, 'Stage 3 remediation blob mismatch');
   assert.equal(registry.forwardMigrations.length, 19);
-  assert.equal(registry.alternateVersionProductionEntries.length, 5);
-  assert.deepEqual(registry.alternateVersionProductionEntries.map(item => item.productionVersion), ['20261117083059', '20261117103144', '20261207213221', '20261207213227', '20261212021340']);
-  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 70);
+  assert.equal(registry.alternateVersionProductionEntries.length, 6);
+  assert.deepEqual(registry.alternateVersionProductionEntries.map(item => item.productionVersion), ['20261117083059', '20261117103144', '20261207213221', '20261207213227', '20261212021340', '20270101230714']);
+  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 71);
   assert.equal(registry.forwardMigrationPolicy.mappedProductionSourceCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 14);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
   assert.equal(registry.forwardMigrationPolicy.forwardCandidateCount, 19);
-  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 5);
+  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 6);
   assert.equal(registry.forwardMigrationPolicy.unresolvedHistoricalSourceGaps, 0);
   assert.equal(registry.forwardMigrationPolicy.executionAuthorized, false);
+  assert.equal(registry.sourceSets.pendingForwardMigrations, 13);
+  assert.equal(registry.safety.currentAudit.productionWriteSqlExecuted, true);
+  assert.equal(registry.safety.currentAudit.lastProductionChange.cronJobId, 3);
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
   assert.equal(registry.sourceFiles.length, 65);
@@ -105,6 +108,14 @@ test('production registry reconciles 70 production ledger entries and thirteen u
       assert.equal(migration.localRuntimeRunId, 44680577210);
       assert.equal(migration.localRuntimeCommit, '70ab8157d11e55fa1453a81d1595088f95dd5361');
       assert.equal(migration.productionApplied, false);
+      assert.equal(migration.productionAppliedUnderAlternateVersion, true);
+      assert.equal(migration.alternateProductionVersion, '20270101230714');
+      assert.equal(migration.alternateVersionReconciliationRequired, false);
+      assert.equal(migration.sourceBodyMatch, 'MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION');
+      assert.equal(migration.productionStatementGitBlobSha, 'f8e2bbd92de0ac91513016077f0d81aad47b2222');
+      assert.equal(migration.canonicalGitBlobSha, migration.gitBlobSha);
+      assert.equal(migration.productionStatementChars, 3103);
+      assert.equal(migration.canonicalSourceChars, 3105);
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261113060002') {
       assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
@@ -192,7 +203,7 @@ test('production registry reconciles 70 production ledger entries and thirteen u
     } else {
       assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.ok(Number.isInteger(migration.localRuntimeRunId) && migration.localRuntimeRunId > 0);
-      if (migration.version === '20261112160000' || migration.version === '20261112160001') assert.deepEqual(migration.blockedBy, []);
+      if (['20261112160000', '20261112160001', '20261112160002', '20261112160003'].includes(migration.version)) assert.deepEqual(migration.blockedBy, []);
       else assert.deepEqual(migration.blockedBy, ['DAG-016']);
     }
     const bytes = await readFile(path.join(root, migration.path));
@@ -204,8 +215,8 @@ test('production registry reconciles 70 production ledger entries and thirteen u
     assert.match(alias.productionVersion, /^\d{14}$/);
     assert.match(alias.canonicalVersion, /^\d{14}$/);
     assert.ok(alias.name && alias.note);
-    assert.ok(['APPLIED_EXACT_BODY_MATCH_ALTERNATE_VERSION', 'APPLIED_BODY_MATCH_AFTER_TRAILING_LF_NORMALIZATION'].includes(alias.status));
-    assert.ok(['EXACT_GIT_BLOB_MATCH', 'MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION'].includes(alias.sourceBodyMatch));
+    assert.ok(['APPLIED_EXACT_BODY_MATCH_ALTERNATE_VERSION', 'APPLIED_BODY_MATCH_AFTER_TRAILING_LF_NORMALIZATION', 'APPLIED_BODY_MATCH_AFTER_EXTRA_BLANK_LINE_NORMALIZATION'].includes(alias.status));
+    assert.ok(['EXACT_GIT_BLOB_MATCH', 'MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION', 'MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION'].includes(alias.sourceBodyMatch));
     assert.equal(alias.productionStatementCount, 1);
     if (alias.sourceBodyMatch === 'EXACT_GIT_BLOB_MATCH') assert.equal(alias.productionStatementGitBlobSha, alias.canonicalGitBlobSha);
     const migration = registry.forwardMigrations.find(item => item.version === alias.canonicalVersion);
@@ -232,18 +243,33 @@ test('production registry reconciles 70 production ledger entries and thirteen u
   assert.equal(registry.safety.pr139Merged, true);
   assert.deepEqual(registry.safety.currentAudit, {
     capturedAt: '2027-01-02',
-    mainHead: 'bb8c3824e5e02a9a53d999f9d47f227bdcb31295',
-    productionLedgerReadOnly: true,
+    mainHead: '533449533def3453cd9736ca8aeb0cc5d25cd270',
+    productionLedgerReadOnly: false,
     productionReadOnlyQueriesExecuted: true,
-    productionWriteSqlExecuted: false,
-    productionSchemaChanged: false,
-    productionDataChanged: false,
-    productionLedgerStatementEntries: 70,
+    productionWriteSqlExecuted: true,
+    productionSchemaChanged: true,
+    productionDataChanged: true,
+    productionLedgerStatementEntries: 71,
     productionLedgerStatementEntriesWithoutBody: 0,
-    recoveredAlternateVersionSources: 5,
+    recoveredAlternateVersionSources: 6,
     exactGitBlobMatches: 4,
     trailingLfNormalizedMatches: 1,
-    unresolvedHistoricalSourceGaps: 0
+    unresolvedHistoricalSourceGaps: 0,
+    extraBlankLineNormalizedMatches: 1,
+    lastProductionChange: {
+      migrationVersion: '20270101230714',
+      canonicalMigrationVersion: '20261119130000',
+      operation: 'Updated the cleanup scheduler function to use a 10-second pg_net timeout and rescheduled the existing five-minute worker.',
+      cronJobId: 3,
+      previousCronJobId: 2,
+      schedule: '*/5 * * * *',
+      timeoutMilliseconds: 10000,
+      productionQueuePendingRequests: 0,
+      preChangeResponseCount: 72,
+      preChangeSuccessfulResponses: 36,
+      preChangeTimedOutOrErrorResponses: 36,
+      note: 'Response rows were retained. Post-change HTTP response verification remains pending.'
+    }
   });
   assert.equal(registry.safety.localReplayEnabled, true);
   assert.equal(registry.safety.mainModified, false);
@@ -320,10 +346,10 @@ test('public conversation-image SECURITY DEFINER RPC is intentional and enforces
 });
 
 
-test('all five alternate production ledger versions recover and match canonical SQL bodies', async () => {
+test('all six alternate production ledger versions recover and match canonical SQL bodies', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.unresolvedProductionEntries.length, 0);
-  assert.equal(registry.alternateVersionProductionEntries.length, 5);
+  assert.equal(registry.alternateVersionProductionEntries.length, 6);
   const byVersion = new Map(registry.alternateVersionProductionEntries.map(item => [item.productionVersion, item]));
   for (const version of ['20261117083059', '20261117103144', '20261207213221', '20261207213227']) {
     const item = byVersion.get(version);
@@ -332,6 +358,11 @@ test('all five alternate production ledger versions recover and match canonical 
     assert.equal(item.productionStatementGitBlobSha, item.canonicalGitBlobSha);
     assert.equal(item.productionStatementCount, 1);
   }
+  const blankLineNormalized = byVersion.get('20270101230714');
+  assert.equal(blankLineNormalized.sourceBodyMatch, 'MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION');
+  assert.equal(blankLineNormalized.productionStatementCount, 1);
+  assert.equal(blankLineNormalized.productionStatementChars, 3103);
+  assert.equal(blankLineNormalized.canonicalSourceChars, 3105);
   const normalized = byVersion.get('20261212021340');
   assert.equal(normalized.sourceBodyMatch, 'MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION');
   assert.equal(normalized.productionStatementCount, 1);
@@ -346,7 +377,8 @@ test('all five alternate production ledger versions recover and match canonical 
     ['20261113060002', '20261117103144'],
     ['20261207090000', '20261207213221'],
     ['20261207100000', '20261207213227'],
-    ['20261212000000', '20261212021340']
+    ['20261212000000', '20261212021340'],
+    ['20261119130000', '20270101230714']
   ]) {
     const item = aliases.get(canonical);
     assert.equal(item.productionAppliedUnderAlternateVersion, true);
