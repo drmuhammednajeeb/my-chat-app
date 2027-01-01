@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -106,6 +106,23 @@ test("Pages build refuses to clean directories outside the dedicated dist root",
       /contained inside the dedicated dist directory/
     );
     assert.equal(await readFile(join(root, "docs", "private-notes.md"), "utf8"), "source only");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+
+test("Pages build rejects symlinked dist and output ancestors without touching their targets", async () => {
+  const root = await createFixture();
+  const protectedDirectory = join(root, "docs");
+  const protectedFile = join(protectedDirectory, "private-notes.md");
+  try {
+    await symlink(protectedDirectory, join(root, "dist"));
+    await assert.rejects(
+      buildPagesOutput({ rootDirectory: root, outputDirectory: join(root, "dist", "pages-static"), env: validEnv() }),
+      /symbolic links/
+    );
+    assert.equal(await readFile(protectedFile, "utf8"), "source only");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
