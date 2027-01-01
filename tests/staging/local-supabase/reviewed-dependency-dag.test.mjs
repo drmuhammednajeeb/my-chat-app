@@ -904,7 +904,8 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, registry.productionMigrations.length + registry.forwardMigrations.length + registry.stage3RemediationMigrations.length);
   assert.ok(registry.rules.some(rule => rule.includes('Each of the 65 mapped production ledger versions')));
   assert.equal(registry.forwardMigrations.length, 18);
-  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
+  assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 70);
+  assert.equal(registry.forwardMigrationPolicy.mappedProductionSourceCount, 65);
   assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 18);
   assert.equal(dag.safety.forwardReconciliationMigrations, 18);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
