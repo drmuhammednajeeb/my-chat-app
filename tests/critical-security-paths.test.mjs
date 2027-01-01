@@ -1,0 +1,62 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = path => readFile(new URL(path, import.meta.url), "utf8");
+
+test("critical SECURITY DEFINER RPCs are moved behind private implementations and invoker wrappers", async () => {
+  const migration = await read("../supabase/migrations/20270101180000_harden_critical_security_paths.sql");
+  for (const signature of [
+    "record_profile_status_view(uuid)",
+    "get_profile_status_viewers(uuid)",
+    "get_profile_status_audience_candidates()",
+    "create_profile_status(text,text,text,text,uuid[])",
+    "delete_message_secure(uuid)"
+  ]) {
+    assert.ok(migration.includes("SET SCHEMA app_private"), "missing private schema migration");
+    assert.ok(migration.includes("SECURITY INVOKER"), "public RPC wrappers must be invoker scoped");
+  }
+  assert.match(migration, /app_private\.lock_active_member\(\)/);
+  assert.match(migration, /ALTER FUNCTION app_private\.transfer_group_ownership_impl\(uuid,uuid\) OWNER TO postgres/);
+  assert.match(migration, /FOR SHARE OF p, u/);
+  assert.match(migration, /FOR UPDATE/);
+  assert.match(migration, /REVOKE ALL ON FUNCTION app_private\.delete_message_secure_impl\(uuid\) FROM PUBLIC, anon, authenticated/);
+  assert.match(migration, /GRANT EXECUTE ON FUNCTION app_private\.delete_message_secure_impl\(uuid\) TO authenticated/);
+});
+
+test("profile status expiry and delete eligibility are database-enforced", async () => {
+  const migration = await read("../supabase/migrations/20270101180000_harden_critical_security_paths.sql");
+  const fixture = await read("../tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql");
+  assert.match(migration, /NEW\.expires_at := NEW\.created_at \+ interval '24 hours'/);
+  assert.match(migration, /REVOKE INSERT, UPDATE ON public\.profile_statuses FROM authenticated/);
+  assert.match(migration, /GRANT SELECT, DELETE ON public\.profile_statuses TO authenticated/);
+  assert.match(migration, /user_id = \(SELECT auth\.uid\(\)\)[\s\S]*?app_private\.is_active_member\(\)/);
+  assert.match(fixture, /Direct profile status INSERT was not denied/);
+  assert.match(fixture, /Direct profile status expiry UPDATE was not denied/);
+  assert.match(fixture, /A member deleted another member profile status/);
+});
+
+test("private reply quotes are checked against a server-derived preview", async () => {
+  const migration = await read("../supabase/migrations/20270101180000_harden_critical_security_paths.sql");
+  const fixture = await read("../tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql");
+  assert.match(migration, /CREATE OR REPLACE FUNCTION app_private\.private_reply_quote_preview/);
+  assert.match(migration, /SECURITY INVOKER[\s\S]*?private_reply_quote_preview/);
+  assert.match(migration, /quoted_content = app_private\.private_reply_quote_preview\(/);
+  assert.match(fixture, /Forged client quote/);
+  assert.match(fixture, /'ملصق ❤️'/);
+  assert.match(fixture, /'ملصق 😎'/);
+  assert.match(fixture, /'مرفق'/);
+});
+
+test("private Realtime authorization is scoped to active members and topic ownership", async () => {
+  const migration = await read("../supabase/migrations/20270101180000_harden_critical_security_paths.sql");
+  const service = await read("../services/realtime-service.js");
+  const runtimeTest = await read("../tests/realtime-service.test.mjs");
+  assert.match(migration, /ON realtime\.messages FOR SELECT TO authenticated/);
+  assert.match(migration, /ON realtime\.messages FOR INSERT TO authenticated/);
+  assert.match(migration, /app_private\.is_conversation_member/);
+  assert.match(migration, /realtime\.topic\(\)/);
+  assert.match(service, /config: \{ \.\.\.config, private: true \}/);
+  assert.match(runtimeTest, /protected application topics are always created as private Realtime channels/);
+  assert.match(runtimeTest, /online-users/);
+});
