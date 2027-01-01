@@ -42,6 +42,7 @@ test('production registry records applied PR165 migrations and eighteen pending 
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql'));
   assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql'));
+  assert.ok(registry.sourceSets.testOnlyFixturePaths.includes('tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql'));
 
   const versions = registry.productionMigrations.map(item => item.version);
   assert.equal(new Set(versions).size, 65);
@@ -190,7 +191,7 @@ test('production registry records applied PR165 migrations and eighteen pending 
 test('every canonical migration closes every explicit transaction block', async () => {
   const directory = path.join(root, 'supabase/migrations');
   const files = (await readdir(directory)).filter(name => name.endsWith('.sql'));
-  assert.equal(files.length, 83);
+  assert.equal(files.length, 84);
   for (const name of files) {
     const source = await readFile(path.join(directory, name), 'utf8');
     const begins = (source.match(/^\s*BEGIN\s*;\s*$/gim) ?? []).length;
