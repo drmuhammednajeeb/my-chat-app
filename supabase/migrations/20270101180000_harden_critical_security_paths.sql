@@ -313,10 +313,10 @@ USING (
   AND CASE
     WHEN (SELECT realtime.topic()) = 'online-users' THEN true
     WHEN split_part((SELECT realtime.topic()),':',1) = 'chat'
-      THEN split_part((SELECT realtime.topic()),':',2) char_length(split_part((SELECT realtime.topic()),':',2)) = 36 AND split_part((SELECT realtime.topic()),':',2) ~* '^[0-9a-f-]{36}'
+      THEN split_part((SELECT realtime.topic()),':',2) ~* ('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || chr(36))
         AND app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
     WHEN split_part((SELECT realtime.topic()),':',1) = 'typing'
-      THEN split_part((SELECT realtime.topic()),':',2) char_length(split_part((SELECT realtime.topic()),':',2)) = 36 AND split_part((SELECT realtime.topic()),':',2) ~* '^[0-9a-f-]{36}'
+      THEN split_part((SELECT realtime.topic()),':',2) ~* ('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || chr(36))
         AND app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
     WHEN split_part((SELECT realtime.topic()),':',1) = 'profile-updates' THEN true
     WHEN split_part((SELECT realtime.topic()),':',1) IN (
@@ -335,7 +335,7 @@ WITH CHECK (
     (
       realtime.messages.extension = 'broadcast'
       AND split_part((SELECT realtime.topic()),':',1) = 'typing'
-      AND split_part((SELECT realtime.topic()),':',2) char_length(split_part((SELECT realtime.topic()),':',2)) = 36 AND split_part((SELECT realtime.topic()),':',2) ~* '^[0-9a-f-]{36}'
+      AND split_part((SELECT realtime.topic()),':',2) ~* ('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || chr(36))
       AND app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
     )
     OR (
