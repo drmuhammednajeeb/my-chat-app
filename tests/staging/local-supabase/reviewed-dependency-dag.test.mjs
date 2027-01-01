@@ -1037,6 +1037,7 @@ test('critical security paths are included in the reviewed local replay graph', 
   const runtime = dag.nodes.find(node => node.id === 'test-fixture.critical-security-paths-runtime');
   assert.ok(security && runtime);
   assert.ok(security.source.includes(migration));
+  assert.equal(security.status, 'FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION');
   assert.ok(security.requires.includes('security.profile-status-audience-forward'));
   assert.ok(security.requires.includes('security.privileged-rpc-active-membership-forward'));
   assert.ok(security.requires.includes('chat.message-visibility-pins-and-delete'));
