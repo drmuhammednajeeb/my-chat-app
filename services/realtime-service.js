@@ -19,7 +19,7 @@
     let disposed = false;
 
     function channelConfigFor(topic, supplied) {
-      const protectedTopic = /^(?:chat:|typing:|profile-updates:|personal-chat-data:|notifications:|conversation-images:|status-workspace:)/.test(topic);
+      const protectedTopic = /^(?:chat:|typing:|profile-updates:|personal-chat-data:|user-notifications:|conversation-images:|status-workspace:|online-users$)/.test(topic);
       if (!protectedTopic) return supplied;
       const current = supplied && typeof supplied === "object" ? supplied : {};
       const config = current.config && typeof current.config === "object" ? current.config : {};
