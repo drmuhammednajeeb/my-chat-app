@@ -59,11 +59,13 @@ test("private Realtime authorization is scoped to verified members and topic own
   const migration = await read("../supabase/migrations/20270101180000_harden_critical_security_paths.sql");
   const service = await read("../services/realtime-service.js");
   const runtimeTest = await read("../tests/realtime-service.test.mjs");
-  assert.match(migration, /ON realtime\.messages FOR SELECT TO authenticated/);
-  assert.match(migration, /ON realtime\.messages FOR INSERT TO authenticated/);
+  assert.match(migration, /ON realtime\.messages AS RESTRICTIVE FOR SELECT TO authenticated/);
+  assert.match(migration, /ON realtime\.messages AS RESTRICTIVE FOR INSERT TO authenticated/);
   assert.match(migration, /app_private\.is_active_verified_member/);
   assert.match(migration, /app_private\.is_conversation_member/);
   assert.match(migration, /realtime\.topic\(\)/);
+  assert.match(migration, /ON realtime\.messages AS RESTRICTIVE FOR SELECT TO anon/);
+  assert.match(migration, /ON realtime\.messages AS RESTRICTIVE FOR INSERT TO anon/);
   assert.match(service, /config: \{ \.\.\.config, private: true \}/);
   assert.match(runtimeTest, /protected application topics are always created as private Realtime channels/);
   assert.match(runtimeTest, /online-users/);
