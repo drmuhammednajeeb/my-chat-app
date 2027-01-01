@@ -147,6 +147,15 @@ function inspect(file) {
   const alteredTables = matches(sql, /\balter\s+table\s+(?:if\s+exists\s+)?((?:[a-z_]\w*\.)?[a-z_]\w*)/gi, m => m[1].toLowerCase());
   const functions = matches(sql, /\bcreate\s+(?:or\s+replace\s+)?function\s+((?:[a-z_]\w*\.)?[a-z_]\w*)\s*\(([\s\S]*?)\)\s*returns\b/gi,
     m => ({ name: m[1].toLowerCase(), signature: m[2].replace(/\s+/g, ' ').trim() }));
+  const movedPublicFunctions = matches(sql,
+    /\\balter\\s+function\\s+public\\.([a-z_]\\w*)\\s*\\(([^)]*)\\)\\s+set\\s+schema\\s+app_private/gi,
+    m => ({ name: m[1].toLowerCase(), signature: m[2].replace(/\\s+/g, ' ').trim() }));
+  const renamedPrivateFunctions = matches(sql,
+    /\\balter\\s+function\\s+app_private\\.([a-z_]\\w*)\\s*\\(([^)]*)\\)\\s+rename\\s+to\\s+([a-z_]\\w*)/gi,
+    m => ({ from: m[1].toLowerCase(), signature: m[2].replace(/\\s+/g, ' ').trim(), name: m[3].toLowerCase() }));
+  const movedNames = new Set(movedPublicFunctions.map(fn => fn.name));
+  functions.push(...renamedPrivateFunctions.filter(fn => movedNames.has(fn.from))
+    .map(fn => ({ name: 'app_private.' + fn.name, signature: fn.signature })));
   const sequences = matches(sql, /\bcreate\s+sequence\s+(?:if\s+not\s+exists\s+)?((?:[a-z_]\w*\.)?[a-z_]\w*)/gi, m => m[1].toLowerCase());
   const indexes = matches(sql, /\bcreate\s+(?:unique\s+)?index\s+(?:if\s+not\s+exists\s+)?([a-z_]\w*)\s+on\s+((?:[a-z_]\w*\.)?[a-z_]\w*)/gi, m => ({ name: m[1].toLowerCase(), table: m[2].toLowerCase() }));
   const triggers = matches(sql, /\bcreate\s+trigger\s+([a-z_]\w*)[\s\S]*?\bon\s+((?:[a-z_]\w*\.)?[a-z_]\w*)/gi, m => ({ name: m[1].toLowerCase(), table: m[2].toLowerCase() }));
