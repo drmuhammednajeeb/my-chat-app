@@ -26,6 +26,28 @@ ALTER FUNCTION app_private.is_active_verified_member() OWNER TO postgres;
 REVOKE ALL ON FUNCTION app_private.is_active_verified_member() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION app_private.is_active_verified_member() TO authenticated;
 
+-- Group-management predicates must require full verified-member eligibility,
+-- not merely an active profile row.
+CREATE OR REPLACE FUNCTION app_private.can_manage_conversation(target_conversation uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = ''
+AS $function$
+  SELECT app_private.is_active_verified_member()
+     AND EXISTS (
+       SELECT 1
+       FROM public.conversation_members AS cm
+       WHERE cm.conversation_id = target_conversation
+         AND cm.user_id = (SELECT auth.uid())
+         AND cm.role IN ('owner','admin')
+     );
+$function$;
+ALTER FUNCTION app_private.can_manage_conversation(uuid) OWNER TO postgres;
+REVOKE ALL ON FUNCTION app_private.can_manage_conversation(uuid) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION app_private.can_manage_conversation(uuid) TO authenticated;
+
 -- Keep privileged implementations in the non-exposed schema. Preserve their
 -- existing bodies and OIDs/dependencies while making the public API invoker-only.
 ALTER FUNCTION public.record_profile_status_view(uuid) SET SCHEMA app_private;
