@@ -26,6 +26,25 @@
       return { ...current, config: { ...config, private: true } };
     }
 
+    async function ensurePrivateChannelAuth(topic, identity) {
+      if (!/^(?:chat:|typing:|profile-updates:|personal-chat-data:|user-notifications:|conversation-images:|status-workspace:|online-users$)/.test(topic)) return;
+      if (!client.auth) return;
+      if (typeof client.auth.getSession !== "function"
+        || typeof client.realtime?.setAuth !== "function") {
+        throw new Error("Private Realtime channels require Supabase Auth session and Realtime setAuth support");
+      }
+      const result = await client.auth.getSession();
+      if (result?.error) throw result.error;
+      const session = result?.data?.session;
+      if (!session?.access_token || !session?.user?.id) {
+        throw new Error("Private Realtime channel requires an authenticated access token");
+      }
+      if (String(session.user.id) !== identity.userId) {
+        throw new Error("Private Realtime session user does not match the subscription owner");
+      }
+      await client.realtime.setAuth(session.access_token);
+    }
+
     function identityOf(options) {
       return {
         userId: String(options.userId),
@@ -133,6 +152,7 @@
 
         let channel;
         try {
+          await ensurePrivateChannelAuth(topic, identity);
           channel = client.channel(topic, channelConfigFor(topic, options.channelConfig));
           request.channel = channel;
           const entry = {
