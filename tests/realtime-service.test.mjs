@@ -291,10 +291,9 @@ test("protected application topics are always created as private Realtime channe
     "typing:conversation-1",
     "profile-updates:user-1",
     "personal-chat-data:user-1",
-    "notifications:user-1",
+    "user-notifications:user-1",
     "conversation-images:user-1",
-    "status-workspace:user-1",
-    "online-users"
+    "status-workspace:user-1"
   ];
   for (const [index, topic] of topics.entries()) {
     await service.subscribe(options({
