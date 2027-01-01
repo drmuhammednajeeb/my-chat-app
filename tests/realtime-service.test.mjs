@@ -21,7 +21,13 @@ function fakeClient() {
       channels.push(channel);
       return channel;
     },
-    async removeChannel(channel) { removed.push(channel); return "ok"; }
+    async removeChannel(channel) { removed.push(channel); return "ok"; },
+    auth: {
+      async getSession() {
+        return { data: { session: { access_token: "synthetic-user-1-jwt", user: { id: "user-1" } } }, error: null };
+      }
+    },
+    realtime: { async setAuth() {} }
   };
   return { client, channels, removed };
 }
@@ -155,6 +161,9 @@ test("releaseUser removes only subscriptions owned by the requested authenticate
   await service.subscribe(options({
     key: "typing:conversation-1", topic: "typing:conversation-1"
   }));
+  fake.client.auth.getSession = async () => ({
+    data: { session: { access_token: "synthetic-user-2-jwt", user: { id: "user-2" } } }, error: null
+  });
   await service.subscribe(options({
     key: "personal:user-2", topic: "personal:user-2", userId: "user-2",
     conversationId: null, generation: null
@@ -350,5 +359,16 @@ test("private channel auth fails closed when the session belongs to another user
   const service = RealtimeService.create({ supabaseClient: fake.client });
   await assert.rejects(service.subscribe(options()), /does not match the subscription owner/);
   assert.equal(fake.channels.length, 0);
+  await service.destroy();
+});
+
+
+test("private channel auth fails closed when the Supabase Auth client is missing", async () => {
+  const fake = fakeClient();
+  fake.client.auth = null;
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  await assert.rejects(service.subscribe(options()), /authenticated Supabase Auth client/);
+  assert.equal(fake.channels.length, 0, "a protected channel must not be created without Auth");
+  assert.equal(service.size, 0);
   await service.destroy();
 });
