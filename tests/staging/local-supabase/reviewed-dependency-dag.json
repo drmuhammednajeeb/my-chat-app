@@ -14,9 +14,9 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 18,
-    "canonicalCliMigrationFiles": 84,
-    "testOnlyFixtureCount": 30,
+    "forwardReconciliationMigrations": 19,
+    "canonicalCliMigrationFiles": 85,
+    "testOnlyFixtureCount": 31,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
@@ -24,7 +24,8 @@
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
-      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
     ],
     "stage3RemediationMigrationCount": 1
   },
@@ -1812,6 +1813,40 @@
       "blockedBy": []
     },
     {
+      "id": "performance.profile-status-viewer-fk-index",
+      "source": [
+        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
+      ],
+      "provides": [
+        "public.profile_status_views(viewer_id) btree foreign-key covering index"
+      ],
+      "requires": [
+        "security.profile-status-viewers-forward"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "blockedBy": [],
+      "note": "Additive btree index for the viewer_id foreign key. The live advisor identified this FK as unindexed; no existing index has viewer_id as its leading key. Production remains unchanged pending disposable-local replay and separate approval."
+    },
+    {
+      "id": "test-fixture.profile-status-viewer-fk-index",
+      "source": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "requires": [
+        "performance.profile-status-viewer-fk-index"
+      ],
+      "status": "TEST_ONLY_POST_FORWARD_INDEX_ASSERTIONS_PENDING",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "blockedBy": [],
+      "note": "Read-only catalog assertion verifies the viewer_id index is valid, ready, non-partial, and has viewer_id as its sole key."
+    },
+    {
       "id": "security.profile-status-audience-forward",
       "source": [
         "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
@@ -3014,6 +3049,14 @@
     [
       "test-fixture.profile-status-audience-runtime",
       "test-fixture.critical-security-paths-runtime"
+    ],
+    [
+      "security.profile-status-viewers-forward",
+      "performance.profile-status-viewer-fk-index"
+    ],
+    [
+      "performance.profile-status-viewer-fk-index",
+      "test-fixture.profile-status-viewer-fk-index"
     ]
   ],
   "blockers": [
@@ -3272,7 +3315,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 18,
+    "forwardReconciliationMigrations": 19,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
