@@ -47,6 +47,8 @@ test("private reply quotes are checked against a server-derived preview", async 
   assert.match(fixture, /'ملصق ❤️'/);
   assert.match(fixture, /'ملصق 😎'/);
   assert.match(fixture, /'مرفق'/);
+  assert.match(renderer, /Array\\.from\\(previewText\\)\\.slice\\(0, 180\\)/);
+  assert.match(fixture, /repeat\\('😀',180\\)/);
 });
 
 test("private Realtime authorization is scoped to active members and topic ownership", async () => {
