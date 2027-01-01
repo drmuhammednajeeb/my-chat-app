@@ -87,3 +87,25 @@ The production catalog contains the active cleanup queue, functions, cron jobs, 
 - Edge worker: 274 observed HTTP 200 responses in the last 24 hours; three pg_net 5-second timeouts warrant more headroom.
 - Timeout fix: forward migration prepared; current cron job unchanged until separately approved owner-only reconfiguration.
 - pg_net placement and leaked-password protection: external/platform settings requiring a controlled plan and explicit approval.
+
+
+## Production follow-up — 2027-01-02
+
+The following is a later production change and supersedes the November statement that the worker timeout had not yet been reconfigured.
+
+- Production installed `pg_net 0.20.4`; `pg_extension.extnamespace` is `public` and `extrelocatable = false`.
+- The active cleanup cron job was previously running every five minutes as `postgres` without an explicit timeout, so it used pg_net's documented 2,000 ms default.
+- Immediately before the change, `net.http_request_queue` contained zero pending requests. The response cache contained 72 recent rows: 36 HTTP 200 responses and 36 timed-out/error responses. All rows were retained during the change.
+- Migration source `20261119130000_increase_message_cleanup_http_timeout.sql` was applied through Supabase under ledger version `20270101230714`. The stored SQL body is 3,103 characters versus 3,105 in the canonical file; byte comparison found only one extra blank line in the canonical source, with no SQL-token differences. Its canonical Git blob SHA is `44b5926b988533da72234b7b79202ba7c06815f5`; stored production statement SHA is `f8e2bbd92de0ac91513016077f0d81aad47b2222`.
+- The owner-only configuration function was then called successfully. Cron job 2 was replaced by active job 3, retaining the five-minute schedule and adding `timeout_milliseconds := 10000`.
+- The immediate catalog verification confirmed job 3 is active, the timeout is explicit, and the pg_net request queue is empty. Post-change HTTP response verification remains pending.
+
+### Extension relocation and 1.0.0 release gate
+
+The timeout fix is separate from the extension-placement warning. Supabase documents that pg_net is non-relocatable and must be dropped and recreated with `CREATE EXTENSION pg_net WITH SCHEMA extensions`; `ALTER EXTENSION ... SET SCHEMA` is not supported. Dropping it removes both the request queue and stored response cache, so do not run this while requests are pending or without a deliberate decision about the 6-hour response cache.
+
+At this audit, the extension is still 0.20.4 and `pg_available_extensions` does not offer 1.0.0. Supabase's 1.0.0 notice schedules the platform image rollout for the week of 2027-01-25. The active cron job runs as `postgres`; the 1.0.0 change notice says postgres-run cron jobs are unaffected by the new PUBLIC ACL defaults. Recheck the available version after the platform rollout, then plan the extension recreation/upgrade in a maintenance window. Do not attempt a forced upgrade or change platform-managed roles.
+
+References:
+- https://supabase.com/docs/guides/database/extensions/pg_net
+- https://supabase.com/changelog/pg-net-1-0-0-stops-granting-public
