@@ -1083,3 +1083,17 @@ test('pg_net timeout production application and post-change monitoring gate are 
   assert.equal(migration.productionTimeoutMilliseconds, 10000);
   assert.equal(migration.postChangeVerification, 'PENDING');
 });
+
+
+test('pg_net production follow-up preserves the response cache and defers extension relocation', async () => {
+  const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
+  const runbook = await readFile(path.join(root, 'docs/PG_NET_PRODUCTION_REMEDIATION_2027-01-02.md'), 'utf8');
+  const migration = registry.forwardMigrations.find(item => item.version === '20261119130000');
+  assert.equal(migration.productionAppliedUnderAlternateVersion, true);
+  assert.equal(migration.alternateProductionVersion, '20270101230714');
+  assert.equal(migration.sourceBodyMatch, 'MATCH_AFTER_SINGLE_EXTRA_BLANK_LINE_NORMALIZATION');
+  assert.match(runbook, /CREATE EXTENSION pg_net WITH SCHEMA extensions/);
+  assert.match(runbook, /0\.20\.4/);
+  assert.match(runbook, /2027-01-25/);
+  assert.match(runbook, /No extension drop\/recreate/);
+});
