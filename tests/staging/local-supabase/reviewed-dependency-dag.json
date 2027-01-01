@@ -1825,8 +1825,7 @@
       ],
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSource": [
-        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql",
-        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+        "supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql"
       ],
       "blockedBy": [],
       "note": "Additive btree index for the viewer_id foreign key. The live advisor identified this FK as unindexed; no existing index has viewer_id as its leading key. Production remains unchanged pending disposable-local replay and separate approval."
