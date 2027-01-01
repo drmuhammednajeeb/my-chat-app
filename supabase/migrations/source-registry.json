@@ -2208,10 +2208,12 @@
       "blockedBy": [],
       "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "productionApplied": false,
-      "localRuntimeRunId": 53193462746,
-      "localRuntimeCommit": "0c8f40761ee75e2f06b97b859d342907665384d1",
-      "localRuntimeJobId": 164723938440,
-      "localRuntimeEvidence": "Reviewed forward migration replay, rollback-only security probes, Chromium browser E2E, Realtime network partition recovery, message-send chaos, soak, and teardown all passed."
+      "localRuntimeRunId": 53203709371,
+      "localRuntimeCommit": "27ca032d2db7b5711d1053aeee566a8c531922e3",
+      "localRuntimeJobId": 164756472043,
+      "localRuntimeEvidence": "Latest full 112-file disposable Supabase replay passed, including rollback-only security probes, two-user Chromium browser E2E, Realtime partition recovery, message-send chaos, 1,000-message soak, backup/restore and teardown. Zero production/cloud Supabase requests.",
+      "localRuntimeCompletedAt": "2027-01-01T21:46:44Z",
+      "localRuntimeSqlFilesExecuted": 112
     }
   ],
   "forwardMigrationPolicy": {
