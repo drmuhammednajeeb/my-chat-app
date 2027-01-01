@@ -80,7 +80,10 @@ test('production registry reconciles 70 production ledger entries and thirteen u
   assert.equal(viewerIndexMigration?.path, 'supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql');
   assert.equal(viewerIndexMigration?.productionApplied, false);
   assert.equal(viewerIndexMigration?.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
-  assert.equal(viewerIndexMigration?.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+  assert.equal(viewerIndexMigration?.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
+  assert.equal(viewerIndexMigration?.localRuntimeRunId, 53208678209);
+  assert.equal(viewerIndexMigration?.localRuntimeCommit, 'ea90d7a6a4ec3fffcf30e40223e4e5eb5ad33791');
+  assert.equal(viewerIndexMigration?.localRuntimeSqlFilesExecuted, 114);
   for (const migration of registry.forwardMigrations) {
     assert.match(migration.version, /^\d{14}$/);
     assert.equal(migration.path, `supabase/migrations/${migration.version}_${migration.name}.sql`);
