@@ -61,6 +61,12 @@ VALUES (
   current_setting('app.test.critical_user_b')::uuid,
   '[[😎:bizmind-sticker]]'
 );
+INSERT INTO public.chat_messages(conversation_id,sender_id,content)
+VALUES (
+  current_setting('app.test.critical_group_id')::uuid,
+  current_setting('app.test.critical_user_b')::uuid,
+  repeat('😀',181)
+);
 INSERT INTO public.chat_messages(conversation_id,sender_id,content,attachment_path)
 VALUES (
   current_setting('app.test.critical_group_id')::uuid,
@@ -86,6 +92,7 @@ DECLARE
   v_source_sticker uuid;
   v_source_legacy uuid;
   v_source_attachment uuid;
+  v_source_long uuid;
   v_direct_message uuid;
   v_status_a uuid;
   v_status_b uuid;
@@ -194,6 +201,8 @@ BEGIN
   WHERE conversation_id=v_group AND sender_id=v_b AND content='[[😎:bizmind-sticker]]';
   SELECT id INTO STRICT v_source_attachment FROM public.chat_messages
   WHERE conversation_id=v_group AND sender_id=v_b AND attachment_path IS NOT NULL;
+  SELECT id INTO STRICT v_source_long FROM public.chat_messages
+  WHERE conversation_id=v_group AND sender_id=v_b AND content=repeat('😀',181);
 
   INSERT INTO public.chat_messages(conversation_id,sender_id,content)
   VALUES(v_direct,v_a,'Private reply')
@@ -234,6 +243,16 @@ BEGIN
     source_message_id,quoted_content,quoted_sender_id
   ) VALUES (
     v_direct_message,v_direct,v_a,v_group,v_source_attachment,'مرفق',v_b
+  );
+
+  INSERT INTO public.chat_messages(conversation_id,sender_id,content)
+  VALUES(v_direct,v_a,'Long Unicode reply')
+  RETURNING id INTO v_direct_message;
+  INSERT INTO public.private_reply_contexts(
+    direct_message_id,direct_conversation_id,sender_id,source_conversation_id,
+    source_message_id,quoted_content,quoted_sender_id
+  ) VALUES (
+    v_direct_message,v_direct,v_a,v_group,v_source_long,repeat('😀',180),v_b
   );
 
   INSERT INTO public.chat_messages(conversation_id,sender_id,content)
