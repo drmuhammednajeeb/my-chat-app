@@ -958,7 +958,9 @@ test('stale conversation realtime status callbacks cannot overwrite the active s
       channels.push(channel);
       return channel;
     },
-    removeChannel() { return Promise.resolve('ok'); }
+    removeChannel() { return Promise.resolve('ok'); },
+    auth: { async getSession() { return { data: { session: { access_token: 'synthetic-' + state.user.id, user: { id: state.user.id } } }, error: null }; } },
+    realtime: { async setAuth() {} }
   };
   const realtimeService = RealtimeService.create({ supabaseClient });
   const conversationRealtimeController = createConversationRealtimeController(realtimeService);
@@ -1007,7 +1009,9 @@ test('typing events and delayed clears from a previous conversation are ignored'
       };
       channels.push(channel); return channel;
     },
-    removeChannel() { return Promise.resolve('ok'); }
+    removeChannel() { return Promise.resolve('ok'); },
+    auth: { async getSession() { return { data: { session: { access_token: 'synthetic-' + state.user.id, user: { id: state.user.id } } }, error: null }; } },
+    realtime: { async setAuth() {} }
   };
   const realtimeService = RealtimeService.create({ supabaseClient });
   const conversationRealtimeController = createConversationRealtimeController(realtimeService);
