@@ -44,6 +44,10 @@ export async function buildVercelOutput(options = {}) {
   const env = options.env || process.env;
   const rootDirectory = resolve(options.rootDirectory || process.cwd());
   const outputDirectory = resolve(options.outputDirectory || join(rootDirectory, "dist", "vercel-static"));
+  const approvedOutputRoot = resolve(rootDirectory, "dist");
+  if (outputDirectory === approvedOutputRoot || !outputDirectory.startsWith(approvedOutputRoot + sep)) {
+    throw new Error("Vercel output must be contained inside the dedicated dist directory.");
+  }
 
   // Validate before creating output: invalid or missing environment never produces deployable output.
   const config = resolveVercelDeploymentConfig(env);
