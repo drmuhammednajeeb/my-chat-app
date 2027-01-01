@@ -1097,3 +1097,18 @@ test('pg_net production follow-up preserves the response cache and defers extens
   assert.match(runbook, /2027-01-25/);
   assert.match(runbook, /No extension drop\/recreate/);
 });
+
+
+test('DAG-016 platform residual does not block guarded postgres-owned privilege and RLS migrations', async () => {
+  const dag = JSON.parse(await readFile(dagPath, 'utf8'));
+  const registry = JSON.parse(await readFile(path.join(root, 'supabase/migrations/source-registry.json'), 'utf8'));
+  const blocker = dag.blockers.find(item => item.id === 'DAG-016');
+  assert.equal(blocker.status, 'EXTERNAL_PLATFORM_RESIDUAL_REMAINS_SCOPED_MIGRATIONS_CLEARED');
+  for (const version of ['20261112160002', '20261112160003']) {
+    const migration = registry.forwardMigrations.find(item => item.version === version);
+    assert.deepEqual(migration.blockedBy, []);
+    assert.match(migration.scopedDAG016Clearance, /zero public relations or functions/i);
+  }
+  assert.equal(dag.nodes.find(item => item.id === 'security.public-default-privileges-forward').blockedBy.length, 0);
+  assert.equal(dag.nodes.find(item => item.id === 'security.active-membership-rls-forward').blockedBy.length, 0);
+});
