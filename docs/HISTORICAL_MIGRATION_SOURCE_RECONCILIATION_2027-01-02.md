@@ -70,3 +70,5 @@ This PR closes the two explicit historical source-recovery gaps and verifies all
 - The tests assert all five alternate mappings and their exact or trailing-LF-normalized SQL body comparison.
 - Existing SQL audit and disposable-local runtime checks remain mandatory.
 - Production remains untouched; no migration is authorized by this PR.
+
+The one normalized body comparison records both byte lengths (production statement 1,027 characters; canonical source 1,028 characters) and confirms the only difference is the canonical file's final LF.

@@ -2458,7 +2458,8 @@
       "productionStatementGitBlobSha": "f3408af6a11202144e1ae54af7ca675f2f4dba61",
       "canonicalGitBlobSha": "d04fd2e73f531bfca368c339957d12ed6cad3750",
       "sourceBodyMatch": "MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION",
-      "note": "Production statement is byte-identical to the canonical source after removing exactly one final LF; no SQL token or statement content differs."
+      "note": "Production statement is byte-identical to the canonical source after removing exactly one final LF; no SQL token or statement content differs.",
+      "canonicalSourceChars": 1028
     }
   ]
 }

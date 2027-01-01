@@ -180,7 +180,10 @@ test('production registry reconciles 70 production ledger entries and thirteen u
     assert.match(alias.productionVersion, /^\d{14}$/);
     assert.match(alias.canonicalVersion, /^\d{14}$/);
     assert.ok(alias.name && alias.note);
-    assert.equal(alias.status, 'APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED');
+    assert.ok(['APPLIED_EXACT_BODY_MATCH_ALTERNATE_VERSION', 'APPLIED_BODY_MATCH_AFTER_TRAILING_LF_NORMALIZATION'].includes(alias.status));
+    assert.ok(['EXACT_GIT_BLOB_MATCH', 'MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION'].includes(alias.sourceBodyMatch));
+    assert.equal(alias.productionStatementCount, 1);
+    if (alias.sourceBodyMatch === 'EXACT_GIT_BLOB_MATCH') assert.equal(alias.productionStatementGitBlobSha, alias.canonicalGitBlobSha);
     const migration = registry.forwardMigrations.find(item => item.version === alias.canonicalVersion);
     assert.ok(migration, 'alternate ledger entry must have a canonical source');
     assert.equal(migration.name, alias.name);
@@ -308,7 +311,8 @@ test('all five alternate production ledger versions recover and match canonical 
   const normalized = byVersion.get('20261212021340');
   assert.equal(normalized.sourceBodyMatch, 'MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION');
   assert.equal(normalized.productionStatementCount, 1);
-  assert.equal(normalized.productionStatementChars + 1, 1028);
+  assert.equal(normalized.productionStatementChars, 1027);
+  assert.equal(normalized.canonicalSourceChars, 1028);
   const image = byVersion.get('20261117103144');
   assert.equal(image.catalogEvidence.status, 'PARITY_CONFIRMED');
   assert.equal(image.catalogEvidence.installedFunctionSourceBackslashCount, 1);
