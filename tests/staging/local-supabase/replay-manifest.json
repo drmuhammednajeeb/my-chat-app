@@ -954,6 +954,15 @@
       "parityNote": "Rollback-only authenticated probes verify distinct-viewer idempotency, self-view exclusion, owner-only enumeration, direct-table denial, and authenticated-only RPC ACLs."
     },
     {
+      "nodeId": "security.profile-status-audience-forward",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Per-status audience privacy for all active members or an explicit selected-member set. Status row visibility, Storage reads, and view recording all consult the same private audience predicate; status plus recipients are created atomically. Production execution is not authorized."
+    },
+    {
       "nodeId": "performance.profile-status-viewer-fk-index",
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSources": [
@@ -962,24 +971,6 @@
       ],
       "blockedBy": [],
       "parityNote": "Additive viewer_id FK index; no production changes."
-    },
-    {
-      "nodeId": "test-fixture.profile-status-viewer-fk-index",
-      "status": "TEST_ONLY_POST_FORWARD_INDEX_ASSERTIONS_PENDING",
-      "testSources": [
-        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
-      ],
-      "blockedBy": [],
-      "parityNote": "Read-only postcondition checks index validity and exact key coverage."
-    },
-    {
-      "nodeId": "security.profile-status-audience-forward",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
-      "testSources": [
-        "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
-      ],
-      "blockedBy": [],
-      "parityNote": "Per-status audience privacy for all active members or an explicit selected-member set. Status row visibility, Storage reads, and view recording all consult the same private audience predicate; status plus recipients are created atomically. Production execution is not authorized."
     },
     {
       "nodeId": "test-fixture.profile-status-audience-runtime",
@@ -998,6 +989,15 @@
       ],
       "blockedBy": [],
       "parityNote": "Latest full 112-file disposable local Supabase replay and critical-security browser/runtime fixtures passed. Production remains unchanged and execution is not authorized."
+    },
+    {
+      "nodeId": "test-fixture.profile-status-viewer-fk-index",
+      "status": "TEST_ONLY_POST_FORWARD_INDEX_ASSERTIONS_PENDING",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Read-only postcondition checks index validity and exact key coverage."
     },
     {
       "nodeId": "test-fixture.critical-security-paths-runtime",
