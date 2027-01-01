@@ -382,15 +382,19 @@ CREATE POLICY "Bizmind private channel senders"
 ON realtime.messages AS RESTRICTIVE FOR INSERT TO authenticated
 WITH CHECK (
   (SELECT app_private.is_active_verified_member())
+  AND realtime.messages.extension IN ('broadcast','presence')
   AND CASE
-    WHEN realtime.messages.extension = 'broadcast'
-      AND split_part((SELECT realtime.topic()),':',1) = 'typing' THEN
+    WHEN split_part((SELECT realtime.topic()),':',1) IN ('chat','typing') THEN
       CASE
         WHEN split_part((SELECT realtime.topic()),':',2) ~* ('^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' || chr(36))
         THEN app_private.is_conversation_member(split_part((SELECT realtime.topic()),':',2)::uuid)
         ELSE false
       END
-    WHEN realtime.messages.extension = 'presence' AND (SELECT realtime.topic()) = 'online-users' THEN true
+    WHEN split_part((SELECT realtime.topic()),':',1) = 'profile-updates' THEN true
+    WHEN (SELECT realtime.topic()) = 'online-users' THEN true
+    WHEN split_part((SELECT realtime.topic()),':',1) IN (
+      'personal-chat-data','user-notifications','conversation-images','status-workspace'
+    ) THEN split_part((SELECT realtime.topic()),':',2) = (SELECT auth.uid())::text
     ELSE false
   END
 );
