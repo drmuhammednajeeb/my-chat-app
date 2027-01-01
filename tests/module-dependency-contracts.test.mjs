@@ -120,7 +120,7 @@ test("known direct facade dependencies are represented as provider edges, not am
   );
   assert.deepEqual(
     contracts.modules.find(item => item.path === "modules/conversation-navigation-controller.js").moduleDependencies,
-    ["modules/status-workspace.js"]
+    ["modules/status-workspace.js", "modules/user-directory-data-controller.js"]
   );
   assert.deepEqual(
     contracts.modules.find(item => item.path === "modules/user-directory-data-controller.js").moduleDependencies,
