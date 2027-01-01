@@ -167,8 +167,12 @@
           }
 
           subscriptions.set(key, entry);
-          configuredChannel.subscribe(status => {
+          configuredChannel.subscribe((status, error) => {
             if (!isCurrent()) return;
+            if (error) {
+              try { root.BizmindDiagnostics?.capture?.(error, { category: "realtime", operation: "subscription-error", topic, status }); } catch (_) {}
+              try { root.console?.error?.("[Realtime] channel subscription error", topic, error?.message || error); } catch (_) {}
+            }
             if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
               try { root.BizmindDiagnostics?.capture?.(new Error("Realtime channel status: " + status), {
                 category: "realtime", operation: "subscription-status", status
@@ -176,7 +180,7 @@
             }
             if (typeof options.onStatus === "function") {
               try {
-                const result = options.onStatus(status, handle);
+                const result = options.onStatus(status, handle, error || null);
                 if (result && typeof result.then === "function") {
                   result.catch(error => warn("Realtime status handler failed for " + key + ":", error));
                 }
