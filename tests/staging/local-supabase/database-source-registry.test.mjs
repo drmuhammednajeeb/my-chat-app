@@ -9,7 +9,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const registryPath = path.join(root, 'supabase/migrations/source-registry.json');
 const blobSha = buffer => createHash('sha1').update(`blob ${buffer.length}\0`).update(buffer).digest('hex');
 
-test('production registry records applied PR165 migrations and eighteen pending forward migrations', async () => {
+test('production registry reconciles 70 production ledger entries and thirteen unapplied forward candidates', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.schemaVersion, 3);
   assert.equal(registry.registryStatus, 'CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED');
@@ -28,11 +28,14 @@ test('production registry records applied PR165 migrations and eighteen pending 
   const stage3Bytes = await readFile(path.join(root, stage3.path));
   assert.equal(blobSha(stage3Bytes), stage3.gitBlobSha, 'Stage 3 remediation blob mismatch');
   assert.equal(registry.forwardMigrations.length, 18);
-  assert.equal(registry.alternateVersionProductionEntries.length, 3);
-  assert.deepEqual(registry.alternateVersionProductionEntries.map(item => item.productionVersion), ['20261207213221', '20261207213227', '20261212021340']);
+  assert.equal(registry.alternateVersionProductionEntries.length, 5);
+  assert.deepEqual(registry.alternateVersionProductionEntries.map(item => item.productionVersion), ['20261117083059', '20261117103144', '20261207213221', '20261207213227', '20261212021340']);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 70);
   assert.equal(registry.forwardMigrationPolicy.mappedProductionSourceCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 18);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
+  assert.equal(registry.forwardMigrationPolicy.forwardCandidateCount, 18);
+  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 5);
+  assert.equal(registry.forwardMigrationPolicy.unresolvedHistoricalSourceGaps, 0);
   assert.equal(registry.forwardMigrationPolicy.executionAuthorized, false);
   assert.equal(registry.sourceSets.archiveSqlFiles, 12);
   assert.equal(registry.sourceSets.duplicatePairs, 0);
@@ -99,11 +102,19 @@ test('production registry records applied PR165 migrations and eighteen pending 
       assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(migration.localRuntimeRunId, 44054041618);
       assert.equal(migration.localRuntimeCommit, 'a7f9f89de489f43b5ba4e8f9b548109fe68ed2c7');
+      assert.equal(migration.productionAppliedUnderAlternateVersion, true);
+      assert.equal(migration.alternateProductionVersion, '20261117103144');
+      assert.equal(migration.alternateVersionReconciliationRequired, false);
+      assert.equal(migration.sourceBodyMatch, 'EXACT_GIT_BLOB_MATCH');
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261117130000') {
       assert.equal(migration.localRuntimeStatus, 'PASSED_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(migration.localRuntimeRunId, 44040777235);
       assert.equal(migration.localRuntimeCommit, 'ee5d57ebea388beb5280e01c0af518b5a36c1ddd');
+      assert.equal(migration.productionAppliedUnderAlternateVersion, true);
+      assert.equal(migration.alternateProductionVersion, '20261117083059');
+      assert.equal(migration.alternateVersionReconciliationRequired, false);
+      assert.equal(migration.sourceBodyMatch, 'EXACT_GIT_BLOB_MATCH');
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20261201120000') {
       assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
@@ -136,7 +147,8 @@ test('production registry records applied PR165 migrations and eighteen pending 
       assert.equal(migration.productionApplied, false);
       assert.equal(migration.productionAppliedUnderAlternateVersion, true);
       assert.match(migration.alternateProductionVersion, /^\d{14}$/);
-      assert.equal(migration.alternateVersionReconciliationRequired, true);
+      assert.equal(migration.alternateVersionReconciliationRequired, false);
+      assert.ok(['EXACT_GIT_BLOB_MATCH', 'MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION'].includes(migration.sourceBodyMatch));
       assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
       assert.deepEqual(migration.blockedBy, []);
     } else if (migration.version === '20270101180000') {
@@ -186,7 +198,7 @@ test('production registry records applied PR165 migrations and eighteen pending 
     await readFile(path.join(root, fixture));
   }
   assert.equal(JSON.stringify(registry).includes('database/changes'), false);
-  assert.deepEqual(registry.unresolvedProductionEntries.map(item => item.version), ['20261117083059', '20261117103144']);
+  assert.deepEqual(registry.unresolvedProductionEntries, []);
   assert.ok(registry.reviewRequiredProductionEntries.length > 0);
   assert.equal(registry.safety.executionAuthorized, false);
   assert.equal(registry.safety.productionChangesAllowed, false);
@@ -198,7 +210,13 @@ test('production registry records applied PR165 migrations and eighteen pending 
     productionReadOnlyQueriesExecuted: true,
     productionWriteSqlExecuted: false,
     productionSchemaChanged: false,
-    productionDataChanged: false
+    productionDataChanged: false,
+    productionLedgerStatementEntries: 70,
+    productionLedgerStatementEntriesWithoutBody: 0,
+    recoveredAlternateVersionSources: 5,
+    exactGitBlobMatches: 4,
+    trailingLfNormalizedMatches: 1,
+    unresolvedHistoricalSourceGaps: 0
   });
   assert.equal(registry.safety.localReplayEnabled, true);
   assert.equal(registry.safety.mainModified, false);
@@ -275,23 +293,36 @@ test('public conversation-image SECURITY DEFINER RPC is intentional and enforces
 });
 
 
-test('historical source gaps retain evidence without overstating source or catalog parity', async () => {
+test('all five alternate production ledger versions recover and match canonical SQL bodies', async () => {
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
-  const cleanup = registry.unresolvedProductionEntries.find(item => item.version === '20261117083059');
-  const image = registry.unresolvedProductionEntries.find(item => item.version === '20261117103144');
-  assert.ok(cleanup && image);
-  assert.equal(cleanup.candidateSource.originPullRequest, 148);
-  assert.equal(cleanup.candidateSource.gitBlobSha, '48367150d850cede08414b89fe9f35328fea1125');
-  assert.equal(cleanup.candidateSource.recoveryStatus, 'MERGED_PR_SOURCE_RECOVERED_LEDGER_VERSION_BODY_NOT_PROVEN');
-  assert.equal(cleanup.catalogEvidence.status, 'OBJECTS_PRESENT_BODY_EQUIVALENCE_NOT_PROVEN');
-  assert.equal(image.candidateSource.originPullRequest, 149);
-  assert.equal(image.candidateSource.gitBlobSha, 'aef5523972214dab0e4c8a90d12c252b7c586373');
-  assert.equal(image.candidateSource.recoveryStatus, 'FORWARD_CANDIDATE_FOUND_NOT_PRODUCTION_PARITY');
-  assert.equal(image.catalogEvidence.status, 'PARITY_FAILED');
-  assert.equal(image.catalogEvidence.regexProbe.standardConformingStrings, 'on');
-  assert.equal(image.catalogEvidence.regexProbe.singleBackslashMatches, true);
-  assert.equal(image.catalogEvidence.regexProbe.doubleBackslashMatches, false);
-  const imageCandidate = registry.forwardMigrations.find(item => item.version === '20261113060002');
-  assert.equal(imageCandidate.productionApplied, false);
-  assert.equal(imageCandidate.status, 'FORWARD_RECONCILIATION_NOT_APPLIED');
+  assert.equal(registry.unresolvedProductionEntries.length, 0);
+  assert.equal(registry.alternateVersionProductionEntries.length, 5);
+  const byVersion = new Map(registry.alternateVersionProductionEntries.map(item => [item.productionVersion, item]));
+  for (const version of ['20261117083059', '20261117103144', '20261207213221', '20261207213227']) {
+    const item = byVersion.get(version);
+    assert.ok(item);
+    assert.equal(item.sourceBodyMatch, 'EXACT_GIT_BLOB_MATCH');
+    assert.equal(item.productionStatementGitBlobSha, item.canonicalGitBlobSha);
+    assert.equal(item.productionStatementCount, 1);
+  }
+  const normalized = byVersion.get('20261212021340');
+  assert.equal(normalized.sourceBodyMatch, 'MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION');
+  assert.equal(normalized.productionStatementCount, 1);
+  assert.equal(normalized.productionStatementChars + 1, 1028);
+  const image = byVersion.get('20261117103144');
+  assert.equal(image.catalogEvidence.status, 'PARITY_CONFIRMED');
+  assert.equal(image.catalogEvidence.installedFunctionSourceBackslashCount, 1);
+  const aliases = new Map(registry.forwardMigrations.map(item => [item.version, item]));
+  for (const [canonical, production] of [
+    ['20261117130000', '20261117083059'],
+    ['20261113060002', '20261117103144'],
+    ['20261207090000', '20261207213221'],
+    ['20261207100000', '20261207213227'],
+    ['20261212000000', '20261212021340']
+  ]) {
+    const item = aliases.get(canonical);
+    assert.equal(item.productionAppliedUnderAlternateVersion, true);
+    assert.equal(item.alternateProductionVersion, production);
+    assert.equal(item.alternateVersionReconciliationRequired, false);
+  }
 });

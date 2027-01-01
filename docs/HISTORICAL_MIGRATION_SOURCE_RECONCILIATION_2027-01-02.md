@@ -2,77 +2,71 @@
 
 ## Scope and safety
 
-This review reconciles the production migration ledger with repository provenance. It is a read-only production audit plus repository-source changes on branch `audit/migration-history-reconciliation-20270102`.
+This review reconciles the live Supabase migration ledger with repository source files. Production access was read-only; all repository changes are on `audit/migration-history-reconciliation-20270102`.
 
 - Base `main`: `bb8c3824e5e02a9a53d999f9d47f227bdcb31295`.
 - Production project: `lvkeohpuucuklagvwpnq`.
-- Production ledger read: 70 entries.
-- No production write SQL was executed; no schema, data, ACL, Auth, Storage, Realtime, or project settings were changed.
-- No migration was applied, reverted, repaired, or replayed against production.
+- Live migration ledger: 70 entries.
+- No production write SQL, migration apply, rollback, schema change, data change, ACL change, Auth setting change, Storage change, Realtime change, or project-setting change was performed.
+- Top-level registry execution flags are fail-closed: `executionAuthorized=false`, `productionChangesAllowed=false`.
 
-## Ledger arithmetic
+## Important ledger discovery
 
-The live ledger contains 70 entries. The registry previously represented only 65 mapped canonical sources in fields named `productionLedgerMigrations` and `productionLedgerCount`, even though the other five entries were represented separately as three alternate versions and two unresolved historical entries.
+The production ledger table `supabase_migrations.schema_migrations` stores `statements` and `rollback` columns in addition to version/name metadata.
 
-The corrected inventory makes the distinction explicit:
+Read-only inventory confirmed:
 
-- 70 actual production ledger entries.
-- 65 mapped canonical source files.
-- 3 name-matched alternate-version entries.
-- 2 historical source-recovery gaps.
-- 18 forward migrations still not applied to production.
-- 1 Stage 3 ACL remediation migration separately gated.
+- 70 ledger rows.
+- 70 rows with a non-empty `statements` array.
+- 0 rows without a stored statement body.
+- One statement per ledger row.
+- 251,212 total SQL characters in the stored statement bodies.
 
-The source registry's top-level execution flags were inconsistent with the release policy. They are now fail-closed: `executionAuthorized=false` and `productionChangesAllowed=false`. PR #139 is recorded as merged, consistent with GitHub's merge record.
+This allows source recovery from the production ledger without reconstructing SQL from the current catalog.
 
-## Gap A — 20261117083059 / message_auto_cleanup_100h_storage
+## Reconciliation result
 
-### Evidence recovered
+The 70 ledger entries now reconcile as:
 
-- Production ledger records version `20261117083059`, name `message_auto_cleanup_100h_storage`.
-- Merged PR #148 contains the canonical cleanup implementation at `supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql`.
-- Source blob: `48367150d850cede08414b89fe9f35328fea1125`.
-- PR #148 merge commit: `25812648d255c45c600a3f4674b184a597837c62`.
-- Read-only production catalog inspection confirms the cleanup queue, RLS, queue constraints, indexes, worker functions and service-role RPC wrappers are present.
+- 65 canonical source mappings with exact production version identifiers.
+- 5 canonical source mappings applied under alternate production ledger versions.
+- 0 unresolved entries among the two historical source-recovery gaps.
+- 18 forward migration source files remain in the canonical stream; 5 are already applied under alternate production versions, leaving 13 not applied.
+- 1 Stage 3 ACL remediation migration remains separately gated.
 
-### Remaining limitation
+### Five alternate-version body comparisons
 
-The production ledger version (`08:30:59`) does not match the canonical source filename version (`13:00:00`). Later migration `20261119130000_increase_message_cleanup_http_timeout.sql` also changes worker configuration. The recovered PR source is therefore a strong provenance candidate, but the exact SQL body originally applied under `20261117083059` is not proven byte-identical.
+The SQL body stored in `statements[1]` was extracted read-only and compared using the Git blob SHA-1 calculation against the canonical source file:
 
-**Disposition:** source candidate recovered; retain the ledger entry as unresolved until the original SQL export, Git bundle, or a reliable application record proves the body/version mapping. Do not create a new executable migration for this already-applied ledger version.
+| Production version | Canonical source version | Result |
+|---|---|---|
+| `20261117083059` | `20261117130000` | Exact Git blob match |
+| `20261117103144` | `20261113060002` | Exact Git blob match |
+| `20261207213221` | `20261207090000` | Exact Git blob match |
+| `20261207213227` | `20261207100000` | Exact Git blob match |
+| `20261212021340` | `20261212000000` | Match after removing one terminal LF only |
 
-## Gap B — 20261117103144 / fix_conversation_image_extension_validation
+The final comparison differs only by a trailing newline; no SQL token, statement, or executable content differs.
 
-### Evidence recovered
+### Conversation-image migration catalog confirmation
 
-- Production ledger records version `20261117103144`, name `fix_conversation_image_extension_validation`.
-- Merged PR #149 contains a later forward candidate at `supabase/migrations/20261113060002_fix_conversation_image_extension_validation.sql`.
-- Source blob: `aef5523972214dab0e4c8a90d12c252b7c586373`.
-- PR #149 merge commit: `d07232c719d3cf8913b52faf5399f4ade7cab289`.
+The image migration's production statement body matches its canonical Git source exactly. A read-only query of `pg_proc.prosrc` confirmed that both installed functions contain one backslash in the literal-dot regex. With `standard_conforming_strings=on`, the single-backslash expression matches `sample.jpg`; the double-backslash probe does not.
 
-### Catalog parity result
+The previous apparent double-backslash finding came from JSON escaping in the tool display, not from the installed function source. The registry now records `PARITY_CONFIRMED`; no production defect or repair is claimed.
 
-A read-only production probe found `standard_conforming_strings=on` and verified that the single-backslash literal-dot regex matches `sample.jpg`, while the double-backslash expression does not.
+## Forward migration handling
 
-Both installed production functions — `app_private.validate_conversation_image_path()` and `app_private.set_conversation_image_impl(uuid,text)` — still contain the double-backslash expression. The production catalog therefore does not match the later forward candidate's corrected regex.
+The five canonical forward migration files remain in the repository and remain marked as not applied under their exact canonical version identifiers. Their production application is now represented explicitly through `productionAppliedUnderAlternateVersion`, with the matching production version and source-body comparison recorded.
 
-**Disposition:** parity failed. The production ledger name must not be treated as proof that the correction is present. Keep the original ledger entry unresolved and keep `20261113060002` marked as a forward migration not applied to production. This is a production defect finding, not authorization to repair production.
+**Do not replay these five canonical files against production.** They are already represented in the production ledger under the alternate versions above. The remaining 13 forward candidates remain unauthorized and require their own independent review and explicit approval before any production execution.
 
-## Next evidence required
+## Other historical source classifications
 
-The repository does not contain the original body for either historical ledger version. The project conversation records a local Git mirror and all-refs bundle under:
+This PR closes the two explicit historical source-recovery gaps and verifies all five alternate-version mappings. It does not silently upgrade the other `reviewRequiredProductionEntries` that are already labeled as catalog reconstructions, compound-source splits, folded no-op versions, or other historical provenance cases. Those classifications remain visible and separate.
 
-- `D:\BizmindMakers\RestoreTest_20261117\Git\my-chat-app-restored.git`
-- `D:\BizmindMakers\RestoreTest_20261117\Git\my-chat-app-all-refs.bundle`
+## Tests and acceptance
 
-Those local paths are not accessible to this repository audit. To finish exact source recovery, inspect the bundle for the original migration files and commit/tree history, then compare their Git blob hashes to the recovered PR candidates. If the source is absent there too, preserve an explicit catalog-reconstruction record rather than inventing an original migration body.
-
-## Acceptance gate
-
-This phase is not complete while either historical entry lacks defensible source provenance and catalog parity. The PR may merge only the corrected inventory, fail-closed safety metadata, and evidence documentation. It must not alter production or mark either unresolved entry as a proven historical source.
-
-## Test coverage
-
-The registry test asserts the live 70-entry ledger count separately from the 65 mapped canonical source count, verifies the three alternate versions and two unresolved entries, and fails if the top-level execution flags become permissive. The disposable runtime and SQL audit workflows remain required PR gates.
-
-The registry's `repository.workingHead` field records the commit that introduced this reconciliation snapshot (`49151d551cd2de9be3458a82bdec2dabec0fad4b`); subsequent test-only and documentation commits do not change that provenance anchor.
+- Source registry tests assert 70 ledger entries, 65 exact-version mappings, five alternate-version mappings, zero unresolved gaps, and 13 not-applied forward candidates.
+- The tests assert all five alternate mappings and their exact or trailing-LF-normalized SQL body comparison.
+- Existing SQL audit and disposable-local runtime checks remain mandatory.
+- Production remains untouched; no migration is authorized by this PR.

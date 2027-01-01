@@ -898,7 +898,7 @@ test('production migration ledger and disposable replay evidence remain internal
   const manifest = JSON.parse(await readFile(path.join(root, 'tests/staging/local-supabase/replay-manifest.json'), 'utf8'));
   assert.equal(registry.productionDatabase.migrationCount, 70);
   assert.equal(registry.productionMigrations.length, 65);
-  assert.equal(registry.unresolvedProductionEntries.length, 2);
+  assert.equal(registry.unresolvedProductionEntries.length, 0);
   assert.equal(registry.productionDatabase.migrationCount, registry.productionMigrations.length + registry.alternateVersionProductionEntries.length + registry.unresolvedProductionEntries.length);
   assert.equal(registry.sourceSets.productionLedgerMigrations, registry.productionMigrations.length);
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, registry.productionMigrations.length + registry.forwardMigrations.length + registry.stage3RemediationMigrations.length);
@@ -906,7 +906,8 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.forwardMigrations.length, 18);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 70);
   assert.equal(registry.forwardMigrationPolicy.mappedProductionSourceCount, 65);
-  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 18);
+  assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
+  assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 5);
   assert.equal(dag.safety.forwardReconciliationMigrations, 18);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 47042923622);

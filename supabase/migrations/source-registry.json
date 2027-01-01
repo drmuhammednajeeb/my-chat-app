@@ -12,7 +12,7 @@
   "productionDatabase": {
     "projectRef": "lvkeohpuucuklagvwpnq",
     "migrationCount": 70,
-    "migrationHistorySource": "Supabase production ledger currently records 70 versions: 65 mapped to canonical versioned source files, 3 name-matched entries applied under alternate ledger versions pending canonical version reconciliation, and 2 historical applied versions retained as explicit source-recovery gaps."
+    "migrationHistorySource": "The live ledger contains 70 rows. All 70 rows have one stored SQL statement in supabase_migrations.schema_migrations.statements. The 65 exact-version mappings remain distinct from five alternate-version mappings; all five alternate bodies were compared with their canonical Git source (four exact blob matches and one match after removal of a single trailing LF)."
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
@@ -53,22 +53,23 @@
       "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
     ],
     "forwardReconciliationMigrations": 18,
-    "unresolvedProductionEntries": 2,
+    "unresolvedProductionEntries": 0,
     "stage3RemediationMigrationCount": 1,
-    "alternateVersionProductionEntries": 3,
+    "alternateVersionProductionEntries": 5,
     "actualProductionLedgerEntries": 70,
-    "mappedProductionLedgerMigrations": 65
+    "mappedProductionLedgerMigrations": 65,
+    "pendingForwardMigrations": 13
   },
   "rules": [
     "Only supabase/migrations/ is the canonical Supabase CLI migration stream.",
     "database/archive/ contains provenance, pending forward reconciliation, and unapplied proposals; it is never executable or part of CLI discovery/replay.",
-    "Each of the 65 mapped production ledger versions maps to exactly one canonical migration filename and Git blob; two additional applied production versions remain explicit source-recovery gaps.",
-    "The production migration ledger stores version/name metadata only; reconstructed SQL bodies are not claimed to be byte-identical to original applied bodies.",
+    "The 65 exact-version production mappings each have one canonical source record. Five additional ledger entries map to canonical forward sources under alternate version numbers; all five statement bodies have been recovered and compared with Git source blobs.",
+    "The production migration ledger stores version/name plus statements[] and rollback[]; source-body equivalence claims must be backed by a statement-to-Git-blob comparison. Other historical reconstructed mappings remain explicitly classified in reviewRequiredProductionEntries.",
     "Compound historical sources are split across their exact production version filenames; uncertain original boundaries are explicitly labeled reconstructed.",
     "Folded historical versions remain explicit no-op migrations with provenance notes.",
     "No real administrator identity is hardcoded or seeded; synthetic admin seed exists only in a test fixture.",
     "Pending migrations remain gated until their own clean disposable replay, catalog parity review, and explicit approval; PR #165 is the explicitly approved exception recorded in productionMigrations.",
-    "The 84-file CLI stream contains 65 mapped production-ledger migrations, 18 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
+    "The 84-file CLI stream contains 65 exact-version production mappings, 18 forward candidates (five already applied under alternate ledger versions, leaving 13 not applied), and one isolated Stage 3 remediation migration; the two historical source gaps are resolved."
   ],
   "productionMigrations": [
     {
@@ -1548,63 +1549,7 @@
       "executionPolicy": "ARCHIVE_ONLY_NEVER_EXECUTE"
     }
   ],
-  "unresolvedProductionEntries": [
-    {
-      "version": "20261117083059",
-      "name": "message_auto_cleanup_100h_storage",
-      "status": "APPLIED_IN_PRODUCTION_SOURCE_RECOVERY_REQUIRED",
-      "note": "Present in the live production migration ledger but absent from the canonical source registry. The production catalog confirms the queue, orphan cleanup constraints/indexes, and worker functions are present; do not infer byte-identical source from the later forward reconciliation file.",
-      "candidateSource": {
-        "path": "supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql",
-        "gitBlobSha": "48367150d850cede08414b89fe9f35328fea1125",
-        "originPullRequest": 148,
-        "originMergeCommit": "25812648d255c45c600a3f4674b184a597837c62",
-        "recoveryStatus": "MERGED_PR_SOURCE_RECOVERED_LEDGER_VERSION_BODY_NOT_PROVEN",
-        "note": "Merged PR #148 contains the canonical cleanup implementation and tests. The production ledger records the same name under 20261117083059 while the source filename is 20261117130000. This is strong provenance, not proof of the exact SQL body applied under the production version."
-      },
-      "catalogEvidence": {
-        "reviewedAt": "2027-01-02",
-        "status": "OBJECTS_PRESENT_BODY_EQUIVALENCE_NOT_PROVEN",
-        "observedObjects": [
-          "app_private.message_cleanup_queue with RLS enabled",
-          "queue item-shape, item-kind, attempts and status constraints",
-          "claim, message-id and storage-path indexes",
-          "app_private worker functions for claim, mark, release and completion",
-          "public service-role worker RPC wrappers"
-        ],
-        "note": "Read-only production catalog inspection confirms the cleanup subsystem objects are present. Later migration 20261119130000 also changes worker HTTP timeout behavior, so the current catalog is not a byte-for-byte witness of the original 20261117083059 body."
-      }
-    },
-    {
-      "version": "20261117103144",
-      "name": "fix_conversation_image_extension_validation",
-      "status": "APPLIED_IN_PRODUCTION_SOURCE_RECOVERY_REQUIRED",
-      "note": "Present in the live production migration ledger but absent from the canonical source registry. Recover and compare the production catalog/source provenance before claiming canonical replay parity.",
-      "candidateSource": {
-        "path": "supabase/migrations/20261113060002_fix_conversation_image_extension_validation.sql",
-        "gitBlobSha": "aef5523972214dab0e4c8a90d12c252b7c586373",
-        "originPullRequest": 149,
-        "originMergeCommit": "d07232c719d3cf8913b52faf5399f4ade7cab289",
-        "recoveryStatus": "FORWARD_CANDIDATE_FOUND_NOT_PRODUCTION_PARITY",
-        "note": "Merged PR #149 contains a later forward-reconciliation candidate. It is not evidence of the exact SQL body applied under production ledger version 20261117103144."
-      },
-      "catalogEvidence": {
-        "reviewedAt": "2027-01-02",
-        "status": "PARITY_FAILED",
-        "regexProbe": {
-          "standardConformingStrings": "on",
-          "singleBackslashMatches": true,
-          "doubleBackslashMatches": false
-        },
-        "installedFunctions": [
-          "app_private.validate_conversation_image_path()",
-          "app_private.set_conversation_image_impl(uuid,text)"
-        ],
-        "observedFinding": "Both installed production function definitions contain the double-backslash extension expression, which fails the ordinary sample.jpg regex probe. The candidate source 20261113060002 uses the single-backslash literal-dot expression.",
-        "note": "The production ledger name alone does not prove the extension correction is present. The current catalog contradicts parity with the candidate source. Keep the ledger entry unresolved and do not mark 20261113060002 as applied."
-      }
-    }
-  ],
+  "unresolvedProductionEntries": [],
   "reviewRequiredProductionEntries": [
     {
       "version": "20261106061954",
@@ -1955,7 +1900,13 @@
       "productionReadOnlyQueriesExecuted": true,
       "productionWriteSqlExecuted": false,
       "productionSchemaChanged": false,
-      "productionDataChanged": false
+      "productionDataChanged": false,
+      "productionLedgerStatementEntries": 70,
+      "productionLedgerStatementEntriesWithoutBody": 0,
+      "recoveredAlternateVersionSources": 5,
+      "exactGitBlobMatches": 4,
+      "trailingLfNormalizedMatches": 1,
+      "unresolvedHistoricalSourceGaps": 0
     }
   },
   "forwardMigrations": [
@@ -2033,7 +1984,13 @@
       "localRuntimeRunId": 44054041618,
       "localRuntimeCommit": "a7f9f89de489f43b5ba4e8f9b548109fe68ed2c7",
       "localRuntimeCompletedAt": "2026-11-17T09:18:04Z",
-      "localRuntimeSqlFilesExecuted": 86
+      "localRuntimeSqlFilesExecuted": 86,
+      "productionAppliedUnderAlternateVersion": true,
+      "alternateProductionVersion": "20261117103144",
+      "alternateVersionReconciliationRequired": false,
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "productionStatementGitBlobSha": "aef5523972214dab0e4c8a90d12c252b7c586373",
+      "canonicalGitBlobSha": "aef5523972214dab0e4c8a90d12c252b7c586373"
     },
     {
       "version": "20261117130000",
@@ -2047,7 +2004,13 @@
       "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "localRuntimeRunId": 44040777235,
       "localRuntimeCommit": "ee5d57ebea388beb5280e01c0af518b5a36c1ddd",
-      "productionApplied": false
+      "productionApplied": false,
+      "productionAppliedUnderAlternateVersion": true,
+      "alternateProductionVersion": "20261117083059",
+      "alternateVersionReconciliationRequired": false,
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "productionStatementGitBlobSha": "48367150d850cede08414b89fe9f35328fea1125",
+      "canonicalGitBlobSha": "48367150d850cede08414b89fe9f35328fea1125"
     },
     {
       "version": "20261119113000",
@@ -2169,7 +2132,10 @@
       "productionApplied": false,
       "productionAppliedUnderAlternateVersion": true,
       "alternateProductionVersion": "20261207213221",
-      "alternateVersionReconciliationRequired": true
+      "alternateVersionReconciliationRequired": false,
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "productionStatementGitBlobSha": "a20c8e750ead2e216c549ed087846829856f90af",
+      "canonicalGitBlobSha": "a20c8e750ead2e216c549ed087846829856f90af"
     },
     {
       "version": "20261207100000",
@@ -2184,7 +2150,10 @@
       "productionApplied": false,
       "productionAppliedUnderAlternateVersion": true,
       "alternateProductionVersion": "20261207213227",
-      "alternateVersionReconciliationRequired": true
+      "alternateVersionReconciliationRequired": false,
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "productionStatementGitBlobSha": "4c20dbb34719b53c6bfed56077c59be5ed559705",
+      "canonicalGitBlobSha": "4c20dbb34719b53c6bfed56077c59be5ed559705"
     },
     {
       "version": "20261212000000",
@@ -2199,7 +2168,10 @@
       "productionApplied": false,
       "productionAppliedUnderAlternateVersion": true,
       "alternateProductionVersion": "20261212021340",
-      "alternateVersionReconciliationRequired": true
+      "alternateVersionReconciliationRequired": false,
+      "sourceBodyMatch": "MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION",
+      "productionStatementGitBlobSha": "f3408af6a11202144e1ae54af7ca675f2f4dba61",
+      "canonicalGitBlobSha": "d04fd2e73f531bfca368c339957d12ed6cad3750"
     },
     {
       "version": "20261219090000",
@@ -2231,9 +2203,9 @@
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "The live production ledger contains 70 entries: 65 mapped canonical sources, 3 name-matched alternate-version entries, and 2 historical source-recovery gaps. Eighteen canonical forward migrations remain unapplied; the two gaps are not treated as reconciled until source provenance and catalog parity are proven.",
+    "description": "The live production ledger contains 70 entries: 65 exact-version canonical mappings and 5 alternate-version mappings. All five alternate-version SQL bodies were recovered from the ledger and compared with their canonical Git sources (four exact blob matches and one trailing-LF-normalized match). Eighteen canonical forward candidates remain absent under their exact canonical versions; five are already applied under alternate ledger versions, leaving 13 unapplied candidates. No historical source-recovery gaps remain.",
     "productionLedgerCount": 70,
-    "pendingForwardCount": 18,
+    "pendingForwardCount": 13,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
@@ -2244,7 +2216,10 @@
     "pendingCurrentMainlineValidation": [
       "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
     ],
-    "mappedProductionSourceCount": 65
+    "mappedProductionSourceCount": 65,
+    "forwardCandidateCount": 18,
+    "appliedAlternateVersionCount": 5,
+    "unresolvedHistoricalSourceGaps": 0
   },
   "validationEvidence": {
     "runtime": {
@@ -2410,28 +2385,80 @@
   ],
   "alternateVersionProductionEntries": [
     {
+      "productionVersion": "20261117083059",
+      "name": "message_auto_cleanup_100h_storage",
+      "canonicalVersion": "20261117130000",
+      "canonicalSourcePath": "supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql",
+      "status": "APPLIED_EXACT_BODY_MATCH_ALTERNATE_VERSION",
+      "productionStatementCount": 1,
+      "productionStatementChars": 21320,
+      "productionStatementGitBlobSha": "48367150d850cede08414b89fe9f35328fea1125",
+      "canonicalGitBlobSha": "48367150d850cede08414b89fe9f35328fea1125",
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "note": "Read-only extraction of supabase_migrations.schema_migrations.statements[1] for production version 20261117083059 produced the same Git blob SHA as the canonical source file. Exact SQL body provenance is confirmed; do not replay the canonical version."
+    },
+    {
+      "productionVersion": "20261117103144",
+      "name": "fix_conversation_image_extension_validation",
+      "canonicalVersion": "20261113060002",
+      "canonicalSourcePath": "supabase/migrations/20261113060002_fix_conversation_image_extension_validation.sql",
+      "status": "APPLIED_EXACT_BODY_MATCH_ALTERNATE_VERSION",
+      "productionStatementCount": 1,
+      "productionStatementChars": 3841,
+      "productionStatementGitBlobSha": "aef5523972214dab0e4c8a90d12c252b7c586373",
+      "canonicalGitBlobSha": "aef5523972214dab0e4c8a90d12c252b7c586373",
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "catalogEvidence": {
+        "standardConformingStrings": "on",
+        "singleBackslashRegexMatches": true,
+        "doubleBackslashRegexMatches": false,
+        "installedFunctionSourceBackslashCount": 1,
+        "functions": [
+          "app_private.validate_conversation_image_path()",
+          "app_private.set_conversation_image_impl(uuid,text)"
+        ],
+        "status": "PARITY_CONFIRMED"
+      },
+      "note": "Read-only extraction of the production ledger statement matches the canonical Git blob exactly. The installed function source contains one backslash and the single-backslash literal-dot regex probe succeeds; the earlier JSON display was escaped and did not indicate a production defect."
+    },
+    {
       "productionVersion": "20261207213221",
       "name": "profile_status_viewers_secure_tracking",
       "canonicalVersion": "20261207090000",
       "canonicalSourcePath": "supabase/migrations/20261207090000_profile_status_viewers_secure_tracking.sql",
-      "status": "APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED",
-      "note": "Production ledger contains this exact migration name under version 20261207213221. Current catalog confirms profile_status_views columns, primary key, status/viewed index and RLS. Original migration body is not stored in the production ledger; canonical source is not claimed byte-identical."
+      "status": "APPLIED_EXACT_BODY_MATCH_ALTERNATE_VERSION",
+      "productionStatementCount": 1,
+      "productionStatementChars": 3383,
+      "productionStatementGitBlobSha": "a20c8e750ead2e216c549ed087846829856f90af",
+      "canonicalGitBlobSha": "a20c8e750ead2e216c549ed087846829856f90af",
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "note": "Production ledger statement body and canonical Git source have identical Git blob hashes."
     },
     {
       "productionVersion": "20261207213227",
       "name": "profile_status_audience_privacy",
       "canonicalVersion": "20261207100000",
       "canonicalSourcePath": "supabase/migrations/20261207100000_profile_status_audience_privacy.sql",
-      "status": "APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED",
-      "note": "Production ledger contains this exact migration name under version 20261207213227. Current catalog confirms profile_status_audience schema/index/RLS, status audience RLS and the final audience-aware SECURITY DEFINER implementations. Original migration body is not stored in the production ledger; canonical source is not claimed byte-identical."
+      "status": "APPLIED_EXACT_BODY_MATCH_ALTERNATE_VERSION",
+      "productionStatementCount": 1,
+      "productionStatementChars": 9629,
+      "productionStatementGitBlobSha": "4c20dbb34719b53c6bfed56077c59be5ed559705",
+      "canonicalGitBlobSha": "4c20dbb34719b53c6bfed56077c59be5ed559705",
+      "sourceBodyMatch": "EXACT_GIT_BLOB_MATCH",
+      "note": "Production ledger statement body and canonical Git source have identical Git blob hashes."
     },
     {
       "productionVersion": "20261212021340",
       "name": "unlimited_per_user_message_hiding",
       "canonicalVersion": "20261212000000",
       "canonicalSourcePath": "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
-      "status": "APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED",
-      "note": "Production ledger contains this exact migration name under version 20261212021340. Current user_hidden_messages INSERT policy matches the source's active-member, own-user, conversation-member and non-deleted-message guards, without a time limit. Original migration body is not stored in the production ledger; canonical source is not claimed byte-identical."
+      "status": "APPLIED_BODY_MATCH_AFTER_TRAILING_LF_NORMALIZATION",
+      "productionStatementCount": 1,
+      "productionStatementChars": 1027,
+      "productionStatementGitBlobSha": "f3408af6a11202144e1ae54af7ca675f2f4dba61",
+      "canonicalGitBlobSha": "d04fd2e73f531bfca368c339957d12ed6cad3750",
+      "sourceBodyMatch": "MATCH_AFTER_SINGLE_TRAILING_LF_NORMALIZATION",
+      "note": "Production statement is byte-identical to the canonical source after removing exactly one final LF; no SQL token or statement content differs."
     }
   ]
 }
