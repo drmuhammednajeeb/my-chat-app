@@ -293,7 +293,8 @@ test("protected application topics are always created as private Realtime channe
     "personal-chat-data:user-1",
     "notifications:user-1",
     "conversation-images:user-1",
-    "status-workspace:user-1"
+    "status-workspace:user-1",
+    "online-users"
   ];
   for (const [index, topic] of topics.entries()) {
     await service.subscribe(options({
@@ -309,6 +310,6 @@ test("protected application topics are always created as private Realtime channe
     topic: "online-users",
     channelConfig: { config: { presence: { key: "user-1" } } }
   }));
-  assert.equal(fake.channels.at(-1).config.config.private, undefined, "public presence topic must preserve its existing policy");
+  assert.equal(fake.channels.at(-1).config.config.private, true, "shared presence must be private to active members");
   await service.destroy();
 });
