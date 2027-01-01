@@ -3,11 +3,11 @@
   "mode": "DESIGN_ONLY",
   "status": "BLOCKED",
   "sourceCoverage": {
-    "sqlFiles": 83,
-    "mappedSources": 83,
+    "sqlFiles": 84,
+    "mappedSources": 84,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
-    "testOnlySqlFixtures": 29,
+    "testOnlySqlFixtures": 30,
     "testOnlySqlFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -37,19 +37,20 @@
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
     "executedMappedSources": 77,
     "executedTestOnlySqlFixtures": 25,
     "executedSqlFiles": 102,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
-    "candidateMappedSources": 81,
-    "candidateTestOnlySqlFixtures": 29,
-    "candidateSqlFiles": 110,
+    "candidateMappedSources": 82,
+    "candidateTestOnlySqlFixtures": 30,
+    "candidateSqlFiles": 112,
     "localRuntimeRunId": 47042923622,
     "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
-    "testOnlyFixtureCount": 29,
+    "testOnlyFixtureCount": 30,
     "localRuntimeCompletedAt": "2026-12-03T05:31:53Z"
   },
   "execution": {
@@ -69,7 +70,7 @@
         "tests/staging/local-supabase/fixtures/local-platform-prerequisites.assert.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Run only after the disposable local stack starts and before application SQL replay. It performs catalog reads and raises on missing prerequisites; it never installs extensions or mutates data."
     },
     {
       "nodeId": "legacy.messages",
@@ -79,11 +80,10 @@
         "supabase/migrations/20261106062207_explicit_legacy_deny.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Schema-only fixture matches the read-only production catalog metadata; data remains empty and production is untouched."
+      "parityNote": "Empty schema-only compatibility fixture matched to the live production catalog: bigint identity primary key, sender/receiver/content/image_url/created_at columns, RLS enabled, service_role table ACL, and pre-hardening identity-sequence grants. No production rows are copied; test-only local replay only."
     },
     {
       "nodeId": "core.base",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106061954_ultra_chat_pro_v2.sql"
       ],
@@ -92,7 +92,6 @@
     },
     {
       "nodeId": "core.grants",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106062058_tighten_api_grants.sql",
         "supabase/migrations/20261106062111_minimum_table_privileges.sql"
@@ -102,7 +101,6 @@
     },
     {
       "nodeId": "core.creator",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106062150_fix_creator_membership_rls.sql"
       ],
@@ -111,7 +109,6 @@
     },
     {
       "nodeId": "chat.preferences",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107032052_user_specific_direct_chat_preferences.sql",
         "supabase/migrations/20261107032150_tighten_direct_chat_preference_scope.sql"
@@ -121,7 +118,6 @@
     },
     {
       "nodeId": "chat.notifications",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107014128_unified_user_notifications.sql",
         "supabase/migrations/20261219090000_sticker_notification_preview.sql"
@@ -131,7 +127,6 @@
     },
     {
       "nodeId": "chat.avatar-storage",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107035217_user_avatars_storage_bucket.sql",
         "supabase/migrations/20261107035243_realtime_profile_avatar_updates.sql",
@@ -151,7 +146,6 @@
     },
     {
       "nodeId": "core.profile-fks",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106062133_reference_profiles.sql"
       ],
@@ -165,11 +159,10 @@
         "tests/staging/local-supabase/fixtures/chat-media-upload-path-hardening.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Replaces the canonical chat-media INSERT policy in the disposable replay to bind folder segment 2 to auth.uid(). Do not deploy without separate review."
+      "parityNote": null
     },
     {
       "nodeId": "chat.voice",
-      "status": "SOURCE_REVIEWED",
       "testSources": [],
       "blockedBy": [],
       "parityNote": null
@@ -183,7 +176,7 @@
       "blockedBy": [
         "DAG-015"
       ],
-      "parityNote": "Authoritative pg_get_functiondef source extracted read-only from the production catalog. Fixture includes the inspected authenticated/service_role ACL. Source restoration only; runtime behavior remains blocked pending disposable-local tests."
+      "parityNote": "Final pg_get_functiondef bodies and inspected ACLs recovered from the live production catalog. The original migration bodies were not retained; this canonical file is a documented final-state reconstruction. Runtime replay remains blocked pending local validation."
     },
     {
       "nodeId": "test-fixture.direct-chat-auth-seed",
@@ -192,11 +185,10 @@
         "tests/staging/local-supabase/fixtures/synthetic-direct-chat-auth-before-membership.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Must run before membership.base installs auth.users invitation/profile triggers; all identities use reserved .test emails and synthetic IDs."
     },
     {
       "nodeId": "chat.preference-archive-rls",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107041223_per_user_chat_archive_and_preferences_rls.sql"
       ],
@@ -205,7 +197,6 @@
     },
     {
       "nodeId": "chat.notification-indexes",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107014350_index_user_notification_foreign_keys.sql"
       ],
@@ -219,11 +210,10 @@
         "supabase/migrations/20261106102443_hide_atomic_direct_rpc_implementation.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "No-op version retained because the final hidden implementation is already created by the preceding recovered migration; preserves production migration ordering without repeating SQL."
     },
     {
       "nodeId": "chat.channels-public",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106125643_message_reactions_and_realtime.sql"
       ],
@@ -232,7 +222,6 @@
     },
     {
       "nodeId": "chat.self",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107061012_self_message_conversation.sql",
         "supabase/migrations/20261107061103_ensure_self_chat_rpc.sql"
@@ -242,7 +231,6 @@
     },
     {
       "nodeId": "chat.reactions",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106125901_index_message_reaction_user_fk.sql"
       ],
@@ -251,7 +239,6 @@
     },
     {
       "nodeId": "chat.pins",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106130351_professional_message_controls_and_receipts.sql",
         "supabase/migrations/20261106130540_realtime_conversation_member_receipts.sql",
@@ -269,7 +256,6 @@
     },
     {
       "nodeId": "chat.groups",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107125149_group_management_custom_lists_20261107.sql"
       ],
@@ -278,7 +264,6 @@
     },
     {
       "nodeId": "chat.channels-private",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106132655_private_channels_with_secure_invites.sql",
         "supabase/migrations/20261106132740_deny_direct_channel_invite_table_access.sql",
@@ -289,7 +274,6 @@
     },
     {
       "nodeId": "chat.hardening",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261106135225_harden_chat_table_privileges_and_membership_updates.sql"
       ],
@@ -301,7 +285,6 @@
     },
     {
       "nodeId": "chat.account-settings-message-edit",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107115802_account_settings_reactions_message_edit_v2.sql"
       ],
@@ -315,11 +298,10 @@
         "tests/staging/local-supabase/fixtures/seed-synthetic-team-admin.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Uses only the reserved local test identity; no real administrator identity is inserted by canonical migrations."
     },
     {
       "nodeId": "chat.workspaces",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107134334_conversation_workspaces_private_documents.sql"
       ],
@@ -328,7 +310,6 @@
     },
     {
       "nodeId": "chat.expiry",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107125546_enforce_group_message_expiry_and_realtime.sql"
       ],
@@ -337,7 +318,6 @@
     },
     {
       "nodeId": "chat.group-ownership-transfer",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107125616_secure_group_ownership_transfer.sql"
       ],
@@ -346,7 +326,6 @@
     },
     {
       "nodeId": "chat.personal-lists-realtime",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107125754_sync_personal_chat_lists_and_preferences.sql"
       ],
@@ -355,7 +334,6 @@
     },
     {
       "nodeId": "chat.favorite-column",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107130140_personal_favorites_in_conversation_settings.sql"
       ],
@@ -364,7 +342,6 @@
     },
     {
       "nodeId": "chat.message-edit-hardening",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107120149_harden_message_edit_permissions.sql"
       ],
@@ -373,7 +350,6 @@
     },
     {
       "nodeId": "chat.workspace-indexes",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107134414_index_workspace_and_document_foreign_keys.sql"
       ],
@@ -382,14 +358,12 @@
     },
     {
       "nodeId": "chat.media-and-reactions",
-      "status": "SOURCE_REVIEWED",
       "testSources": [],
       "blockedBy": [],
       "parityNote": null
     },
     {
       "nodeId": "chat.expiry-purge",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107130851_schedule_expired_group_message_purge.sql"
       ],
@@ -398,7 +372,6 @@
     },
     {
       "nodeId": "chat.group-settings-hardening",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107125934_tighten_group_settings_security_and_indexes.sql"
       ],
@@ -407,7 +380,6 @@
     },
     {
       "nodeId": "chat.remove-duplicate-favorite",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107130737_remove_duplicate_chat_favorite_column.sql"
       ],
@@ -416,7 +388,6 @@
     },
     {
       "nodeId": "chat.restore-message-edit-guard",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107120239_restore_message_edit_guard.sql"
       ],
@@ -425,7 +396,6 @@
     },
     {
       "nodeId": "chat.workspace-realtime",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107135149_workspace_realtime_and_note_assignment.sql",
         "supabase/migrations/20261107135501_harden_workspace_storage_and_private_reply_scope.sql"
@@ -440,20 +410,24 @@
         "tests/staging/local-supabase/fixtures/local-platform-postconditions.assert.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Run only after the relevant disposable-local replay nodes. Confirms extension placement and job definition, not actual scheduler execution."
     },
     {
       "nodeId": "chat.auto-cleanup-100h",
       "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "testSources": [
-        "supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql"
+        "supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql",
+        "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql",
+        "tests/message-auto-cleanup.test.mjs",
+        "supabase/functions/message-auto-cleanup/worker-core.mjs",
+        "supabase/functions/message-auto-cleanup/index.ts",
+        "tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "The existing five-minute DB purge now enqueues only. A Vault-authenticated Edge Function removes chat-media objects via Storage API, checkpoints success, then deletes eligible message rows and dependent notification/reaction metadata. Pinned messages and server-marked official channels are excluded. Reply rows remain separate messages and reply_to stays SET NULL to protect newer or pinned replies. Disposable-local runtime also uploads an aged synthetic chat-media object and proves the real Storage API removal and queue completion."
     },
     {
       "nodeId": "chat.team-admin-group-overrides",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107130534_include_team_admins_in_group_management.sql"
       ],
@@ -462,7 +436,6 @@
     },
     {
       "nodeId": "chat.message-edit-indexes",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107120426_index_message_edit_history.sql"
       ],
@@ -476,20 +449,19 @@
         "tests/staging/local-supabase/local-pg-cron-runtime.mjs"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Runtime verified on disposable local Supabase: temporary SELECT 1 job executed successfully and was cleaned up."
     },
     {
       "nodeId": "security.message-cleanup-http-timeout-forward",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
       "testSources": [
         "supabase/migrations/20261119130000_increase_message_cleanup_http_timeout.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Changes only the owner-only scheduler function for future 10-second HTTP timeouts; it does not reschedule the active production cron job."
+      "parityNote": "The owner-only scheduler function passed disposable-local runtime checks for a 10-second pg_net timeout. The migration does not reschedule the active production cron job; a separate owner-approved configure_message_auto_cleanup call remains required after production migration approval."
     },
     {
       "nodeId": "chat.scope-team-admin-overrides",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107130954_scope_team_admin_overrides_to_group_features.sql"
       ],
@@ -503,11 +475,10 @@
         "supabase/migrations/20261201120000_message_cleanup_claim_fencing_and_orphan_path_lock.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Adds a fresh claim token to each cleanup batch and fences mark/release/complete RPCs; serializes orphan enqueueing against attachment-path assignment. Additive and unapplied to production; validate only in disposable local Supabase."
     },
     {
       "nodeId": "membership.base",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107144109_private_membership_system_20261107.sql"
       ],
@@ -516,16 +487,16 @@
     },
     {
       "nodeId": "test-fixture.message-auto-cleanup",
-      "status": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
+      "status": "TEST_ONLY_MESSAGE_AUTO_CLEANUP_POSTCONDITIONS_PENDING_NEW_TIMEOUT_MIGRATION",
       "testSources": [
-        "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql"
+        "tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql",
+        "tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "The assertion fixture now checks the owner-only scheduler's 10-second timeout; re-run on the merged candidate."
     },
     {
       "nodeId": "membership.wrappers",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107144227_secure_membership_admin_rpc_wrappers.sql"
       ],
@@ -534,7 +505,6 @@
     },
     {
       "nodeId": "membership.invitation-policies",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107144626_membership_state_self_check_and_deny_policy.sql"
       ],
@@ -543,7 +513,6 @@
     },
     {
       "nodeId": "membership.invitation-indexes",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107144758_membership_invitation_foreign_key_indexes.sql"
       ],
@@ -552,7 +521,6 @@
     },
     {
       "nodeId": "membership.auth-fix",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107145232_membership_invitation_acceptance_after_auth_insert_fix.sql"
       ],
@@ -575,7 +543,7 @@
         "tests/staging/local-supabase/fixtures/synthetic-direct-chat-profiles-after-membership.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Runs after membership.base profile guard and before membership.official adds verified-number column; deliberately omits the missing-profile identity."
     },
     {
       "nodeId": "membership.official",
@@ -597,7 +565,6 @@
     },
     {
       "nodeId": "membership.retire-sequence",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107153051_remove_legacy_sequential_membership_generator.sql"
       ],
@@ -615,7 +582,6 @@
     },
     {
       "nodeId": "membership.restore-rpc",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107153214_restore_secure_membership_state_rpc_wrapper.sql"
       ],
@@ -624,7 +590,6 @@
     },
     {
       "nodeId": "membership.chat-rls-fix",
-      "status": "SOURCE_REVIEWED",
       "testSources": [
         "supabase/migrations/20261107154825_fix_chat_message_rls_reply_recursion.sql"
       ],
@@ -640,7 +605,7 @@
       "blockedBy": [
         "DAG-014"
       ],
-      "parityNote": null
+      "parityNote": "Reconstructed from the current production catalog; original migration SQL was not retained. Disposable replay remains blocked."
     },
     {
       "nodeId": "chat.harden-channel-rpc-wrappers",
@@ -651,7 +616,7 @@
       "blockedBy": [
         "DAG-014"
       ],
-      "parityNote": null
+      "parityNote": "Reconstructed exact current public wrapper definitions and ACLs from production catalog; original migration SQL was not retained."
     },
     {
       "nodeId": "membership.final-format",
@@ -689,26 +654,25 @@
         "tests/profile-status-and-conversation-images.test.mjs"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Production-applied migration source copied byte-for-byte into the canonical CLI directory. No clean local replay has been executed."
     },
     {
       "nodeId": "membership.signup-name-validation-forward",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "FORWARD_RECONCILIATION_RUNTIME_VALIDATED_NOT_APPLIED",
       "testSources": [
         "supabase/migrations/20261121120000_enforce_signup_display_name_server_side.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Current-mainline runtime pending; previous PR #147 evidence is not carried forward."
+      "parityNote": "Forward-only Auth BEFORE INSERT guard. Disposable current-mainline Supabase runtime replay passed in workflow run 44875784557 (91 SQL files, commit fad9a10ccf1b29f3089a02528663c255d67d1e8a). Validation precedes invitation locking and consumption, preserves the official 971 plus nine digits contract and membership_number_verified metadata. No production application is authorized."
     },
     {
       "nodeId": "chat.message-visibility-pins-and-delete",
       "status": "PRODUCTION_APPLIED_RUNTIME_PASSED",
       "testSources": [
-        "supabase/migrations/20261125230604_message_visibility_pins_and_secure_delete.sql",
         "tests/staging/local-supabase/fixtures/message-visibility-pins.assert.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Per-user message hiding and conversation pins, plus database-clock-enforced 15-minute delete-for-me and author-only delete-for-everyone. Secure delete locks active profile/Auth rows and the conversation-membership row before the message row; revised runtime probes cover active author success, suspended member denial, removed member denial, non-author denial, owner-side direct-update trigger rejection, attachment detachment into the retryable Storage cleanup queue, and expired deletion. Chat-media SELECT requires an active conversation member and a live chat_messages attachment reference; previously issued signed URLs remain valid until expiry or physical Storage removal. Fresh disposable-local replay pending for this revised source blob."
+      "parityNote": "Per-user message hiding and conversation pins, plus database-clock-enforced 15-minute delete-for-me and author-only delete-for-everyone. Secure delete locks active profile/Auth rows and the conversation-membership row before the message row; runtime probes cover active author success, suspended member denial, removed member denial, non-author denial, direct-update bypass, and expired deletion."
     },
     {
       "nodeId": "test-fixture.direct-chat-runtime",
@@ -720,7 +684,7 @@
         "DAG-014",
         "DAG-015"
       ],
-      "parityNote": null
+      "parityNote": "Disposable-local runtime script only. Requires the full approved replay; no CI or production SQL execution. Two-session reversed-pair concurrency remains separately blocked."
     },
     {
       "nodeId": "chat.profile-status-video-media",
@@ -729,7 +693,7 @@
         "supabase/migrations/20261112091605_profile_status_video_media.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Copied byte-for-byte from PR #138 source; applied migration is in production history. Local replay remains blocked."
     },
     {
       "nodeId": "security.conversation-avatar-public-channel-read-forward",
@@ -738,25 +702,23 @@
         "supabase/migrations/20261119120000_fix_conversation_avatar_public_channel_read.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Replaces the caller-visible public.conversations subquery with app_private.can_access_channel_avatar(), preserving public-channel reads while keeping private-channel reads membership-scoped."
+      "parityNote": null
     },
     {
       "nodeId": "test-fixture.signup-name-guard",
-      "status": "TEST_ONLY_SIGNUP_NAME_GUARD_RUNTIME_PENDING",
+      "status": "TEST_ONLY_SIGNUP_NAME_GUARD_RUNTIME_PASSED",
       "testSources": [
         "tests/staging/local-supabase/fixtures/signup-name-guard.assert.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Synthetic rollback-only signup assertions; current-mainline runtime pending."
+      "parityNote": "Rollback-only integration assertions passed in disposable current-mainline Supabase runtime run 44875784557. Synthetic .test identities and invitation values only; invalid one-, four-part and numeric names do not consume invitations, while valid Arabic/Latin names normalize correctly."
     },
     {
       "nodeId": "chat.message-visibility-foreign-key-indexes",
-      "status": "PRODUCTION_APPLIED_RUNTIME_PENDING",
-      "testSources": [
-        "supabase/migrations/20261125230631_message_visibility_foreign_key_indexes.sql"
-      ],
+      "status": "PRODUCTION_APPLIED_RUNTIME_PASSED",
+      "testSources": [],
       "blockedBy": [],
-      "parityNote": "Additive leading-column indexes for the three per-user table foreign keys; production migration 20261125230631 is applied and the disposable replay is pending."
+      "parityNote": "Adds leading-column indexes for all three per-user visibility and conversation-pin foreign keys. Applied to production as version 20261125230631; all three indexes passed catalog assertions in the 97-source disposable Supabase replay, and the production performance advisor no longer reports these unindexed foreign keys."
     },
     {
       "nodeId": "chat.profile-status-combined-content-media",
@@ -765,17 +727,17 @@
         "supabase/migrations/20261112103237_allow_combined_profile_status_content_and_media.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Copied byte-for-byte from PR #138 source; applied migration is in production history. Local replay remains blocked."
     },
     {
       "nodeId": "chat.latest-visible-conversation-previews",
       "status": "PRODUCTION_APPLIED_RUNTIME_PASSED",
       "testSources": [
-        "supabase/migrations/20261125232617_latest_visible_conversation_previews.sql",
         "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
         "tests/staging/local-supabase/fixtures/message-visibility-pins.runtime.test.sql"
       ],
-      "blockedBy": []
+      "blockedBy": [],
+      "parityNote": "RLS-invoker RPC returns the latest non-deleted message per conversation while excluding rows hidden by auth.uid(); used by the global conversation-list preview path."
     },
     {
       "nodeId": "security.direct-conversation-eligibility-forward",
@@ -787,7 +749,7 @@
         "tests/staging/local-supabase/direct-conversation-concurrency.mjs"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "New post-ledger migration; runtime eligibility, reversed-pair concurrency, and exact ACL evidence are required before approval."
     },
     {
       "nodeId": "security.chat-media-upload-ownership-forward",
@@ -797,7 +759,7 @@
         "tests/staging/local-supabase/local-storage-rls-runtime.mjs"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "New post-ledger migration; upload, signed-URL read, and cross-user path-denial runtime checks are required."
     },
     {
       "nodeId": "security.public-default-privileges-forward",
@@ -808,18 +770,17 @@
       "blockedBy": [
         "DAG-016"
       ],
-      "parityNote": null
+      "parityNote": "New post-ledger migration; API-role table/sequence/function ACLs and legitimate CRUD/RPC compatibility must pass disposable-local runtime tests."
     },
     {
       "nodeId": "chat.message-visibility-unlimited-hide",
       "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
       "testSources": [
-        "supabase/migrations/20261212000000_unlimited_per_user_message_hiding.sql",
         "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
         "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Removes only the per-user hide time limit; user ownership, active membership, conversation membership, non-deleted-message checks, and the 15-minute global-delete rule remain enforced."
+      "parityNote": "Forward-only replacement of the per-user hide policy. Retains auth.uid ownership, active membership, conversation membership, and live-message checks; removes only the 15-minute predicate. The secure author-only global-delete RPC remains unchanged and database-enforced within 15 minutes. Runtime validation is pending in disposable local Supabase; production is untouched."
     },
     {
       "nodeId": "test-fixture.forward-direct-conversation-eligibility",
@@ -828,7 +789,7 @@
         "tests/staging/local-supabase/fixtures/forward-direct-conversation-eligibility.assert.sql"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Rollback-only runtime assertions run after the new eligibility migration, then the 24-session reversed-pair and 40-message concurrency probe runs."
     },
     {
       "nodeId": "security.active-membership-rls-forward",
@@ -839,7 +800,7 @@
       "blockedBy": [
         "DAG-016"
       ],
-      "parityNote": null
+      "parityNote": "New post-ledger migration; verify restrictive-policy composition and legitimate CRUD/RPC behavior under authenticated roles."
     },
     {
       "nodeId": "test-fixture.direct-chat-concurrency",
@@ -849,34 +810,36 @@
         "tests/staging/local-supabase/direct-conversation-concurrency.test.mjs"
       ],
       "blockedBy": [],
-      "parityNote": null
+      "parityNote": "Manual disposable-local-only runner. Requires LOCAL_SUPABASE_DB_URL pointing to postgres@127.0.0.1:54322/postgres and psql; never run against cloud or production. The runner promotes only the two reserved synthetic participants through the real admin RPC after the preceding rollback-only eligibility matrix, then races 24 PostgreSQL sessions from both sides of the same pair and performs 40 authenticated message inserts concurrently. It cleans only its generated messages and conversation. The promotion persists only in the disposable database so subsequent CRUD/Storage probes also have eligible test identities."
     },
     {
       "nodeId": "security.conversation-image-extension-forward",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PASSED",
       "testSources": [
         "supabase/migrations/20261113060002_fix_conversation_image_extension_validation.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Corrects literal-dot extension validation and moves the exposed RPC behind a public invoker wrapper/private guarded definer helper; post-forward assertions verify regex behavior, security modes, search_path and execute ACLs."
+      "parityNote": "Forward-only correction for the historical double-backslash regex and exposed SECURITY DEFINER RPC warning. Preserves auth.uid(), active-membership, manager, caller-owned object-path and object-existence checks; public RPC is invoker-only and delegates to an authenticated-only private definer helper with empty search_path."
     },
     {
       "nodeId": "security.privileged-rpc-active-membership-forward",
       "status": "FORWARD_RECONCILIATION_LOCAL_RUNTIME_PASSED_NOT_APPLIED_TO_PRODUCTION",
       "testSources": [
-        "supabase/migrations/20261119113000_harden_privileged_rpc_active_membership.sql"
+        "supabase/migrations/20261119113000_harden_privileged_rpc_active_membership.sql",
+        "tests/staging/local-supabase/fixtures/rls-least-privilege.assert.sql",
+        "tests/staging/local-supabase/fixtures/rls-crud-compatibility.runtime.test.sql"
       ],
       "blockedBy": [],
       "parityNote": "Forward-only hardening for privileged SECURITY DEFINER RPCs. Caller and target eligibility checks, active-membership row locks, administrator mutation locks, and trigger-only ACL revocation passed disposable-local runtime. Production remains unchanged."
     },
     {
       "nodeId": "security.self-chat-rls-repair",
-      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "status": "LOCAL_RUNTIME_PASSED_FORWARD_MIGRATION_NOT_APPLIED_TO_PRODUCTION",
       "testSources": [
         "supabase/migrations/20261202090000_harden_self_chat_creation_under_membership_rls.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Replaces only the self-chat bootstrap RPC with an authenticated-only, membership-revalidating SECURITY DEFINER boundary. Awaiting current-mainline disposable local Supabase runtime."
+      "parityNote": "Forward-only replacement of the self-chat bootstrap RPC. SECURITY DEFINER is narrowly scoped; auth.uid(), active verified membership, confirmed email, locked authoritative rows, caller-only conversation ownership, and authenticated-only EXECUTE ACL are enforced. Disposable local runtime passed in workflow run 46762876207; production remains unchanged and execution is not authorized."
     },
     {
       "nodeId": "security.least-privilege-overlay",
@@ -893,16 +856,16 @@
       "blockedBy": [
         "DAG-016"
       ],
-      "parityNote": "The existing overlay and CRUD/RPC fixtures include inactive-member rejection probes for channel creation, invite creation/join, image updates, ownership transfer, and inactive target administrators. Disposable-local runtime passed. DAG-016 remains an external Supabase-managed default-ACL review gate."
+      "parityNote": "Merged #154 + #155 Storage/RPC assertions passed disposable-local runtime; DAG-016 remains an external Supabase-managed default-ACL review gate."
     },
     {
       "nodeId": "test-fixture.self-chat-runtime",
-      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_NOT_EXECUTED",
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PASSED_DISPOSABLE_LOCAL_SUPABASE",
       "testSources": [
         "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Rollback-only assertions cover eligible member success, idempotency, owner membership, suspended/unverified/unconfirmed/unauthenticated denial, and EXECUTE ACL."
+      "parityNote": null
     },
     {
       "nodeId": "test-fixture.forward-hardening-postconditions",
@@ -913,16 +876,14 @@
       "blockedBy": [
         "DAG-016"
       ],
-      "parityNote": "Read-only catalog assertions and rollback-only authenticated CRUD/RPC checks passed, including literal-dot image validation, SECURITY INVOKER/DEFINER boundaries, empty search_path, execute ACLs, locked active-membership checks, and trigger-only ACL revocation. DAG-016 remains an external deployment gate."
+      "parityNote": "Merged active-membership and Storage visibility postconditions passed disposable-local runtime. DAG-016 remains an external deployment gate."
     },
     {
       "nodeId": "security.stage3-acl-reconciliation",
       "status": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
-      "testSources": [
-        "supabase/migrations/20261126110000_stage3_acl_reconciliation.sql"
-      ],
+      "testSources": [],
       "blockedBy": [],
-      "parityNote": "Isolated ACL remediation candidate executed successfully in the disposable CI replay; 98 candidate SQL files were executed. This remains review-only and production execution is not authorized."
+      "parityNote": "Narrow table-control privilege reconciliation only; ordinary CRUD grants preserved. Disposable CI runtime replay passed for the 98-file candidate set; review and production approval remain pending."
     },
     {
       "nodeId": "security.backup-restore-atomic-rpc",
@@ -931,7 +892,7 @@
         "supabase/migrations/20261203060000_atomic_personal_backup_restore.sql"
       ],
       "blockedBy": [],
-      "parityNote": "The disposable 102-file replay and browser E2E passed: late-failure transaction rollback, exact-byte message-media/avatar restore, reference-aware Storage compensation, cross-account isolation, tamper rejection, and idempotency. Production execution remains unauthorized."
+      "parityNote": "The 102-file disposable replay and browser E2E passed: authenticated RLS-invoker transaction rollback after a late notes-section UUID failure, exact-byte message media and avatar recovery, reference-aware compensation, cross-account isolation, tamper rejection, and idempotency. Production execution remains unauthorized."
     },
     {
       "nodeId": "security.profile-status-viewers-forward",
@@ -940,16 +901,16 @@
         "supabase/migrations/20261207090000_profile_status_viewers_secure_tracking.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Additive viewer tracking with one row per status/viewer pair, active-member checks, no direct table grants, and owner-only viewer enumeration. Production execution is not authorized."
+      "parityNote": "Additive forward-only status-view tracking. RLS is enabled, direct table grants are revoked, SECURITY DEFINER RPCs use an empty search_path, and viewer enumeration is restricted to the active status owner. Production remains unchanged pending disposable-local runtime and separate approval."
     },
     {
       "nodeId": "test-fixture.profile-status-viewers-runtime",
-      "status": "TEST_ONLY_POST_FORWARD_STATUS_VIEWER_ASSERTIONS_PENDING",
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PENDING",
       "testSources": [
         "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Rollback-only authenticated probes verify distinct-viewer idempotency, self-view exclusion, owner-only enumeration, direct-table denial, and authenticated-only RPC ACLs."
+      "parityNote": null
     },
     {
       "nodeId": "security.profile-status-audience-forward",
@@ -958,16 +919,34 @@
         "supabase/migrations/20261207100000_profile_status_audience_privacy.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Per-status audience privacy for all active members or an explicit selected-member set. Status row visibility, Storage reads, and view recording all consult the same private audience predicate; status plus recipients are created atomically. Production execution is not authorized."
+      "parityNote": "Selected-only visibility is enforced by RLS and a SECURITY DEFINER predicate shared by status reads, private media reads, and view recording. Direct status INSERT and audience-table access are revoked. Production remains unchanged pending disposable-local runtime and separate approval."
     },
     {
       "nodeId": "test-fixture.profile-status-audience-runtime",
-      "status": "TEST_ONLY_POST_FORWARD_AUDIENCE_ASSERTIONS_PENDING",
+      "status": "TEST_ONLY_POSTGRESQL_RUNTIME_ASSERTIONS_PENDING",
       "testSources": [
         "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql"
       ],
       "blockedBy": [],
-      "parityNote": "Rollback-only authenticated probes verify all-member visibility, selected-recipient visibility, excluded-member denial for both rows and private media, atomic audience creation, candidate enumeration, and direct INSERT denial."
+      "parityNote": null
+    },
+    {
+      "nodeId": "security.critical-paths-9-10-11-13-forward",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Forward-only hardening for critical paths 9/10/11/13. Public RPCs become invoker wrappers over postgres-owned private implementations; status writes lock verified membership; expiry and deletion ACLs are server-enforced; private reply previews are server-derived; protected Realtime topics are private and scoped. Production remains unchanged."
+    },
+    {
+      "nodeId": "test-fixture.critical-security-paths-runtime",
+      "status": "TEST_ONLY_POST_FORWARD_CRITICAL_SECURITY_ASSERTIONS_PENDING",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Rollback-only authenticated runtime probes use synthetic users to verify invoker/definer boundaries, row locks, expiry/deletion controls, authoritative private quote previews, and rejection of forged quote content."
     }
   ],
   "duplicateSelection": {
@@ -1346,6 +1325,18 @@
     },
     {
       "path": "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "supabase/migrations/20270101180000_harden_critical_security_paths.sql",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql",
       "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
