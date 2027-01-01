@@ -1967,7 +1967,7 @@
       "localRuntimeRunId": 43260183037,
       "localRuntimeCommit": "ae991c046f7f3d328c31d2d9fae5e07ec9084f2a",
       "productionApplied": false,
-      "scopedDAG016Clearance": "CURRENT_PRODUCTION_HAS_ZERO_PUBLIC_RELATIONS_OR_FUNCTIONS_OWNED_BY_SUPABASE_ADMIN; MIGRATION DOES_NOT ALTER MANAGED DEFAULT ACLS AND FAILS CLOSED IF SUCH OBJECTS APPEAR"
+      "scopedDAG016Clearance": "Current production has zero public relations or functions owned by supabase_admin; this migration does not alter managed default ACLs and fails closed if such objects appear."
     },
     {
       "version": "20261112160003",
@@ -1982,7 +1982,7 @@
       "localRuntimeRunId": 43260183037,
       "localRuntimeCommit": "ae991c046f7f3d328c31d2d9fae5e07ec9084f2a",
       "productionApplied": false,
-      "scopedDAG016Clearance": "CURRENT_PRODUCTION_HAS_ZERO_PUBLIC_RELATIONS_OR_FUNCTIONS_OWNED_BY_SUPABASE_ADMIN; MIGRATION DOES_NOT ALTER MANAGED DEFAULT ACLS AND FAILS CLOSED IF SUCH OBJECTS APPEAR"
+      "scopedDAG016Clearance": "Current production has zero public relations or functions owned by supabase_admin; this migration does not alter managed default ACLs and fails closed if such objects appear."
     },
     {
       "version": "20261113060002",
