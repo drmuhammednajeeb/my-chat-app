@@ -89,7 +89,8 @@
       if (message.deleted_at) return 'تم حذف هذه الرسالة';
       const stickerPreview = preview(message.content);
       if (stickerPreview) return stickerPreview;
-      return String(message.content || (message.attachment_path ? 'مرفق' : 'رسالة')).slice(0, 180);
+      const previewText = String(message.content || (message.attachment_path ? 'مرفق' : 'رسالة'));
+      return Array.from(previewText).slice(0, 180).join('');
     }
 
     function renderContent(content) {

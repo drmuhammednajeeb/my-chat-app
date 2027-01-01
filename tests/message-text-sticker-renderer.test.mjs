@@ -105,3 +105,11 @@ test('composer sticker selection sets only the emoji and dispatches input', () =
 test('defines the message preview helper exactly once', () => {
  assert.equal((source.match(/function previewMessage\s*\(/g) || []).length, 1);
 });
+
+
+test('plain-text previews truncate by Unicode code points to match server-side quote previews', () => {
+ const renderer=setup();
+ const content='😀'.repeat(181);
+ assert.equal(renderer.previewMessage({id:'long-emoji',content},new Set()),'😀'.repeat(180));
+ assert.equal(Array.from(renderer.previewMessage({id:'long-emoji',content},new Set())).length,180);
+});

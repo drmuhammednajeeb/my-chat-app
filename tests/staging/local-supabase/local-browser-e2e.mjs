@@ -133,6 +133,7 @@ const productionRequests = [];
 const cloudSupabaseRequests = [];
 const pageErrors = [];
 const browserConsoleErrors = [];
+const browserNetworkErrors = [];
 
 async function createUserPage(email, { storageState = null, viewport = { width: 1365, height: 900 } } = {}) {
   const context = await browser.newContext({ viewport, serviceWorkers: 'block', ...(storageState ? { storageState } : {}) });
@@ -160,6 +161,13 @@ async function createUserPage(email, { storageState = null, viewport = { width: 
   const page = await context.newPage();
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
   page.on('console', message => { if (message.type() === 'error') browserConsoleErrors.push(message.text()); });
+  page.on('response', response => {
+    if (response.status() >= 400 && /\/realtime\//i.test(response.url())) {
+      const entry = { status: response.status(), url: response.url() };
+      response.text().then(body => browserNetworkErrors.push({ ...entry, body: String(body).slice(0, 1200) }))
+        .catch(() => browserNetworkErrors.push(entry));
+    }
+  });
   await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
   try {
     await page.waitForFunction(() => {
@@ -337,9 +345,20 @@ async function openDirectChat(page, otherName) {
       null,
       { timeout: 30000 }
     );
-  } catch {
+  } catch (error) {
     const connection = await page.locator('#connectionState').textContent().catch(() => 'missing');
-    throw new Error('Supabase Realtime did not reach SUBSCRIBED state; connection indicator: ' + connection);
+    const diagnostic = await page.evaluate(async () => {
+      const channel = typeof state !== 'undefined' ? state.channel : null;
+      const typing = typeof state !== 'undefined' ? state.typingChannel : null;
+      return {
+        realtimeStatus: typeof state !== 'undefined' ? state.realtimeStatus : null,
+        realtimeAuth: await (async () => { const client = eval('supabaseClient'); const result = await client.auth.getSession(); return { sessionUserId: result.data?.session?.user?.id || null, sessionHasToken: !!result.data?.session?.access_token, realtimeHasToken: !!client.realtime?.accessTokenValue }; })(),
+        appChannel: channel ? { topic: channel.topic, state: channel.state, private: channel.params?.config?.private, joined: channel.isJoined?.() } : null,
+        typingChannel: typing ? { topic: typing.topic, state: typing.state, private: typing.params?.config?.private, joined: typing.isJoined?.() } : null,
+        diagnostics: typeof state !== 'undefined' ? state.diagnostics?.events?.slice(-20) : null
+      };
+    }).catch(() => ({ evaluation: 'unavailable' }));
+    throw new Error('Supabase Realtime did not reach SUBSCRIBED state; ' + JSON.stringify({ connection, diagnostic, browserConsoleErrors: browserConsoleErrors.slice(-30), browserNetworkErrors: browserNetworkErrors.slice(-30), pageErrors: pageErrors.slice(-10), cause: error.message }));
   }
 }
 
@@ -714,7 +733,8 @@ try {
     await receivedMessage.waitFor({ state: 'visible', timeout: 45000 });
     assert.equal(await receivedMessage.count(), 1, 'Account B must render the incoming message exactly once.');
     const realtime = await accountB.page.evaluate(() => ({
-      appChannel: (() => { const channel = eval('state.channel'); return { topic: channel?.topic || null, state: channel?.state || null, joined: typeof channel?.isJoined === 'function' ? channel.isJoined() : null, bindings: Array.isArray(channel?.bindings) ? channel.bindings.map(binding => ({ type: binding.type, event: binding.filter?.event, schema: binding.filter?.schema, table: binding.filter?.table, filter: binding.filter?.filter })) : null }; })(),
+      appChannel: (() => { const channel = eval('state.channel'); return { topic: channel?.topic || null, state: channel?.state || null, private: channel?.params?.config?.private === true, joined: typeof channel?.isJoined === 'function' ? channel.isJoined() : null, bindings: Array.isArray(channel?.bindings) ? channel.bindings.map(binding => ({ type: binding.type, event: binding.filter?.event, schema: binding.filter?.schema, table: binding.filter?.table, filter: binding.filter?.filter })) : null }; })(),
+      typingChannel: (() => { const channel = eval('state.typingChannel'); return { topic: channel?.topic || null, state: channel?.state || null, private: channel?.params?.config?.private === true, joined: typeof channel?.isJoined === 'function' ? channel.isJoined() : null }; })(),
       status: eval('state.realtimeStatus'),
       lastEvent: eval('state.diagnostics.lastRealtimeEvent'),
       lastRealtimeConversation: eval('state.diagnostics.lastRealtimeConversationId'),
@@ -725,6 +745,9 @@ try {
     console.log('BROWSER_E2E_APP_CHANNEL_DIAGNOSTICS=' + JSON.stringify(realtime.appChannel));
     console.log('BROWSER_E2E_OBSERVER_DIAGNOSTICS=' + JSON.stringify({ observer: realtime.observer, filteredObserver: realtime.filteredObserver, appStatus: realtime.status, appLastEvent: realtime.lastEvent }));
     assert.equal(realtime.status, 'SUBSCRIBED', 'Account B must be subscribed to Supabase Realtime.');
+    assert.equal(realtime.appChannel?.private, true, 'Application conversation channel must be authorized as a private Realtime channel.');
+    assert.equal(realtime.typingChannel?.private, true, 'Typing channel must be private.');
+    assert.equal(realtime.typingChannel?.state, 'joined', 'Typing private channel must join successfully for a conversation member.');
     assert.equal(realtime.activeConversation, conversation, 'Account B must have the expected conversation active.');
     assert.equal(realtime.observer?.status, 'SUBSCRIBED', 'Independent Realtime observer must be subscribed.');
     assert.equal(realtime.observer?.event?.conversationId, conversation, 'Unfiltered Realtime observer must receive the test insert.');
@@ -732,6 +755,12 @@ try {
     assert.equal(realtime.filteredObserver?.event?.conversationId, conversation, 'Independent UUID-filtered observer must receive the test insert.');
     assert.equal(realtime.lastEvent, 'INSERT', 'Application channel must receive the message through Realtime, not only polling.');
     assert.equal(realtime.lastRealtimeConversation, conversation, 'Application Realtime handler must record only its active conversation.');
+    const typingSend = await accountB.page.evaluate(async () => {
+      const channel = eval('state.typingChannel');
+      const result = await channel.send({ type: 'broadcast', event: 'typing', payload: { user_id: eval('state.user.id'), name: 'E2E', is_typing: true } });
+      return result === 'ok' || result?.status === 'ok';
+    });
+    assert.equal(typingSend, true, 'A verified conversation member must be allowed to broadcast on the private typing topic.');
 
     console.log('BROWSER_E2E_STEP=verify conversation search lazy-loads only after explicit UI interaction');
     const searchWasPreloaded = await accountB.page.evaluate(

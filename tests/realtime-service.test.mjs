@@ -21,7 +21,13 @@ function fakeClient() {
       channels.push(channel);
       return channel;
     },
-    async removeChannel(channel) { removed.push(channel); return "ok"; }
+    async removeChannel(channel) { removed.push(channel); return "ok"; },
+    auth: {
+      async getSession() {
+        return { data: { session: { access_token: "synthetic-user-1-jwt", user: { id: "user-1" } } }, error: null };
+      }
+    },
+    realtime: { async setAuth() {} }
   };
   return { client, channels, removed };
 }
@@ -155,6 +161,9 @@ test("releaseUser removes only subscriptions owned by the requested authenticate
   await service.subscribe(options({
     key: "typing:conversation-1", topic: "typing:conversation-1"
   }));
+  fake.client.auth.getSession = async () => ({
+    data: { session: { access_token: "synthetic-user-2-jwt", user: { id: "user-2" } } }, error: null
+  });
   await service.subscribe(options({
     key: "personal:user-2", topic: "personal:user-2", userId: "user-2",
     conversationId: null, generation: null
@@ -244,11 +253,11 @@ test("service rejects unscoped subscriptions and duplicate topics", async () => 
 test("a failed configuration fences its topic until cleanup finishes", async () => {
   const fake = fakeClient();
   const removal = deferred();
-  fake.client.removeChannel = channel => { fake.removed.push(channel); return removal.promise; };
+  const removalStarted = deferred();
+  fake.client.removeChannel = channel => { fake.removed.push(channel); removalStarted.resolve(); return removal.promise; };
   const service = RealtimeService.create({ supabaseClient: fake.client });
   const failed = service.subscribe(options({ configure() { throw new Error("configuration failed"); } }));
-  await Promise.resolve();
-  await Promise.resolve();
+  await removalStarted.promise;
   const replacement = service.subscribe(options({ key: "conversation:replacement", conversationId: "replacement" }));
   await Promise.resolve();
   await Promise.resolve();
@@ -280,4 +289,86 @@ test("destroy permanently closes the service and releases all channels", async (
   assert.equal(service.size, 0);
   await assert.rejects(service.subscribe(options()), /disposed/);
   assert.equal(fake.removed.length, 1);
+});
+
+
+test("protected application topics are always created as private Realtime channels", async () => {
+  const fake = fakeClient();
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  const topics = [
+    "chat:conversation-1",
+    "typing:conversation-1",
+    "profile-updates:user-1",
+    "personal-chat-data:user-1",
+    "user-notifications:user-1",
+    "conversation-images:user-1",
+    "status-workspace:user-1"
+  ];
+  for (const [index, topic] of topics.entries()) {
+    await service.subscribe(options({
+      key: "private-" + index,
+      topic,
+      channelConfig: { config: { private: false, broadcast: { self: true } } }
+    }));
+    assert.equal(fake.channels[index].config.config.private, true, topic + " must be private");
+    assert.deepEqual(fake.channels[index].config.config.broadcast, { self: true });
+  }
+  await service.subscribe(options({
+    key: "presence:user-1",
+    topic: "online-users",
+    channelConfig: { config: { private: false, presence: { key: "user-1" } } }
+  }));
+  assert.equal(fake.channels.at(-1).config.config.private, true, "shared presence must be private to active members");
+  await service.subscribe(options({ key: "public-lobby", topic: "public-lobby", channelConfig: { config: { broadcast: { self: true } } } }));
+  assert.equal(fake.channels.at(-1).config.config.private, undefined, "unclassified public topics retain their configured access mode");
+  await service.destroy();
+});
+
+
+test("private channels synchronize the authenticated user JWT before channel creation", async () => {
+  const fake = fakeClient();
+  const order = [];
+  fake.client.auth = {
+    async getSession() {
+      order.push("getSession");
+      return { data: { session: { access_token: "synthetic-user-jwt", user: { id: "user-1" } } }, error: null };
+    }
+  };
+  fake.client.realtime = {
+    async setAuth(token) { order.push("setAuth:" + token); }
+  };
+  const originalChannel = fake.client.channel.bind(fake.client);
+  fake.client.channel = (topic, config) => {
+    order.push("channel");
+    return originalChannel(topic, config);
+  };
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  await service.subscribe(options());
+  assert.deepEqual(order, ["getSession", "setAuth:synthetic-user-jwt", "channel"]);
+  await service.destroy();
+});
+
+test("private channel auth fails closed when the session belongs to another user", async () => {
+  const fake = fakeClient();
+  fake.client.auth = {
+    async getSession() {
+      return { data: { session: { access_token: "wrong-user-jwt", user: { id: "user-2" } } }, error: null };
+    }
+  };
+  fake.client.realtime = { async setAuth() {} };
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  await assert.rejects(service.subscribe(options()), /does not match the subscription owner/);
+  assert.equal(fake.channels.length, 0);
+  await service.destroy();
+});
+
+
+test("private channel auth fails closed when the Supabase Auth client is missing", async () => {
+  const fake = fakeClient();
+  fake.client.auth = null;
+  const service = RealtimeService.create({ supabaseClient: fake.client });
+  await assert.rejects(service.subscribe(options()), /authenticated Supabase Auth client/);
+  assert.equal(fake.channels.length, 0, "a protected channel must not be created without Auth");
+  assert.equal(service.size, 0);
+  await service.destroy();
 });

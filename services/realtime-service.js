@@ -18,6 +18,35 @@
     const retiringTopics = new Map();
     let disposed = false;
 
+    function channelConfigFor(topic, supplied) {
+      const protectedTopic = /^(?:chat:|typing:|profile-updates:|personal-chat-data:|user-notifications:|conversation-images:|status-workspace:|online-users$)/.test(topic);
+      if (!protectedTopic) return supplied;
+      const current = supplied && typeof supplied === "object" ? supplied : {};
+      const config = current.config && typeof current.config === "object" ? current.config : {};
+      return { ...current, config: { ...config, private: true } };
+    }
+
+    async function ensurePrivateChannelAuth(topic, identity) {
+      if (!/^(?:chat:|typing:|profile-updates:|personal-chat-data:|user-notifications:|conversation-images:|status-workspace:|online-users$)/.test(topic)) return;
+      if (!client.auth) {
+        throw new Error("Private Realtime channels require an authenticated Supabase Auth client");
+      }
+      if (typeof client.auth.getSession !== "function"
+        || typeof client.realtime?.setAuth !== "function") {
+        throw new Error("Private Realtime channels require Supabase Auth session and Realtime setAuth support");
+      }
+      const result = await client.auth.getSession();
+      if (result?.error) throw result.error;
+      const session = result?.data?.session;
+      if (!session?.access_token || !session?.user?.id) {
+        throw new Error("Private Realtime channel requires an authenticated access token");
+      }
+      if (String(session.user.id) !== identity.userId) {
+        throw new Error("Private Realtime session user does not match the subscription owner");
+      }
+      await client.realtime.setAuth(session.access_token);
+    }
+
     function identityOf(options) {
       return {
         userId: String(options.userId),
@@ -125,7 +154,8 @@
 
         let channel;
         try {
-          channel = client.channel(topic, options.channelConfig);
+          await ensurePrivateChannelAuth(topic, identity);
+          channel = client.channel(topic, channelConfigFor(topic, options.channelConfig));
           request.channel = channel;
           const entry = {
             key, topic, identity, channel, pending: false,
@@ -159,8 +189,12 @@
           }
 
           subscriptions.set(key, entry);
-          configuredChannel.subscribe(status => {
+          configuredChannel.subscribe((status, error) => {
             if (!isCurrent()) return;
+            if (error) {
+              try { root.BizmindDiagnostics?.capture?.(error, { category: "realtime", operation: "subscription-error", topic, status }); } catch (_) {}
+              try { root.console?.error?.("[Realtime] channel subscription error", topic, error?.message || error); } catch (_) {}
+            }
             if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
               try { root.BizmindDiagnostics?.capture?.(new Error("Realtime channel status: " + status), {
                 category: "realtime", operation: "subscription-status", status
@@ -168,7 +202,7 @@
             }
             if (typeof options.onStatus === "function") {
               try {
-                const result = options.onStatus(status, handle);
+                const result = options.onStatus(status, handle, error || null);
                 if (result && typeof result.then === "function") {
                   result.catch(error => warn("Realtime status handler failed for " + key + ":", error));
                 }
@@ -181,6 +215,8 @@
           });
           return handle;
         } catch (error) {
+          try { root.BizmindDiagnostics?.capture?.(error, { category: "realtime", operation: "subscribe", topic }); } catch (_) {}
+          try { root.console?.error?.("[Realtime] channel setup failed", topic, error?.message || error); } catch (_) {}
           if (subscriptions.get(key) === request) subscriptions.delete(key);
           if (channel) await removeTrackedChannel(channel, key, topic);
           throw error;

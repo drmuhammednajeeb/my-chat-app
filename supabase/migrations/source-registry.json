@@ -16,10 +16,10 @@
   },
   "sourceSets": {
     "productionLedgerMigrations": 65,
-    "canonicalCliMigrationFiles": 83,
+    "canonicalCliMigrationFiles": 84,
     "archiveSqlFiles": 12,
     "duplicatePairs": 0,
-    "testOnlyFixtureCount": 29,
+    "testOnlyFixtureCount": 30,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -49,9 +49,10 @@
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
     ],
-    "forwardReconciliationMigrations": 17,
+    "forwardReconciliationMigrations": 18,
     "unresolvedProductionEntries": 2,
     "stage3RemediationMigrationCount": 1,
     "alternateVersionProductionEntries": 3
@@ -65,7 +66,7 @@
     "Folded historical versions remain explicit no-op migrations with provenance notes.",
     "No real administrator identity is hardcoded or seeded; synthetic admin seed exists only in a test fixture.",
     "Pending migrations remain gated until their own clean disposable replay, catalog parity review, and explicit approval; PR #165 is the explicitly approved exception recorded in productionMigrations.",
-    "The 81-file CLI stream contains 65 mapped production-ledger migrations, 15 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
+    "The 84-file CLI stream contains 65 mapped production-ledger migrations, 18 pending forward-reconciliation migrations, and one isolated Stage 3 remediation migration; two additional applied production versions remain explicit source-recovery gaps."
   ],
   "productionMigrations": [
     {
@@ -2157,12 +2158,24 @@
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
       "productionApplied": false
+    },
+    {
+      "version": "20270101180000",
+      "name": "harden_critical_security_paths",
+      "path": "supabase/migrations/20270101180000_harden_critical_security_paths.sql",
+      "gitBlobSha": "2387020994e3bcac00aef0d2cc3e639575536a72",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "executionPolicy": "REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED",
+      "purpose": "Move five privileged public RPC implementations into app_private behind SECURITY INVOKER wrappers and locked membership checks; enforce profile-status expiry/deletion ACLs, validate private reply previews server-side, and scope private Realtime authorization to active members and topic owners.",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE",
+      "productionApplied": false
     }
   ],
   "forwardMigrationPolicy": {
-    "description": "Seventeen canonical forward migration versions remain unapplied. Three corresponding feature migrations are already present in the production ledger under alternate version numbers and require source/version reconciliation before any replay. Two historical applied versions remain explicit source-recovery gaps.",
+    "description": "Eighteen canonical forward migration versions remain unapplied. Three corresponding feature migrations are already present in the production ledger under alternate version numbers and require source/version reconciliation before any replay. Two historical applied versions remain explicit source-recovery gaps.",
     "productionLedgerCount": 65,
-    "pendingForwardCount": 17,
+    "pendingForwardCount": 18,
     "executionAuthorized": false,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
     "productionApplied": false,
@@ -2170,7 +2183,9 @@
     "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
     "localRuntimeCompletedAt": "2026-12-03T05:31:53Z",
     "localRuntimeSqlFilesExecuted": 102,
-    "pendingCurrentMainlineValidation": []
+    "pendingCurrentMainlineValidation": [
+      "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
+    ]
   },
   "validationEvidence": {
     "runtime": {

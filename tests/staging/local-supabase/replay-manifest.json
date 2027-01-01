@@ -3,11 +3,11 @@
   "mode": "DESIGN_ONLY",
   "status": "BLOCKED",
   "sourceCoverage": {
-    "sqlFiles": 83,
-    "mappedSources": 83,
+    "sqlFiles": 84,
+    "mappedSources": 84,
     "identicalDuplicateCopiesExcluded": 0,
     "allSourcesMappedOrExplicitlyExcluded": true,
-    "testOnlySqlFixtures": 29,
+    "testOnlySqlFixtures": 30,
     "testOnlySqlFixturePaths": [
       "tests/staging/local-supabase/fixtures/20261107152550_official_forever_membership_numbers_manual_verification.sql",
       "tests/staging/local-supabase/fixtures/20261107153110_anchor_initial_official_membership_verification_by_number.sql",
@@ -37,19 +37,20 @@
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
     ],
     "mappedSourcesReplacedByFixtures": 2,
     "executedMappedSources": 77,
     "executedTestOnlySqlFixtures": 25,
     "executedSqlFiles": 102,
     "localRuntimeStatus": "PASSED_DISPOSABLE_LOCAL_SUPABASE",
-    "candidateMappedSources": 81,
-    "candidateTestOnlySqlFixtures": 29,
-    "candidateSqlFiles": 110,
+    "candidateMappedSources": 82,
+    "candidateTestOnlySqlFixtures": 30,
+    "candidateSqlFiles": 112,
     "localRuntimeRunId": 47042923622,
     "localRuntimeCommit": "5821970fda3cc0c8634ba752d47b8ceaae16bced",
-    "testOnlyFixtureCount": 29,
+    "testOnlyFixtureCount": 30,
     "localRuntimeCompletedAt": "2026-12-03T05:31:53Z"
   },
   "execution": {
@@ -968,6 +969,24 @@
       ],
       "blockedBy": [],
       "parityNote": "Rollback-only authenticated probes verify all-member visibility, selected-recipient visibility, excluded-member denial for both rows and private media, atomic audience creation, candidate enumeration, and direct INSERT denial."
+    },
+    {
+      "nodeId": "security.critical-paths-9-10-11-13-forward",
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSources": [
+        "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Forward-only hardening for critical paths 9/10/11/13. Public RPCs become invoker wrappers over postgres-owned private implementations; status writes lock verified membership; expiry and deletion ACLs are server-enforced; private reply previews are server-derived; protected Realtime topics are private and scoped. Production remains unchanged."
+    },
+    {
+      "nodeId": "test-fixture.critical-security-paths-runtime",
+      "status": "TEST_ONLY_POST_FORWARD_CRITICAL_SECURITY_ASSERTIONS_PENDING",
+      "testSources": [
+        "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      ],
+      "blockedBy": [],
+      "parityNote": "Rollback-only authenticated runtime probes use synthetic users to verify invoker/definer boundaries, row locks, expiry/deletion controls, authoritative private quote previews, and rejection of forged quote content."
     }
   ],
   "duplicateSelection": {
@@ -1346,6 +1365,18 @@
     },
     {
       "path": "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
+      "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "supabase/migrations/20270101180000_harden_critical_security_paths.sql",
+      "status": "FORWARD_RECONCILIATION_NOT_APPLIED",
+      "blockedBy": [],
+      "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"
+    },
+    {
+      "path": "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql",
       "status": "TEST_ONLY_POST_FORWARD_ASSERTION",
       "blockedBy": [],
       "localRuntimeStatus": "PENDING_DISPOSABLE_LOCAL_SUPABASE"

@@ -14,16 +14,17 @@
       "execution": "NEVER_EXECUTE"
     },
     "duplicateActiveCopies": 0,
-    "forwardReconciliationMigrations": 17,
-    "canonicalCliMigrationFiles": 83,
-    "testOnlyFixtureCount": 29,
+    "forwardReconciliationMigrations": 18,
+    "canonicalCliMigrationFiles": 84,
+    "testOnlyFixtureCount": 30,
     "testOnlyFixturePaths": [
       "tests/staging/local-supabase/fixtures/message-visibility-extensions.assert.sql",
       "tests/staging/local-supabase/fixtures/self-chat-membership-rls.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-viewers.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/profile-status-audience.runtime.test.sql",
       "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.assert.sql",
-      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql"
+      "tests/staging/local-supabase/fixtures/message-visibility-unlimited-hide.runtime.test.sql",
+      "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
     ],
     "stage3RemediationMigrationCount": 1
   },
@@ -1878,6 +1879,55 @@
       ],
       "blockedBy": [],
       "note": "Forward-only replacement of the per-user hide policy. Retains auth.uid ownership, active membership, conversation membership, and live-message checks; removes only the 15-minute predicate. The secure author-only global-delete RPC remains unchanged and database-enforced within 15 minutes. Runtime validation is pending in disposable local Supabase; production is untouched."
+    },
+    {
+      "id": "security.critical-paths-9-10-11-13-forward",
+      "source": [
+        "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
+      ],
+      "provides": [
+        "public profile-status, viewer, candidate and secure-delete RPCs are SECURITY INVOKER wrappers",
+        "app_private SECURITY DEFINER implementations are postgres-owned and authenticated-only",
+        "profile_statuses expires_at is server-derived; authenticated direct INSERT/UPDATE are revoked",
+        "private_reply_contexts quoted_content matches the authoritative source-message preview",
+        "protected Realtime topics require private channels and topic-scoped authorization"
+      ],
+      "requires": [
+        "security.profile-status-audience-forward",
+        "security.privileged-rpc-active-membership-forward",
+        "chat.message-visibility-pins-and-delete",
+        "chat.workspaces"
+      ],
+      "status": "FORWARD_RECONCILIATION_SOURCE_REVIEWED_RUNTIME_PENDING",
+      "testSource": [
+        "supabase/migrations/20270101180000_harden_critical_security_paths.sql"
+      ],
+      "blockedBy": [],
+      "note": "Forward-only hardening for critical paths 9/10/11/13. Public RPCs become invoker wrappers over postgres-owned private implementations; status writes lock verified membership; expiry and deletion ACLs are server-enforced; private reply previews are server-derived; protected Realtime topics are private and scoped. Production remains unchanged."
+    },
+    {
+      "id": "test-fixture.critical-security-paths-runtime",
+      "source": [
+        "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      ],
+      "provides": [
+        "private RPC wrapper/implementation ownership and execute ACL assertions",
+        "active verified member lock and group ownership transfer lock assertions",
+        "status expiry invariants and owner-only deletion",
+        "private reply preview matching for plain text, current/legacy stickers and attachment-only messages",
+        "forged quoted_content denial"
+      ],
+      "requires": [
+        "security.critical-paths-9-10-11-13-forward",
+        "test-fixture.direct-chat-runtime",
+        "test-fixture.profile-status-audience-runtime"
+      ],
+      "status": "TEST_ONLY_POST_FORWARD_CRITICAL_SECURITY_ASSERTIONS_PENDING",
+      "testSource": [
+        "tests/staging/local-supabase/fixtures/critical-security-paths.runtime.test.sql"
+      ],
+      "blockedBy": [],
+      "note": "Rollback-only authenticated runtime probes use synthetic users to verify invoker/definer boundaries, row locks, expiry/deletion controls, authoritative private quote previews, and rejection of forged quote content."
     }
   ],
   "explicitEdges": [
@@ -2936,6 +2986,34 @@
     [
       "chat.latest-visible-conversation-previews",
       "chat.message-visibility-unlimited-hide"
+    ],
+    [
+      "security.profile-status-audience-forward",
+      "security.critical-paths-9-10-11-13-forward"
+    ],
+    [
+      "security.privileged-rpc-active-membership-forward",
+      "security.critical-paths-9-10-11-13-forward"
+    ],
+    [
+      "chat.message-visibility-pins-and-delete",
+      "security.critical-paths-9-10-11-13-forward"
+    ],
+    [
+      "chat.workspaces",
+      "security.critical-paths-9-10-11-13-forward"
+    ],
+    [
+      "security.critical-paths-9-10-11-13-forward",
+      "test-fixture.critical-security-paths-runtime"
+    ],
+    [
+      "test-fixture.direct-chat-runtime",
+      "test-fixture.critical-security-paths-runtime"
+    ],
+    [
+      "test-fixture.profile-status-audience-runtime",
+      "test-fixture.critical-security-paths-runtime"
     ]
   ],
   "blockers": [
@@ -3194,7 +3272,7 @@
     "productionDataAllowed": false,
     "canonicalSqlMutationAllowed": false,
     "costBearingResourcesAllowed": false,
-    "forwardReconciliationMigrations": 17,
+    "forwardReconciliationMigrations": 18,
     "forwardMigrationExecutionAuthorized": false
   },
   "archiveSources": [
