@@ -23,7 +23,8 @@ BEGIN
   VALUES ('group','Critical security runtime group',v_a)
   RETURNING id INTO v_group;
   INSERT INTO public.conversation_members(conversation_id,user_id,role)
-  VALUES (v_group,v_a,'owner'),(v_group,v_b,'member');
+  VALUES (v_group,v_a,'owner'),(v_group,v_b,'member'),
+         (v_group,current_setting('app.test.critical_user_unverified')::uuid,'admin');
 
   INSERT INTO public.conversations(type,title,created_by)
   VALUES ('direct',NULL,v_a)
@@ -121,6 +122,14 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',current_setting('app.test.critical_user_suspended'),true);
   IF app_private.is_active_verified_member() THEN
     RAISE EXCEPTION 'suspended synthetic member passed strict eligibility';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',v_a::text,true);
+  IF NOT app_private.can_manage_conversation(v_group) THEN
+    RAISE EXCEPTION 'eligible group owner was denied group management';
+  END IF;
+  PERFORM set_config('request.jwt.claim.sub',current_setting('app.test.critical_user_unverified'),true);
+  IF app_private.can_manage_conversation(v_group) THEN
+    RAISE EXCEPTION 'unverified group administrator passed management eligibility';
   END IF;
   PERFORM set_config('request.jwt.claim.sub',v_a::text,true);
 
