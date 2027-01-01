@@ -548,6 +548,8 @@ test('post-forward runtime assertions are ordered after their matching security 
   assert.ok(signupAssertions.requires.includes(signupGuard.id));
   assert.ok(signupAssertions.requires.includes('test-fixture.admin-auth-seed'));
   assert.ok(dag.explicitEdges.some(([from, to]) => from === 'test-fixture.admin-auth-seed' && to === signupAssertions.id));
+  assert.ok(dag.nodes.some(node => node.id === 'performance.profile-status-viewer-fk-index' && node.source.includes('supabase/migrations/20270102100000_index_profile_status_views_viewer_id.sql')));
+  assert.ok(dag.nodes.some(node => node.id === 'test-fixture.profile-status-viewer-fk-index' && node.source.includes('tests/staging/local-supabase/fixtures/profile-status-viewer-fk-index.assert.sql')));
   assert.ok(dag.nodes.some(node => node.id === 'chat.auto-cleanup-100h' && node.source.includes('supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql')));
   assert.ok(dag.nodes.some(node => node.id === 'test-fixture.message-auto-cleanup' && node.source.includes('tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql')));
   assert.ok(dag.explicitEdges.some(([from, to]) => from === direct.id && to === 'test-fixture.direct-chat-concurrency'));
@@ -558,7 +560,7 @@ test('post-forward runtime assertions are ordered after their matching security 
   ]) assert.ok(manifest.sourceCoverage.testOnlySqlFixturePaths.includes(path));
   assert.equal(manifest.sourceCoverage.executedTestOnlySqlFixtures, 30);
   assert.equal(manifest.sourceCoverage.executedSqlFiles, 112);
-  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 112);
+  assert.equal(manifest.sourceCoverage.candidateSqlFiles, 114);
   assert.ok(dag.nodes.some(node => node.id === 'chat.auto-cleanup-100h' && node.source.includes('supabase/migrations/20261117130000_message_auto_cleanup_100h_storage.sql')));
   assert.ok(dag.nodes.some(node => node.id === 'test-fixture.message-auto-cleanup' && node.source.includes('tests/staging/local-supabase/fixtures/message-auto-cleanup.assert.sql')));
   assert.ok(dag.nodes.find(node => node.id === 'chat.auto-cleanup-100h').testSource.includes('tests/staging/local-supabase/message-auto-cleanup-storage-runtime.mjs'));
@@ -932,7 +934,7 @@ test('production migration ledger and disposable replay evidence remain internal
   assert.equal(registry.forwardMigrationPolicy.mappedProductionSourceCount, 65);
   assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 13);
   assert.equal(registry.forwardMigrationPolicy.appliedAlternateVersionCount, 5);
-  assert.equal(dag.safety.forwardReconciliationMigrations, 18);
+  assert.equal(dag.safety.forwardReconciliationMigrations, 19);
   assert.equal(dag.safety.forwardMigrationExecutionAuthorized, false);
   assert.equal(dag.runtimeEvidence.workflowRunId, 53203709371);
   assert.equal(dag.runtimeEvidence.commit, 'b2d625ea0da2afc895faeca48419d6e7b51845f7');
