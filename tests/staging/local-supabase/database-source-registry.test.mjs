@@ -13,7 +13,7 @@ test('production registry records applied PR165 migrations and seventeen pending
   const registry = JSON.parse(await readFile(registryPath, 'utf8'));
   assert.equal(registry.schemaVersion, 3);
   assert.equal(registry.registryStatus, 'CANONICAL_SOURCE_STREAM_ASSEMBLED_REVIEW_REQUIRED');
-  assert.equal(registry.productionDatabase.migrationCount, 67);
+  assert.equal(registry.productionDatabase.migrationCount, 70);
   assert.equal(registry.productionMigrations.length, 65);
   assert.equal(registry.sourceSets.productionLedgerMigrations, 65);
   assert.equal(registry.sourceSets.canonicalCliMigrationFiles, 83);
@@ -26,6 +26,8 @@ test('production registry records applied PR165 migrations and seventeen pending
   const stage3Bytes = await readFile(path.join(root, stage3.path));
   assert.equal(blobSha(stage3Bytes), stage3.gitBlobSha, 'Stage 3 remediation blob mismatch');
   assert.equal(registry.forwardMigrations.length, 17);
+  assert.equal(registry.alternateVersionProductionEntries.length, 3);
+  assert.deepEqual(registry.alternateVersionProductionEntries.map(item => item.productionVersion), ['20261207213221', '20261207213227', '20261212021340']);
   assert.equal(registry.forwardMigrationPolicy.productionLedgerCount, 65);
   assert.equal(registry.forwardMigrationPolicy.pendingForwardCount, 17);
   assert.equal(registry.forwardMigrationPolicy.executionAuthorized, false);
@@ -125,7 +127,15 @@ test('production registry records applied PR165 migrations and seventeen pending
       assert.equal(migration.localRuntimeCommit, 'c87c871f4474a9f2bd99d6ce422c8e36cb6d578f');
       assert.equal(migration.productionApplied, false);
       assert.deepEqual(migration.blockedBy, []);
-    } else if (migration.version === '20261207090000' || migration.version === '20261207100000' || migration.version === '20261212000000' || migration.version === '20261219090000') {
+    } else if (migration.version === '20261207090000' || migration.version === '20261207100000' || migration.version === '20261212000000') {
+      assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
+      assert.equal(migration.productionApplied, false);
+      assert.equal(migration.productionAppliedUnderAlternateVersion, true);
+      assert.match(migration.alternateProductionVersion, /^\\d{14}$/);
+      assert.equal(migration.alternateVersionReconciliationRequired, true);
+      assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
+      assert.deepEqual(migration.blockedBy, []);
+    } else if (migration.version === '20261219090000') {
       assert.equal(migration.localRuntimeStatus, 'PENDING_DISPOSABLE_LOCAL_SUPABASE');
       assert.equal(migration.productionApplied, false);
       assert.equal(migration.executionPolicy, 'REVIEW_REQUIRED_NOT_EXECUTION_AUTHORIZED');
@@ -139,6 +149,19 @@ test('production registry records applied PR165 migrations and seventeen pending
     const bytes = await readFile(path.join(root, migration.path));
     assert.equal(blobSha(bytes), migration.gitBlobSha, 'forward migration blob mismatch: ' + migration.path);
     assert.equal(registry.productionMigrations.some(item => item.version === migration.version), false);
+  }
+
+  for (const alias of registry.alternateVersionProductionEntries) {
+    assert.match(alias.productionVersion, /^\\d{14}$/);
+    assert.match(alias.canonicalVersion, /^\\d{14}$/);
+    assert.ok(alias.name && alias.note);
+    assert.equal(alias.status, 'APPLIED_NAME_MATCHED_ALTERNATE_VERSION_CATALOG_PARITY_REVIEWED');
+    const migration = registry.forwardMigrations.find(item => item.version === alias.canonicalVersion);
+    assert.ok(migration, 'alternate ledger entry must have a canonical source');
+    assert.equal(migration.name, alias.name);
+    assert.equal(migration.alternateProductionVersion, alias.productionVersion);
+    const bytes = await readFile(path.join(root, alias.canonicalSourcePath));
+    assert.equal(blobSha(bytes), migration.gitBlobSha, 'alternate version source blob mismatch: ' + alias.canonicalSourcePath);
   }
 
   for (const source of registry.sourceFiles) {
