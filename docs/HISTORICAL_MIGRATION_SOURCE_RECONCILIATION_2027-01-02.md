@@ -72,3 +72,5 @@ This PR closes the two explicit historical source-recovery gaps and verifies all
 - Production remains untouched; no migration is authorized by this PR.
 
 The one normalized body comparison records both byte lengths (production statement 1,027 characters; canonical source 1,028 characters) and confirms the only difference is the canonical file's final LF.
+
+The automated registry checks also verify each alternate entry's production/canonical source mapping, stored statement count, Git blob comparison type, and the absence of unresolved ledger entries.
