@@ -128,3 +128,14 @@ Measured after extraction:
 
 This is a bounded first extraction, not completion of the JavaScript architecture program. Browser-level authentication and reset-flow regression remains a required acceptance gate.
 
+
+## 9. Implemented extraction — password reset request orchestration
+
+**Module:** `modules/password-reset-request.js`  
+**Focused tests:** `tests/password-reset-request.test.mjs`
+
+The request orchestration is separated from the inline Core script. The module owns email validation, active-cooldown short-circuiting, pending UI transition, the `authService.resetPasswordForEmail` call, timeout delegation, success messaging, cooldown start, and failure-state restoration. Auth service, cooldown operations, timeout wrapper, redirect resolver and UI effects are injected; the module performs no direct global or DOM lookup.
+
+The existing Core function remains a narrow compatibility wrapper, and the existing button listener remains unchanged. The controller is composed only after both password-reset modules have loaded. The Service Worker shell cache advances to `v125` and precaches the new controller.
+
+No auth provider, redirect target, timeout duration, Arabic user-facing copy, or cooldown policy is changed.
