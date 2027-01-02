@@ -320,6 +320,18 @@
       "dependencyMode": "injected"
     },
     {
+      "path": "modules/message-pin-store.js",
+      "loadOrder": 34,
+      "dependsOn": [],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/message-history-index.js",
+      "loadOrder": 35,
+      "dependsOn": [],
+      "dependencyMode": "injected"
+    },
+    {
       "path": "modules/conversation-workspace.js",
       "loadOrder": 36,
       "dependsOn": [
@@ -675,15 +687,48 @@
       "dependencyMode": "injected"
     },
     {
-      "path": "modules/message-pin-store.js",
-      "loadOrder": 34,
-      "dependsOn": [],
+      "path": "modules/password-reset-cooldown.js",
+      "loadOrder": 61,
+      "dependsOn": [
+        "deps.storage",
+        "deps.now",
+        "deps.setInterval",
+        "deps.clearInterval",
+        "deps.getEmail",
+        "deps.getButton",
+        "deps.getLabel"
+      ],
       "dependencyMode": "injected"
     },
     {
-      "path": "modules/message-history-index.js",
-      "loadOrder": 35,
-      "dependsOn": [],
+      "path": "modules/password-reset-request.js",
+      "loadOrder": 62,
+      "dependsOn": [
+        "deps.getEmail",
+        "deps.getEmailInput",
+        "deps.getButton",
+        "deps.readExpiry",
+        "deps.updateCooldown",
+        "deps.startCooldown",
+        "deps.authService",
+        "deps.withTimeout",
+        "deps.getRedirectTo",
+        "deps.clearError",
+        "deps.showProgress",
+        "deps.now"
+      ],
+      "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/auth-mode-controller.js",
+      "loadOrder": 63,
+      "dependsOn": [
+        "deps.setModeState",
+        "deps.setAuthLightState",
+        "deps.getElement",
+        "deps.updatePasswordStrength",
+        "deps.updateResetCooldown"
+      ],
       "dependencyMode": "injected"
     }
   ]

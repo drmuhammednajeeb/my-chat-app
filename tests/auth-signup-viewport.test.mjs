@@ -3,17 +3,19 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
 
-const [html, css, sw, versionJson] = await Promise.all([
+const [html, css, sw, versionJson, authModeSource] = await Promise.all([
   readFile(new URL("../index.html", import.meta.url), "utf8"),
   readFile(new URL("../modules/responsive-layout.css", import.meta.url), "utf8"),
   readFile(new URL("../service-worker.js", import.meta.url), "utf8"),
-  readFile(new URL("../version.json", import.meta.url), "utf8")
+  readFile(new URL("../version.json", import.meta.url), "utf8"),
+  readFile(new URL("../modules/auth-mode-controller.js", import.meta.url), "utf8")
 ]);
 const release = JSON.parse(versionJson);
 
 test("signup form exposes a real submit control inside the auth form", () => {
   assert.match(html, /<div id="auth" class="auth-screen">[\s\S]*?<form id="authForm"[^>]*>[\s\S]*?<button id="authSubmit"[^>]*type="submit"/);
-  assert.match(html, /function setAuthMode\(mode\)[\s\S]*?\$\('authSubmit'\)\.textContent=signup\?/);
+  assert.match(html, /function setAuthMode\(mode\)[\s\S]*?return authModeController\.setMode\(mode\)/);
+  assert.match(authModeSource, /getElement\('authSubmit'\)\.textContent=signup\?/);
 });
 
 test("auth layer is a fixed, explicitly scrollable touch scrollport", () => {
@@ -42,7 +44,7 @@ test("submit button is a normal full-width control, not a sticky overlay", () =>
 });
 
 test("service worker cache is invalidated for the corrected auth stylesheet", () => {
-  assert.match(sw, /const CACHE_VERSION = "v123";/);
+  assert.match(sw, /const CACHE_VERSION = "v126";/);
   assert.match(html, new RegExp('app-version" content="' + release.version.split(".").join("\\.") + '"'));
 });
 

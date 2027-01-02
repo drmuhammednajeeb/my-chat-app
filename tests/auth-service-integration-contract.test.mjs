@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const htmlFiles = ["index.html", "index.template.html"];
+const passwordResetRequest = read("modules/password-reset-request.js");
 
 test("both browser entry documents load the Auth service after Supabase SDK and before app bootstrap", () => {
   for (const path of htmlFiles) {
@@ -21,10 +22,12 @@ test("browser entry documents contain no direct Supabase Auth SDK calls", () => 
   for (const path of htmlFiles) {
     const html = read(path);
     assert.doesNotMatch(html, /supabaseClient\.auth\./, path + " bypasses the Auth service");
-    for (const method of ["getSession","signUp","signInWithPassword","signOut","resetPasswordForEmail","resend","onAuthStateChange"]) {
+    for (const method of ["getSession","signUp","signInWithPassword","signOut","resend","onAuthStateChange"]) {
       assert.match(html, new RegExp("authService\\." + method + "\\("), path + " does not route " + method + " through the service");
     }
   }
+  assert.match(passwordResetRequest, /authService\.resetPasswordForEmail\(/, "password reset request module must call the injected Auth service");
+  assert.match(read("index.html"), /passwordResetRequestController = window\.BizmindPasswordResetRequest\.create\([\s\S]*?authService,/, "entrypoint must inject the Auth service into the request controller");
 });
 
 test("Auth state lifecycle and membership gate remain present after service wiring", () => {
@@ -39,6 +42,6 @@ test("Auth state lifecycle and membership gate remain present after service wiri
 
 test("offline shell precaches the Auth service under a rotated cache version", () => {
   const sw = read("service-worker.js");
-  assert.match(sw, /const CACHE_VERSION = "v123"/);
+  assert.match(sw, /const CACHE_VERSION = "v126"/);
   assert.match(sw, /new URL\("\.\/services\/auth-service\.js", base\)\.href/);
 });
