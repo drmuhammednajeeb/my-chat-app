@@ -1,0 +1,100 @@
+# JavaScript Architecture — Wave 1 Baseline and Execution Contract
+
+**Date:** 2027-01-02  
+**Repository:** `drmuhammednajeeb/my-chat-app`  
+**Base branch:** `main`  
+**Exact baseline SHA:** `533449533def3453cd9736ca8aeb0cc5d25cd270`  
+**Scope:** JavaScript architecture only. No feature, SQL, RLS, RPC, Storage, or production changes.
+
+## 1. Verified baseline
+
+Measurements were taken from the Git tree and source files at the exact baseline SHA.
+
+| Measure | Baseline |
+|---|---:|
+| Tracked JavaScript files (`.js`, `.mjs`, `.cjs`) | 224 |
+| Files under `modules/` | 60 |
+| Registered module contracts | 60 |
+| Script tags in `index.html` | 75 |
+| External script references in `index.html` | 68 |
+| Non-empty inline scripts | 7 |
+| Main inline application script | 214,875 characters / 2,388 lines |
+| Main inline interim ceiling | 215,000 characters |
+| Remaining ceiling headroom | 125 characters |
+
+The repository already has a meaningful modular foundation. It has a module dependency registry, load-order contract tests, AST-based shared-state inventory, index architecture audit, and dedicated CI workflows. This work must extend those controls rather than create a parallel architecture system.
+
+## 2. Largest existing JavaScript modules
+
+These files are not automatically decomposition targets. Their size is a review signal; ownership, dependencies, side effects, and test coverage determine the safe boundary.
+
+| Module | Bytes | Initial disposition |
+|---|---:|---|
+| `modules/backup-restore.js` | 49,933 | High risk: defer until restore side effects and data ownership are mapped |
+| `modules/message-loader.js` | 35,010 | High risk: preserve timeline ordering, session fences, paging and realtime reconciliation |
+| `modules/conversation-workspace.js` | 26,493 | High risk: map state writes and persistence before extraction |
+| `modules/status-workspace.js` | 25,957 | High risk: preserve timers, media and Realtime lifecycle |
+| `modules/conversation-navigation-controller.js` | 21,441 | Medium/high risk: preserve navigation and active-conversation lifecycle |
+
+## 3. Architecture decisions
+
+1. Keep the current classic-script runtime contract during this wave. Do not introduce ESM, a bundler, or a framework migration as a side effect of decomposition.
+2. Treat `index.template.html` plus partials and the assembly pipeline as source inputs; treat `index.html` as the generated/runtime artifact. Every change must preserve their consistency.
+3. Keep `docs/module-dependency-contracts.json` as the single module registry. Every module must have one explicit contract, unique load order, declared dependencies, and a valid acyclic provider graph.
+4. Prefer dependency injection and narrow frozen facades. Avoid new ambient reads of `window`, `document`, `state`, `supabaseClient`, or other application globals inside extracted modules.
+5. Preserve compatibility wrappers only where callers still require them; record each wrapper and its removal condition.
+6. Do not move mutable state until an AST-backed reader/writer inventory identifies its owner and every external consumer.
+7. Do not combine a refactor with behavior changes, database work, authorization changes, or UI redesign.
+
+## 4. Execution sequence
+
+### Wave 1A — Baseline and contract integrity
+- Re-run the existing index architecture audit and module dependency contract suite on this exact base.
+- Confirm generated `index.html` matches the template/partials assembly output.
+- Generate a fresh AST state-ownership report and retain it as a CI artifact.
+- Record module script order, direct provider edges, dynamic/lazy loading, and compatibility globals.
+- Establish before/after budgets for inline-core size, ambient dependency count, and module contract coverage.
+
+### Wave 1B — Core inline extraction
+- Select one bounded responsibility from the 214,875-character inline application script.
+- Require a complete caller/callee map and explicit state read/write list before moving it.
+- Extract to one module with an injected factory and frozen facade.
+- Update template and generated HTML through the existing assembly process, the module registry, and focused tests in the same change.
+- Reduce inline-core size by the exact extracted source length; do not merely wrap the same code in another global.
+
+### Wave 1C — Large-module decomposition
+- Decompose `message-loader.js`, `conversation-workspace.js`, `status-workspace.js`, and `backup-restore.js` only after their side effects and state ownership are fully mapped.
+- Split by lifecycle or domain responsibility, not arbitrary line counts.
+- Keep each extraction independently testable and independently revertible.
+
+### Wave 1D — Boundary hardening
+- Replace remaining ambient dependencies with injected contracts where safe.
+- Remove obsolete compatibility wrappers only after repository-wide call-site proof.
+- Enforce acyclic module dependencies, unique ownership, load-order consistency, and no unregistered module files.
+- Add focused race, stale-session, cleanup/disposal, and failure-path tests for asynchronous modules.
+
+## 5. Mandatory acceptance gates
+
+A JavaScript wave is not accepted unless all applicable checks pass on its exact head SHA:
+
+- Existing architecture audit.
+- Module dependency registry and load-order tests.
+- AST state-ownership tests and a review of the generated report.
+- Focused module unit tests.
+- Build/HTML assembly consistency checks.
+- Chromium browser regression for authentication, keyboard input, conversation navigation, message send/edit/delete, attachments, Realtime, notifications, and mobile layout where affected.
+- No new console errors, unhandled rejections, duplicate event handlers, leaked subscriptions, or stale async writes.
+- No increase in main inline-script size.
+- No direct commit to `main`; merge only after exact-head CI is green and the diff has been reviewed.
+
+## 6. Explicit non-goals
+
+- No wholesale rewrite.
+- No mass renaming or file splitting solely to reduce file size.
+- No production database changes.
+- No migration, RPC, RLS, Storage, or deployment changes.
+- No merge based on stale CI or a different commit SHA.
+
+## 7. Wave 1 status
+
+This document records the verified baseline and the engineering contract. It does not claim that JavaScript has already been decomposed or that runtime tests have passed. The next code change must be a narrowly scoped extraction selected from the fresh dependency and state-ownership evidence.
