@@ -500,7 +500,11 @@ const diagnosticsController=window.BizmindDiagnosticsController.create({state,di
 diagnosticsController.init();
 function diagLog(event,details={}){diagnosticsController.log(event,details)}
 function updateDiagnostics(){diagnosticsController.update()}
-function setAuthMode(mode){state.authMode=mode;window.BizmindAuthLight?.setState('idle');const signup=mode==='signup';$('signupFields').classList.toggle('hidden',!signup);$('loginTab').classList.toggle('active',!signup);$('signupTab').classList.toggle('active',signup);$('authTitle').textContent=signup?'أنشئ حسابك':'مرحباً بعودتك';$('authSub').textContent=signup?'التسجيل متاح للأعضاء الذين لديهم دعوة ورقم عضوية رسمي فقط.':'سجّل الدخول لمتابعة محادثاتك.';$('authSubmit').textContent=signup?'إنشاء الحساب':'تسجيل الدخول';$('password').autocomplete=signup?'new-password':'current-password';$('passwordStrength').classList.toggle('hidden',!signup);updatePasswordStrength();$('authError').classList.add('hidden');$('resendSignupVerification')?.classList.add('hidden');$('resetPasswordWrap').classList.toggle('hidden',signup);updateResetCooldown()}
+let authModeController = null;
+function setAuthMode(mode){
+ if(!authModeController)throw new Error('واجهة المصادقة غير جاهزة. أعد تحميل التطبيق.');
+ return authModeController.setMode(mode);
+}
 function normalizeSignupDisplayName(value){return window.BizmindSignupName.normalize(value)}
 function validateSignupDisplayName(value){return window.BizmindSignupName.validate(value)}
 function updatePasswordStrength(){
@@ -2743,6 +2747,7 @@ window.BizmindWorkspaceHostController = window.BizmindWorkspaceHost.create({
 </script>
 <script src="./modules/password-reset-cooldown.js"></script>
 <script src="./modules/password-reset-request.js"></script>
+<script src="./modules/auth-mode-controller.js"></script>
 <script>
 resetCooldownController = window.BizmindPasswordResetCooldown.create({
  storage: {
@@ -2770,6 +2775,13 @@ passwordResetRequestController = window.BizmindPasswordResetRequest.create({
  clearError: () => $('authError').classList.add('hidden'),
  showProgress: message => authProgress(message),
  now: () => Date.now()
+});
+authModeController = window.BizmindAuthModeController.create({
+ setModeState: mode => { state.authMode = mode; },
+ setAuthLightState: mode => window.BizmindAuthLight?.setState(mode),
+ getElement: id => $(id),
+ updatePasswordStrength,
+ updateResetCooldown
 });
 updateResetCooldown();
 </script>
