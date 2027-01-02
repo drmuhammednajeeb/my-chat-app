@@ -139,3 +139,5 @@ The request orchestration is separated from the inline Core script. The module o
 The existing Core function remains a narrow compatibility wrapper, and the existing button listener remains unchanged. The controller is composed only after both password-reset modules have loaded. The Service Worker shell cache advances to `v125` and precaches the new controller.
 
 No auth provider, redirect target, timeout duration, Arabic user-facing copy, or cooldown policy is changed.
+
+Measured after this second extraction: the main inline Core script is **212,403 characters / 2,352 lines**, a further reduction of **1,006 characters / 16 lines** from the first extraction. Cumulative reduction from the original baseline is **2,472 characters / 36 lines**. The extracted module directory now contains 62 JavaScript modules.
