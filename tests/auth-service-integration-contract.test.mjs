@@ -26,8 +26,8 @@ test("browser entry documents contain no direct Supabase Auth SDK calls", () => 
       assert.match(html, new RegExp("authService\\." + method + "\\("), path + " does not route " + method + " through the service");
     }
   }
-  assert.match(passwordResetRequest, /authService\\.resetPasswordForEmail\\(/, "password reset request module must call the injected Auth service");
-  assert.match(read("index.html"), /passwordResetRequestController = window\\.BizmindPasswordResetRequest\\.create\\([\\s\\S]*?authService,/, "entrypoint must inject the Auth service into the request controller");
+  assert.match(passwordResetRequest, /authService\.resetPasswordForEmail\(/, "password reset request module must call the injected Auth service");
+  assert.match(read("index.html"), /passwordResetRequestController = window\.BizmindPasswordResetRequest\.create\([\s\S]*?authService,/, "entrypoint must inject the Auth service into the request controller");
 });
 
 test("Auth state lifecycle and membership gate remain present after service wiring", () => {
