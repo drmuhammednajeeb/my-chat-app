@@ -718,6 +718,18 @@
         "deps.now"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/auth-mode-controller.js",
+      "loadOrder": 63,
+      "dependsOn": [
+        "deps.setModeState",
+        "deps.setAuthLightState",
+        "deps.getElement",
+        "deps.updatePasswordStrength",
+        "deps.updateResetCooldown"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
