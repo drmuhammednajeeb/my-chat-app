@@ -45,6 +45,7 @@
     "notifications-controller.js",
     "older-message-loader.js",
     "password-reset-cooldown.js",
+    "password-reset-request.js",
     "password-strength.js",
     "performance-analytics.js",
     "personal-chat-realtime-events.js",
@@ -60,8 +61,7 @@
     "user-directory-view-controller.js",
     "user-settings-theme-controller.js",
     "voice-recorder.js",
-    "workspace-host-controller.js",
-    "password-reset-request.js"
+    "workspace-host-controller.js"
   ],
   "implicitGlobals": [
     {
