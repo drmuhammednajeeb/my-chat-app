@@ -652,7 +652,7 @@ $('resendSignupVerificationBtn')?.addEventListener('click',async()=>{
  }catch(error){authError(error.message||'تعذر إعادة إرسال رسالة التوثيق. حاول لاحقاً.')}
  finally{button.disabled=false}
 });
-if(readResetExpiry($('email').value.trim())>Date.now()){resetCountdownTimer=setInterval(updateResetCooldown,1000)}updateResetCooldown();
+updateResetCooldown();
 $('authForm').addEventListener('submit',async e=>{
  e.preventDefault();
  if($('authSubmit').disabled)return;
