@@ -60,7 +60,8 @@
     "user-directory-view-controller.js",
     "user-settings-theme-controller.js",
     "voice-recorder.js",
-    "workspace-host-controller.js"
+    "workspace-host-controller.js",
+    "password-reset-request.js"
   ],
   "implicitGlobals": [
     {
