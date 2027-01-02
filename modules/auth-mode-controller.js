@@ -1,7 +1,7 @@
 (function(root){'use strict';
 function create(deps){
 const setModeState=deps?.setModeState,setAuthLightState=deps?.setAuthLightState,getElement=deps?.getElement,updatePasswordStrength=deps?.updatePasswordStrength,updateResetCooldown=deps?.updateResetCooldown;
-if([setModeState,setAuthLightState,getElement,updatePasswordStrength,updateResetCooldown].some(value=>typeof value!=='function'))throw new TypeError('AuthModeController requires state, auth-light, element and UI dependencies');
+if([setModeState,setAuthLightState,getElement,updatePasswordStrength,updateResetCooldown].some(value=>typeof value!=='function'))throw new TypeError('AuthModeController requires mode, auth-light, element and UI dependencies');
 function setMode(mode){
 setModeState(mode);
 setAuthLightState('idle');
