@@ -3,8 +3,8 @@
  * Never cache Supabase/API requests, authenticated data, or user messages.
  */
 const CACHE_PREFIX = "ultra-chat-pro";
-/* v125 adds the password-reset request controller to the offline shell. */
-const CACHE_VERSION = "v125";
+/* v126 adds the authentication mode controller to the offline shell. */
+const CACHE_VERSION = "v126";
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-${CACHE_VERSION}`;
 const CDN_CACHE = `${CACHE_PREFIX}-cdn-${CACHE_VERSION}`;
 const CDN_ORIGINS = new Set([
@@ -30,6 +30,7 @@ self.addEventListener("install", event => {
       new URL("./modules/signup-name-validation.js", base).href,
       new URL("./modules/password-reset-cooldown.js", base).href,
       new URL("./modules/password-reset-request.js", base).href,
+      new URL("./modules/auth-mode-controller.js", base).href,
       new URL("./lazy-module-loader.js", base).href,
       new URL("./modules/conversation-search.js", base).href,
       new URL("./modules/performance-analytics.js", base).href,
