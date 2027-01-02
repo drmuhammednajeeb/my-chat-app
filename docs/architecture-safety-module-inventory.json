@@ -44,6 +44,7 @@
     "navigation-history-controller.js",
     "notifications-controller.js",
     "older-message-loader.js",
+    "password-reset-cooldown.js",
     "password-strength.js",
     "performance-analytics.js",
     "personal-chat-realtime-events.js",
