@@ -4,6 +4,7 @@
     "audio-player.js",
     "auth-error-messages.js",
     "auth-light.js",
+    "auth-mode-controller.js",
     "backup-restore.js",
     "composer-attachment-state.js",
     "conversation-actions-controller.js",
