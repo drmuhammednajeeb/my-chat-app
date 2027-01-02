@@ -583,27 +583,11 @@ function updatePasswordStrength(){
 function authError(msg){$('authStatus').hidden=true;$('authError').textContent=msg;$('authError').classList.remove('hidden')}
 function authProgress(msg){$('authError').classList.add('hidden');$('authStatus').textContent=msg;$('authStatus').hidden=false}
 let resetCooldownController = null;
-function readResetExpiry(email){return resetCooldownController?.readExpiry(email)||0}
+let passwordResetRequestController = null;
 function updateResetCooldown(){return resetCooldownController?.update()||false}
-function startResetCooldown(email){return resetCooldownController?.start(email)||false}
 async function sendPasswordReset(){
- const email=$('email').value.trim();
- if(!email)throw new Error('أدخل بريدك الإلكتروني أولاً.');
- if(!$('email').checkValidity())throw new Error('تحقق من صيغة البريد الإلكتروني.');
- const existing=readResetExpiry(email);
- if(existing>Date.now()){updateResetCooldown();return}
- const btn=$('resetPasswordBtn');btn.disabled=true;btn.textContent='جارٍ إرسال رابط الاستعادة...';
- $('authError').classList.add('hidden');authProgress('جارٍ إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني...');
- try{
-  const redirectTo=window.location.origin+window.location.pathname;
-  const {error}=await withAuthTimeout(authService.resetPasswordForEmail(email,{redirectTo}),'لم يستجب خادم استعادة كلمة المرور خلال 20 ثانية. حاول مجدداً.');
-  if(error)throw error;
-  startResetCooldown(email);
-  authProgress('إذا كان البريد مسجلاً لدينا، فستصلك رسالة تحتوي على رابط آمن لإعادة تعيين كلمة المرور. تحقق من صندوق الوارد والرسائل غير المرغوب فيها.');
- }catch(error){
-  btn.disabled=false;btn.textContent='نسيت كلمة المرور؟';
-  throw error;
- }
+ if(!passwordResetRequestController)throw new Error('خدمة استعادة كلمة المرور غير جاهزة. أعد المحاولة.');
+ return passwordResetRequestController.send();
 }
 
 function withAuthTimeout(promise,label,ms=20000){let timer;return Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label)),ms)})]).finally(()=>clearTimeout(timer))}
@@ -2827,6 +2811,7 @@ window.BizmindWorkspaceHostController = window.BizmindWorkspaceHost.create({
 });
 </script>
 <script src="./modules/password-reset-cooldown.js"></script>
+<script src="./modules/password-reset-request.js"></script>
 <script>
 resetCooldownController = window.BizmindPasswordResetCooldown.create({
  storage: {
@@ -2840,6 +2825,20 @@ resetCooldownController = window.BizmindPasswordResetCooldown.create({
  getEmail: () => $('email').value.trim(),
  getButton: () => $('resetPasswordBtn'),
  getLabel: () => $('resetCountdown')
+});
+passwordResetRequestController = window.BizmindPasswordResetRequest.create({
+ getEmail: () => $('email').value.trim(),
+ getEmailInput: () => $('email'),
+ getButton: () => $('resetPasswordBtn'),
+ readExpiry: email => resetCooldownController.readExpiry(email),
+ updateCooldown: () => resetCooldownController.update(),
+ startCooldown: email => resetCooldownController.start(email),
+ authService,
+ withTimeout: (promise, label) => withAuthTimeout(promise, label),
+ getRedirectTo: () => window.location.origin + window.location.pathname,
+ clearError: () => $('authError').classList.add('hidden'),
+ showProgress: message => authProgress(message),
+ now: () => Date.now()
 });
 updateResetCooldown();
 </script>
