@@ -140,4 +140,18 @@ The existing Core function remains a narrow compatibility wrapper, and the exist
 
 No auth provider, redirect target, timeout duration, Arabic user-facing copy, or cooldown policy is changed.
 
-Measured after this second extraction: the main inline Core script is **212,403 characters / 2,352 lines**, a further reduction of **1,006 characters / 16 lines** from the first extraction. Cumulative reduction from the original baseline is **2,472 characters / 36 lines**. The extracted module directory now contains 62 JavaScript modules.
+Measured after the second extraction: the main inline Core script was **212,403 characters / 2,352 lines**. The extracted module directory contained 62 JavaScript modules.
+
+
+## 10. Implemented extraction — authentication mode orchestration
+
+**Module:** `modules/auth-mode-controller.js`  
+**Focused tests:** `tests/auth-mode-controller.test.mjs`
+
+The login/signup mode transition is now owned by a small dependency-injected controller. It updates the auth mode state, resets the authentication status indicator, switches the existing login/signup UI labels and visibility, refreshes password-strength presentation, clears stale auth and verification notices, and refreshes the password-reset cooldown. The Core function remains a compatibility wrapper and the existing click handlers are unchanged.
+
+The module receives its state setter, auth-light state setter, element resolver and UI refresh callbacks as explicit dependencies. It does not read global state or query the DOM directly. The module is registered at load order 63, included in the generated and template HTML, and added to the Service Worker shell precache under cache revision `v126`.
+
+Measured current main inline Core script: **211,749 characters / 2,356 lines**. Compared with the original baseline of 214,875 characters / 2,388 lines, this is a cumulative reduction of **3,126 characters / 32 lines**. The extracted module directory now contains **63 JavaScript modules**.
+
+The auth-mode extraction preserves the existing Arabic copy, signup invitation messaging, autocomplete values, password-strength refresh, reset visibility and cooldown refresh behavior. No auth policy, provider, database or production configuration is changed.
