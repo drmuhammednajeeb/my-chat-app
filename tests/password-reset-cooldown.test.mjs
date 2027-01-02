@@ -45,10 +45,13 @@ test("module exposes a frozen classic-script facade and is registered before the
   assert.equal(Object.isFrozen(harness.controller), true);
   assert.match(template, /<script src="\.\/modules\/password-reset-cooldown\.js"><\/script>/);
   assert.match(html, /<script src="\.\/modules\/password-reset-cooldown\.js"><\/script>/);
-  assert.ok(template.indexOf("./modules/password-reset-cooldown.js") < template.indexOf("__bootMainScriptStarted"));
-  assert.ok(html.indexOf("./modules/password-reset-cooldown.js") < html.indexOf("__bootMainScriptStarted"));
+  assert.ok(template.indexOf("./modules/password-reset-cooldown.js") > template.indexOf("__bootMainScriptStarted"));
+  assert.ok(template.indexOf("./modules/password-reset-cooldown.js") < template.indexOf("resetCooldownController = window.BizmindPasswordResetCooldown.create"));
+  assert.ok(html.indexOf("./modules/password-reset-cooldown.js") > html.indexOf("__bootMainScriptStarted"));
+  assert.ok(html.indexOf("./modules/password-reset-cooldown.js") < html.indexOf("resetCooldownController = window.BizmindPasswordResetCooldown.create"));
   const contract = contracts.modules.find(item => item.path === "modules/password-reset-cooldown.js");
   assert.ok(contract);
+  assert.equal(contract.loadOrder, 61);
   assert.equal(contract.dependencyMode, "injected");
   assert.deepEqual(contract.dependsOn, [
     "deps.storage", "deps.now", "deps.setInterval", "deps.clearInterval",
