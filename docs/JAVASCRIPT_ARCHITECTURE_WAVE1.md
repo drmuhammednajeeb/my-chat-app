@@ -98,3 +98,33 @@ A JavaScript wave is not accepted unless all applicable checks pass on its exact
 ## 7. Wave 1 status
 
 This document records the verified baseline and the engineering contract. It does not claim that JavaScript has already been decomposed or that runtime tests have passed. The next code change must be a narrowly scoped extraction selected from the fresh dependency and state-ownership evidence.
+
+## 8. Implemented extraction — password reset cooldown
+
+**Module:** `modules/password-reset-cooldown.js`  
+**Focused tests:** `tests/password-reset-cooldown.test.mjs`
+
+The password-reset cooldown was extracted from the inline Core script into a factory with explicit injected dependencies:
+- storage adapter;
+- clock;
+- interval scheduler and cancellation;
+- email, button and countdown-label accessors.
+
+The controller privately owns its timer and exposes a frozen facade for reading expiry, updating the view, starting the cooldown, stopping the timer and disposal. Storage failures retain the established behavior: reads fail open; writes return the existing Arabic user-facing error. The timer is disposed when the countdown expires.
+
+The module is registered at load order 61, loaded after Core, and initialized immediately after its script. This deliberately preserves the established ordering of the existing 60 modules and ensures Core's compatibility wrappers are present before the injected controller is composed. The brief pre-composition calls safely no-op; the post-module bootstrap immediately performs the initial cooldown update before user interaction.
+
+Synchronized artifacts:
+- `index.template.html` and generated `index.html`;
+- `docs/module-dependency-contracts.json`;
+- `docs/architecture-safety-module-inventory.json`;
+- Service Worker shell cache revision `v124` and explicit offline precache entry;
+- focused module test included in the module dependency CI workflow.
+
+Measured after extraction:
+- main inline script: **213,976 characters / 2,380 lines**;
+- reduction from baseline: **899 characters / 8 lines**;
+- extracted module directory: **61 JavaScript files**.
+
+This is a bounded first extraction, not completion of the JavaScript architecture program. Browser-level authentication and reset-flow regression remains a required acceptance gate.
+
