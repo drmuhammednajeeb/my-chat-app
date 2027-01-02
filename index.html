@@ -348,7 +348,6 @@
 <script src="./modules/message-reply-parent-cache.js"></script>
 <script src="./modules/message-pin-store.js"></script>
 <script src="./modules/message-history-index.js"></script>
-<script src="./modules/password-reset-cooldown.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -583,22 +582,10 @@ function updatePasswordStrength(){
 }
 function authError(msg){$('authStatus').hidden=true;$('authError').textContent=msg;$('authError').classList.remove('hidden')}
 function authProgress(msg){$('authError').classList.add('hidden');$('authStatus').textContent=msg;$('authStatus').hidden=false}
-const resetCooldownController = window.BizmindPasswordResetCooldown.create({
- storage: {
-  getItem: key => localStorage.getItem(key),
-  setItem: (key, value) => localStorage.setItem(key, value),
-  removeItem: key => localStorage.removeItem(key)
- },
- now: () => Date.now(),
- setInterval: (callback, delay) => setInterval(callback, delay),
- clearInterval: timer => clearInterval(timer),
- getEmail: () => $('email').value.trim(),
- getButton: () => $('resetPasswordBtn'),
- getLabel: () => $('resetCountdown')
-});
-function readResetExpiry(email){return resetCooldownController.readExpiry(email)}
-function updateResetCooldown(){return resetCooldownController.update()}
-function startResetCooldown(email){return resetCooldownController.start(email)}
+let resetCooldownController = null;
+function readResetExpiry(email){return resetCooldownController?.readExpiry(email)||0}
+function updateResetCooldown(){return resetCooldownController?.update()||false}
+function startResetCooldown(email){return resetCooldownController?.start(email)||false}
 async function sendPasswordReset(){
  const email=$('email').value.trim();
  if(!email)throw new Error('أدخل بريدك الإلكتروني أولاً.');
@@ -2838,6 +2825,23 @@ window.BizmindWorkspaceHostController = window.BizmindWorkspaceHost.create({
   document,
   isAuthorized: section => section !== 'team' || !!teamStateController.isAdmin()
 });
+</script>
+<script src="./modules/password-reset-cooldown.js"></script>
+<script>
+resetCooldownController = window.BizmindPasswordResetCooldown.create({
+ storage: {
+  getItem: key => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: key => localStorage.removeItem(key)
+ },
+ now: () => Date.now(),
+ setInterval: (callback, delay) => setInterval(callback, delay),
+ clearInterval: timer => clearInterval(timer),
+ getEmail: () => $('email').value.trim(),
+ getButton: () => $('resetPasswordBtn'),
+ getLabel: () => $('resetCountdown')
+});
+updateResetCooldown();
 </script>
 <script src="./conversation-menu-ux.js"></script>
 </body></html>
