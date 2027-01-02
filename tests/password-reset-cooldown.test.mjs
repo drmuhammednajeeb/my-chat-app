@@ -45,6 +45,8 @@ test("module exposes a frozen classic-script facade and is registered after Core
   assert.equal(Object.isFrozen(harness.controller), true);
   assert.match(template, /<script src="\.\/modules\/password-reset-cooldown\.js"><\/script>/);
   assert.match(html, /<script src="\.\/modules\/password-reset-cooldown\.js"><\/script>/);
+  assert.doesNotMatch(template, /resetCountdownTimer|resetCooldownKey|RESET_COOLDOWN_MS/);
+  assert.doesNotMatch(html, /resetCountdownTimer|resetCooldownKey|RESET_COOLDOWN_MS/);
   assert.ok(template.indexOf("./modules/password-reset-cooldown.js") > template.indexOf("__bootMainScriptStarted"));
   assert.ok(template.indexOf("./modules/password-reset-cooldown.js") < template.indexOf("resetCooldownController = window.BizmindPasswordResetCooldown.create"));
   assert.ok(html.indexOf("./modules/password-reset-cooldown.js") > html.indexOf("__bootMainScriptStarted"));
