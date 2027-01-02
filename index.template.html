@@ -279,6 +279,7 @@
 <script src="./modules/message-reply-parent-cache.js"></script>
 <script src="./modules/message-pin-store.js"></script>
 <script src="./modules/message-history-index.js"></script>
+<script src="./modules/password-reset-cooldown.js"></script>
 <script>
 'use strict';
 const __bootMainScriptStarted=performance.now();
@@ -513,30 +514,22 @@ function updatePasswordStrength(){
 }
 function authError(msg){$('authStatus').hidden=true;$('authError').textContent=msg;$('authError').classList.remove('hidden')}
 function authProgress(msg){$('authError').classList.add('hidden');$('authStatus').textContent=msg;$('authStatus').hidden=false}
-const RESET_COOLDOWN_MS=10*60*1000;
-const RESET_COOLDOWN_PREFIX='bizmindmakers-password-reset-until:';
-let resetCountdownTimer=null;
-function resetCooldownKey(email){return RESET_COOLDOWN_PREFIX+String(email||'').trim().toLowerCase()}
-function readResetExpiry(email){try{return Number(localStorage.getItem(resetCooldownKey(email))||0)||0}catch(e){return 0}}
-function formatResetRemaining(ms){const total=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(total/60)).padStart(2,'0')+':'+String(total%60).padStart(2,'0')}
-function updateResetCooldown(){
- const email=$('email').value.trim(),expiry=readResetExpiry(email),remaining=expiry-Date.now(),btn=$('resetPasswordBtn'),label=$('resetCountdown');
- if(remaining>0){
-  btn.disabled=true;btn.textContent='يمكنك إعادة الإرسال بعد';label.hidden=false;
-  label.innerHTML='يرجى الانتظار <strong>'+formatResetRemaining(remaining)+'</strong> قبل طلب رابط جديد.';
-  if(!resetCountdownTimer)resetCountdownTimer=setInterval(updateResetCooldown,1000);
- }else{
-  btn.disabled=false;btn.textContent='نسيت كلمة المرور؟';label.hidden=true;label.textContent='';
-  if(expiry){try{localStorage.removeItem(resetCooldownKey(email))}catch(e){}}
-  if(resetCountdownTimer){clearInterval(resetCountdownTimer);resetCountdownTimer=null}
- }
-}
-function startResetCooldown(email){
- try{localStorage.setItem(resetCooldownKey(email),String(Date.now()+RESET_COOLDOWN_MS))}catch(e){throw new Error('تعذر حفظ مؤقت الحماية في المتصفح. فعّل التخزين المحلي ثم أعد المحاولة.')}
- updateResetCooldown();
- if(resetCountdownTimer)clearInterval(resetCountdownTimer);
- resetCountdownTimer=setInterval(updateResetCooldown,1000);
-}
+const resetCooldownController = window.BizmindPasswordResetCooldown.create({
+ storage: {
+  getItem: key => localStorage.getItem(key),
+  setItem: (key, value) => localStorage.setItem(key, value),
+  removeItem: key => localStorage.removeItem(key)
+ },
+ now: () => Date.now(),
+ setInterval: (callback, delay) => setInterval(callback, delay),
+ clearInterval: timer => clearInterval(timer),
+ getEmail: () => $('email').value.trim(),
+ getButton: () => $('resetPasswordBtn'),
+ getLabel: () => $('resetCountdown')
+});
+function readResetExpiry(email){return resetCooldownController.readExpiry(email)}
+function updateResetCooldown(){return resetCooldownController.update()}
+function startResetCooldown(email){return resetCooldownController.start(email)}
 async function sendPasswordReset(){
  const email=$('email').value.trim();
  if(!email)throw new Error('أدخل بريدك الإلكتروني أولاً.');
