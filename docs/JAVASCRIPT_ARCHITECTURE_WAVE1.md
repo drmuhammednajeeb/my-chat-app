@@ -123,7 +123,7 @@ Synchronized artifacts:
 
 Measured after extraction:
 - main inline script: **213,976 characters / 2,380 lines**;
-- reduction from baseline: **899 characters / 8 lines**;
+- reduction from baseline: **1,466 characters / 20 lines**;
 - extracted module directory: **61 JavaScript files**.
 
 This is a bounded first extraction, not completion of the JavaScript architecture program. Browser-level authentication and reset-flow regression remains a required acceptance gate.
