@@ -699,6 +699,25 @@
         "deps.getLabel"
       ],
       "dependencyMode": "injected"
+    },
+    {
+      "path": "modules/password-reset-request.js",
+      "loadOrder": 62,
+      "dependsOn": [
+        "deps.getEmail",
+        "deps.getEmailInput",
+        "deps.getButton",
+        "deps.readExpiry",
+        "deps.updateCooldown",
+        "deps.startCooldown",
+        "deps.authService",
+        "deps.withTimeout",
+        "deps.getRedirectTo",
+        "deps.clearError",
+        "deps.showProgress",
+        "deps.now"
+      ],
+      "dependencyMode": "injected"
     }
   ]
 }
