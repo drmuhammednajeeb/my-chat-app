@@ -39,7 +39,7 @@ function createHarness(options = {}) {
   };
 }
 
-test("module exposes a frozen classic-script facade and is registered before the inline consumer", () => {
+test("module exposes a frozen classic-script facade and is registered after Core and initialized before user interaction", () => {
   const harness = createHarness();
   assert.equal(Object.isFrozen(harness.api), true);
   assert.equal(Object.isFrozen(harness.controller), true);
@@ -55,7 +55,7 @@ test("module exposes a frozen classic-script facade and is registered before the
   assert.equal(contract.dependencyMode, "injected");
   assert.deepEqual(contract.dependsOn, [
     "deps.storage", "deps.now", "deps.setInterval", "deps.clearInterval",
-    "deps.getEmail", "deps.getButton", "deps.getLabel", "deps.cooldownMs"
+    "deps.getEmail", "deps.getButton", "deps.getLabel"
   ]);
 });
 
